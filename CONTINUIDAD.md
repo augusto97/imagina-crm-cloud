@@ -8,28 +8,36 @@
 >
 > **Regla permanente:** este archivo se actualiza EN CADA RELEASE (sección §11
 > «Bitácora» y, si cambia, §10 «Estado actual» / «Hilos abiertos»). Es parte del
-> ritual de release (§4), igual que `VERSION` y el bullet de `CLAUDE.md` §5.
+> ritual de release (§4), igual que `VERSION`. Desde v0.1.476 la bitácora es el
+> ÚNICO registro de cada versión (el historial hasta v0.1.475 está en
+> `docs/historial.md`).
+>
+> **Cómo leerlo:** al empezar una sesión, §0–§9 y el comienzo de §10 (estado e
+> hilos abiertos más recientes). El resto (hilos viejos, bitácora) se BUSCA con
+> grep; no leerlo entero: lo leído queda cargado en cada paso y encarece todo.
 
 ---
 
 ## 0. Cómo arrancar una sesión nueva (copiar y pegar)
 
-1. Abrí Claude Code (web: claude.ai/code) sobre el repo
-   **`augusto97/imagina-crm-cloud`**. Si podés, elegí el **mismo entorno** de
-   siempre (red «Personalizado», ver §6.1).
-2. Pegale este mensaje como primer pedido:
+1. Abre Claude Code (web: claude.ai/code) sobre el repo
+   **`augusto97/imagina-crm-cloud`**. Si puedes, elige el **mismo entorno** de
+   siempre (red «Personalizado», ver §7.1).
+2. Pégale este mensaje como primer pedido:
 
 ```
-Seguimos con el desarrollo de Imagina Base. Antes de hacer nada leé, en este
-orden: CONTINUIDAD.md (completo), CLAUDE.md (sobre todo §3, §4 y las últimas
-entradas de §5), y STANDALONE.md por encima (los ADR-S20 en adelante). Después
-levantá el entorno con `sh scripts/dev/up.sh` y decime en qué versión estamos,
-qué quedó pendiente según CONTINUIDAD.md §10 y si el último PR quedó mergeado.
-No cambies nada todavía.
+Seguimos con el desarrollo de Imagina Base. CLAUDE.md ya está cargado. Lee
+CONTINUIDAD.md §0 a §9 y el comienzo de §10 (estado e hilos abiertos más
+recientes); el resto de los documentos se busca sólo cuando haga falta. Después
+levanta el entorno con `sh scripts/dev/up.sh` y dime en qué versión estamos,
+qué quedó pendiente y si el último PR quedó fusionado. No cambies nada todavía.
 ```
 
-3. Cuando conteste, seguí normal ("ahora quiero…"). La sesión nueva no recuerda
+3. Cuando conteste, sigue normal ("ahora quiero…"). La sesión nueva no recuerda
    la conversación, pero TODO lo que importa está en estos archivos.
+4. **Una conversación por tanda** (pedido del usuario, 2026-12-02): una
+   conversación muy larga se vuelve cara (cada paso arrastra todo lo anterior).
+   Al terminar una tanda de trabajo, el pedido siguiente va en una nueva.
 
 ---
 
@@ -49,12 +57,13 @@ No cambies nada todavía.
   PostgreSQL 16 con RLS · Redis 7 + BullMQ · Zod compartido en
   `packages/shared` · React 18 + TanStack Query/Table + Zustand + Tailwind
   (prefijo `imcrm-`) · pnpm workspaces + Turborepo.
-- **Versión actual**: ver `VERSION` (al escribir esto: **0.1.251**).
+- **Versión actual**: ver `VERSION`.
 - **Documentos** (todos en la raíz salvo runbooks):
   | Archivo | Qué es |
   |---|---|
   | `CONTINUIDAD.md` | ESTE: cómo trabajamos, publicamos, servidor, estado, bitácora |
-  | `CLAUDE.md` | Reglas de oro + historial detallado de CADA versión (§5) |
+  | `CLAUDE.md` | Reglas de oro, cómo trabajar, mapa de módulos y trampas conocidas (corto: se carga en cada paso) |
+  | `docs/historial.md` | Qué se hizo en cada versión hasta v0.1.475 (se busca, no se lee entero) |
   | `STANDALONE.md` | Arquitectura y ADRs (fuente de verdad técnica) |
   | `HANDOFF.md` / `CONTRACT.md` | Herencia del plugin |
   | `docs/runbook-*.md` | Operación: deploy, ServerAvatar, updates, backups, PITR, migración, dominios, pagos |
@@ -62,7 +71,7 @@ No cambies nada todavía.
 
 ---
 
-## 2. Con quién trabajás y cómo le gusta trabajar
+## 2. Con quién trabajas y cómo le gusta trabajar
 
 El usuario (`augusto97` en GitHub) es el **dueño del producto y operador** de
 la plataforma, con clientes en Colombia. Escribe en español, desde la compu o
@@ -152,8 +161,16 @@ Cada cambio entregable es una **versión** `0.1.N` (se incrementa de a una).
 `claude/f0-monorepo-nestjs-setup-5f5ij3`. Si una sesión nueva tiene OTRA rama
 asignada en sus instrucciones, usar ésa (mismo flujo).
 
+**Dos carriles** (`CLAUDE.md` §6 regla 12, pedido del usuario 2026-12-02):
+un **cambio menor** (arreglo o ajuste de un área, sin migración ni endpoint
+nuevo) corre sólo las pruebas relacionadas + typecheck/lint, hace a lo sumo una
+pasada en el navegador si cambió algo visible, y documenta con `VERSION` + una
+entrada corta en §11 (+ la novedad si se nota): se saltan los pasos 2c, 3 y 4.
+Una **función nueva** sigue todos los pasos. El CI corre todo en los dos casos.
+
 Pasos (en este orden):
-1. Implementar + tests + typecheck + lint + E2E (ver §7).
+1. Implementar + tests + typecheck + lint + E2E (ver §7; en un cambio menor,
+   sólo lo relacionado).
 2. `VERSION` → `0.1.N`.
    **2b. Novedad**: si la versión trae algo que quien USA la app va a notar,
    agregar su entrada al final de `packages/shared/src/whats-new/catalog.ts`
@@ -163,9 +180,9 @@ Pasos (en este orden):
    `packages/shared/src/help/system-guides.ts` (y su recorrido en
    `apps/web/app/admin/help/tours/tours.ts`). Correr `tours/tours.test.ts`
    del front: falla si un recorrido apunta a un ancla que ya no existe (ADR-S74).
-3. `CLAUDE.md` §5: agregar el bullet `- [x] **Título (v0.1.N, contexto/reporte
-   del usuario)**: …` al final de la fase en curso (mismo estilo de los
-   anteriores: qué, por qué, cómo, bugs encontrados, tests y E2E).
+3. `CLAUDE.md`: **ya no lleva una entrada por versión** (desde v0.1.476). Sólo
+   se toca si cambia una regla, el mapa de módulos (§7) o aparece una trampa
+   nueva que valga para el futuro (§8, una línea).
 4. Si es decisión de arquitectura: ADR nuevo en `STANDALONE.md` (`ADR-S32`, …)
    y subir «Versión del documento» al final del archivo.
 5. **`CONTINUIDAD.md`**: entrada en §11 (Bitácora) y actualizar §10 si cambió
@@ -394,7 +411,9 @@ sh scripts/dev/up.sh       # dockerd + Postgres/Redis + install + build + migrat
   Repository (Drizzle).
 - `apps/api/src/db/schema/` + `apps/api/src/db/migrations/NNNN_*.sql` +
   `meta/_journal.json` (al agregar una migración a mano, sumar la entrada al
-  journal con `idx` y `when` crecientes). Última: **0062_collections**.
+  journal con `idx` y `when` crecientes). La última está en `CLAUDE.md` §7.
+- **El mapa completo por área (módulos de la API, pantallas y ADR) está en
+  `CLAUDE.md` §7.**
 - `apps/api/test/*.spec.ts` — integración con Postgres/Redis reales.
 - `apps/web/app/` — `admin/` (UI heredada del plugin, la principal), `cloud/`
   (shell cloud: sesión, páginas de Ajustes/Plataforma/Integraciones),
@@ -406,7 +425,12 @@ sh scripts/dev/up.sh       # dockerd + Postgres/Redis + install + build + migrat
 
 ---
 
-## 9. Trampas conocidas (resumen; detalle en CLAUDE.md §5)
+## 9. Trampas conocidas
+
+La lista vive en `CLAUDE.md` §8 (se carga sola en cada sesión). El detalle de
+cada una se encuentra buscando su versión en `docs/historial.md`. Lo de abajo
+es el resumen anterior, que se mantiene por compatibilidad:
+
 
 - `parseListQuery` es whitelist: un query param nuevo hay que copiarlo a mano
   (v0.1.68, 132, 187).
@@ -430,7 +454,7 @@ sh scripts/dev/up.sh       # dockerd + Postgres/Redis + install + build + migrat
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5). Última versión publicada: **v0.1.475**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.475**
 (**cada lista elige qué funciones usa** — Configuración de la lista →
 Funciones: descripción, resumen con IA, subtareas, checklists, dependencias,
 tiempo registrado y aviso de duplicados; apagar esconde, nunca borra; las
@@ -447,771 +471,9 @@ necesita elegir una vez «Fecha de cada lista»). Antes **v0.1.473**
 (**las listas de opciones vuelven a moverse con la rueda** dentro de una
 ventana — el bloqueo de scroll de la ventana cancelaba la rueda y el dedo sobre
 los desplegables, que se dibujan fuera de ella; arreglado en el componente
-común `PopoverContent`; sin servidor ni migración; addendum ADR-S26). Antes
-**v0.1.472**
-(**la ficha diseñada vuelve a abrir rápido** — el bundle de la ficha trae los
-datos de los gráficos de una plantilla integrada (antes una segunda vuelta al
-servidor), el código de la ficha se baja antes de abrirla y el menú «Acciones»
-deja de preguntar al servidor al abrir la ficha; plantilla integrada 0,92 →
-0,50 s la primera ficha y 0,53 → 0,31 s las siguientes; sin migración; addendum
-ADR-S26). Antes **v0.1.471**
-(**la barra de la ficha dice qué hace cada botón** — tooltips de la app que
-salen enseguida con el nombre, para qué sirve y el atajo (con el teclado sólo
-al llegar con Tab; en táctil no); sólo Seguir y Recordarme quedan como íconos
-y todo lo demás va al menú «Acciones» por grupos, cada acción con su nombre y
-una línea de ayuda, igual en la ventana y la página, simple y diseñada; en el
-celular el menú también tiene Seguir, Recordarme, Diseñar y Eliminar; sin
-servidor ni migración; addendum ADR-S26). Antes **v0.1.470**
-(**la ventana del registro muestra la ficha diseñada** — al abrir un registro
-desde la tabla se ve la ficha diseñada de la lista (celular a pantalla
-completa, anterior/siguiente, autoguardado, comentarios al costado sólo si el
-diseño no los trae, «Diseñar esta ficha»); las listas que nacen de una
-plantilla, la IA, un archivo o Airtable arrancan con la ficha que les encaja;
-a las listas de antes se les sugiere una vez («Probar» / «Usar este diseño» /
-«Ahora no»); los campos que el diseño no ubica aparecen en «Otros campos (N)»
-al final, plegada o abierta según cada lista; sin migración; addendum ADR-S26).
-Antes **v0.1.469**
-(**lo pendiente de v0.1.466-468** — el SLA de la mesa de ayuda puede usar el
-horario laboral de la empresa (G15; cambiarlo recalcula los tickets abiertos),
-filtros de fecha con cualquier cantidad de días («próximos / últimos / hace
-más de / dentro de más de N días» y personalizado), migrar una empresa re-apunta
-las personas y equipos de los filtros y condiciones, y un PATCH parcial ya no
-devuelve los demás ajustes a su valor de fábrica (regresión de Zod 4); sin
-migración; addenda ADR-S70, S33, S23 y S38). Antes **v0.1.468**
-(**estado de cuenta del cliente** — la tabla de ítems de un documento PDF se
-puede filtrar («Mostrar sólo los ítems que…», por id de campo, con el acceso de
-quien genera, y los totales suman sólo lo filtrado), plantilla «Estado de
-cuenta» en la galería (sólo lo pendiente, «TOTAL PENDIENTE» y el monto en
-letras) e idea lista para mandarlo cada mes a los clientes con saldo; sin
-migración; addendum ADR-S35). Antes **v0.1.467**
-(**horario laboral de la empresa + esperar hasta un día laborable o el horario
-laboral** — Ajustes → Horario laboral (días con uno o varios tramos, festivos
-del país) y dos modos nuevos del paso «Esperar» que siguen en el acto si ya es
-momento o esperan a la próxima apertura; cambiar el horario recalcula las
-esperas en curso; sin migración; addendum ADR-S47). Antes **v0.1.466**
-(**automatizaciones: «Comprobar y detener» y «Agregar un comentario»** — un
-paso que corta la corrida si el registro no cumple unas reglas (sin ser una
-falla; en un bucle corta sólo ese vinculado) y una acción que deja una nota
-interna o visible para el cliente firmada «Automatización «<nombre>»», que
-nunca dispara «Cuando se agrega un comentario»; sin migración; addendum
-ADR-S47). Antes **v0.1.465**
-(**migración a Zod 4** — la librería de validación de todo el monorepo pasa de
-la 3.25 a la 4.6: sale la última excepción de auditoría que no era de mssql,
-el servidor valida mucho más rápido —una automatización de 14 pasos en 8 µs en
-vez de 537— y el arranque del front pesa ~14 KB gzip más; sin cambios
-visibles; addendum ADR-S38). Antes **v0.1.464**
-(**informes con bloques de varias listas** — sección «Informes» en Tableros:
-documentos con títulos, textos con variables, cifras, gráficos y tablas de
-cualquier lista, con su período, comparación y filtros; se descargan en PDF y
-Excel y se mandan por correo programado; migración 0142; ADR-S114). Antes
-**v0.1.463**
-(**«Describe la automatización y la armo»** — «Describir con IA» en el índice
-y en la barra del editor de automatizaciones, y «Pedir un cambio con IA» en una
-que ya existe: la IA arma o cambia la automatización con los campos de la lista
-y el resultado se carga en el editor SIN guardar, con resumen, «qué cambió»,
-avisos de lo que falta y «Deshacer»; un pedido de la cuota de IA; sin
-migración; addendum ADR-S47). Antes **v0.1.462**
-(**comparar períodos en los tableros + pronóstico de ventas** — «Comparar
-con…» en cada widget (período anterior, año pasado o un rango; «hasta el mismo
-día») y «Comparar» del tablero, calculado en el servidor en el mismo bundle;
-widget nuevo «Pronóstico de ventas» con el embudo ponderado por etapa; sin
-migración; ADR-S113). Antes **v0.1.461**
-(**pulido**: lo que cambia una automatización por una edición de la pestaña se
-ve al momento —cada aviso del realtime dice quién lo originó y la pestaña sólo
-ignora su propio eco— y el foco va al nombre al crear una subtarea o un registro
-desde un menú; sin migración; addendum ADR-S06). Antes **v0.1.460**
-(**automatizaciones, parte 2** — «Según el valor de…» (hasta 12 ramas más «En
-otro caso»), «Preguntarle a la IA» (respuesta validada que queda en
-`{{respuestas.<nombre>.*}}` o en un campo, con la cuota de la IA) y «Si este
-paso falla» en cada paso (detener, seguir, reintentar u otros pasos; la corrida
-queda «Con errores»). **Cambio de conducta**: sin «Si este paso falla», un paso
-que falla DETIENE la automatización (antes seguía). Sin migración; addendum
-ADR-S47). Antes **v0.1.459**
-(**una lista y una pestaña de Google Sheets sincronizadas** — Integraciones →
-Google Sheets → «Sincronizar con una lista»: en un sentido o en los dos, con
-columna clave (ID que escribe la app o un campo «Sin repetidos»), mapeo de
-columnas a campos, qué hacer al borrar, «Probar» sin escribir, conflictos
-(gana la app y queda anotado) y un Problema si vence la autorización;
-migración 0141; ADR-S112). Antes **v0.1.458**
-(**importar una base completa de Airtable** — «Nueva lista → De Airtable»: token
-personal verificado que no se guarda en la base, revisión de tipos y límites
-del plan antes de crear, importación en segundo plano con avance, una relación
-por vínculo, adjuntos opcionales, fórmulas como valor fijo, sin disparar
-automatizaciones; sin migración; ADR-S111). Antes **v0.1.457**
-(**campos que aparecen según otros y campos de sólo lectura por rol** —
-«Mostrar sólo si…» por campo (alta, ficha, tabla, servidor, import y portal) y,
-en Permisos, «Puede ver y cambiar / Sólo ver / No lo ve» por campo y por rol
-(por persona y equipo, por API o el asistente); sin migración; ADR-S110).
-Antes **v0.1.456**
-(**IA en el día a día** — resumir el registro, escribir con IA en la
-descripción, sugerir respuesta en los comentarios, pedirle al agente desde la
-ficha y correrlo en lote; misma clave, cuota y consentimiento que el
-asistente; migración 0140; ADR-S109). Antes **v0.1.455**
-(**automatizaciones, parte 1** de la tanda aprobada el 2026-11-19 — disparadores
-«Cuando un registro empieza a cumplir una condición» (dispara una vez al entrar,
-con línea de base sin disparar al crearla y revisión cada 15 min; migración
-0139 `automation_matches`) y «Cuando se sube un archivo»; acciones «Avisar en la
-app» (aviso nuevo `automation`), «Asignar por turno» (por turnos o a quien tenga
-menos abiertos) y «Copiar a otra lista». Addendum ADR-S47). Antes **v0.1.454**
-(**la plataforma le cobra a la agencia** — decisión del usuario «las dos»: el
-plan de la plataforma dice en «Para agencias» cuántas empresas cliente incluye
-y cuánto vale cada una de más (USD y COP); el operador puede ponerle a una
-agencia un trato propio en su ficha → Agencia → «Lo que paga a la plataforma».
-Cuentan las empresas sin archivar ni pausar. La agencia ve el total en su
-consola y lo paga en Ajustes → Suscripción con el desglose; con la renovación
-automática de Mercado Pago el monto se ajusta solo al crear, pausar o
-reactivar un cliente (y la revisión de cada hora recoge lo que falló). Sin
-valor por extra en una moneda, el plan no se vende en esa moneda. Migración
-0138. ADR-S108 addendum. **Con esto I3 (modo agencia) queda completo**; G8 DIAN
-la dejó el usuario para después el 2026-11-19 y sigue en `docs/ideas.md` §1). Antes **v0.1.453**
-(**débito automático para los clientes de la agencia** — con Mercado Pago o
-PayPal, la agencia marca «Ofrecer débito automático» en Cobro en línea; desde
-«Plan y pagos» arma el débito (o el cliente lo activa en Ajustes →
-Suscripción): autoriza la tarjeta una vez y se le cobra el plan cada período,
-dos días antes de que venza, con la cuenta de la agencia. Cada cuota se
-registra sola (una vez aunque el aviso se repita), el plazo se corre y no se
-deshace; mientras cobra, los avisos no mandan «por vencer» ni links y «Pagar
-ahora» se oculta. Cambiar el período o la moneda del plan, quitarlo o que la
-empresa salga de la agencia lo cancela; cambiar el valor lo actualiza en el
-proveedor. Límite: un reembolso no descuenta el período solo. Migración 0137.
-ADR-S108 addendum). Antes **v0.1.452**
-(**la agencia cobra en línea a sus clientes** — la agencia conecta su cuenta
-de Mercado Pago, Wompi o PayPal y la elige en «Planes para tus clientes →
-Cobro en línea»: se arma en la agencia la lista «Empresas cliente» (un
-registro por cliente con su plan, estado, pagado hasta y link de pago, con
-candado en lo que escribe la agencia). Desde «Plan y pagos» se manda un link
-por N meses (uno pendiente por cliente: igual se reusa, distinto reemplaza);
-si la agencia lo permite, el cliente paga desde Ajustes → Suscripción →
-«Pagar ahora», y el aviso antes de vencer trae el link. El aviso del
-proveedor (releído) registra el pago solo: el plazo se corre y la empresa
-vuelve a funcionar al instante; un pago en línea no se deshace. De paso: la
-app abría a veces la empresa de un cliente en vez de la de la agencia (sin
-orden en las membresías). Migración 0136. ADR-S108 addendum. **La división
-creció otra vez**: v0.1.453 el débito automático (suscripción) de los
-clientes de la agencia, v0.1.454 el cobro de la plataforma a la agencia; G8
-DIAN espera proveedor y credenciales de prueba). Antes **v0.1.451**
-(**la agencia le cobra a sus clientes, primera parte** — en la consola de la
-agencia, «Planes para tus clientes» (nombre, valor, cada cuánto, qué límites de
-la plataforma dan y días de gracia/aviso) y, por cliente, «Plan y pagos»: el
-plan, hasta cuándo está pagado y cada pago que la agencia registra a mano
-(transferencia, efectivo…), con el período encadenado y «deshacer» el último.
-Vencida la fecha y la gracia, la empresa cliente queda en solo lectura (motivo
-`agency_unpaid`) hasta que se registre el pago; a los dos les llega un aviso.
-La empresa cliente ve su plan y sus pagos en Ajustes → Suscripción. El
-operador elige qué planes de la plataforma puede usar cada agencia para sus
-planes. Migración 0135. ADR-S108 addendum. **La división creció**: v0.1.452
-el cobro EN LÍNEA con la cuenta de Mercado Pago o PayPal de la agencia,
-v0.1.453 el cobro de la plataforma a la agencia; G8 DIAN espera proveedor y
-credenciales de prueba). Antes **v0.1.450**
-(**la marca de la agencia en sus clientes** — el equipo de una empresa cliente
-ve la app con la marca de su agencia (nombre, logo, colores, pestaña, ícono de
-la app instalable, correos de su cuenta y el contacto de soporte en la Ayuda),
-nunca la de la plataforma; lo que ven los clientes de la empresa (portal,
-formularios, agenda, tienda) sigue con la marca propia de la empresa. La
-consola de la agencia suma «Lo que ven tus clientes» (enlace a su Marca y el
-correo/WhatsApp de soporte). La pantalla de entrar por el subdominio de un
-cliente sale con la marca de la agencia, una sesión abierta en el dominio de la
-agencia sirve para sus clientes y los enlaces de la app de un cliente salen
-por el dominio de la agencia si responde. Sin migración ni novedad (es de
-agencias). ADR-S108 addendum). Antes **v0.1.449**
-(**modo agencia, primera parte** — el operador marca una empresa como agencia
-en Plataforma → Empresas (con el plan con que nacen sus clientes y un tope);
-sus administradores tienen la sección «Agencia» (en el celular, Más → Empresas
-cliente) para crear empresas cliente con invitación a su administrador,
-**entrar** como administradores (cada entrada queda en el Registro de
-actividad del cliente, a la vista de él), renombrarlas y pausarlas (solo
-lectura). El acceso del cliente sigue al de la agencia, su plan lo maneja la
-agencia (no ve cobros de la plataforma) y la gente de la agencia no ocupa
-usuarios ni se quita desde el cliente. Decisiones del usuario del 2026-11-18:
-la agencia cobra a su cliente con su pasarela; la plataforma cobra a la
-agencia «las dos» (plan base con N empresas + extra por empresa); acceso con
-rastro; marca sólo de la agencia. ADR-S108. **Siguen**: v0.1.450 la marca de
-la agencia (white-label), v0.1.451 planes y cobro de la agencia a sus
-clientes, v0.1.452 cobro de la plataforma a la agencia; G8 DIAN espera
-proveedor y credenciales de prueba). Antes **v0.1.448**
-(**el código de firma por SMS o WhatsApp** — al pedir una firma (en la ficha o
-en una automatización), «Cómo confirma que es quien dice ser» suma «por SMS» y
-«por WhatsApp»: se elige una conexión del equipo (Twilio/Onurix; Whats o
-WhatsApp Business con una plantilla aprobada) y el celular de cada persona
-(sugerido del registro). El código nunca se guarda ni deja rastro; si no sale,
-quien firma lee qué hacer y no se cae a otro canal. La constancia dice a qué
-celular se mandó. De paso: migrar una empresa traducía mal la plantilla de
-«Pedir firma» (bug de v0.1.447), y la conexión del código cuenta como «en uso».
-ADR-S107 addendum. **Siguen, esperando decisiones del usuario**: G8 DIAN e I3
-modo agencia). Antes **v0.1.447**
-(**firma electrónica, segunda parte** — automatizaciones con el disparador
-«Cuando cambia una firma» y la acción «Pedir firma de un documento» (con
-`{{firma.enlace}}` para mandarlo por WhatsApp); el cliente firma y baja el
-firmado desde el portal («Documentos para firmar»); la página de verificación
-comprueba un PDF eligiendo el archivo (huella calculada en el navegador, nunca
-viaja) y la general busca por archivo o código; el asistente y el MCP listan
-firmas y proponen pedir una; eventos de webhook `signature.*` (también en el
-disparador de n8n 0.1.1). ADR-S107 addendum). Antes **v0.1.446**
-(**firma electrónica, primera parte** — en la ficha, «Pedir firma de un
-documento» (o «Pedir firma» en Generar PDF): una plantilla de la lista o un PDF
-del registro, de 1 a 10 personas a la vez o en orden, código de 6 números por
-correo; cada persona firma desde su celular en `/firmar/<enlace>` dibujando o
-escribiendo su firma, sin cuenta. Al firmar todos, el PDF firmado (sello en
-cada página + constancia con huella SHA-256, IP, navegador y QR de
-verificación) queda en el registro, les llega a todos y «Cuando firmen
-todos…» guarda el PDF en un campo, pone un estado y la fecha. Sección
-«Firmas» con reenviar, copiar enlace y anular; vence y recuerda solo.
-ADR-S107. **Sigue v0.1.447**: disparador y acción en automatizaciones,
-firmar desde el portal, código por WhatsApp/SMS, verificar subiendo el PDF,
-asistente/MCP y evento de webhook). Antes **v0.1.445**
-(**duplicados y fusionar** — Personalizar vista → «Buscar duplicados»: los
-registros repetidos agrupados por correo, teléfono o documento (reglas propias
-por lista, sin mayúsculas ni acentos); «Fusionar» elige cuál queda y el valor
-de cada campo y mueve comentarios, vínculos, subtareas y todo lo demás al que
-queda (los otros a la papelera, con Deshacer); «No son duplicados» por pares;
-aviso «Posible duplicado de…» en la ficha y mientras se escribe en el alta;
-«Fusionar» en la barra de selección. ADR-S106. **Sigue** firma electrónica
-(D6)). Antes **v0.1.444**
-(**automatizaciones que buscan y no duplican** — acciones «Buscar registros»
-(en esta lista u otra, sin mayúsculas, teléfono con o sin indicativo; deja
-cantidad, ids y el primero para los pasos siguientes) y «Crear o actualizar un
-registro» (por el id o un campo «Sin repetidos»; nunca adivina entre dos), y
-el disparador «Cuando se agrega un comentario» (equipo o cliente, palabras;
-los agentes de IA no disparan). **Siguen** duplicados y fusionar (A14) y firma
-electrónica (D6)). Antes **v0.1.443**
-(**la app de n8n** — Ajustes → API → «Conectar con n8n»: cada servidor
-reparte el paquete `n8n-nodes-imagina-base` de su versión
-(`/api/v1/public/n8n/n8n-nodes-imagina-base.tgz`); en n8n trae la credencial,
-acciones sobre registros, comentarios y listas con los campos de la lista
-elegida, y un disparador que registra y borra su webhook solo. **Pendiente del
-usuario**: si quiere publicarlo en npm (secreto `NPM_TOKEN` en GitHub) y pedir
-la verificación de n8n para que aparezca en n8n en la nube). Antes **v0.1.442**
-(**webhooks de eventos** — Ajustes → API → Webhooks: la app le avisa a otro
-programa (n8n, Make, Zapier, un ERP) con un POST firmado cuando se crea,
-cambia o borra un registro, se envía un formulario o entra un pago; actúa como
-quien lo creó, reintenta durante el día, «Entregas» con «Volver a enviar», se
-pausa solo tras 20 fallas seguidas (Problema) o si quien lo creó pierde el
-acceso. **Sigue** v0.1.443 la app de n8n). Antes **v0.1.441**
-(**API pública con tokens** — Ajustes → API: tokens propios para la API REST
-(no sirven para el MCP ni al revés), sólo leer o leer y escribir, con
-vencimiento; abren una lista blanca de rutas de la misma API de la app
-(listas, campos, vistas, registros, comentarios, búsqueda, archivos, personas
-y equipos), actúan como la persona y en su empresa, con 300 pedidos por
-minuto por token y el documento OpenAPI en `/api/v1/openapi.json`; capacidad
-nueva `use_api`; ADR-S105 y `docs/api.md`). Antes **v0.1.440**
-(**cada copia de seguridad se prueba restaurándola** — en Plataforma → Copias
-de seguridad el escudo de cada copia la restaura en una base TEMPORAL del mismo
-Postgres (`scripts/snapshot-verify.sh`, la base de la app no se toca), revisa
-que el archivo esté completo, que la base cargue con todas las migraciones,
-tablas, permisos y reglas de acceso, cuenta empresas/personas/listas/registros
-y mira si trae archivos, ajustes de la plataforma y secretos; la columna
-«Prueba» dice «Se restaura / Con avisos / No se restaura / No se probó» con el
-detalle. «Probar cada copia automática» (encendido) prueba cada copia
-programada y una que no se restaura manda un correo crítico. Redis
-`backups:verify`. Sin novedad: es del operador). Antes **v0.1.439**
-(**los PDF en un hilo aparte y el historial con plazo** — documentos,
-etiquetas con QR, Gantt y tableros por correo se arman en un `worker_thread`
-(`PDF_WORKERS`, 1 por defecto, 0 = como antes): un PDF pesado ya no frena la
-app. Plataforma → Diagnóstico gana **«Tamaño de la base»**: lo que pesa cada
-tabla, cuánto se guarda el historial de corridas de automatizaciones (90 días
-de fábrica; nunca la última de cada automatización, las que esperan ni lo que
-evita que «por fecha de vencimiento» se dispare otra vez) y la actividad de
-los registros (siempre de fábrica; plazo opcional con confirmación), con
-«Limpiar ahora». Redis `platform:retention`. Sin novedad: es del operador).
-Antes **v0.1.438**
-(**apps en beta, SMS acotados y correos del agente con aprobación** — la
-galería de Integraciones marca «Beta» lo que todavía no se usó con una cuenta
-real (WhatsApp de Meta, Telegram, los cinco SMS, Slack, Google Calendar/Meet,
-Wompi, PayPal, reCAPTCHA y hCaptcha); de fábrica se muestran sólo Twilio y
-Onurix entre los SMS y se oculta WhatsApp (WAS anterior), que en su fila ofrece
-«Conectar la nueva». El operador decide en **Plataforma → Integraciones → Apps
-que ven las empresas** qué mostrar y qué marcar beta (Redis
-`platform:integration-catalog`, sólo las diferencias con lo de fábrica, viaja
-en las copias); ocultar no corta lo ya conectado y el operador las sigue
-viendo. Un agente de IA ya no manda correos solo: quedan como propuesta aunque
-esté en «Hace los cambios»). Antes **v0.1.437**
-(**uso por módulo en Plataforma** — pestaña **Plataforma → Uso**: por cada
-uno de los 29 módulos, cuántas empresas lo usan, cuántas tuvieron actividad en
-30 días, cuánto tienen configurado y el último uso, con «Nadie lo usa» y en qué
-plan está apagado; tocar un módulo lista las empresas y tocar una abre su
-ficha con «Qué usa». Calculado en la base de una vez y guardado 10 min en
-Redis (`diag:usage:v1`); «Actualizar» lo rehace. Sirve para decidir con datos
-qué cobrar, qué marcar como beta (v0.1.438) y qué apagar). Antes **v0.1.436**
-(**pruebas de pantallas en el CI** — cada PR levanta la app compilada, crea
-una empresa con cinco plantillas reales y recorre en un navegador todas las
-pantallas (listas, cada vista, la ficha, la configuración de cada lista,
-Ajustes, tableros, el celular en oscuro, el formulario público y la consola de
-Plataforma); falla si alguna se rompe, tira un error de JavaScript o un 5xx,
-o si una lista queda en la caché bajo su slug (regla de oro nº 7, medida en
-vivo). Encontró dos violaciones —vistas pedidas por slug y campos sembrados
-bajo el slug— y se corrigieron. Correrlo a mano en desarrollo:
-`PW_CHROMIUM=/opt/pw-browsers/chromium DATABASE_URL=postgres://imagina:imagina@localhost:5432/imagina_base node scripts/e2e/smoke.mjs --base http://localhost:5174 --api http://localhost:3001`;
-como en el CI: `bash scripts/e2e/ci.sh` (con `E2E_DATABASE_URL`/`E2E_REDIS_URL`
-para no levantar Docker). Sin novedad: es interno). Antes **v0.1.435**
-(**la app en dos procesos + errores de las pantallas** — `imagina-api` atiende
-y `imagina-worker` corre los trabajos en segundo plano (si hay ≥ 1,5 GB de
-RAM; el guardián v3 los vigila a los dos), los errores del navegador llegan a
-Plataforma → Diagnóstico → «Errores en las pantallas», y dos fallas
-escondidas: guardar un ajuste de la lista ya no pisa los demás (PATCH que
-mezcla) y los avisos por correo aceptan todos los tipos; addendum ADR-S104).
-**Pendiente del usuario**: volver a correr el instalador del guardián como
-root (`bash /opt/imagina-base/current/deploy/install-guardian.sh`; la consola
-lo avisa) para separar los procesos (`--un-proceso` para dejarlo como está).
-**2026-11-18 (22:53 UTC)**: lo corrió, pero el servidor seguía en la
-**v0.1.434** (`current_release 20261117200838_0.1.434`) → se instaló el
-guardián **v2** (sin procesos separados). Las actualizaciones las instala el
-operador en Plataforma → Actualizaciones (no se instalan solas). Falta:
-instalar la v0.1.448 desde ahí y volver a correr el instalador.
-**2026-11-18 (tarde)**: el usuario instaló la **v0.1.448** y volvió a correr
-el instalador: guardián **v3** con **procesos separados** (`imagina-api`
-atiende e `imagina-worker` hace los trabajos), `current_release
-20261118225528_0.1.448`. La salida
-dijo «usuario de la app root» (la unidad de `imagina-api` no tiene `User=`):
-la app corre como root — recomendación pendiente, pasarla a un usuario propio
-(no se tocó; lo decide el usuario).
-**Plan aprobado el 2026-11-18** («estabilizar y mejorar», "Ok, has todos los
-que propones"), en este orden: **v0.1.436** pruebas de pantallas (hecha);
-**v0.1.437** uso por módulo en
-Plataforma (hecha); **v0.1.438** (hecha) integraciones sin probar con cuenta real marcadas
-«beta» con mostrar/ocultar del operador (SMS, WhatsApp de Meta, Wompi, PayPal,
-Telegram, Slack, Google Calendar/Meet, reCAPTCHA/hCaptcha), aviso de retiro de
-«WhatsApp (WAS anterior)» con la herramienta de cambio, SMS con 1-2
-proveedores a la vista y el correo de los agentes de IA sólo en «propone y
-alguien aprueba»; **v0.1.439** (hecha) PDF en un hilo aparte y crecimiento
-acotado de `automation_runs`/`activity` (el Excel ya salía por páginas y el
-import se lee en el navegador: no hizo falta un hilo); **v0.1.440** (hecha)
-verificación de copias restaurándolas en una base de prueba;
-después los módulos nuevos (ver `docs/ideas.md` §0: API pública + webhooks +
-n8n, acciones/disparadores que faltan, duplicados y fusionar, firma
-electrónica, DIAN —falta proveedor y credenciales de prueba— y modo agencia
-—falta decidir quién cobra—). Antes **v0.1.434**
-(**los correos salen al ritmo que acepta el SMTP** — cada envío espera su
-turno por servidor (Redis, entre todos los procesos), con «Correos por
-segundo» configurable en Plataforma → Correo y en Ajustes → Correo (vacío =
-1); un rechazo pasajero como el «452 … limit exceeded» se reintenta solo, y
-Diagnóstico lo muestra como «Se reintenta»; addendum ADR-S11). **Pendiente
-del usuario**: si su SMTP de plataforma acepta 2 por segundo, dejarlo en 1 o
-2 en Plataforma → Correo (el default ya es 1); y terminar el cambio de
-`maxmemory-policy` del Redis de ServerAvatar (le dio `NOAUTH`: se le pasó el
-comando con `-u` y la URL del `.env`; preguntar si ese Redis lo comparten
-sitios WordPress). Antes **v0.1.433**
-(**lo programado no se pierde en un reinicio o una caída** — las
-automatizaciones programadas, el resumen diario, los envíos de tableros y las
-tareas de la plataforma ya no pierden la vuelta que quedó esperando: corre una
-vez al volver; las recurrencias atrasadas se ponen al día en vez de trabarse;
-los links de pago le preguntan al proveedor antes de vencer; la revisión de
-Whats vuelve a registrar un aviso apagado; y la consola avisa si Redis no
-guarda en disco o puede borrar datos al llenarse; addendum ADR-S98).
-**Pendiente del usuario**: revisar el Redis del servidor con los comandos de
-`docs/runbook-backups.md` (si la consola manda el aviso). Antes **v0.1.432**
-(**reparar el servidor sin la app** — comandos por SSH `imagina-estado`,
-`imagina-reparar [reiniciar|version-anterior|espacio]` e `imagina-rescate`, y
-una **página de rescate** en su propio puerto (8899) y con clave que funciona
-aunque la app o Nginx no abran: muestra lo que ve el guardián y pide reparar,
-reiniciar, volver a la versión anterior o liberar espacio; correo cada vez que
-alguien entra; addendum ADR-S104). **Pendiente del usuario**: volver a correr
-el instalador como root (la consola lo avisa), guardar la clave que muestra y
-abrir el 8899/tcp en el Firewall de ServerAvatar. Antes **v0.1.431**
-(**el servidor se repara solo y avisa** — un guardián de root que revisa cada
-minuto la app, Postgres, Redis, Nginx/Caddy, la entrada por el dominio y el
-disco y repara solo (reinicia, vuelve a la versión anterior, repone el Nginx
-que reescribe ServerAvatar, libera espacio); correos al operador cuando una
-copia falla o se atrasa, hay que reconectar Drive, una actualización no se
-instala, vence el certificado o la app no abre desde afuera; y latido a Better
-Stack; ADR-S104, `docs/runbook-guardian.md`). **Pendiente del usuario**:
-instalar el guardián UNA vez como root
-(`bash /opt/imagina-base/current/deploy/install-guardian.sh`) y crear el
-heartbeat y el monitor por dominio en Better Stack. Antes **v0.1.430**
-(**lo que se pide al pagar en la tienda** — el celular, la cédula o NIT y las
-notas se eligen no pedirlos, opcionales u obligatorios, con su nombre
-(«WhatsApp», «RUT»), y hasta 12 **preguntas propias** (texto, número, lista,
-casilla, fecha) con tus datos, con la dirección o al final, cada una guardada
-en su columna de «Pedidos», en el correo y en el WhatsApp del pedido; addendum
-ADR-S103). Antes **v0.1.429**
-(**unidades de venta en la tienda** — cada producto dice en qué se vende
-(hora, año, kg, licencia) y cuánto se puede comprar (mínimo, máximo, de a
-cuánto, con decimales) en cuatro columnas de su lista; «$ 50.000 / hora» en la
-tienda, selector que sube de a lo elegido y se puede escribir, «3 horas» y
-«1,5 kg» en el carrito, el pedido y las líneas, stock con decimales; addendum
-ADR-S103). Antes **v0.1.428**
-(**tocar la vista previa de la tienda lleva al ajuste + fotos con su forma,
-esquinas y borde** — en el editor de la tienda, tocar una parte de la vista
-previa abre su sección y baja hasta el ajuste («Navegar» para recorrerla como
-un cliente); Estilo → Fotos de los productos con la forma en la vitrina y en
-la ficha (suma alta, de cámara y panorámica), completa o recortada, esquinas
-hasta en círculo, borde con grosor y color, margen y sombra; addendum
-ADR-S103). Antes **v0.1.427**
-(**las imágenes ya no se pueden usar desde otros sitios** — las de la app y el
-portal viajan con una URL atada a la sesión (copiada a otro navegador no
-abre); las de lo público (tienda, formularios, agenda, listas publicadas) se
-ven en su página pero no sueltas en otra (`Sec-Fetch-Site`); las de los
-correos se abren desde cualquier programa con un tope de 60 por minuto y 3 MB;
-y las imágenes subidas a una ficha diseñada o a un tablero vuelven a verse
-(la dirección vieja respondía 400); addendum ADR-S16). Antes **v0.1.426**
-(**campo «Imagen» y miniaturas de los archivos** — las imágenes de cualquier
-campo de archivos se ven como miniatura en la tabla, la ficha y las tarjetas
-(achicadas en el servidor a WebP); campo nuevo «Imagen» = archivo con «Sólo
-imágenes» (PNG, JPG, GIF, WebP o AVIF; un PDF se rechaza); addendum ADR-S16).
-Antes **v0.1.425**
-(**cuatro diseños para la página de pago de la tienda** — Estilo → Pago:
-clásico (el de siempre), dos columnas (el pedido con sus fotos en una columna
-aparte, como las tiendas más conocidas), por pasos (datos → entrega → pago con
-lo ya llenado a la vista y «Cambiar») y una columna (el pedido desplegable
-arriba); encabezado con sólo el logo o el de la tienda, nombres de los campos
-adentro, fotos en el resumen, resumen abierto en el celular, «Compra segura» y
-el color del resumen; addendum ADR-S103). Antes **v0.1.424**
-(**la ficha del producto con cinco diseños, descripción corta y la casilla de
-los términos arreglada** — Estilo → Ficha del producto: clásica, descripción
-abajo, foto arriba, compacta o pantalla completa; forma de la foto; «cómo se
-entrega» junto al botón; barra de compra fija en el celular; papel nuevo
-«Descripción corta» en Productos (tarjeta, ficha, buscador y Google); la
-casilla de los términos se veía aplastada por un choque de clases CSS del
-v0.1.420 — prueba nueva `shop-page-css.spec` que falla si una clase se define
-dos veces; addendum ADR-S103). Antes **v0.1.423**
-(**la tienda en su propio dominio, y sólo ahí en Google** — sección
-«Dominio y Google» en el editor de la tienda: se pide el dominio, se prueba
-con un TXT y se apunta con un CNAME (el mismo ciclo del dominio de la
-empresa); en su dominio la tienda tiene una dirección por producto
-(`/p/<nombre>-<id>`), mapa del sitio, robots.txt, datos de producto para
-Google, vista al compartir y el contenido en HTML; título y descripción para
-Google elegibles; los enlaces de los pedidos salen por el dominio sólo si ya
-abre la tienda. **Paso UNA vez por servidor**: pegar los dos `location` de
-`docs/runbook-custom-domains.md` en ServerAvatar (o recopiar el Caddyfile);
-la consola de Plataforma → Dominios dice si falta. Addendum ADR-S103). Antes
-**v0.1.422** (**la tienda con su estilo** — sección nueva «Estilo» en el editor de la
-tienda: seis plantillas, modo claro / oscuro / automático (con la vista
-previa para ver las dos), colores de fondo, tarjetas y texto (el texto se
-corrige solo si no se lee), letra de textos y títulos, encabezado (blanco, de
-tu color, oscuro o sin fondo; logo y tamaño; al centro; fijo), portada
-(sencilla, a lo ancho con foto, o sin portada; el título y la descripción se
-mudaron aquí), tarjetas (borde, sombra, planas, sin fondo; esquinas; al
-centro; botón con contorno), espacio entre productos, ancho de la página y CSS
-propio sólo para administradores; addendum ADR-S103). Antes **v0.1.421**
-(**qué pasa al agregar al carrito** — Apariencia → Al agregar al carrito: el
-carrito al costado con lo agregado marcado, un aviso, una página del carrito
-nueva o directo al pago; en la ficha se elige cuántos y está «Comprar ahora»;
-enlaces `?comprar=` / `?agregar=` que arman el carrito, y el botón «Comprar»
-de un producto que lo agrega y lleva al pago; addendum ADR-S103). Antes
-**v0.1.420** (**la Descripción se guarda con «Guardar cambios» y sirve como descripción del
-producto** — en el modal y la página del registro escribir en la Descripción
-activa «Guardar cambios» (antes se guardaba sola y el botón no reaccionaba);
-la tienda puede usar la descripción con formato del registro (títulos, listas,
-tablas, imágenes) como descripción del producto; una tienda que sólo vende lo
-digital, servicios o suscripciones se publica sin formas de entrega; addendum
-ADR-S103). **Plan acordado con el usuario para lo que sigue**: v0.1.421 qué
-pasa al agregar al carrito (aviso / abrir el carrito / ir al carrito / ir
-directo al pago, elegible) + enlace que agrega un producto y abre el pago
-(`?comprar=`) + mejoras visuales de la vitrina (HECHO en v0.1.421); v0.1.422 diseño de la tienda
-(plantillas, colores, fuentes, encabezado, tarjetas, modo oscuro, CSS propio)
-(HECHO en v0.1.422); v0.1.423 dominio propio SÓLO para la tienda, y sólo ahí se indexa en Google
-(páginas de producto, sitemap, canonical, datos estructurados). Antes
-**v0.1.419** (**vender en más lugares, la última de las ocho versiones de la tienda** —
-«Compartir» de la tienda en la misma ventana de formularios y agenda (enlace,
-QR e insertar con demostración en vivo); la tienda en un sitio como ventana
-grande, panel o pantalla completa con su barra y la X; botón «Comprar» de un
-producto que abre la tienda en ese producto (`?producto=`); botón «Ver la
-tienda» en el widget de contacto; la tienda en `get_list_schema` y
-`get_shop_stats` para el asistente y el MCP; Escape cierra la ventana también
-desde adentro; addendum ADR-S103). Antes **v0.1.418**
-(**estadísticas y conversiones de la tienda, séptima de ocho versiones** — modo
-«Estadísticas» del editor con visitas, pedidos, ventas, conversión, embudo de
-la visita al pago, productos y orígenes; «Medir conversiones» con los eventos
-de comercio electrónico de Google para Tag Manager, la etiqueta de Google Ads,
-el píxel de Meta y las etiquetas del enlace directo; cada pedido guarda de
-dónde llegó; addendum ADR-S103). Antes **v0.1.417**
-(**suscripciones desde la tienda, sexta de siete versiones** — un producto de
-tipo «Suscripción» lleva el botón «Suscribirme» y se cobra con el débito
-automático de Mercado Pago o PayPal con el plan del mismo nombre (o el
-elegido); el pedido queda pagado cuando la persona autoriza la tarjeta y los
-cobros siguientes viven en la sección Suscripción de la ficha; addendum
-ADR-S103). Antes **v0.1.416**
-(**productos digitales, servicios con la agenda, pedidos sin costo y «Mis
-pedidos», quinta de siete versiones** — una columna «Tipo» y una de archivos:
-lo digital no pide envío y se descarga al pagar (con días y veces de
-descarga), los servicios llevan a la agenda con el servicio ya elegido, los
-pedidos de $0 quedan pagados y «Mis pedidos» manda al correo un enlace con
-los pedidos y las descargas; addendum ADR-S103). Antes **v0.1.415**
-(**envíos por zona y cupones, cuarta de seis versiones** — zonas de envío con
-su costo y «gratis desde», aviso de cuánto falta para el envío gratis y
-cupones de porcentaje, monto fijo o envío gratis con fechas, usos, compra
-mínima y productos o categorías; los usos se cuentan de los pedidos, así
-cancelar los devuelve; addendum ADR-S103). Antes **v0.1.414**
-(**productos con variantes, tercera de seis versiones** — talla, color y más:
-cada combinación es una subtarea del producto con su precio, stock, referencia
-y foto; la página pública elige la opción y el pedido descuenta el stock de esa
-variante; «Crear variantes de un producto» arma las combinaciones que faltan;
-addendum ADR-S103). Antes **v0.1.413**
-(**la tienda cobra en línea, segunda de seis versiones** — pago con la cuenta
-de Mercado Pago, Wompi o PayPal del equipo, el stock apartado el tiempo elegido,
-el pedido pagado solo al entrar el pago, barrido que cancela lo que no se pagó y
-devuelve el stock, y pago tardío que revive el pedido si el stock alcanza;
-addendum ADR-S103). Antes **v0.1.412**
-(**tienda desde una lista, primera de seis versiones** — el catálogo es una
-lista, la página pública con carrito, el pedido en una transacción con el stock
-recalculado desde la base, pago por WhatsApp, transferencia o contra entrega,
-pedidos/líneas/clientes en listas comunes con candado sólo en lo que escribe la
-tienda, cancelar devuelve el stock, fotos en miniatura con `sharp`, sin SEO,
-sólo planes pagos y suspensión desde la consola; ADR-S103). Antes **v0.1.411**
-(**el índice de automatizaciones de una lista rediseñado, con carpetas** — una
-fila compacta por automatización, buscador por nombre o por lo que hace,
-filtros Activas/Pausadas/Con fallas, agrupar por carpeta o disparador, ordenar,
-carpetas que se crean/renombran/ordenan/eliminan, mover arrastrando, por el menú
-o varias juntas, y activar/pausar en lote). Antes **v0.1.410**
-(**«Compartir» de la lista rediseñado** — pestañas Personas / Enlace público,
-un buscador para personas, equipos y correos de afuera, «Quién tiene acceso» en
-una sola lista, la página pública con interruptor). Antes **v0.1.409**
-(**el widget de contacto más liviano + «dirección rápida» por Cloudflare** —
-estadística por visita, logo al abrir con dirección fija, página guardada 5
-minutos, `embed.js` minificado, y Plataforma → Dominios → «Dirección rápida
-para los sitios web» con la IP real detrás de Cloudflare y «Comprobar»;
-ADR-S102. **Falta que el operador la configure** en Cloudflare/ServerAvatar
-—pasos en la tarjeta y en `docs/runbook-public-traffic.md`— y que las empresas
-copien de nuevo el código). Antes v0.1.408
-(**el editor del widget de contacto rediseñado** con el kit de los
-constructores — pantalla completa, menú de secciones con su estado, vista previa
-que ya no cae a «celular» en el escritorio, «Instalar» con lo que falta; addendum
-de ADR-S99). Antes v0.1.407 (**arrastrar en la vista previa** —mover y cambiar el ancho de las preguntas—,
-**Estructura por bloques** con su zona y lo oculto al pie, **color de la
-tarjeta** en su panel, **fondo para ver en el editor** publicable o no, y el
-texto de ejemplo vacío queda vacío; addendum de ADR-S94). Antes v0.1.406
-(**editores de formularios y agenda reordenados** — modos arriba en un control
-segmentado, paneles con nombre, Diseño a lo ancho, Ajustes como página con menú
-por grupos, barra de abajo en el celular; y la **configuración de la lista**
-con menú vertical por grupos e índice en el celular; addendum de ADR-S94).
-Antes v0.1.405 (**rendimiento y robustez a escala** — colas idempotentes y separables con
-`WORKERS=on|off`, apagado ordenado, alta de registros sin contar toda la
-empresa, listas públicas con caché, índices, pantalla de recuperación, bundle
-más liviano con presupuesto en el CI y CI del frontend; ADR-S101). Pendientes
-de ese lote: emisión de PDF fuera de la transacción, PDF/XLSX en hilo aparte,
-retención/partición de `activity` y `automation_runs`, turnos por empresa en
-correo/IA/sincronizaciones, `TimeoutStopSec=60` + `WORKERS_DRAIN_MS=45000`,
-dividir `CloudClient`, regla de oro nº 7 en ~38 hooks, kanban virtualizado,
-topes por plan de listas/campos/vistas, quitar los layouts del índice de
-listas. Antes v0.1.404 (**auditoría de seguridad III** — archivos por referencia, campos ocultos en
-toda respuesta, credenciales de conexiones atadas a su origen, sesiones atadas
-al dominio de la empresa, CSRF/sockets, límites y presupuestos; ADR-S100).
-**Hilos abiertos de la auditoría** (decisiones del usuario): login de dominios
-propios por el dominio de la plataforma; campos ocultos por id; aceptación al
-sumar a alguien a una empresa; firma de actualizaciones obligatoria y API
-escuchando sólo en 127.0.0.1; retención de corridas de automatizaciones;
-agente de IA con correo en modo «hace los cambios» (inyección por texto del
-registro, por validar). **Lote de rendimiento/estructura pendiente (v0.1.405)**:
-informes en `~/security-audit-skill/imagina-crm-cloud/run-1/agents/p0*/` (no
-están en el repo; si se pierden, se rehacen): conteo de registros bajo candado
-en cada alta, listas públicas sin caché, calendarios externos dentro del cupo
-público, `jobId` fijo que silencia sincronizaciones tras una falla, SMS doble
-entre nodos, arranque colgado sin Redis, apagado ordenado, `WORKERS=on|off`,
-índices que faltan, ErrorBoundary sin montar, CI sin el front, peso del bundle.
-Antes v0.1.403 (**los permisos de la clave de Whats a la vista** — la ventana de conexión
-y la página de la conexión listan los permisos por lo que habilitan y marcan
-cuáles tiene la clave; el MCP ve `{{whats.ejecucion_id}}` y las demás salidas
-de Whats en `connectors`). Antes v0.1.402
-(**el conector completo de WhatsApp (Whats), segunda mitad: los
-disparadores** — «Cuando pasa algo en Whats» con 7 eventos: estado de un
-mensaje enviado, contacto nuevo, baja, conversación, calificación, clic en un
-enlace y formulario; el registro se busca por teléfono, `{{whatsapp.*}}` y
-`{{payload.…}}`, Whats manda sólo los avisos que se usan, y aviso si el
-número tiene apagado «Recibir mensajes»; addendum ADR-S69). Antes v0.1.401
-(**primera mitad: las acciones** —
-17 en total: además de mensajes y archivos, ubicación, tarjeta de contacto,
-crear/actualizar contacto, etiquetas, grupos, notas, consentimiento, baja,
-flujos, goteos y la bandeja; el contacto se busca por teléfono y se crea si
-falta; listas de la cuenta para elegir, aviso de permisos que faltan y
-«Probar ahora» que primero muestra lo que haría; addendum ADR-S69). Antes v0.1.400
-(**WhatsApp (Whats) y WhatsApp (WAS) con sus nombres** —Whats es la nueva,
-WAS la anterior, que sigue funcionando— y **«Reemplazar en
-automatizaciones»**: pasa de una vez las acciones de una conexión a otra,
-también las llamadas directas a la API de WAS; cambiar «Tipo de acción» en el
-editor conserva el número y el mensaje; addendum ADR-S69). Antes v0.1.399
-(**el webhook entrante crea o actualiza un registro**: busca por el id o un
-campo «Sin repetidos», las acciones corren sobre ese registro y encadenan con
-«Cuando cambia un campo»; secreto opcional; condiciones sobre el dato del JSON;
-y de paso «Probar» de las automatizaciones vuelve a funcionar —estaba roto en
-producción desde v0.1.371 por un ciclo de imports—; addendum ADR-S47). Antes
-v0.1.398 (**corrección: el editor del widget de contacto ya no saca el cursor
-del campo con cada tecla**: la vista previa abría su panel y le robaba el
-foco). Antes v0.1.397 (**la ventana Compartir de formularios y agendas rediseñada**: dos pestañas,
-el enlace con los atajos y el QR en una ventana chica, insertar en tres pasos
-con la vista previa en computador o celular, y los sitios permitidos
-plegados; addendum ADR-S95). Antes v0.1.396 (**widget de contacto: dónde
-aparece, saludo y estadísticas**; addendum ADR-S99; cierra las tres entregas
-y la idea D7). Antes v0.1.395
-(**widget de contacto: varias personas, horario y formularios como un chat**:
-el WhatsApp del widget reparte los contactos entre varias personas por turnos
-o al azar y asigna el registro a quien le tocó; horario de atención con
-festivos, «En línea» / «Fuera de horario» con cuándo se vuelve a atender y
-botones que se ven sólo en horario o fuera de él; los formularios del widget
-—y cualquier formulario con «Como un chat»— se responden una pregunta a la vez
-como una conversación; addendum ADR-S99; segunda de tres entregas). Antes
-v0.1.394 (**widget de contacto para el sitio**: un botón fijo en la esquina del sitio de
-la empresa con WhatsApp, formularios y la agenda en un panel tipo chat, llamar,
-correo y enlaces; «WhatsApp con datos primero» pide nombre y celular, deja el
-registro y abre WhatsApp con el mensaje armado con las respuestas; el número
-nunca viaja a la página; ADR-S99; primera de tres entregas). Antes v0.1.393
-(**integraciones y tareas periódicas a escala**: los recordatorios de citas
-ya no se pierden con más de 200 citas en la ventana —bug real—; recordatorios
-de avisos, suscripciones y recurrencias que trababan su fila; el resumen
-diario en una consulta; buzones callados se leen cada 2-3 min; SMS por turnos
-entre empresas; Redis sin `KEYS`/`SCAN` y frenos atómicos; retención de las
-tablas que crecían sin tope; avisos de tienda y sitio en su propia cola;
-addendum ADR-S98). Antes v0.1.392
-(**automatizaciones a escala**: turnos por empresa en la cola —una empresa
-que edita miles de registros ya no hace esperar a las demás: 16,5 s → 0,1 s—;
-webhooks, correos, WhatsApp, SMS y reuniones se esperan FUERA de la
-transacción, así una integración lenta no agota la base; un cambio de un
-registro que no le importa a ninguna automatización pasa de 8 a 3
-transacciones y no se encola; los vencimientos miran sólo lo que pudo cambiar,
-cada automatización en su minuto; realtime y sockets en tandas;
-`AUTOMATIONS_CONCURRENCY`; ADR-S98. **Sigue v0.1.393** con lo mismo para las
-integraciones y tareas periódicas —ver «Hilos abiertos»—). Antes v0.1.391
-(**WhatsApp recibe sólo lo que se usa**: los mensajes que te escriben llegan
-sólo si la conexión tiene lista de entrada, «entregado/leído» sólo si una
-lista muestra el estado del envío, las fallas siempre; WAS se suscribe sólo a
-eso por `PATCH /webhooks/{id}` y una revisión cada hora lo corrige; Meta, que
-no deja elegir, se descarta al recibir; el aviso se recibe con una caché de
-60 s y el mensaje entrante va en una transacción —de 10 a 1—; un candado por
-contacto evita registros duplicados cuando un número nuevo manda varios
-mensajes seguidos; la actividad agrupa los mensajes seguidos; tarjeta «Qué
-recibe la app» en Configurar WhatsApp; addendum ADR-S69). Antes v0.1.390
-(**renombrar las apps conectadas** —lápiz junto al nombre en Integraciones; el
-nombre propio se ve también al elegirla en una automatización—; los
-**formularios ya no muestran la descripción interna de un campo como ayuda**
-—sólo la que se escribe en el formulario, con «Usar la descripción del campo»
-para copiarla— y en preguntas lado a lado la ayuda va debajo del campo, así
-quedan alineados; y la **publicación reutiliza las capturas** de la versión
-anterior y graba sólo lo que cambió). Antes v0.1.389
-(**WhatsApp (WAS)**: integración nueva con la versión nueva de WAS en
-`whats.imagina.cloud` —clave de API, «Buscar mis cuentas» con el estado de cada
-número, mensajes y archivos sin plantillas, avisos registrados solos en WAS
-con firma, estados entregado/leído/fallido en el registro y lo que escriben
-los clientes en la lista con el disparador de WhatsApp—, sobre el mismo motor
-de WhatsApp oficial; la anterior queda como «WhatsApp (WAS anterior)»;
-addendum ADR-S69. **Probada contra el WAS real del usuario** (2026-11-09, con
-su visto bueno): el mensaje llegó, los avisos reales «enviado/entregado»
-pasaron la firma y el lector de la app, y el aviso de prueba se borró. Queda
-sin probar en real un mensaje que escribe un cliente, y que el usuario
-**revoque la clave de prueba** que pegó en el chat).
-Antes v0.1.388
-(**una etiqueta de conversión distinta por página**: el mismo formulario —o la
-misma agenda— insertado en varias páginas del sitio dispara la acción de
-Google Ads y el píxel de Meta de la primera regla cuya página coincide, y en
-las demás páginas la de siempre o ninguna, con «Probar con una página»; y
-**«Duplicar»** en la lista de formularios: una copia sin publicar, con su
-propio enlace; addendum ADR-S97). Antes v0.1.387
-(la agenda **cobra al agendar** con la cuenta de cobro de la empresa —Mercado
-Pago, Wompi o PayPal—: el precio del servicio o un anticipo; «pagar para
-confirmar» deja la cita «Esperando el pago» con el horario apartado y se
-confirma sola al pagar —si no, se libera—, o «se confirma y paga después»; la
-ficha muestra el pago y deja «Marcar como pagada»; addendum ADR-S67. Queda por
-probar con cuentas reales de los proveedores; la vuelta automática del checkout
-sólo existe con `APP_BASE_URL` en https. Antes v0.1.386
-(formularios con **«Origen y etiquetas»**: cada registro puede guardar la
-página del sitio desde donde se envió —también por el enlace directo y en un
-marco sin el script—, el nombre del formulario y valores fijos como una
-etiqueta, un estado o el responsable; el disparador «Cuando se envía un
-formulario» puede correr sólo si la página contiene algo, con variables
-`{{formulario.pagina}}`, addendum ADR-S97); antes v0.1.385: «Más usadas» en lugar de «Recientes» en el menú de Listas: las listas y
-tableros que la persona usa en días distintos, con un orden que no se mueve
-mientras trabaja, guardado en la cuenta y con interruptor por persona —«…» de la
-sección o Ajustes → Cuenta → Apariencia—, addendum ADR-S90; antes v0.1.384:
-Google al mismo nivel que Microsoft: «Crear reunión de Google Meet» como acción
-propia de Google Calendar, que espera el enlace de Meet y avisa si Google no lo
-creó; ayuda con el mensaje para el administrador cuando Google Workspace bloquea
-la app —en las tarjetas de Google, al volver con el error y en «Mi
-calendario»—; una conexión de Google a la que le destildaron un permiso ya no
-queda «conectada» a medias; errores de Google en palabras —API sin activar,
-permiso faltante, límite de pedidos, calendario de sólo lectura, Meet
-apagado—; y la prueba de una reunión de Teams sí borra la reunión de prueba,
-addendum ADR-S22; antes v0.1.383:
-las columnas que escriben Mercado Pago, PayPal y Wompi llevan candado y no se
-editan a mano por ningún camino; las columnas propias se editan libres y nunca
-salen de la app; no se borra un suscriptor con la suscripción viva; antes
-v0.1.382: revisión de respaldo de los cobros de la plataforma: cada cierto tiempo
-—configurable en Plataforma → Cobros— la app le pregunta a Mercado Pago y a
-PayPal qué pagos y renovaciones cambiaron y aplica lo que no llegó por aviso,
-con «Revisar ahora», addendum ADR-S30; antes v0.1.381:
-«Compartir» del formulario y de la agenda es una ventana con tres pestañas
-—enlace, insertar en tu sitio con una demostración en vivo, código QR—; los
-sitios permitidos viven junto al código; la agenda deja de tener dos lugares
-para compartir; el panel «Página y fondo» ya no queda pegado al borde, y con
-el logo oculto ya no aparece el nombre de la empresa); antes v0.1.380
-(la lista importada de Mercado Pago muestra el nombre de cada cliente, el
-estado real aunque Mercado Pago no entregue las cuotas —sale del resumen de
-cobros— y los cobros en «Cobros de suscripciones»; las «Por autorizar» quedan
-fuera por defecto y hay vista «Por cliente», addendum ADR-S96); antes v0.1.379
-(la «Simular notificación» de Mercado Pago fallaba contra la URL de cobro de
-los planes —el pago 12345 no existe y la app respondía 500—; ahora se contesta
-200 y Plataforma → Cobros muestra el último aviso recibido y si la firma
-coincidió, addendum ADR-S30); antes v0.1.378
-(el constructor de la agenda con el mismo patrón: cada parte se toca en la
-vista previa —también los pasos, que llevan la vista previa a ese paso— y
-abre su panel con Mostrar, Contenido y Estilo; Contenido · Diseño · Ajustes
-por grupos; textos propios de cada paso y colores del calendario y los
-horarios, addendum ADR-S94 —con ella queda COMPLETO el rediseño de los dos
-constructores—); antes v0.1.377
-(el constructor de formularios rediseñado: cada parte se toca en la vista
-previa y abre su panel con Mostrar/ocultar, Contenido y Estilo; esquema con
-ojos para ocultar; Contenido · Diseño · Lógica · Ajustes por grupos; y un color
-para cada parte del formulario, addendum ADR-S94); antes v0.1.376
-(importar las suscripciones y los planes que ya están en Mercado Pago: vista
-previa, lista nueva «Suscriptores · Mercado Pago» o vínculo por correo a una
-lista de clientes, cobros y registro de cobros, y las nuevas que llegan solas,
-addendum ADR-S96); antes v0.1.375
-(las etiquetas de Google Ads, Google Analytics y el píxel de Meta se cargan
-por ID en el ENLACE DIRECTO del formulario y de la agenda, encerradas por CSP
-y COOP, con aviso de cookies, addendum ADR-S97); antes v0.1.374
-(medir conversiones: el formulario y la agenda insertados en el sitio de la
-empresa disparan la conversión EN EL SITIO —Tag Manager, Google Ads y Meta,
-con valor e id único—, guardan de qué campaña vino cada registro y llevan a
-una página de gracias con variables, también desde la agenda, ADR-S97); antes
-v0.1.373
-(suscripciones con débito automático también con PayPal: planes en dólares,
-producto y plan creados una vez en la cuenta de la empresa, estado releído,
-«En mora» al tercer fallo, pausar/reanudar/cancelar/cambiar el valor, y lo
-público que dice a quién se le paga, addendum ADR-S96 —con ella queda COMPLETO
-el pedido de suscripciones—; antes v0.1.372
-PayPal como tercer proveedor de cobros de cada empresa: links de pago en
-dólares desde la ficha, las automatizaciones, los formularios y el portal, con
-link propio de la app que reusa o crea la orden, captura al volver el cliente,
-aviso o «Verificar», webhook registrado solo con https y páginas con la marca
-de la empresa, addendum ADR-S31; antes v0.1.371
-el registro de cobros de las suscripciones: cada cobro como un registro de
-otra lista vinculada al cliente, con su tablero, y cuatro herramientas del
-asistente/MCP para leer suscripciones, armar planes, elegir columnas y
-suscribir/pausar/cancelar, addendum ADR-S96; arregla las tablas de los
-tableros que decían «1 vinculado» y la migración de empresa que no re-mapeaba
-las columnas de cobros y suscripciones; antes v0.1.370
-el chat del asistente rediseñado: respuestas con formato, hasta 50
-conversaciones guardadas 30 días, los pasos a la vista, copiar/reintentar/
-editar, panel ancho y sugerencias según la pantalla, addendum ADR-S21; arregla
-«Detener», que no frenaba al modelo en el servidor, y la página del registro
-que quedaba en blanco al aplicar una propuesta; antes v0.1.369
-formularios «sin marco» al insertarlos en un sitio y logo por formulario,
-addendum ADR-S95; arregla el marco insertado que nunca bajaba de 640 px; antes
-v0.1.368 «Suscribir al enviar» en los formularios y las suscripciones del
-cliente en el bloque «Pagos» del portal, addendum ADR-S96; arregla el portal de
-los clientes cuyo registro llegó por un formulario; antes v0.1.367
-suscripciones con débito automático de Mercado Pago para los clientes de cada
-empresa: planes, suscribir desde la ficha, estado derivado con gracia, cobros,
-columnas, disparador y acciones, ADR-S96 — primera de tres entregas; antes
-v0.1.366 reuniones de Teams, Outlook y Google Calendar desde las automatizaciones:
-crear con enlace, guardar el enlace y el id en el registro, reprogramar y
-cancelar, addendum ADR-S22; antes v0.1.365 los cobros se ven: el link de pago queda en la columna que se elija, la ficha
-siempre muestra «Cobros» y el botón trae el link para copiar, addendum ADR-S31;
-antes v0.1.364 publicar más rápido: las pruebas de la API en 4 máquinas y las capturas del
-centro de aprendizaje en 5, addendum ADR-S75; arregla 2 capturas rotas; antes
-v0.1.363 conectar Teams y Outlook cuando la empresa pide un administrador de
-Microsoft 365: el enlace de consentimiento del administrador, addendum ADR-S22;
-antes v0.1.362 corrección: formularios en blanco en servidores sin
-`NODE_ENV=production`, 15 fuentes dañadas y el `.env` que se completa solo;
-antes v0.1.361
-formularios: cobrar al enviar con el Mercado Pago o Wompi de la empresa,
-addendum ADR-S39 —con ella queda COMPLETO el proyecto de formularios—; antes
-v0.1.360 enlace para que un cliente actualice su registro, v0.1.359 plantillas, panel lateral, pantalla completa y código
-QR, addendum ADR-S39 y ADR-S95, v0.1.358 estadísticas y guardar el avance,
-v0.1.357 puntaje y cálculos, una pregunta por pantalla y bienvenida, v0.1.356 la lógica —varias reglas todas/alguna, saltos
-entre páginas, pantallas finales según las respuestas y recordar respuestas con
-`{{nombre}}`—, v0.1.355 más formas de preguntar
-—escala/NPS, deslizador, Sí o No, firma, lista con buscador, ordenar, «Otro» y
-matriz—, v0.1.354 la página de la agenda con el motor de temas, addendum ADR-S94,
-v0.1.353 aprobación de citas y seguridad de la página, addendum ADR-S67,
-v0.1.352 formularios y agenda insertados que aguantan mucho tráfico, ADR-S95,
-y v0.1.351 formularios con tu diseño, ADR-S94), en `main`.
+común `PopoverContent`; sin servidor ni migración; addendum ADR-S26).
+Las versiones anteriores están en §11 (bitácora) y, resumidas como estaban
+aquí, en el apéndice de `docs/historial.md`.
 
 **Hilos abiertos (lo último que se habló)**
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
@@ -2427,8 +1689,36 @@ y v0.1.351 formularios con tu diseño, ADR-S94), en `main`.
 ## 11. Bitácora (lo más nuevo arriba)
 
 > Una entrada por release o por decisión importante. Formato: fecha · versión ·
-> qué se hizo · decisiones/pedidos del usuario · qué queda. El detalle técnico
-> completo de cada versión vive en `CLAUDE.md` §5.
+> qué se hizo · decisiones/pedidos del usuario · qué queda. Hasta v0.1.475 el
+> detalle técnico de cada versión estaba en `CLAUDE.md` §5 (hoy
+> `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
+> que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
+> cambio menor 5-10 líneas.
+
+- **2026-12-02 · sin versión (documentación)** — **El trabajo deja de costar
+  tanto.** El usuario preguntó por qué un pedido chico tardaba horas y gastaba
+  muchísimos créditos. Medido en la conversación: `CLAUDE.md` pesaba 1,32 MB
+  (99 % era el historial de §5) y se carga en CADA paso — cada respuesta
+  arrancaba con ~480.000 tokens; el arreglo del scroll (v0.1.473, ~15 líneas)
+  hizo 61 llamadas y leyó 75 millones de tokens, v0.1.474 199 millones y
+  v0.1.475 417 millones. Además, cada versión tenía un costo fijo (pruebas
+  completas, E2E en dos modos, tres documentos largos con el mismo resumen) y
+  la conversación llevaba semanas. El usuario temía que adelgazar el archivo
+  hiciera perder la forma de trabajo; se le explicó que las reglas quedan
+  intactas, que nada se borra y que lo que protege producción son las pruebas
+  y el CI, no la memoria. Aprobó («Si, hazlo»). Hecho: (a) `CLAUDE.md` de
+  1,32 MB a 22 KB — reglas §1-§4 iguales, §5 estado en un párrafo, §6 reglas
+  de trabajo (1-11 con el mismo número; nuevas: 12 «dos carriles» y 13
+  «cuidar el costo»), §7 mapa de módulos con sus ADR y §8 trampas conocidas
+  (las lecciones de los «OJO» y los bugs del historial, una línea cada una);
+  (b) el historial, tal cual, en `docs/historial.md`, más un apéndice con la
+  cadena de versiones que tenía §10; (c) aquí: §0 (la sesión nueva lee
+  `CLAUDE.md` + §0-§9 + el comienzo de §10 y BUSCA el resto; una conversación
+  por tanda), §1, §4 (dos carriles; el paso 3 ya no escribe en `CLAUDE.md`),
+  §8, §9 y §10 sin la cadena de versiones viejas. **Qué queda**: que el
+  usuario abra una conversación nueva, le haga preguntas de control y un
+  primer pedido chico; si algo falta, se agrega a `CLAUDE.md`. Reversible con
+  un `git revert`.
 
 - **2026-11-27 · v0.1.475** — **Cada lista elige qué funciones usa**
   (migración 0143; ADR-S115). Reporte del usuario con 2 capturas de la ficha
