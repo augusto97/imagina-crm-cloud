@@ -51,4 +51,4 @@ para el compose incluido).
 - **F1 — Core dominio**: 🚧 en curso (lists/fields/records/views/slugs,
   QueryBuilder JSONB, bootstrap, front conectado).
 
-Detalle y fases siguientes en `CLAUDE.md §5`.
+Detalle de cada versión: `CONTINUIDAD.md` §11 y `docs/historial.md` (hasta v0.1.475).

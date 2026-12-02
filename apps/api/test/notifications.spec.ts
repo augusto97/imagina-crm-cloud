@@ -289,23 +289,23 @@ describe('v0.1.276 — avisos (Postgres + Redis reales)', () => {
             await svc.setFollowing(tenantId, agent, 'tareas', id, true);
 
             // Cambian un campo oculto y uno visible: al agente sólo le llega el visible.
-            await update(id, { [`f${f.vence!.id}`]: '2026-12-24', [`f${f.estado!.id}`]: 'curso' });
+            await update(id, { [`f${f.vence!.id}`]: '2099-12-24', [`f${f.estado!.id}`]: 'curso' });
             let c = await inbox(caro);
             expect(c).toHaveLength(1);
             expect(c[0]).toMatchObject({ kind: 'update', title: 'Beto cambió «Contrato Zeta»', body: 'Estado: Pendiente → En curso' });
             // El admin (que también sigue el registro) ve todo.
             let a = await inbox(ana);
-            expect(a[0]!.body).toBe('Estado: Pendiente → En curso · Vence: vacío → 2026-12-24');
+            expect(a[0]!.body).toBe('Estado: Pendiente → En curso · Vence: vacío → 2099-12-24');
 
             // Sólo cambia el campo oculto: al agente no le llega nada nuevo (ni se pisa el aviso que tenía).
-            await update(id, { [`f${f.vence!.id}`]: '2026-12-31' });
+            await update(id, { [`f${f.vence!.id}`]: '2099-12-31' });
             c = await inbox(caro);
             expect(c).toHaveLength(1);
             expect(c[0]!.body).toBe('Estado: Pendiente → En curso');
-            expect(JSON.stringify(c)).not.toContain('2026-12');
+            expect(JSON.stringify(c)).not.toContain('2099-12');
             expect(JSON.stringify(c)).not.toContain('Vence');
             a = await inbox(ana);
-            expect(a[0]!.body).toBe('Vence: 2026-12-24 → 2026-12-31');
+            expect(a[0]!.body).toBe('Vence: 2099-12-24 → 2099-12-31');
 
             // Con el campo de título oculto, el aviso nombra el registro por su número.
             await listsSvc.updatePermissions(tenantId, 'tareas', {
