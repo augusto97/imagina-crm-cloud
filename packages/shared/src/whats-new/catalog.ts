@@ -4192,4 +4192,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         audience: { roles: ['admin', 'manager'] },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.476-alto-formulario-insertado',
+        version: '0.1.476',
+        date: '2026-12-03',
+        kind: 'fix',
+        title: 'Los formularios insertados en tu sitio toman siempre su alto justo',
+        summary:
+            'En algunos sitios, un formulario o una agenda insertados se quedaban con un alto fijo y dejaban un espacio vacío grande debajo (o una barra para bajar). Ahora se ajustan al alto de lo que se ve en cada paso, aunque tu sitio cargue los scripts con retraso para ir más rápido.',
+        media: { illustration: 'form-embed' },
+        body: [
+            '- Pasaba en sitios con plugins de velocidad que retrasan los scripts hasta que la persona toca la página.',
+            '- No tienes que cambiar el código que ya pegaste: el arreglo llega solo.',
+        ].join('\n'),
+        audience: { roles: ['admin', 'manager'] },
+        action: { label: 'Ver mis listas', href: '/lists' },
+    },
 ];

@@ -886,8 +886,24 @@ export const FORM_EMBED_JS = String.raw`(function () {
     if (document.body) floating(script);
     else document.addEventListener('DOMContentLoaded', function () { floating(script); });
   }
+  // v0.1.476 — El script puede llegar DESPUÉS que los marcos: los plugins de
+  // velocidad (WP Rocket, LiteSpeed, Rocket Loader…) lo retrasan hasta que la
+  // persona toca la página. Lo que el marco avisó antes (su alto, su saludo)
+  // no lo oyó nadie y quedaba con el alto del código (640 px): un paso corto
+  // dejaba un espacio vacío grande debajo. Se les pide que lo repitan (sólo
+  // llega si el marco ya cargó la dirección de su origen).
+  function wake() {
+    var frames = document.querySelectorAll('iframe[data-imagina-form]');
+    for (var i = 0; i < frames.length; i++) {
+      var o;
+      try { o = new URL(frames[i].src, location.href).origin; } catch (e) { continue; }
+      try { if (frames[i].contentWindow) frames[i].contentWindow.postMessage({ type: 'imb-host-ready' }, o); } catch (e) {}
+    }
+  }
   window.__imbFormsEmbed = { add: add };
   add(me);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wake);
+  else wake();
 })();
 `;
 

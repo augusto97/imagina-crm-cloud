@@ -554,7 +554,7 @@ describe('v0.1.394 — widget de contacto (Postgres + Redis reales)', () => {
         const { minifyEmbed } = require('../scripts/minify-embed.cjs') as { minifyEmbed: (s: string) => string };
         const min = minifyEmbed(FORM_EMBED_JS);
         expect(min.length).toBeLessThan(FORM_EMBED_JS.length * 0.7);
-        for (const marker of ['__imbFormsEmbed', 'data-imagina-widget', 'imb-w-size', 'imagina-popup', 'imb-conversion']) {
+        for (const marker of ['__imbFormsEmbed', 'data-imagina-widget', 'imb-w-size', 'imagina-popup', 'imb-conversion', 'imb-host-ready']) {
             expect(min).toContain(marker);
         }
         // Se puede evaluar (no rompe la sintaxis) y el servidor lo prefiere si está.

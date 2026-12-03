@@ -127,6 +127,15 @@ if (embedded && !BOOT.preview && !DEMO) {
             contextWaiters.splice(0).forEach((fn) => fn());
         } else if (d.type === 'imb-conversion-ack' && typeof d.ref === 'string') {
             conversionAcks.add(d.ref);
+        } else if (d.type === 'imb-host-ready') {
+            // v0.1.476 — El script del sitio llegó tarde (un plugin de
+            // velocidad lo retrasó): se repiten el saludo y el alto.
+            try {
+                if (hostAttribution === null) parent.postMessage({ type: 'imb-hello' }, '*');
+            } catch {
+                // nada
+            }
+            reportHeight();
         }
     });
     try {

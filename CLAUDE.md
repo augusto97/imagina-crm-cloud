@@ -279,6 +279,7 @@ futuro, se agrega aquí en UNA línea.
 - No sobrescribir un spec existente: si el total de tests BAJA, pasó (v0.1.157).
 - Un reemplazo masivo de texto puede dañar binarios (fuentes, v0.1.300; lo vigila `font-integrity.spec`).
 - Tests con fechas fijas son bombas de tiempo: fijar el reloj (v0.1.352, 388).
+- Docker Hub responde 429 al bajar imágenes → `docker pull mirror.gcr.io/library/<imagen>` y `docker tag` al nombre original.
 - `pkill -f "node dist/main.js"` mata la shell: `kill $(pgrep -f "^node dist/main.js")`.
 - El contenedor trae `ANTHROPIC_BASE_URL` real: para el doble, arrancar el API apuntando a `fake-anthropic.mjs`.
 - Chromium headless no pinta scrollbars propios ni reproduce el retraso del compositor del teléfono.

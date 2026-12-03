@@ -454,7 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.475**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.476**
+(**los formularios y agendas insertados toman siempre su alto justo**, aunque
+el sitio retrase los scripts; ver §11). Antes **v0.1.475**
 (**cada lista elige qué funciones usa** — Configuración de la lista →
 Funciones: descripción, resumen con IA, subtareas, checklists, dependencias,
 tiempo registrado y aviso de duplicados; apagar esconde, nunca borra; las
@@ -1694,6 +1696,26 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.476 (cambio menor)** — **Formularios insertados: el
+  alto justo en cada paso.** El usuario: en algunos sitios el formulario
+  insertado queda con un alto fijo y, si un paso es más corto que otro, deja un
+  espacio vacío grande debajo. Con el código oficial el alto ya se ajustaba
+  (probado: clásico, una a la vez, chat, portada, sin marco, ventana); la causa
+  que se reprodujo es que los plugins de velocidad (WP Rocket, LiteSpeed,
+  Imagina Turbo, Rocket Loader) retrasan `embed.js` hasta que la persona toca
+  la página: el marco avisaba su alto antes, nadie lo oía y quedaba en los
+  640 px del código. Arreglo: `embed.js` al arrancar le manda `imb-host-ready`
+  a cada `iframe[data-imagina-form]` y el formulario (`public-form/main.ts`) y
+  la agenda (`booking-page.ts`) repiten su alto y, si faltaba, el saludo (la
+  atribución de conversiones también se perdía). Probado con el script
+  retrasado 4 s: 640 → 873 px (paso largo) y 640 → 340 px (una a la vez), en
+  escritorio y a 390 px. Sin migración. También: `scripts/dev/create-superadmin.sh`
+  completa la cuenta que el API pre-provisiona al arrancar (SEC-04: clave al
+  azar y sin empresa), que dejaba el login de pruebas roto en cada contenedor
+  nuevo. **Si el usuario sigue viendo el hueco**, pedirle la dirección de la
+  página: puede ser un constructor que quita el `<script>` o que mete el código
+  en su propio marco de alto fijo (Wix, Google Sites).
 
 - **2026-12-02 · sin versión (documentación)** — **El trabajo deja de costar
   tanto.** El usuario preguntó por qué un pedido chico tardaba horas y gastaba
