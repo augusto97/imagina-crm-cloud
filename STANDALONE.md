@@ -11143,3 +11143,24 @@ la base visual les llega sin código propio.
 configuración: barras y embudos pasan a un color (vuelven a los de las
 opciones con un clic). Un color nuevo de gráfico se agrega a los tokens, nunca
 como tono suelto en un widget.
+
+**Adenda fase 2 (v0.1.479) — ver y editar separados.**
+- El tablero se abre para **leer** (`editMode` en `DashboardPage`, apagado al
+  entrar; `editing = canEdit && !tvMode && editMode`). Leyendo: período,
+  filtros, **Compartir**, **Editar** y «…» (Presentar en pantalla completa,
+  Configuración, Filtros del tablero, Guardar como plantilla, Eliminar).
+  Editando: **Página**, **Añadir widget**, «…» y **Listo**, un aviso de que se
+  está editando, y recién ahí arrastrar, agrandar y los botones de cada widget.
+  Un tablero vacío se abre editando.
+- **Un solo control de período** (`DashboardPeriodPicker`): los atajos, un
+  rango propio y, abajo, **Comparar con** (lo de cada widget, el período
+  anterior, el mismo del año pasado, no comparar). Mismos valores y mismo
+  guardado en el navegador que los dos desplegables de antes
+  (`imcrm-dash-period-<id>`, `imcrm-dash-compare-<id>`). El botón dice «Este
+  mes · vs período anterior».
+- La etiqueta del período de un widget no se muestra cuando la comparación ya
+  lo dice (también en el indicador) y se corre a la izquierda del ícono.
+- Los bloques de **título** se dibujan como encabezado de sección (17 px, pegado
+  abajo, con su explicación al lado): con ellos el tablero se ordena en partes.
+- El recorrido de Tableros apunta a «Editar» (`dashboard-edit`) y el guion de
+  capturas entra al modo edición antes de añadir o editar.

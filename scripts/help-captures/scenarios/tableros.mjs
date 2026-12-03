@@ -22,20 +22,40 @@ async function openVentas(ctx) {
     const { page, api, base, sleep } = ctx;
     ctx.ventasId = await dashboardId(api, 'Ventas');
     await page.goto(`${base}/#/dashboards/${ctx.ventasId}`);
-    await page.locator('[data-tour="dashboard-add-widget"]').first().waitFor({ state: 'visible', timeout: 30000 });
+    // v0.1.479 — el tablero se abre para LEER: el período está siempre arriba.
+    await page.locator('[data-tour="dashboard-period"]').first().waitFor({ state: 'visible', timeout: 30000 });
     await page.locator('[data-widget-card]').first().waitFor({ state: 'visible', timeout: 30000 });
     await page.waitForFunction(() => !document.body.innerText.includes('Cargando'), null, { timeout: 30000 }).catch(() => {});
     // El período del tablero se recuerda en el navegador: volver al de cada widget.
-    const period = page.locator('[data-tour="dashboard-period"]');
-    if ((await period.inputValue().catch(() => '')) !== '') {
-        await period.selectOption('');
-        await sleep(1500);
-    }
+    await setPeriod(ctx, '');
     await sleep(2500);
 }
 
+/** v0.1.479 — Elige el período (y sin comparar) en el selector único: '' = cada widget el suyo. */
+async function setPeriod({ page, sleep }, preset) {
+    const label = (await page.locator('[data-tour="dashboard-period"]').innerText().catch(() => '')).trim();
+    if (preset === '' && label.startsWith('Período de cada widget')) return;
+    await page.locator('[data-tour="dashboard-period"]').click();
+    await sleep(500);
+    await page.locator(`[data-testid="imcrm-period-${preset === '' ? 'each' : preset}"]`).click();
+    await page.locator('[data-testid="imcrm-compare-each"]').click();
+    await page.keyboard.press('Escape');
+    await sleep(1500);
+}
+
+/** v0.1.479 — Entra al modo edición (si no estaba). */
+async function editMode({ page, sleep }) {
+    const edit = page.locator('[data-tour="dashboard-edit"]');
+    if (await edit.count()) {
+        await edit.first().click();
+        await sleep(600);
+    }
+}
+
 /** Abre y cierra el formulario de widget una vez (en desarrollo, su código tarda en cargar la primera vez). */
-async function warmWidgetDialog({ page, sleep }) {
+async function warmWidgetDialog(ctx) {
+    const { page, sleep } = ctx;
+    await editMode(ctx);
     await page.locator('[data-tour="dashboard-add-widget"]').first().click();
     await page.locator('#w-title').waitFor({ state: 'visible', timeout: 90000 });
     await sleep(800);
@@ -70,7 +90,7 @@ export default [
                 },
             },
             { shot: `${dialog} aside fieldset`, caption: 'La app sugiere qué campo es la etapa, el monto, la fecha de cierre y el responsable. Revísalos y ponle nombre.' },
-            { click: `${dialog} button:has-text("Crear dashboard")`, caption: 'Toca «Crear dashboard».', then: '[data-tour="dashboard-add-widget"]' },
+            { click: `${dialog} button:has-text("Crear dashboard")`, caption: 'Toca «Crear dashboard».', then: '[data-tour="dashboard-period"]' },
             {
                 run: async ({ page, sleep }) => {
                     await page.locator('[data-widget-card]').first().waitFor({ state: 'visible', timeout: 30000 });
@@ -92,7 +112,8 @@ export default [
         steps: [
             { run: openVentas },
             { run: warmWidgetDialog },
-            { click: '[data-tour="dashboard-add-widget"]', caption: 'En el tablero, toca «Añadir widget».', then: '#w-title' },
+            { shot: '[data-testid="imcrm-dashboard-editing"]', caption: 'Toca «Editar»: el tablero pasa a modo edición y aparecen «Página», «Añadir widget» y «Listo».' },
+            { click: '[data-tour="dashboard-add-widget"]', caption: 'Toca «Añadir widget».', then: '#w-title' },
             { fill: '#w-title', text: 'Monto por responsable', caption: 'Escribe un título que diga qué muestra.' },
             { hover: '#w-type', caption: 'Elige el tipo: «Gráfico de barras».' },
             {
@@ -131,6 +152,7 @@ export default [
         title: 'Editar un widget y la página',
         steps: [
             { run: openVentas },
+            { click: '[data-tour="dashboard-edit"]', caption: 'Toca «Editar» arriba del tablero.', then: '[data-tour="dashboard-add-widget"]' },
             { click: '[data-widget-card] [aria-label="Editar widget"] >> nth=1', caption: 'Pasa el mouse por un widget y toca el lápiz para editarlo.', then: '#w-title' },
             { wait: 1200 },
             { click: `${dialog} summary:has-text("Diseño")`, caption: 'Abajo, abre «Diseño» para cambiar cómo se ve su tarjeta.' },
@@ -139,6 +161,7 @@ export default [
             { click: 'button:has-text("Página")', caption: 'Con «Página» cambias el fondo, el ancho y la tipografía de todo el tablero.' },
             { shot: 'div:has(> button:has-text("Página")) >> div.imcrm-w-72', caption: 'Un fondo gris claro, por ejemplo, hace que las tarjetas resalten.' },
             { press: 'Escape' },
+            { click: '[data-testid="imcrm-dashboard-done"]', caption: 'Toca «Listo» para volver a leer el tablero.' },
         ],
     },
     {
@@ -146,23 +169,21 @@ export default [
         title: 'Cambiar el período de todo el tablero',
         steps: [
             { run: openVentas },
-            { hover: '[data-tour="dashboard-period"]', caption: 'Arriba del tablero está el período. Por defecto, cada widget usa el suyo.' },
+            { click: '[data-tour="dashboard-period"]', caption: 'Arriba del tablero está el período. Por defecto, cada widget usa el suyo.', then: '[data-testid="imcrm-period-this_year"]' },
+            { shot: '[role="dialog"]:has([data-testid="imcrm-period-this_year"])', caption: 'Elige el período de todo el tablero y, abajo, con qué compararlo: el período anterior o el mismo del año pasado.' },
             {
                 run: async ({ page, sleep }) => {
-                    await page.locator('[data-tour="dashboard-period"]').selectOption('this_year');
+                    await page.locator('[data-testid="imcrm-period-this_year"]').click();
+                    await page.locator('[data-testid="imcrm-compare-previous"]').click();
+                    await page.keyboard.press('Escape');
                     await sleep(5000);
                 },
             },
-            { shot: true, caption: 'Con «Este año», todos los widgets que tienen fecha se recalculan para el año. A los demás no les cambia nada.' },
-            { click: '[data-testid="imcrm-dashboard-more"]', caption: 'En «⋯» están la configuración, los filtros del tablero, guardar como plantilla y eliminar.', then: '[role="menu"]' },
+            { shot: true, caption: 'Con «Este año · vs período anterior», los widgets con fecha se recalculan para el año y muestran si vas mejor o peor.' },
+            { click: '[data-testid="imcrm-dashboard-more"]', caption: 'En «⋯» están presentar en pantalla completa, la configuración, los filtros del tablero, guardar como plantilla y eliminar.', then: '[role="menu"]' },
             { shot: '[role="menu"]', caption: '«Filtros del tablero» deja un selector arriba (por ejemplo, Responsable: yo) para que cada uno vea lo suyo.' },
             { press: 'Escape' },
-            {
-                run: async ({ page, sleep }) => {
-                    await page.locator('[data-tour="dashboard-period"]').selectOption('');
-                    await sleep(800);
-                },
-            },
+            { run: (ctx) => setPeriod(ctx, '') },
         ],
     },
     {

@@ -182,7 +182,7 @@ function FunnelRows({
                             navigable && onSegment !== null ? () => onSegment(row.label) : null,
                         )}
                     >
-                        <span className="imcrm-w-32 imcrm-shrink-0 imcrm-truncate imcrm-text-foreground/80">
+                        <span className="imcrm-w-[34%] imcrm-min-w-[4.5rem] imcrm-max-w-[8rem] imcrm-shrink-0 imcrm-truncate imcrm-text-foreground/80">
                             {name}
                         </span>
                         {/* v0.1.478 — barra desde la izquierda (la base común

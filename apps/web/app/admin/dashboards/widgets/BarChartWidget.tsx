@@ -238,7 +238,7 @@ function BarRows({
                                 navigable && onSegment !== null ? () => onSegment(row.label) : null,
                             )}
                         >
-                            <span className="imcrm-w-32 imcrm-shrink-0 imcrm-truncate imcrm-text-foreground/80">
+                            <span className="imcrm-w-[34%] imcrm-min-w-[4.5rem] imcrm-max-w-[8rem] imcrm-shrink-0 imcrm-truncate imcrm-text-foreground/80">
                                 {name}
                             </span>
                             <div className="imcrm-relative imcrm-h-5 imcrm-flex-1">

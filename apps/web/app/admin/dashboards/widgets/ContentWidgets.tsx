@@ -13,15 +13,17 @@ import type { WidgetSpec } from '@/types/dashboard';
 export function HeadingWidget({ widget }: { widget: WidgetSpec }): JSX.Element {
     const sub = typeof widget.config.subtitle === 'string' ? widget.config.subtitle : '';
     return (
-        <div className="imcrm-drag-handle imcrm-flex imcrm-h-full imcrm-cursor-grab imcrm-select-none imcrm-flex-col imcrm-justify-center active:imcrm-cursor-grabbing">
-            <h2 className="imcrm-truncate imcrm-text-lg imcrm-font-semibold imcrm-leading-none">
+        // v0.1.479 (ADR-S116) — encabezado de SECCIÓN, como en un informe: pegado
+        // abajo (sobre la fila que presenta), con su explicación al lado en gris.
+        <div className="imcrm-drag-handle imcrm-flex imcrm-h-full imcrm-cursor-grab imcrm-select-none imcrm-flex-wrap imcrm-items-end imcrm-justify-between imcrm-gap-x-4 imcrm-gap-y-0.5 imcrm-pb-1 active:imcrm-cursor-grabbing">
+            <h2 className="imcrm-truncate imcrm-text-[17px] imcrm-font-semibold imcrm-leading-tight imcrm-tracking-tight">
                 {widget.title || __('Sección')}
             </h2>
             {sub !== '' && (
                 // <small> queda FUERA del selector de herencia tipográfica
                 // (.imcrm-style-fs :where(p, div, …)) — con letra grande del
                 // panel Diseño el subtítulo heredaba los 28px y desbordaba.
-                <small className="imcrm-mt-0.5 imcrm-block imcrm-truncate imcrm-text-[12px] imcrm-font-normal imcrm-text-muted-foreground">{sub}</small>
+                <small className="imcrm-block imcrm-truncate imcrm-text-[13px] imcrm-font-normal imcrm-text-muted-foreground">{sub}</small>
             )}
         </div>
     );
