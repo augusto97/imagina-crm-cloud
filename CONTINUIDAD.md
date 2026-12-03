@@ -454,9 +454,10 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.485**
-(**estilos de tablero, fase 2 de 4** — ADR-S117: formas nuevas de los
-widgets). Antes **v0.1.484** (**fase 1 de 4**: Estándar, Estudio,
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.486**
+(**estilos de tablero, fase 3 de 4** — ADR-S117: «Lo más importante», mapa
+de calor, antes → ahora y seguimiento por día). Antes **v0.1.485**
+(**fase 2 de 4**: formas nuevas de los widgets). Antes **v0.1.484** (**fase 1 de 4**: Estándar, Estudio,
 Nocturno e Informe con el botón «Estilo» al editar). El usuario aprobó las
 TRES direcciones de la segunda maqueta («me gustan todas, implementalas
 todas»): siguen las fases 2 (variantes de widgets), 3 (widgets nuevos) y 4
@@ -1762,6 +1763,26 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.486 (función nueva)** — **Estilos de tablero, fase 3
+  de 4: widgets nuevos** (ADR-S117). Tipos `insights` y `heatmap` (shared
+  `widgetTypeSchema`). **Insights**: el servidor evalúa DOS hijos comunes
+  (`chart_line` por mes en la fecha y `chart_bar` por el campo, ambos con el
+  período —por defecto este año— y la comparación —por defecto el período
+  anterior—) y devuelve `{insights:{trend,ranking}}`; el front arma las frases
+  con reglas (`insightsModel.ts`: total y cambio, mejor período, quién lidera
+  «N de cada 10», lo que más cayó o creció; métrica invertida respetada).
+  **Heatmap**: el motor acepta la MISMA fecha en dos relojes internos
+  (`GroupBucket` = calendario + `weekday`/`hour`, `AggregateRunRequest` en
+  `runIn`; el pedido público sigue con `TIME_BUCKETS`) → celdas día × hora;
+  una fecha sin hora = una fila de 7 días. Formas nuevas de las barras
+  (`BarShapes.tsx`, sin tocar el API): `bar_style: 'slope'` (antes → ahora con
+  rótulos repartidos en dos pasadas, lo que más cae en rojo) y `'tracker'`
+  (agrupado por día y desglosado: un bloque por día con el color de la opción
+  dominante). El PDF y la imagen todavía no dibujan estos widgets (fase 4).
+  Pruebas: API `dashboards-widgets` +1 (heatmap con y sin hora, insights
+  comparados); front `insightsModel` 4, `BarShapes` 4; navegador en Estudio,
+  Nocturno e Informe.
 
 - **2026-12-03 · v0.1.485 (función nueva)** — **Estilos de tablero, fase 2
   de 4: formas nuevas de los widgets** (ADR-S117). «Forma» en el formulario

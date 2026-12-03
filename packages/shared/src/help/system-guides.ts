@@ -962,8 +962,8 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         minutes: 2,
         body: [
             '1. Ve a **Tableros** y toca **Nuevo tablero**: desde una plantilla o en blanco.',
-            '2. El tablero se abre para leer: toca **Editar** y luego **Añadir widget**. Elige: KPI, Columnas, Barras, Torta (dona o barra segmentada), Línea, Embudo, Tabla, Medidor…',
-            '3. Elige la lista, qué se mide (cuántos, la suma de un monto…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción. Con **Forma** cambias cómo se dibuja: las barras como **Lista**, la línea como **Cifra principal con gráfico** o el medidor como **Anillo** o **Barra con marcador**.',
+            '2. El tablero se abre para leer: toca **Editar** y luego **Añadir widget**. Elige: KPI, Columnas, Barras, Torta (dona o barra segmentada), Línea, Embudo, Tabla, Medidor, **Lo más importante** (frases automáticas: cuánto fue, el mejor mes, quién lidera, qué cayó) o **Mapa de calor** (qué días y a qué horas pasa más)…',
+            '3. Elige la lista, qué se mide (cuántos, la suma de un monto…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción. Con **Forma** cambias cómo se dibuja: las barras como **Lista** o **Antes → ahora** (pendiente, con «Comparar con»), las barras por fecha y desglose como **Seguimiento por día**, la línea como **Cifra principal con gráfico** o el medidor como **Anillo** o **Barra con marcador**.',
             '4. Mientras editas, acomoda los widgets arrastrándolos por su título y agrándalos desde la esquina; con **Estilo** eliges cómo se ve todo el tablero. Toca **Listo** para volver a leer. Arriba cambias el período de todo el tablero.',
         ].join('\n'),
         tip: 'Haz clic en una barra o un trozo de la dona para ver los registros que la forman.',

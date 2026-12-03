@@ -161,7 +161,7 @@ export function WidgetFormDialog({
     const [pieStyle, setPieStyle] = useState<'donut' | 'bar'>('donut');
     // v0.1.485 (ADR-S117, fase 2) — formas nuevas: barras como lista, línea
     // con la cifra principal, medidor como anillo o barra con marcador.
-    const [barStyle, setBarStyle] = useState<'bars' | 'list'>('bars');
+    const [barStyle, setBarStyle] = useState<'bars' | 'list' | 'slope' | 'tracker'>('bars');
     const [lineStyle, setLineStyle] = useState<'chart' | 'hero'>('chart');
     const [gaugeStyle, setGaugeStyle] = useState<'arc' | 'ring' | 'bar'>('arc');
     // v0.1.286 — contar también las subtareas, orden y tope de categorías.
@@ -332,7 +332,7 @@ export function WidgetFormDialog({
             setDescription(typeof initial.config.description === 'string' ? initial.config.description : '');
             setBarColors(initial.config.bar_colors === 'options' ? 'options' : 'single');
             setPieStyle(initial.config.pie_style === 'bar' ? 'bar' : 'donut');
-            setBarStyle(initial.config.bar_style === 'list' ? 'list' : 'bars');
+            setBarStyle(initial.config.bar_style === 'list' || initial.config.bar_style === 'slope' || initial.config.bar_style === 'tracker' ? initial.config.bar_style : 'bars');
             setLineStyle(initial.config.line_style === 'hero' ? 'hero' : 'chart');
             setGaugeStyle(initial.config.gauge_style === 'ring' ? 'ring' : initial.config.gauge_style === 'bar' ? 'bar' : 'arc');
         } else {
@@ -491,7 +491,9 @@ export function WidgetFormDialog({
         delete config.pie_style;
         if (type === 'chart_pie' && pieStyle === 'bar') config.pie_style = 'bar';
         delete config.bar_style;
-        if (type === 'chart_bar' && barStyle === 'list' && barOrientation === 'horizontal' && subGroupByFieldId === 0) config.bar_style = 'list';
+        if (type === 'chart_bar' && (barStyle === 'list' || barStyle === 'slope') && barOrientation === 'horizontal' && subGroupByFieldId === 0) config.bar_style = barStyle;
+        // v0.1.486 — «Seguimiento por día»: agrupado por una fecha y desglosado por un campo.
+        if (type === 'chart_bar' && barStyle === 'tracker' && subGroupByFieldId > 0 && isDateField(fields.data ?? [], groupByFieldId)) config.bar_style = 'tracker';
         delete config.line_style;
         if ((type === 'chart_line' || type === 'chart_area') && lineStyle === 'hero' && subGroupByFieldId === 0) config.line_style = 'hero';
         delete config.gauge_style;
@@ -623,6 +625,10 @@ export function WidgetFormDialog({
             return metricNeedsField;
         }
         if (type === 'forecast') return metricFieldId > 0 && stageFieldId > 0;
+        if (type === 'insights' || type === 'heatmap') {
+            if (dateFieldId <= 0) return false;
+            return metricNeedsField;
+        }
         return false;
     }, [type, listId, metricNeedsField, metricFieldId, groupByFieldId, dateFieldId, subGroupByFieldId, stageFieldId]);
 
@@ -702,6 +708,8 @@ export function WidgetFormDialog({
                                     <option value="table">{__('Tabla · Top N')}</option>
                                     <option value="pivot">{__('Tabla dinámica · Filas × columnas')}</option>
                                     <option value="forecast">{__('Pronóstico de ventas · Embudo ponderado')}</option>
+                                    <option value="insights">{__('Lo más importante · Conclusiones automáticas')}</option>
+                                    <option value="heatmap">{__('Mapa de calor · Día y hora')}</option>
                                     {!report && (
                                         <>
                                             <option value="heading">{__('Contenido · Título de sección')}</option>
@@ -912,6 +920,39 @@ export function WidgetFormDialog({
                             />
                         )}
 
+                        {(type === 'insights' || type === 'heatmap') && (
+                            <>
+                                <ChartMetricConfig
+                                    metric={metric}
+                                    metricFieldId={metricFieldId}
+                                    aggregatableFields={aggregatableFields}
+                                    onMetricChange={setMetric}
+                                    onMetricFieldChange={setMetricFieldId}
+                                />
+                                <FieldPicker
+                                    label={type === 'heatmap' ? __('Fecha (mejor si tiene hora)') : __('Campo de fecha (para la tendencia)')}
+                                    value={dateFieldId}
+                                    fields={dateFields}
+                                    onChange={setDateFieldId}
+                                    emptyHint={__('La lista no tiene campos Date/DateTime.')}
+                                />
+                                {type === 'insights' && (
+                                    <FieldPicker
+                                        label={__('Comparar por (opcional: quién lidera, qué cayó)')}
+                                        value={groupByFieldId}
+                                        fields={groupableFields.filter((f) => f.id !== dateFieldId)}
+                                        onChange={changeGroupBy}
+                                        emptyHint={__('La lista no tiene campos agrupables.')}
+                                    />
+                                )}
+                                <p className="imcrm-text-xs imcrm-text-muted-foreground">
+                                    {type === 'insights'
+                                        ? __('Arma, sola, unas frases con lo más importante del período: cuánto fue, el mejor mes, quién lidera y qué cayó, comparado con el período anterior.')
+                                        : __('Muestra qué días y a qué horas pasa más (por ejemplo, cuándo se vende). Con una fecha sin hora, sólo por día de la semana.')}
+                                </p>
+                            </>
+                        )}
+
                         {(type === 'chart_line' || type === 'chart_area') && (
                             <>
                                 <ChartMetricConfig
@@ -1008,14 +1049,29 @@ export function WidgetFormDialog({
                             </div>
                         )}
 
-                        {type === 'chart_bar' && barOrientation === 'horizontal' && subGroupByFieldId === 0 && (
+                        {type === 'chart_bar' && ((barOrientation === 'horizontal' && subGroupByFieldId === 0) || (subGroupByFieldId > 0 && isDateField(fields.data ?? [], groupByFieldId))) && (
                             <div className="imcrm-grid imcrm-gap-1.5">
                                 <Label htmlFor="w-bar-style" className="imcrm-text-xs imcrm-text-muted-foreground">
                                     {__('Forma')}
                                 </Label>
-                                <Select id="w-bar-style" value={barStyle} onChange={(e) => setBarStyle(e.target.value === 'list' ? 'list' : 'bars')} data-testid="imcrm-widget-bar-style">
+                                <Select
+                                    id="w-bar-style"
+                                    value={barStyle}
+                                    onChange={(e) => {
+                                        const v = e.target.value;
+                                        setBarStyle(v === 'list' || v === 'slope' || v === 'tracker' ? v : 'bars');
+                                    }}
+                                    data-testid="imcrm-widget-bar-style"
+                                >
                                     <option value="bars">{__('Barras')}</option>
-                                    <option value="list">{__('Lista (el nombre dentro de la barra)')}</option>
+                                    {subGroupByFieldId === 0 ? (
+                                        <>
+                                            <option value="list">{__('Lista (el nombre dentro de la barra)')}</option>
+                                            <option value="slope">{__('Antes → ahora (pendiente; pide «Comparar con»)')}</option>
+                                        </>
+                                    ) : (
+                                        <option value="tracker">{__('Seguimiento por día (un bloque por día)')}</option>
+                                    )}
                                 </Select>
                             </div>
                         )}
@@ -2003,6 +2059,13 @@ function buildConfig(
         }
         return presentation(c);
     }
+    // v0.1.486 (ADR-S117, fase 3) — «Lo más importante» y el mapa de calor.
+    if (type === 'insights' || type === 'heatmap') {
+        const c: WidgetSpec['config'] = { ...base(), metric: state.metric, date_field_id: state.dateFieldId };
+        if (state.metricFieldId > 0) c.metric_field_id = state.metricFieldId;
+        if (type === 'insights' && state.groupByFieldId > 0) c.group_by_field_id = state.groupByFieldId;
+        return c;
+    }
     if (type === 'stat_delta') {
         const c: WidgetSpec['config'] = {
             ...base(),
@@ -2122,7 +2185,7 @@ export function widgetPreviewHint(widget: Pick<WidgetSpec, 'type' | 'config'>): 
 /** v0.1.462 — Widgets que aceptan «Comparar con…» (espejo de `COMPARABLE_TYPES` del servidor). */
 export function isComparableType(type: WidgetType): boolean {
     return type === 'kpi' || type === 'gauge' || type === 'chart_bar' || type === 'chart_pie' || type === 'chart_line'
-        || type === 'chart_area' || type === 'funnel' || type === 'table' || type === 'pivot' || type === 'forecast';
+        || type === 'chart_area' || type === 'funnel' || type === 'table' || type === 'pivot' || type === 'forecast' || type === 'insights';
 }
 
 type CompareModeChoice = '' | 'previous' | 'last_year' | 'custom';

@@ -14,6 +14,9 @@ export type WidgetType =
     | 'pivot'
     /** v0.1.462 — pronóstico de ventas: monto × probabilidad de la etapa. */
     | 'forecast'
+    /** v0.1.486 — «Lo más importante» (conclusiones automáticas) y mapa de calor día × hora. */
+    | 'insights'
+    | 'heatmap'
     /** v0.1.98 — bloques de CONTENIDO (sin datos): el dashboard se arma como página. */
     | 'heading'
     | 'text'

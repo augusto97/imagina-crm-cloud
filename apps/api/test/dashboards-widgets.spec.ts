@@ -29,6 +29,7 @@ describe('DashboardsService — evaluación de widgets (Postgres real)', () => {
     let tenantId: number;
     let dashId: number;
     let f: Record<string, Field>;
+    let fieldsService: FieldsService;
     const admin: DashboardViewer = { userId: 1, role: 'admin' };
 
     /** YYYY-MM-DD de hace N días (UTC — mismo reloj naive que los datos). */
@@ -39,7 +40,7 @@ describe('DashboardsService — evaluación de widgets (Postgres real)', () => {
         pg = await startPostgres();
         tenantDb = new TenantDb(pg.db);
         const listsService = new ListsService(tenantDb, new ListsRepository(), rt);
-        const fieldsService = new FieldsService(tenantDb, new FieldsRepository(), listsService, rt);
+        fieldsService = new FieldsService(tenantDb, new FieldsRepository(), listsService, rt);
         const recordsService = new RecordsService(
             tenantDb,
             new RecordsRepository(),
@@ -340,5 +341,61 @@ describe('DashboardsService — evaluación de widgets (Postgres real)', () => {
         expect(groups.length).toBeLessThanOrEqual(3);
         expect(groups.every((g) => /^\d{4}$/.test(g.label))).toBe(true);
         expect(groups.reduce((s, g) => s + g.value, 0)).toBe(5);
+    });
+
+
+    it('v0.1.486 — mapa de calor (día de la semana × hora) e «insights» (tendencia + ranking comparados)', async () => {
+        const cuando = await fieldsService.create(tenantId, 'ops', { label: 'Cuándo', type: 'datetime', slug: 'cuando' } as CreateFieldInput);
+        const canal = await fieldsService.create(tenantId, 'ops', {
+            label: 'Canal',
+            type: 'select',
+            slug: 'canal',
+            config: { options: [{ value: 'web', label: 'Web' }, { value: 'tienda', label: 'Tienda' }] },
+        } as CreateFieldInput);
+        // 2026-11-30 es lunes y 2026-12-02 miércoles: dos el lunes a la MISMA hora, uno el miércoles.
+        const extra = [
+            { at: '2026-11-30T10:15:00.000Z', canal: 'web' },
+            { at: '2026-11-30T10:45:00.000Z', canal: 'web' },
+            { at: '2026-12-02T15:00:00.000Z', canal: 'tienda' },
+        ];
+        for (const r of extra) {
+            await withTenant(pg.db, tenantId, (tx) =>
+                tx.insert(records).values({
+                    tenantId,
+                    listId: f.monto!.list_id,
+                    createdBy: 1,
+                    data: { [`f${cuando.id}`]: r.at, [`f${canal.id}`]: r.canal, [`f${f.fecha!.id}`]: daysAgo(2) },
+                }),
+            );
+        }
+        const data = await withWidgets([
+            { id: 'h1', type: 'heatmap', list_id: f.monto!.list_id, title: 'Cuándo', config: { metric: 'count', date_field_id: cuando.id }, layout: { x: 0, y: 0, w: 6, h: 4 } },
+            { id: 'h2', type: 'heatmap', list_id: f.monto!.list_id, title: 'Por día', config: { metric: 'count', date_field_id: f.fecha!.id }, layout: { x: 6, y: 0, w: 6, h: 4 } },
+            {
+                id: 'i1',
+                type: 'insights',
+                list_id: f.monto!.list_id,
+                title: 'Lo más importante',
+                config: { metric: 'count', date_field_id: f.fecha!.id, group_by_field_id: canal.id },
+                layout: { x: 0, y: 4, w: 6, h: 4 },
+            },
+        ]);
+        const h1 = (data.h1 as { heatmap: { cells: Array<{ day: number; hour: number | null; value: number }>; hours: boolean } }).heatmap;
+        expect(h1.hours).toBe(true);
+        expect(h1.cells.map((c) => c.value).sort()).toEqual([1, 2]);
+        const two = h1.cells.find((c) => c.value === 2)!;
+        expect(two.hour).not.toBeNull();
+        expect([1, 2]).toContain(two.day);
+        // Una fecha SIN hora: sólo por día de la semana.
+        const h2 = (data.h2 as { heatmap: { cells: Array<{ day: number; hour: number | null; value: number }>; hours: boolean } }).heatmap;
+        expect(h2.hours).toBe(false);
+        expect(h2.cells.every((c) => c.hour === null && c.day >= 1 && c.day <= 7)).toBe(true);
+        expect(h2.cells.reduce((s, c) => s + c.value, 0)).toBe(8);
+        // «Lo más importante»: la tendencia por mes y el ranking por canal, ya comparados.
+        const i1 = (data.i1 as { insights: { trend: { data: unknown[]; compare?: unknown }; ranking: { data: Array<{ label: string; value: number }>; compare?: unknown } } }).insights;
+        expect(i1.trend.data.length).toBeGreaterThan(0);
+        expect(i1.trend.compare).toBeTruthy();
+        expect(i1.ranking.data.find((r) => r.label === 'web')?.value).toBe(2);
+        expect(i1.ranking.compare).toBeTruthy();
     });
 });
