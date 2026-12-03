@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWidgetReport, reportFileName, reportRampColor, type ReportContext, type ReportField } from './report';
 import { csvDialect, csvSafeText, widgetReportCsv } from './report-csv';
 import { reportEmailHtml } from './report-email';
-import { widgetReportSvg } from './report-svg';
+import { reportThemeForStyle, widgetReportSvg } from './report-svg';
 
 const fields: ReportField[] = [
     {
@@ -272,6 +272,52 @@ describe('v0.1.462 — la comparación y el pronóstico viajan en el reporte', (
         const svg = widgetReportSvg(r!, { width: 600, height: 320, dateText: '19/11/2026' });
         expect(svg).toContain('stroke-dasharray="5 4"');
         expect(widgetReportCsv(r!, { number_format: 'comma_dot' })).toContain('02/11/2026,5,02/10/2026,4,25');
+    });
+
+    it('v0.1.487 — notas sobre la tendencia y el estilo Informe en el SVG del PDF', () => {
+        const r = buildWidgetReport(
+            {
+                type: 'chart_line',
+                title: 'Ventas',
+                list_id: 1,
+                config: { date_field_id: 5, time_bucket: 'month', annotations: [{ date: '2026-08-10', text: 'Campaña de agosto' }, { date: '2025-01-01', text: 'fuera' }] },
+            },
+            { data: [{ label: '2026-07', value: 2 }, { label: '2026-08', value: 5 }, { label: '2026-09', value: 3 }] },
+            ctx(),
+        );
+        expect(r?.kind === 'categories' && r.notes).toEqual([{ index: 1, text: 'Campaña de agosto' }]);
+        const plain = widgetReportSvg(r!, { width: 600, height: 320 });
+        expect(plain).toContain('Campaña de agosto');
+        expect(plain).toContain('<path d="M');
+        expect(plain).not.toContain(' C');
+        // Estudio/Nocturno: curvas suaves; Informe: trazo más grueso y título con serifa.
+        expect(widgetReportSvg(r!, { width: 600, height: 320, theme: reportThemeForStyle('estudio') })).toContain(' C');
+        const informe = widgetReportSvg(r!, { width: 600, height: 320, theme: reportThemeForStyle('informe', '#123456'), titleFont: 'Lora' });
+        expect(informe).toContain('stroke-width="3"');
+        expect(informe).toContain('font-family="Lora"');
+        expect(informe).toContain('#123456');
+    });
+
+    it('v0.1.487 — Informe: la barra mayor resaltada y el resto en gris', () => {
+        const r = buildWidgetReport(
+            { type: 'chart_bar', title: 'Por origen', list_id: 1, config: { group_by_field_id: 1 } },
+            { data: [{ label: 'norte', value: 9 }, { label: 'sur', value: 4 }] },
+            ctx(),
+        );
+        const svg = widgetReportSvg(r!, { width: 600, height: 320, theme: reportThemeForStyle('informe', '#123456') });
+        expect(svg).toContain('fill="#123456"');
+        expect(svg).toContain('fill="#c7ccd4"');
+    });
+
+    it('v0.1.487 — el mapa de calor y «lo más importante» también van al informe', () => {
+        const heat = buildWidgetReport(
+            { type: 'heatmap', title: 'Cuándo pasa', list_id: 1, config: {} },
+            { heatmap: { hours: true, cells: [{ day: 2, hour: 10, value: 3 }, { day: 4, hour: 15, value: 8 }] } },
+            ctx(),
+        );
+        expect(heat?.kind === 'heatmap' && heat.peakText).toBe('jueves, de 15:00 a 16:00');
+        expect(widgetReportSvg(heat!, { width: 600, height: 320 })).toContain('jueves');
+        expect(widgetReportCsv(heat!, { number_format: 'comma_dot' })).toContain('Jueves');
     });
 
     it('tabla y tabla dinámica: totales con «Antes» y «Variación»', () => {

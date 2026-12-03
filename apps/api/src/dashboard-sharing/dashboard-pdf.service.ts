@@ -9,6 +9,7 @@ import {
     zonedToday,
     type DashboardBundleRequest,
     type TenantFormat,
+    dashboardStyleOf,
 } from '@imagina-base/shared';
 import { and, eq } from 'drizzle-orm';
 import type Redis from 'ioredis';
@@ -126,6 +127,7 @@ export class DashboardPdfService {
             dateText,
             reports,
             accent: snap.branding.primary_color ?? null,
+            style: dashboardStyleOf(snap.dashboard.settings),
         });
         return { buffer, filename: `${reportFileName(snap.dashboard.name, zonedToday(zone))}.pdf` };
     }

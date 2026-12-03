@@ -85,6 +85,14 @@ export function widgetReportCsv(report: WidgetReport, format: Pick<ReportFormat,
  */
 export function widgetReportRows(report: WidgetReport): Cell[][] {
     switch (report.kind) {
+        // v0.1.487 (ADR-S117) — las conclusiones, una por fila; el mapa de calor, celda por celda.
+        case 'insights':
+            return [['Conclusión'], ...report.items.map((i) => [i.parts.map((p) => p.text).join('')])];
+        case 'heatmap':
+            return [
+                report.hours ? ['Día', 'Hora', 'Valor'] : ['Día', 'Valor'],
+                ...report.cells.map((c) => (report.hours ? [HEAT_DAYS[c.day - 1] ?? String(c.day), c.hour, c.value] : [HEAT_DAYS[c.day - 1] ?? String(c.day), c.value])),
+            ];
         case 'kpi': {
             const rows: Cell[][] = [['Indicador', 'Valor'], [report.title, valueCell(report.value, report.valueText)]];
             if (report.goal) {
@@ -168,3 +176,5 @@ export function widgetReportRows(report: WidgetReport): Cell[][] {
         }
     }
 }
+
+const HEAT_DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];

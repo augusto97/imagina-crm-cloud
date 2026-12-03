@@ -1,3 +1,5 @@
+import { AGGREGATE_OTHERS_KEY } from '../schemas/aggregate';
+
 /**
  * v0.1.486 (ADR-S117, fase 3) — «Lo más importante»: conclusiones por reglas
  * (sin IA) sobre dos evaluaciones que manda el servidor: la tendencia por mes
@@ -48,7 +50,7 @@ export interface InsightOptions {
     pct: (n: number) => string;
 }
 
-const SKIP = new Set(['(sin valor)', '__others__']);
+const SKIP = new Set(['(sin valor)', AGGREGATE_OTHERS_KEY]);
 
 function num(v: unknown): number | null {
     if (typeof v === 'number' && Number.isFinite(v)) return v;

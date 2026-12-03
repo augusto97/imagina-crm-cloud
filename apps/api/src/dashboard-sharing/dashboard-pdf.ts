@@ -1,4 +1,4 @@
-import { REPORT_LIGHT_THEME, suggestedReportHeight, widgetReportSvg, type WidgetReport } from '@imagina-base/shared';
+import { reportThemeForStyle, suggestedReportHeight, widgetReportSvg, type WidgetReport } from '@imagina-base/shared';
 import { pdfFontFamily, renderPdfDefinition } from '../documents/document-render';
 import { renderViaPool } from '../documents/pdf-pool';
 
@@ -41,6 +41,8 @@ export interface DashboardPdfInput {
     dateText?: string | null;
     reports: WidgetReport[];
     accent?: string | null;
+    /** v0.1.487 (ADR-S117) — el estilo del tablero: Informe pone títulos con serifa y resalta; Estudio/Nocturno, curvas suaves. */
+    style?: string | null;
     /** @deprecated v0.1.292 — «Empresa · fecha»: hoy se arma con `companyName` y `dateText`. */
     subtitle?: string;
 }
@@ -85,14 +87,46 @@ export function pdfRows(reports: WidgetReport[]): WidgetReport[][] {
     return rows;
 }
 
+/**
+ * v0.1.487 (ADR-S117) — «Lo más importante» con texto propio de pdfmake (no
+ * SVG): el SVG del PDF separa cada trozo de texto con un espacio de más
+ * («$620.937 , sigue»), y estas frases mezclan negritas a cada rato.
+ */
+function insightsNode(r: Extract<WidgetReport, { kind: 'insights' }>, width: number, accent: string, titleFont: string): Record<string, unknown> {
+    const tone = (t: 'good' | 'bad' | 'neutral'): string => (t === 'good' ? '#10b77f' : t === 'bad' ? '#e84a6f' : accent);
+    // El margen va en un bloque de adentro: la fila del PDF pone el suyo al de afuera.
+    return {
+        width,
+        stack: [{ margin: [20, 16, 20, 6], stack: [
+            { text: r.title, font: titleFont, fontSize: 15, bold: true, color: TEXT },
+            ...(r.subtitle ? [{ text: r.subtitle, fontSize: 11, color: MUTED, margin: [0, 3, 0, 0] }] : []),
+            ...(r.items.length === 0
+                ? [{ text: 'Sin datos.', fontSize: 11, color: MUTED, margin: [0, 12, 0, 0] }]
+                : r.items.map((it, i) => ({
+                      columns: [
+                          { width: 14, canvas: [{ type: 'ellipse', x: 4, y: 7.5, r1: 4, r2: 4, color: tone(it.tone) }] },
+                          { width: '*', text: it.parts.map((p) => ({ text: p.text, ...(p.strong ? { bold: true } : {}) })), fontSize: 12, color: TEXT, lineHeight: 1.25 },
+                      ],
+                      columnGap: 4,
+                      margin: [0, i === 0 ? 14 : 9, 0, 0],
+                  }))),
+        ] }],
+    };
+}
+
 /** El tablero en el hilo actual (el de PDF, o el principal si no hay). */
 export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise<Buffer> {
     const font = pdfFontFamily('inter');
-    const theme = { ...REPORT_LIGHT_THEME, ...(input.accent && /^#[0-9a-f]{6}$/i.test(input.accent) ? { accent: input.accent } : {}) };
-    const svgNode = (r: WidgetReport, width: number): Record<string, unknown> => ({
-        svg: widgetReportSvg(r, { width, height: suggestedReportHeight(r, { max: MAX_H }), theme, font }),
-        width,
-    });
+    const theme = reportThemeForStyle(input.style, input.accent);
+    // Informe: los títulos con serifa (Lora), como en la app.
+    const titleFont = input.style === 'informe' ? pdfFontFamily('lora') : font;
+    const svgNode = (r: WidgetReport, width: number): Record<string, unknown> =>
+        r.kind === 'insights'
+            ? insightsNode(r, width, theme.accent, titleFont)
+            : {
+                  svg: widgetReportSvg(r, { width, height: suggestedReportHeight(r, { max: MAX_H }), theme, font, titleFont }),
+                  width,
+              };
     const blocks = pdfRows(input.reports).map((row) => {
         if (row.length === 1 && !isHalfWidthReport(row[0]!)) {
             return { ...svgNode(row[0]!, PAGE_W), margin: [0, 0, 0, 14], unbreakable: true };
@@ -135,8 +169,11 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
         content: [
             header,
             { canvas: [{ type: 'line', x1: 0, y1: 0, x2: PAGE_W, y2: 0, lineWidth: 0.6, lineColor: RULE }], margin: [0, 12, 0, 18] },
-            { canvas: [{ type: 'rect', x: 0, y: 0, w: 40, h: 3, r: 1.5, color: theme.accent }], margin: [0, 0, 0, 10] },
-            { text: input.title, fontSize: 22, bold: true, color: TEXT, margin: [0, 0, 0, input.description ? 4 : 16] },
+            // Informe: el filete grueso a todo el ancho, como en la app; los demás, la marca de color.
+            input.style === 'informe'
+                ? { canvas: [{ type: 'rect', x: 0, y: 0, w: PAGE_W, h: 2.5, color: TEXT }], margin: [0, 0, 0, 12] }
+                : { canvas: [{ type: 'rect', x: 0, y: 0, w: 40, h: 3, r: 1.5, color: theme.accent }], margin: [0, 0, 0, 10] },
+            { text: input.title, font: titleFont, fontSize: input.style === 'informe' ? 26 : 22, bold: true, color: TEXT, margin: [0, 0, 0, input.description ? 4 : 16] },
             ...(input.description ? [{ text: input.description, fontSize: 11, color: MUTED, margin: [0, 0, 0, 18] }] : []),
             ...(blocks.length > 0 ? blocks : [{ text: 'Este tablero no tiene gráficos con datos.', color: MUTED }]),
         ],

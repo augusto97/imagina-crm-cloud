@@ -16,6 +16,7 @@ import {
     type DashboardSubscriptionInput,
     type Capability,
     type Role,
+    dashboardStyleOf,
 } from '@imagina-base/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
@@ -360,6 +361,7 @@ export class DashboardSubscriptionsService {
                         subtitle,
                         reports,
                         accent,
+                        style: dashboardStyleOf(snap.dashboard.settings),
                     }),
             };
         }

@@ -201,6 +201,18 @@ function dataTable(head: string[], rows: string[][], opts: { numericFrom?: numbe
 /** `where`: dónde se ve el resto («el tablero», «el informe»). */
 export function reportEmailHtml(r: WidgetReport, accent: string, where = 'el tablero'): string {
     switch (r.kind) {
+        // v0.1.487 (ADR-S117) — las conclusiones como lista; el mapa de calor, con su pico.
+        case 'insights':
+            return (
+                header(r) +
+                (r.items.length === 0
+                    ? emptyNote()
+                    : `<ul style="margin:0;padding-left:18px">${r.items
+                          .map((i) => `<li style="margin:0 0 6px">${i.parts.map((p) => (p.strong ? `<b>${escHtml(p.text)}</b>` : escHtml(p.text))).join('')}</li>`)
+                          .join('')}</ul>`)
+            );
+        case 'heatmap':
+            return header(r) + (r.peakText ? `<p style="margin:0">El pico es el <b>${escHtml(r.peakText)}</b>.</p>` : emptyNote());
         case 'kpi':
             return kpiGrid([r], accent);
         case 'categories': {
@@ -370,4 +382,8 @@ export function renderDashboardEmail(input: DashboardEmailInput): { html: string
     const design = dashboardEmailDesign(input);
     const opts = { resolve: (t: string) => t, subject: input.subject, preheader: `Resumen del ${input.dateText}` };
     return { html: renderEmailHtml(design, opts), text: renderEmailText(design, opts) };
+}
+
+function escHtml(t: string): string {
+    return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

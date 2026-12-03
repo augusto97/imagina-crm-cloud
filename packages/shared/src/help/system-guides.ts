@@ -963,7 +963,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         body: [
             '1. Ve a **Tableros** y toca **Nuevo tablero**: desde una plantilla o en blanco.',
             '2. El tablero se abre para leer: toca **Editar** y luego **Añadir widget**. Elige: KPI, Columnas, Barras, Torta (dona o barra segmentada), Línea, Embudo, Tabla, Medidor, **Lo más importante** (frases automáticas: cuánto fue, el mejor mes, quién lidera, qué cayó) o **Mapa de calor** (qué días y a qué horas pasa más)…',
-            '3. Elige la lista, qué se mide (cuántos, la suma de un monto…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción. Con **Forma** cambias cómo se dibuja: las barras como **Lista** o **Antes → ahora** (pendiente, con «Comparar con»), las barras por fecha y desglose como **Seguimiento por día**, la línea como **Cifra principal con gráfico** o el medidor como **Anillo** o **Barra con marcador**.',
+            '3. Elige la lista, qué se mide (cuántos, la suma de un monto…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción. Con **Forma** cambias cómo se dibuja: las barras como **Lista** o **Antes → ahora** (pendiente, con «Comparar con»), las barras por fecha y desglose como **Seguimiento por día**, la línea como **Cifra principal con gráfico** o el medidor como **Anillo** o **Barra con marcador**. En las líneas, **Notas sobre el gráfico** marca lo que pasó en una fecha («lanzamos la campaña»).',
             '4. Mientras editas, acomoda los widgets arrastrándolos por su título y agrándalos desde la esquina; con **Estilo** eliges cómo se ve todo el tablero. Toca **Listo** para volver a leer. Arriba cambias el período de todo el tablero.',
         ].join('\n'),
         tip: 'Haz clic en una barra o un trozo de la dona para ver los registros que la forman.',
@@ -983,7 +983,8 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         body: [
             '1. Abre el tablero, toca **Editar** y luego **Estilo**.',
             '2. Elige uno: **Estándar** (el de siempre), **Estudio** (claro, cifras grandes y curvas con el período anterior punteado), **Nocturno** (oscuro, con brillo) o **Informe** (una hoja con títulos con serifa: lo más importante resaltado y el resto en gris).',
-            '3. Cambia todas las tarjetas y gráficos a la vez; los datos, los filtros y los permisos no cambian. El enlace público se ve con el mismo estilo.',
+            '3. Cambia todas las tarjetas y gráficos a la vez; los datos, los filtros y los permisos no cambian. El enlace público y el PDF salen con el mismo estilo.',
+            '4. Para empezar con un estilo ya armado, crea el tablero desde las plantillas **Informe mensual de ventas** (Informe) o **Pantalla de la oficina** (Nocturno).',
         ].join('\n'),
         tip: 'Un widget que pintaste a mano (fondo o borde propios) conserva su diseño en cualquier estilo.',
         screens: ['dashboards'],

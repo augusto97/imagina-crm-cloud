@@ -4,6 +4,8 @@ import { AGGREGATE_OTHERS_KEY } from '../schemas/aggregate';
 import type { TenantFormat } from '../schemas/tenant';
 import { valueBaseType, type FieldType } from '../schemas/field';
 import { compareDelta, formatDeltaPct } from './compare';
+import { buildInsights, type Insight } from './insights';
+import { chartNotesOf, placeChartNotes, type PlacedChartNote } from './annotations';
 
 /** v0.1.300 — columnas de sistema → fecha y hora / persona; ID automático → texto. */
 function base(type: string | undefined): string | undefined {
@@ -201,6 +203,18 @@ interface ReportBase {
 export type WidgetReport = ReportBase &
     (
         | {
+              /** v0.1.487 (ADR-S117) — «Lo más importante»: frases con sus cifras resaltadas. */
+              kind: 'insights';
+              items: Insight[];
+          }
+        | {
+              /** v0.1.487 (ADR-S117) — mapa de calor día de la semana (1 = lunes) × hora. */
+              kind: 'heatmap';
+              hours: boolean;
+              cells: Array<{ day: number; hour: number | null; value: number; text: string }>;
+              peakText: string | null;
+          }
+        | {
               kind: 'kpi';
               value: number | string | null;
               valueText: string;
@@ -225,6 +239,8 @@ export type WidgetReport = ReportBase &
               compare: ReportCompare | null;
               /** v0.1.462 — serie de tiempo comparada, alineada por posición. */
               trend: ReportTrendPoint[] | null;
+              /** v0.1.487 (ADR-S117) — notas sobre la tendencia, por posición (en `trend` si la hay; si no, en `rows`). */
+              notes?: PlacedChartNote[];
           }
         | {
               kind: 'stacked';
@@ -604,6 +620,35 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
     const text = (v: number | string | null | undefined): string => reportMetricText(v, metric, metricField, ctx.format);
     const d = data as Record<string, unknown>;
 
+    // v0.1.487 (ADR-S117, fase 4) — los widgets de la fase 3 también en el PDF,
+    // la imagen y el correo.
+    if (widget.type === 'insights') {
+        const p = d.insights as { trend?: unknown; ranking?: unknown } | undefined;
+        if (!p) return null;
+        const groupField = ctx.field(cfg.group_by_field_id);
+        const items = buildInsights(p, {
+            metricLabel: widget.title && widget.title !== 'Lo más importante' ? widget.title : metricField?.label ?? 'Registros',
+            additive: ['count', 'sum', 'count_empty', 'count_true', 'count_false'].includes(metric),
+            format: (n) => text(n),
+            bucketLabel: (k) => reportBucketLabel(k, ctx.format),
+            groupLabel: (k) => reportGroupLabel(k, groupField, ctx),
+            pct: (n) => {
+                const r = Math.round(Math.abs(n) * 10) / 10;
+                return `${n > 0 ? '+' : n < 0 ? '−' : ''}${groupNumber(r, Number.isInteger(r) ? 0 : 1, ctx.format.number_format)}\u00a0%`;
+            },
+        });
+        return { ...base, kind: 'insights', items };
+    }
+    if (widget.type === 'heatmap') {
+        const h = d.heatmap as { cells?: Array<{ day: number; hour: number | null; value: number | string }>; hours?: boolean } | undefined;
+        if (!h) return null;
+        const cells = (h.cells ?? []).map((c) => ({ day: c.day, hour: c.hour, value: num(c.value), text: text(c.value) }));
+        const best = cells.reduce<(typeof cells)[number] | null>((a, c) => (c.value > 0 && (a === null || c.value > a.value) ? c : a), null);
+        const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+        const peakText = best ? (h.hours === true && best.hour !== null ? `${DAYS[best.day - 1]}, de ${best.hour}:00 a ${best.hour + 1}:00` : DAYS[best.day - 1] ?? null) : null;
+        return { ...base, kind: 'heatmap', hours: h.hours === true, cells, peakText };
+    }
+
     if (widget.type === 'kpi' || widget.type === 'gauge' || widget.type === 'stat_delta') {
         if (!('value' in d)) return null;
         const value = d.value as number | string | null;
@@ -881,6 +926,9 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
         metricName,
         compare: ccmp ? { label: ccmp.label, short: ccmp.short, detail: ccmp.detail } : null,
         trend,
+        ...(timeline && (chart === 'line' || chart === 'area')
+            ? { notes: placeChartNotes(chartNotesOf(cfg), trend && ccmp?.points ? ccmp.points.map((p) => p.label) : rows.map((r) => r.key)) }
+            : {}),
         rows: rows.map((r, i) => {
             const before = ccmp && !trend ? (beforeByKey.has(r.key) ? beforeByKey.get(r.key)! : null) : undefined;
             return {

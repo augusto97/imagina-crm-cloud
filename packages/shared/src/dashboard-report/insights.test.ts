@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildInsights, type Insight, type InsightOptions } from './insightsModel';
+import { buildInsights, type Insight, type InsightOptions } from './insights';
 
 const o: InsightOptions = {
     metricLabel: 'Ventas',

@@ -210,3 +210,5 @@ export * from './schemas/record-ai';
 export * from './dashboard-report/compare';
 export * from './dashboard-report/forecast';
 export * from './dashboard-report/period-field';
+export * from './dashboard-report/insights';
+export * from './dashboard-report/annotations';
