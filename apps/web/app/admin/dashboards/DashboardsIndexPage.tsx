@@ -7,19 +7,14 @@ import { Badge } from '@/components/ui/badge';
 import { ViewSwitch } from '@/components/ui/view-switch';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
 import { useDashboards, useDuplicateDashboard } from '@/hooks/useDashboards';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 
 import { DashboardCreateDialog } from './DashboardCreateDialog';
+import { DashboardThumbnail } from './DashboardThumbnail';
+import { isContentWidget } from '@/types/dashboard';
 import { formatDate } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 
@@ -111,22 +106,23 @@ export function DashboardsIndexPage(): JSX.Element {
             {dashboards.isLoading ? (
                 <SkeletonGrid />
             ) : dashboards.data && dashboards.data.length > 0 ? (
-                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-3 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3">
+                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-4 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3">
                     {dashboards.data.map((d) => (
                         <Link
                             key={d.id}
                             to={`/dashboards/${d.id}`}
                             data-tour="dashboard-card"
-                            className="imcrm-block imcrm-rounded-lg imcrm-transition-colors hover:imcrm-bg-accent/30"
+                            className="imcrm-group imcrm-flex imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-2xl imcrm-border imcrm-border-border/70 imcrm-bg-card imcrm-shadow-[0_1px_2px_rgba(16,24,40,0.04)] imcrm-transition-shadow hover:imcrm-shadow-imcrm-md"
                         >
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
-                                        <span className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                                            <BarChart3 className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
-                                            {d.name}
-                                        </span>
-                                        <span className="imcrm-flex imcrm-items-center imcrm-gap-1.5">
+                            {/* v0.1.481 (ADR-S116, fase 4) — una miniatura del tablero
+                                (sus widgets en su lugar) para reconocerlo de un vistazo. */}
+                            <div className="imcrm-border-b imcrm-border-border/60 imcrm-bg-muted/30 imcrm-p-3">
+                                <DashboardThumbnail widgets={d.widgets} />
+                            </div>
+                            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1.5 imcrm-p-4">
+                                <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-2">
+                                    <h3 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[15px] imcrm-font-semibold group-hover:imcrm-text-primary">{d.name}</h3>
+                                    <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                                         {canManage && (
                                             <button
                                                 type="button"
@@ -149,16 +145,15 @@ export function DashboardsIndexPage(): JSX.Element {
                                                 {__('Compartido')}
                                             </Badge>
                                         ) : null}
-                                        </span>
-                                    </CardTitle>
-                                    {d.description && <CardDescription>{d.description}</CardDescription>}
-                                </CardHeader>
-                                <CardContent className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-text-xs imcrm-text-muted-foreground">
+                                    </span>
+                                </div>
+                                {d.description && <p className="imcrm-line-clamp-2 imcrm-text-[13px] imcrm-text-muted-foreground">{d.description}</p>}
+                                <div className="imcrm-mt-auto imcrm-flex imcrm-items-center imcrm-justify-between imcrm-pt-2 imcrm-text-[12px] imcrm-text-muted-foreground">
                                     <span>
                                         {sprintf(
                                             /* translators: %d: number of widgets */
                                             __('%d widgets'),
-                                            d.widgets.length,
+                                            d.widgets.filter((w) => !isContentWidget(w.type)).length,
                                         )}
                                     </span>
                                     <span>
@@ -168,8 +163,8 @@ export function DashboardsIndexPage(): JSX.Element {
                                             formatDate(parseUtcDate(d.updated_at)),
                                         )}
                                     </span>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </div>
                         </Link>
                     ))}
                 </div>

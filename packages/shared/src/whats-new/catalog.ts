@@ -4323,4 +4323,19 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.481-tableros-miniaturas-plantillas',
+        version: '0.1.481',
+        date: '2026-12-03',
+        kind: 'improvement',
+        title: 'Tableros con miniatura y plantillas que nacen como un informe',
+        summary:
+            'En Tableros cada uno se ve con una miniatura de cómo está armado. Y las plantillas (Embudo de ventas, Cartera, Soporte, Proyecto y más) nacen ordenadas en secciones, con una descripción en cada widget y sin espacios vacíos.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- Las plantillas nuevas usan la barra segmentada donde se lee mejor (por ejemplo, «Por origen»).',
+            '- Tus tableros de antes no cambian de armado: si quieres secciones, agrega bloques de **Título** al editar.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

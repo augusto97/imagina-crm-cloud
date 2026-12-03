@@ -76,6 +76,7 @@ export default [
         title: 'Crear un tablero desde una plantilla',
         steps: [
             { go: '/dashboards', wait: '[data-tour="dashboard-card"]' },
+            { shot: true, caption: 'Cada tablero se ve con una miniatura de cómo está armado: lo reconoces de un vistazo.' },
             { click: '[data-tour="dashboards-new"]', caption: 'En «Tableros» están todos tus dashboards. Para crear uno, toca «Nuevo dashboard».', then: dialog },
             { wait: 1500 },
             { click: `${dialog} button:has-text("Embudo de ventas")`, caption: 'Elige la plantilla «Embudo de ventas». A la derecha ves qué widgets trae.' },
@@ -97,7 +98,7 @@ export default [
                     await sleep(5000);
                 },
             },
-            { shot: true, caption: 'Listo: el tablero nace con todos sus widgets, calculados con tus datos.' },
+            { shot: true, caption: 'Listo: el tablero nace ordenado en secciones, con una descripción en cada widget y calculado con tus datos.' },
             {
                 run: async (ctx) => {
                     const m = /#\/dashboards\/(\d+)/.exec(ctx.page.url());

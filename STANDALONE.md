@@ -11192,3 +11192,19 @@ como tono suelto en un widget.
   'options'`, el gris nuevo de «sin valor», barras del SVG desde la izquierda
   y sin fondo, la descripción del widget como subtítulo, y un indicador con
   prefijo propio ya no repite el símbolo de la moneda («$$»).
+
+**Adenda fase 4 (v0.1.481) — la pantalla de tableros y las plantillas.**
+- **Miniatura** de cada tablero en el índice (`DashboardThumbnail`): sus
+  widgets en su lugar de la grilla (12 columnas; recorte en 11 filas) con un
+  dibujito por tipo en los colores de los gráficos. Sin pedir datos: sale de
+  la definición que ya trae la lista. La tarjeta pasa a miniatura + nombre +
+  descripción + «N widgets» (sin contar los bloques de contenido) + editado.
+- **Plantillas como un informe**: las 8 de «Nuevo dashboard»
+  (`system-dashboards.ts`) y los tableros de las plantillas principales
+  (Ventas, Cartera, Avance del proyecto, Salud del soporte, Stock en
+  `system-catalog.ts`) nacen con **títulos de sección** (`section()`: bloque
+  `heading` sin lista, a lo ancho), una **descripción** en cada widget, alturas
+  justas (embudo y barras de 4 filas, tablas de 5) y la barra segmentada donde
+  se lee mejor. Los demás tableros de plantillas siguen igual de armados y
+  ganan la base visual. Los tableros que ya existen no cambian.
+- Las pruebas del catálogo aceptan widgets sin lista sólo si son títulos.

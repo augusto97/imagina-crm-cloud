@@ -20,6 +20,7 @@ import {
     widget,
     kpi,
     dashboard,
+    section,
 } from './blueprint-dsl';
 
 /**
@@ -248,16 +249,20 @@ const facturacion: SystemTemplate = {
             ),
         ],
         dashboards: [
+            // v0.1.481 (ADR-S116) — con secciones, descripciones para quien lee
+            // y alturas justas (sin aire vacío debajo de los gráficos).
             dashboard('Cartera', 'Facturado, estado de pago y vencimientos.', [
-                kpi('facturas', 'Facturas', { icon: 'receipt' }, 0),
-                kpi('facturas', 'Facturado', { metric: 'sum', metric_field_id: ref('monto'), prefix: '$', icon: 'wallet' }, 3),
-                kpi('facturas', 'Pendiente de cobro', { metric: 'sum', metric_field_id: ref('monto'), prefix: '$', icon: 'flag', filter_tree: { type: 'condition', field_id: ref('estado'), op: 'eq', value: 'pendiente' } }, 6),
+                section('Resumen', 'Cuánto se facturó y cuánto falta cobrar', 0),
+                kpi('facturas', 'Facturas', { icon: 'receipt', description: 'Todas las facturas emitidas' }, 0, 1),
+                kpi('facturas', 'Facturado', { metric: 'sum', metric_field_id: ref('monto'), prefix: '$', icon: 'wallet', description: 'Suma de todas las facturas' }, 3, 1),
+                kpi('facturas', 'Pendiente de cobro', { metric: 'sum', metric_field_id: ref('monto'), prefix: '$', icon: 'flag', description: 'Facturas que todavía no se pagan', filter_tree: { type: 'condition', field_id: ref('estado'), op: 'eq', value: 'pendiente' } }, 6, 1),
                 // v0.1.171 — el KPI filtra por el ROLLUP de la otra lista:
                 // "clientes que deben" sale del saldo, no de una marca a mano.
-                kpi('clientes', 'Clientes con saldo', { icon: 'users', filter_tree: { type: 'condition', field_id: ref('saldo_pendiente'), op: 'gt', value: 0 } }, 9),
-                widget('chart_pie', 'facturas', 'Por estado de pago', { metric: 'sum', metric_field_id: ref('monto'), group_by_field_id: ref('estado'), center_label: 'Total' }, 0, 2, 6, 4),
-                widget('chart_bar', 'facturas', 'Vencimientos por mes', { metric: 'sum', metric_field_id: ref('monto'), date_field_id: ref('vencimiento'), time_bucket: 'month' }, 6, 2, 6, 4),
-                widget('table', 'facturas', 'Próximos vencimientos', { limit: 8, sort_field_id: ref('vencimiento'), sort_dir: 'asc' }, 0, 6, 12, 4),
+                kpi('clientes', 'Clientes con saldo', { icon: 'users', description: 'Clientes que deben algo', filter_tree: { type: 'condition', field_id: ref('saldo_pendiente'), op: 'gt', value: 0 } }, 9, 1),
+                section('Cobros', 'Cómo está la cartera y qué vence cuándo', 3),
+                widget('chart_pie', 'facturas', 'Por estado de pago', { metric: 'sum', metric_field_id: ref('monto'), group_by_field_id: ref('estado'), center_label: 'Total', description: 'Monto según si está pagada, pendiente o vencida' }, 0, 4, 6, 4),
+                widget('chart_bar', 'facturas', 'Vencimientos por mes', { metric: 'sum', metric_field_id: ref('monto'), date_field_id: ref('vencimiento'), time_bucket: 'month', bar_orientation: 'vertical', description: 'Monto que vence cada mes' }, 6, 4, 6, 4),
+                widget('table', 'facturas', 'Próximos vencimientos', { limit: 8, sort_field_id: ref('vencimiento'), sort_dir: 'asc', description: 'Las que vencen primero' }, 0, 8, 12, 5),
             ]),
         ],
     },
@@ -1317,52 +1322,63 @@ const okrs: SystemTemplate = {
 // ── Tableros para los packs de v0.1.166 ──────────────────────────────────
 
 pipelineVentas.blueprint.dashboards.push(
+    // v0.1.481 (ADR-S116) — el tablero de la maqueta aprobada: secciones,
+    // descripciones, el origen como barra segmentada y alturas justas.
     dashboard('Ventas', 'Pipeline, monto por etapa y cierres.', [
-        kpi('oportunidades', 'Oportunidades', { icon: 'target' }, 0),
-        kpi('oportunidades', 'Monto en pipeline', { metric: 'sum', metric_field_id: ref('monto'), prefix: '$', icon: 'wallet' }, 3),
-        kpi('oportunidades', 'Ganadas', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('etapa'), op: 'eq', value: 'ganado' }, icon: 'check_square' }, 6),
-        widget('stat_delta', 'oportunidades', 'Cierres (30 días)', { metric: 'count', date_field_id: ref('cierre_estimado'), period_days: 30 }, 9, 0, 3, 2),
-        widget('funnel', 'oportunidades', 'Embudo', { metric: 'count', group_by_field_id: ref('etapa') }, 0, 2, 6, 5),
-        widget('chart_bar', 'oportunidades', 'Monto por etapa', { metric: 'sum', metric_field_id: ref('monto'), group_by_field_id: ref('etapa') }, 6, 2, 6, 5),
-        widget('chart_pie', 'oportunidades', 'Por origen', { metric: 'count', group_by_field_id: ref('origen') }, 0, 7, 4, 4),
-        widget('chart_bar', 'oportunidades', 'Por responsable', { metric: 'sum', metric_field_id: ref('monto'), group_by_field_id: ref('responsable'), hide_zero_groups: true }, 4, 7, 8, 4),
+        section('Resumen', 'Lo importante del pipeline de un vistazo', 0),
+        kpi('oportunidades', 'Oportunidades', { icon: 'target', description: 'Todas las del pipeline' }, 0, 1),
+        kpi('oportunidades', 'Monto en pipeline', { metric: 'sum', metric_field_id: ref('monto'), prefix: '$', icon: 'wallet', description: 'Valor de todas las oportunidades' }, 3, 1),
+        kpi('oportunidades', 'Ganadas', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('etapa'), op: 'eq', value: 'ganado' }, icon: 'check_square', description: 'En la etapa «Ganado»' }, 6, 1),
+        widget('stat_delta', 'oportunidades', 'Cierres (30 días)', { metric: 'count', date_field_id: ref('cierre_estimado'), period_days: 30, description: 'Con cierre en los últimos 30 días' }, 9, 1, 3, 2),
+        section('Embudo y monto', 'Dónde está cada oportunidad hoy', 3),
+        widget('funnel', 'oportunidades', 'Oportunidades por etapa', { metric: 'count', group_by_field_id: ref('etapa'), description: 'Cuántas hay en cada etapa' }, 0, 4, 6, 4),
+        widget('chart_bar', 'oportunidades', 'Monto por etapa', { metric: 'sum', metric_field_id: ref('monto'), group_by_field_id: ref('etapa'), description: 'Suma del valor de cada etapa' }, 6, 4, 6, 4),
+        section('Origen y equipo', 'De dónde llegan y quién las lleva', 8),
+        widget('chart_pie', 'oportunidades', 'Por origen', { metric: 'count', group_by_field_id: ref('origen'), pie_style: 'bar', description: 'De dónde llegó cada oportunidad' }, 0, 9, 5, 4),
+        widget('chart_bar', 'oportunidades', 'Monto por responsable', { metric: 'sum', metric_field_id: ref('monto'), group_by_field_id: ref('responsable'), hide_zero_groups: true, description: 'Valor de las oportunidades de cada persona' }, 5, 9, 7, 4),
     ]),
 );
 
 proyectos.blueprint.dashboards.push(
     dashboard('Avance del proyecto', 'Tareas por estado, prioridad y responsable.', [
-        kpi('tareas', 'Tareas', { icon: 'clipboard' }, 0, 0, 4),
-        kpi('tareas', 'Avance promedio', { metric: 'avg', metric_field_id: ref('avance'), icon: 'target' }, 4, 0, 4),
-        kpi('tareas', 'Horas estimadas', { metric: 'sum', metric_field_id: ref('estimacion'), icon: 'clock' }, 8, 0, 4),
-        widget('chart_pie', 'tareas', 'Por estado', { metric: 'count', group_by_field_id: ref('estado') }, 0, 2, 4, 4),
-        widget('chart_bar', 'tareas', 'Por prioridad', { metric: 'count', group_by_field_id: ref('prioridad') }, 4, 2, 4, 4),
-        widget('chart_bar', 'tareas', 'Por responsable', { metric: 'count', group_by_field_id: ref('responsable'), hide_zero_groups: true }, 8, 2, 4, 4),
-        widget('table', 'tareas', 'Próximas entregas', { limit: 8, sort_field_id: ref('fecha_limite'), sort_dir: 'asc', period: { field_id: ref('fecha_limite'), preset: 'from_today' } }, 0, 6, 12, 4),
+        section('Resumen', 'Cuánto trabajo hay y cuánto va', 0),
+        kpi('tareas', 'Tareas', { icon: 'clipboard', description: 'Todas las del proyecto' }, 0, 1, 4),
+        kpi('tareas', 'Avance promedio', { metric: 'avg', metric_field_id: ref('avance'), icon: 'target', description: 'Promedio del avance de las tareas' }, 4, 1, 4),
+        kpi('tareas', 'Horas estimadas', { metric: 'sum', metric_field_id: ref('estimacion'), icon: 'clock', description: 'Suma de lo estimado' }, 8, 1, 4),
+        section('Cómo va el trabajo', 'Por estado, prioridad y persona', 3),
+        widget('chart_pie', 'tareas', 'Por estado', { metric: 'count', group_by_field_id: ref('estado'), description: 'Tareas en cada estado' }, 0, 4, 4, 4),
+        widget('chart_bar', 'tareas', 'Por prioridad', { metric: 'count', group_by_field_id: ref('prioridad'), description: 'Tareas de cada prioridad' }, 4, 4, 4, 4),
+        widget('chart_bar', 'tareas', 'Por responsable', { metric: 'count', group_by_field_id: ref('responsable'), hide_zero_groups: true, description: 'Tareas de cada persona' }, 8, 4, 4, 4),
+        widget('table', 'tareas', 'Próximas entregas', { limit: 8, sort_field_id: ref('fecha_limite'), sort_dir: 'asc', period: { field_id: ref('fecha_limite'), preset: 'from_today' }, description: 'Lo que vence primero' }, 0, 8, 12, 5),
     ]),
 );
 
 soporte.blueprint.dashboards.push(
     dashboard('Salud del soporte', 'Tickets abiertos, canales, prioridades y satisfacción.', [
-        kpi('tickets', 'Tickets', { icon: 'lifebuoy' }, 0),
-        kpi('tickets', 'Abiertos', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('estado'), op: 'eq', value: 'abierto' }, icon: 'flag' }, 3),
-        kpi('tickets', 'SLA vencido', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('estado_sla'), op: 'eq', value: 'vencido' }, icon: 'clock' }, 6),
-        widget('gauge', 'tickets', 'Satisfacción vs. meta', { metric: 'avg', metric_field_id: ref('satisfaccion'), goal: 4.5 }, 9, 0, 3, 4),
-        widget('chart_pie', 'tickets', 'Por estado', { metric: 'count', group_by_field_id: ref('estado') }, 0, 2, 3, 4),
-        widget('chart_bar', 'tickets', 'Por canal', { metric: 'count', group_by_field_id: ref('canal') }, 3, 2, 3, 4),
-        widget('chart_bar', 'tickets', 'Por prioridad', { metric: 'count', group_by_field_id: ref('prioridad') }, 6, 2, 3, 4),
-        widget('table', 'tickets', 'Vencen pronto (SLA)', { limit: 8, sort_field_id: ref('vence'), sort_dir: 'asc', period: { field_id: ref('vence'), preset: 'from_today' } }, 0, 6, 12, 4),
+        section('Resumen', 'Cuántos tickets hay y cómo los atendemos', 0),
+        kpi('tickets', 'Tickets', { icon: 'lifebuoy', description: 'Todos los recibidos' }, 0, 1),
+        kpi('tickets', 'Abiertos', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('estado'), op: 'eq', value: 'abierto' }, icon: 'flag', description: 'Esperando respuesta' }, 3, 1),
+        kpi('tickets', 'SLA vencido', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('estado_sla'), op: 'eq', value: 'vencido' }, icon: 'clock', description: 'Fuera del tiempo prometido' }, 6, 1),
+        widget('gauge', 'tickets', 'Satisfacción vs. meta', { metric: 'avg', metric_field_id: ref('satisfaccion'), goal: 4.5, description: 'Promedio de la calificación (meta 4,5)' }, 9, 1, 3, 4),
+        widget('chart_pie', 'tickets', 'Por estado', { metric: 'count', group_by_field_id: ref('estado'), pie_style: 'bar', description: 'Tickets en cada estado' }, 0, 3, 9, 2),
+        section('De dónde llegan', 'Canales y prioridades', 5),
+        widget('chart_bar', 'tickets', 'Por canal', { metric: 'count', group_by_field_id: ref('canal'), description: 'Por dónde nos escriben' }, 0, 6, 6, 4),
+        widget('chart_bar', 'tickets', 'Por prioridad', { metric: 'count', group_by_field_id: ref('prioridad'), description: 'Qué tan urgentes son' }, 6, 6, 6, 4),
+        widget('table', 'tickets', 'Vencen pronto (SLA)', { limit: 8, sort_field_id: ref('vence'), sort_dir: 'asc', period: { field_id: ref('vence'), preset: 'from_today' }, description: 'Los que hay que atender primero' }, 0, 10, 12, 5),
     ]),
 );
 
 inventario.blueprint.dashboards.push(
     dashboard('Stock', 'Unidades por categoría, valor y productos con poco stock.', [
-        kpi('productos', 'Productos', { icon: 'package' }, 0),
-        kpi('productos', 'Unidades', { metric: 'sum', metric_field_id: ref('stock'), icon: 'layers' }, 3),
-        kpi('productos', 'Precio promedio', { metric: 'avg', metric_field_id: ref('precio'), prefix: '$', icon: 'tag' }, 6),
-        kpi('productos', 'Sin stock', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('stock'), op: 'lte', value: 0 }, icon: 'flag' }, 9),
-        widget('chart_bar', 'productos', 'Stock por categoría', { metric: 'sum', metric_field_id: ref('stock'), group_by_field_id: ref('categoria') }, 0, 2, 6, 4),
-        widget('chart_pie', 'productos', 'Productos por categoría', { metric: 'count', group_by_field_id: ref('categoria') }, 6, 2, 6, 4),
-        widget('table', 'productos', 'Menos stock', { limit: 8, sort_field_id: ref('stock'), sort_dir: 'asc' }, 0, 6, 12, 4),
+        section('Resumen', 'Qué hay en bodega', 0),
+        kpi('productos', 'Productos', { icon: 'package', description: 'Referencias en el catálogo' }, 0, 1),
+        kpi('productos', 'Unidades', { metric: 'sum', metric_field_id: ref('stock'), icon: 'layers', description: 'Suma del stock' }, 3, 1),
+        kpi('productos', 'Precio promedio', { metric: 'avg', metric_field_id: ref('precio'), prefix: '$', icon: 'tag', description: 'Promedio del precio de venta' }, 6, 1),
+        kpi('productos', 'Sin stock', { metric: 'count', filter_tree: { type: 'condition', field_id: ref('stock'), op: 'lte', value: 0 }, icon: 'flag', description: 'Productos agotados' }, 9, 1),
+        section('Por categoría', 'Dónde está el inventario', 3),
+        widget('chart_bar', 'productos', 'Stock por categoría', { metric: 'sum', metric_field_id: ref('stock'), group_by_field_id: ref('categoria'), description: 'Unidades de cada categoría' }, 0, 4, 6, 4),
+        widget('chart_pie', 'productos', 'Productos por categoría', { metric: 'count', group_by_field_id: ref('categoria'), description: 'Referencias de cada categoría' }, 6, 4, 6, 4),
+        widget('table', 'productos', 'Menos stock', { limit: 8, sort_field_id: ref('stock'), sort_dir: 'asc', description: 'Los que hay que reponer primero' }, 0, 8, 12, 5),
     ]),
 );
 
