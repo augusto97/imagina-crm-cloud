@@ -1021,7 +1021,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
             '1. Abre el tablero, toca **Editar**, luego el lápiz del widget, y elige un **Período** (por ejemplo, «Este mes») sobre un campo de fecha.',
             '2. En **Comparar con…** elige **El período anterior**, **El mismo período del año pasado** o **Un rango que elijas**.',
             '3. Guarda: el número muestra «+12 % vs. mes anterior» en verde o rojo; las líneas dibujan el período anterior punteado; las barras, la dona y las tablas muestran el valor de antes y la variación.',
-            '4. Para comparar TODO el tablero de una vez, toca el período de arriba y, en **Comparar con**, elige **El período anterior** o **El mismo período del año pasado**.',
+            '4. Para comparar TODO el tablero de una vez, toca el período de arriba y, en **Comparar con**, elige **El período anterior** o **El año pasado**.',
             '5. Si en ese número menos es mejor (costos, tickets abiertos), marca **Menos es mejor**: una baja se pinta en verde.',
         ].join('\n'),
         tip: '«Hasta el mismo día» compara del 1 al 19 de este mes con el 1 al 19 del anterior mientras el mes no termina. La comparación también sale en el CSV, la imagen, el correo programado y el enlace público.',

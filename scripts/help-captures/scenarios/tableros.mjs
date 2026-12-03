@@ -160,7 +160,13 @@ export default [
             { press: 'Escape' },
             { click: 'button:has-text("Página")', caption: 'Con «Página» cambias el fondo, el ancho y la tipografía de todo el tablero.' },
             { shot: 'div:has(> button:has-text("Página")) >> div.imcrm-w-72', caption: 'Un fondo gris claro, por ejemplo, hace que las tarjetas resalten.' },
-            { press: 'Escape' },
+            {
+                // El panel «Página» se cierra tocando afuera (una capa lo cubre todo).
+                run: async ({ page, sleep }) => {
+                    await page.mouse.click(700, 60);
+                    await sleep(500);
+                },
+            },
             { click: '[data-testid="imcrm-dashboard-done"]', caption: 'Toca «Listo» para volver a leer el tablero.' },
         ],
     },

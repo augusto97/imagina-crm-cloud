@@ -15,7 +15,7 @@ const PRESETS = DATE_RANGE_PRESETS.filter((p) => p.id !== 'custom');
 const COMPARES: Array<{ id: string; label: string; short: string }> = [
     { id: '', label: __('Lo de cada widget'), short: '' },
     { id: 'previous', label: __('El período anterior'), short: __('vs período anterior') },
-    { id: 'last_year', label: __('El mismo período del año pasado'), short: __('vs año pasado') },
+    { id: 'last_year', label: __('El año pasado'), short: __('vs año pasado') },
     { id: 'none', label: __('No comparar'), short: '' },
 ];
 
@@ -87,13 +87,13 @@ export function DashboardPeriodPicker({
                     <ChevronDown className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" />
                 </button>
             </PopoverTrigger>
-            <PopoverContent align="start" className="imcrm-w-[min(22rem,calc(100vw-1.5rem))] imcrm-p-0">
+            <PopoverContent align="start" className="imcrm-w-[min(32rem,calc(100vw-1.5rem))] imcrm-p-0">
                 <div className="imcrm-flex imcrm-max-h-[70vh] imcrm-flex-col imcrm-overflow-y-auto">
                     <section className="imcrm-flex imcrm-flex-col imcrm-gap-1 imcrm-p-3" aria-label={__('Período')}>
                         <h4 className="imcrm-px-1 imcrm-pb-1 imcrm-text-[11px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
                             {__('Período')}
                         </h4>
-                        <div role="radiogroup" aria-label={__('Período')} className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-0.5">
+                        <div role="radiogroup" aria-label={__('Período')} className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-0.5 sm:imcrm-grid-cols-3">
                             <Choice wide selected={period === '' && !customMode} onSelect={() => pick('')} testId="imcrm-period-each">
                                 {__('Cada widget con el suyo')}
                             </Choice>
@@ -130,7 +130,7 @@ export function DashboardPeriodPicker({
                         <h4 className="imcrm-px-1 imcrm-pb-1 imcrm-text-[11px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
                             {__('Comparar con')}
                         </h4>
-                        <div role="radiogroup" aria-label={__('Comparar con')} className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
+                        <div role="radiogroup" aria-label={__('Comparar con')} className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-0.5 sm:imcrm-grid-cols-2">
                             {COMPARES.map((c) => (
                                 <Choice key={c.id || 'each'} selected={compare === c.id} onSelect={() => onCompareChange(c.id)} testId={`imcrm-compare-${c.id || 'each'}`}>
                                     {c.label}
@@ -169,7 +169,7 @@ function Choice({
             data-testid={testId}
             className={cn(
                 'imcrm-flex imcrm-min-h-8 imcrm-items-center imcrm-gap-2 imcrm-rounded-md imcrm-px-2 imcrm-py-1 imcrm-text-left imcrm-text-[13px] imcrm-transition-colors',
-                wide && 'imcrm-col-span-2',
+                wide && 'imcrm-col-span-2 sm:imcrm-col-span-3',
                 selected ? 'imcrm-bg-primary/10 imcrm-font-medium imcrm-text-foreground' : 'hover:imcrm-bg-accent',
             )}
         >
