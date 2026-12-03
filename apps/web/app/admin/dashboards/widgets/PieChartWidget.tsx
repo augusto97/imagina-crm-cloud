@@ -13,6 +13,7 @@ import {
     categoryColor,
     displayGroupLabel,
     groupKeysOf,
+    inkOn,
     isOthersGroup,
     othersAwareLabel,
     sortChartRows,
@@ -25,6 +26,7 @@ import { formatMetricValue } from './widgetFormat';
 import { CompareBadge, RowDelta, rowCompareTitle } from './CompareParts';
 import { isAdditiveMetric, isReadyCompare, previousByKey, previousTotal, widgetCompareOf, type ReadyCompare } from './compareView';
 import { compareTipRows, openHint, shareText, useChartTip } from './ChartTip';
+import { SegmentedBar } from './SegmentedBar';
 import { useContainerWidth } from './useContainerWidth';
 import { useSegmentNav } from './useSegmentNav';
 import { useWidgetSubtitle, WidgetHeader } from './WidgetHeader';
@@ -61,7 +63,11 @@ export function PieChartWidget({ dashboardId, widget }: PieChartWidgetProps): JS
     // recortaban hasta desaparecer (sólo se veía el valor). Sin medida
     // todavía (primer paint) queda el máximo histórico.
     const ringMax = cardWidth > 0 ? Math.min(260, Math.max(140, cardWidth - 32 - 24 - 250)) : 260;
-    const showLabels = widget.config.show_data_labels !== false && ! narrow;
+    // v0.1.478 — el aro es delgado: el % va en la leyenda; dentro del aro
+    // sólo si el widget lo pide (antes salía siempre, ilegible en blanco
+    // sobre amarillo o rosa).
+    const showLabels = widget.config.show_data_labels === true && ! narrow;
+    const asBar = widget.config.pie_style === 'bar';
     const showLegend = widget.config.show_legend !== false;
     const colorMap = useGroupColorMap(widget.list_id, widget.config.group_by_field_id);
     // v0.1.178 — la leyenda muestra la ETIQUETA de la opción, no el value.
@@ -90,11 +96,31 @@ export function PieChartWidget({ dashboardId, widget }: PieChartWidgetProps): JS
         <div ref={measureRef} className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-2 imcrm-min-h-0">
             <WidgetHeader title={widget.title || __('Distribución')} subtitle={subtitle} right={<CompareBadge compare={compare} total={total} format={fmt} />} />
 
-            <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center imcrm-min-h-0">
+            <div className={cn('imcrm-flex imcrm-flex-1 imcrm-min-h-0', asBar ? 'imcrm-flex-col' : 'imcrm-items-center imcrm-justify-center')}>
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                 ) : data.isError ? (
                     <WidgetError error={data.error} />
+                ) : data.data && 'data' in data.data && data.data.data.length > 0 && asBar ? (
+                    // v0.1.478 — «Barra segmentada»: un todo partido en sus
+                    // partes, con la leyenda debajo (la forma de «Por origen»).
+                    <SegmentedBar
+                        rows={sortChartRows(
+                            applyHideZero(
+                                data.data.data.map((r) => ({ label: r.label, value: typeof r.value === 'number' ? r.value : Date.parse(r.value) || 0, others: r.others })),
+                                widget.config.hide_zero_groups === true,
+                            ),
+                            (widget.config.sort as ChartSort | undefined) ?? 'value_desc',
+                            optionOrder,
+                            (l) => displayGroupLabel(l, labelMap),
+                        )}
+                        format={fmt}
+                        colorMap={colorMap}
+                        labelMap={labelMap}
+                        onSegment={onSegment}
+                        compare={ready}
+                        before={before}
+                    />
                 ) : data.data && 'data' in data.data && data.data.data.length > 0 ? (
                     <Donut
                         rows={sortChartRows(
@@ -182,7 +208,9 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
     const cx = viewSize / 2;
     const cy = viewSize / 2;
     const radius = 40;
-    const stroke = showLabels ? 15 : 13;
+    // v0.1.478 — aro más delgado, con 2 px de aire entre las partes.
+    const stroke = showLabels ? 14 : 10;
+    const gap = visible.length > 1 ? 1.2 : 0;
     const circumference = 2 * Math.PI * radius;
 
     let offset = 0;
@@ -205,7 +233,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
             <div
                 className={cn(
                     'imcrm-relative imcrm-flex imcrm-aspect-square imcrm-shrink-0 imcrm-items-center imcrm-justify-center',
-                    narrow ? 'imcrm-h-[130px]' : 'imcrm-h-full',
+                    narrow ? 'imcrm-h-[104px]' : 'imcrm-h-full',
                 )}
                 style={narrow ? undefined : { maxHeight: ringMax }}
             >
@@ -220,12 +248,13 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                         r={radius}
                         fill="none"
                         strokeWidth={stroke}
-                        className="imcrm-stroke-muted"
+                        className="imcrm-stroke-muted/60"
                     />
                     {visible.map((row) => {
                         const pct = row.value / total;
                         const len = pct * circumference;
-                        const dasharray = `${len} ${circumference - len}`;
+                        const drawn = Math.max(0.01, len - gap);
+                        const dasharray = `${drawn} ${circumference - drawn}`;
                         // Índice ORIGINAL — el color de cada categoría no
                         // cambia al ocultar otras desde la leyenda.
                         const color = categoryColor(colorMap, row.label, rows.findIndex((r) => r.label === row.label));
@@ -282,7 +311,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                                 y={y}
                                 textAnchor="middle"
                                 dominantBaseline="central"
-                                fill="#ffffff"
+                                fill={inkOn(categoryColor(colorMap, row.label, rows.findIndex((r) => r.label === row.label)))}
                                 style={{ fontSize: 6.5, fontWeight: 700, pointerEvents: 'none' }}
                             >
                                 {(pct * 100).toFixed(0)}%
@@ -336,7 +365,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                 return (
                 <ul
                     className={cn(
-                        'imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-0.5 imcrm-text-xs',
+                        'imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-text-[13px]',
                         narrow
                             ? 'imcrm-w-full imcrm-shrink-0'
                             // Ancho acotado (≤320px): nombre, valor y % quedan
@@ -360,7 +389,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                                         ? `${rowCompareTitle(compare, othersAwareLabel(row, labelMap), row.value, before.get(row.label), format)}\n${isHidden ? __('Click para mostrar la categoría') : __('Click para ocultar la categoría')}`
                                         : isHidden ? __('Mostrar categoría') : __('Ocultar categoría')}
                                     className={cn(
-                                        'imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-2 imcrm-rounded imcrm-px-1 imcrm-py-0.5 imcrm-text-left imcrm-transition-colors hover:imcrm-bg-accent/50',
+                                        'imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-2.5 imcrm-border-b imcrm-border-border/50 imcrm-px-1 imcrm-py-[3px] imcrm-text-left imcrm-transition-colors hover:imcrm-bg-accent/50',
                                         isHidden && 'imcrm-opacity-45',
                                     )}
                                 >
@@ -371,7 +400,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                                     />
                                     <span
                                         className={cn(
-                                            'imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-text-muted-foreground',
+                                            'imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-text-foreground/80',
                                             isHidden && 'imcrm-line-through',
                                         )}
                                         // Un combo largo de multi_select puede truncar: el
@@ -386,8 +415,8 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                                     {compare ? (
                                         <RowDelta current={row.value} previous={before.get(row.label)} invert={compare.invert === true} className="imcrm-w-12 imcrm-shrink-0 imcrm-text-right imcrm-text-[10px]" />
                                     ) : (
-                                        <span className="imcrm-w-9 imcrm-shrink-0 imcrm-text-right imcrm-tabular-nums imcrm-text-[10px] imcrm-text-muted-foreground">
-                                            {isHidden ? '—' : `${pct.toFixed(0)}%`}
+                                        <span className="imcrm-w-10 imcrm-shrink-0 imcrm-text-right imcrm-tabular-nums imcrm-text-[11px] imcrm-text-muted-foreground">
+                                            {isHidden ? '—' : `${pct.toFixed(0)} %`}
                                         </span>
                                     )}
                                 </button>

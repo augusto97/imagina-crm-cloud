@@ -9,9 +9,11 @@ import { WidgetError } from './WidgetError';
 import {
     applyHideZero,
     categoryColor,
+    CHART_MUTED,
+    isEmptyGroup,
+    rampColor,
     displayGroupLabel,
     groupKeysOf,
-    inkOn,
     isOthersGroup,
     othersAwareLabel,
     sortChartRows,
@@ -76,9 +78,8 @@ export function FunnelWidget({ dashboardId, widget }: FunnelWidgetProps): JSX.El
         <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-3">
             <WidgetHeader title={widget.title || __('Embudo')} subtitle={subtitle} right={<CompareBadge compare={compare} total={total} format={fmt} />} />
 
-            {/* Ver nota en BarChartWidget: my-auto en vez de justify-center
-              * para que el scroll no recorte las primeras filas. */}
-            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto [&>*]:imcrm-my-auto">
+            {/* v0.1.478 — las etapas arrancan arriba, debajo del título. */}
+            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto">
                 {data.isLoading ? (
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
@@ -103,6 +104,7 @@ export function FunnelWidget({ dashboardId, widget }: FunnelWidgetProps): JSX.El
                         )}
                         format={fmt}
                         colorMap={colorMap}
+                        byOptions={widget.config.bar_colors === 'options'}
                         labelMap={labelMap}
                         onSegment={onSegment}
                         compare={ready}
@@ -121,6 +123,7 @@ export function FunnelWidget({ dashboardId, widget }: FunnelWidgetProps): JSX.El
 function FunnelRows({
     rows,
     colorMap,
+    byOptions,
     labelMap,
     onSegment,
     format,
@@ -129,6 +132,8 @@ function FunnelRows({
 }: {
     rows: Array<{ label: string; value: number; others?: number }>;
     colorMap: Map<string, string>;
+    /** v0.1.478 — el color de cada opción en vez de la escala de un tono. */
+    byOptions: boolean;
     /** v0.1.178 — value → etiqueta de la opción (sólo display). */
     labelMap: Map<string, string>;
     onSegment: ((label: string) => void) | null;
@@ -138,24 +143,28 @@ function FunnelRows({
 }): JSX.Element {
     const max = Math.max(...rows.map((r) => Math.max(r.value, compare ? (before.get(r.label) ?? 0) : 0)), 1);
     const first = rows[0]?.value ?? 0;
+    // v0.1.478 — la escala de un tono recorre sólo las etapas de verdad
+    // (sin «Otros» ni «sin valor», que van en gris).
+    const stages = rows.filter((r) => !isOthersGroup(r.label) && !isEmptyGroup(r.label)).map((r) => r.label);
     // v0.1.474 — el recuadro de cada etapa, al instante (antes `title`).
     const tip = useChartTip();
 
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
             {tip.layer}
             {rows.map((row, i) => {
                 const widthPct = (row.value / max) * 100;
                 // Conversión respecto de la PRIMERA etapa — la lectura
                 // clásica de un embudo. Para la primera etapa es 100%.
                 const convPct = first > 0 ? (row.value / first) * 100 : 0;
-                const color = categoryColor(colorMap, row.label, i);
+                const stage = stages.indexOf(row.label);
+                const color = byOptions ? categoryColor(colorMap, row.label, i) : stage < 0 ? CHART_MUTED : rampColor(stage, stages.length);
                 const navigable = onSegment !== null && !isOthersGroup(row.label);
                 const name = othersAwareLabel(row, labelMap);
                 return (
                     <div
                         key={row.label}
-                        className={`imcrm-group/stage imcrm-flex imcrm-items-center imcrm-gap-2${navigable ? ' imcrm-cursor-pointer hover:imcrm-bg-accent/40 imcrm-rounded' : ''}`}
+                        className={`imcrm-group/stage imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-py-0.5 imcrm-text-[13px]${navigable ? ' imcrm-cursor-pointer hover:imcrm-bg-accent/40 imcrm-rounded-md' : ''}`}
                         data-testid="imcrm-funnel-stage"
                         {...tip.bind(
                             row.label,
@@ -173,38 +182,39 @@ function FunnelRows({
                             navigable && onSegment !== null ? () => onSegment(row.label) : null,
                         )}
                     >
-                        <span className="imcrm-w-24 imcrm-shrink-0 imcrm-truncate imcrm-text-right imcrm-text-xs imcrm-text-muted-foreground">
+                        <span className="imcrm-w-32 imcrm-shrink-0 imcrm-truncate imcrm-text-foreground/80">
                             {name}
                         </span>
-                        <div className="imcrm-relative imcrm-flex imcrm-h-7 imcrm-flex-1 imcrm-items-center imcrm-justify-center">
+                        {/* v0.1.478 — barra desde la izquierda (la base común
+                            deja comparar las etapas de un vistazo), con la cifra
+                            afuera, a la derecha: dentro de una barra angosta no
+                            entraba. */}
+                        <div className="imcrm-relative imcrm-flex imcrm-h-6 imcrm-flex-1 imcrm-items-center">
                             {compare && (
                                 // La etapa de antes: el contorno punteado detrás.
                                 <div
-                                    className="imcrm-pointer-events-none imcrm-absolute imcrm-inset-y-0 imcrm-rounded imcrm-border imcrm-border-dashed imcrm-border-muted-foreground/60"
+                                    className="imcrm-pointer-events-none imcrm-absolute imcrm-inset-y-0 imcrm-left-0 imcrm-rounded-r imcrm-border imcrm-border-dashed imcrm-border-muted-foreground/60"
                                     style={{ width: `${((before.get(row.label) ?? 0) / max) * 100}%` }}
                                     data-testid="imcrm-funnel-previous"
                                     aria-hidden
                                 />
                             )}
-                            {/* Barra centrada — la forma del embudo emerge del
-                              * estrechamiento progresivo de las etapas. */}
-                            {/* v0.1.286 — la cifra con la tinta de mayor
-                                contraste sobre el color de la etapa (blanco
-                                sobre ámbar o verde daba 2,1:1). */}
                             <div
-                                className="imcrm-flex imcrm-h-full imcrm-min-w-[2.25rem] imcrm-items-center imcrm-justify-center imcrm-rounded imcrm-text-[11px] imcrm-font-semibold imcrm-opacity-90 imcrm-transition-opacity group-hover/stage:imcrm-opacity-100"
-                                style={{ width: `${widthPct}%`, backgroundColor: color, color: inkOn(color) }}
-                            >
-                                {format(row.value)}
-                            </div>
+                                className="imcrm-h-full imcrm-min-w-[3px] imcrm-rounded-r imcrm-transition-[filter] group-hover/stage:imcrm-brightness-110"
+                                style={{ width: `${widthPct}%`, backgroundColor: color }}
+                                aria-hidden
+                            />
                         </div>
-                        {compare ? (
-                            <RowDelta current={row.value} previous={before.get(row.label)} invert={compare.invert === true} className="imcrm-w-12 imcrm-shrink-0 imcrm-text-right imcrm-text-[10px]" />
-                        ) : (
-                            <span className="imcrm-w-10 imcrm-shrink-0 imcrm-text-right imcrm-text-[10px] imcrm-tabular-nums imcrm-text-muted-foreground">
-                                {i === 0 ? '100%' : `${convPct.toFixed(0)}%`}
-                            </span>
-                        )}
+                        <span className="imcrm-flex imcrm-shrink-0 imcrm-items-baseline imcrm-justify-end imcrm-gap-1.5 imcrm-whitespace-nowrap imcrm-tabular-nums" style={{ minWidth: '6.5rem' }}>
+                            <span className="imcrm-font-semibold imcrm-text-foreground">{format(row.value)}</span>
+                            {compare ? (
+                                <RowDelta current={row.value} previous={before.get(row.label)} invert={compare.invert === true} className="imcrm-text-[11px]" />
+                            ) : (
+                                <span className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                                    {i === 0 ? '100 %' : `${convPct.toFixed(0)} %`}
+                                </span>
+                            )}
+                        </span>
                     </div>
                 );
             })}

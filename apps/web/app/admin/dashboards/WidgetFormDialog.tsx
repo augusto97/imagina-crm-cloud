@@ -100,8 +100,9 @@ export function presentationDefaults(type: WidgetType): { average: boolean; labe
     return {
         // La línea de promedio tiene lectura en una TENDENCIA; en categorías es opt-in.
         average: type === 'chart_line' || type === 'chart_area',
-        // El donut muestra los % y la leyenda salvo que se apaguen.
-        labels: type === 'chart_pie',
+        // v0.1.478 — el % del donut va en la leyenda: dentro del aro (ahora
+        // delgado) sólo si se enciende.
+        labels: false,
         legend: type === 'chart_pie',
     };
 }
@@ -153,6 +154,11 @@ export function WidgetFormDialog({
     const [periodTo, setPeriodTo] = useState<string>('');
     // v0.1.105 — etiqueta del centro del donut (default "Total").
     const [centerLabel, setCenterLabel] = useState<string>('');
+    // v0.1.478 (ADR-S116) — descripción para quien lee, colores de las barras
+    // y forma de la torta.
+    const [description, setDescription] = useState('');
+    const [barColors, setBarColors] = useState<'single' | 'options'>('single');
+    const [pieStyle, setPieStyle] = useState<'donut' | 'bar'>('donut');
     // v0.1.286 — contar también las subtareas, orden y tope de categorías.
     const [includeSubtasks, setIncludeSubtasks] = useState(false);
     const [chartSort, setChartSort] = useState<string>('');
@@ -318,6 +324,9 @@ export function WidgetFormDialog({
                     : '',
             );
             setFilterTree(decodeWidgetFilters(initial.config));
+            setDescription(typeof initial.config.description === 'string' ? initial.config.description : '');
+            setBarColors(initial.config.bar_colors === 'options' ? 'options' : 'single');
+            setPieStyle(initial.config.pie_style === 'bar' ? 'bar' : 'donut');
         } else {
             setTitle('');
             setType('kpi');
@@ -369,6 +378,9 @@ export function WidgetFormDialog({
             setPeriodFrom('');
             setPeriodTo('');
             setCenterLabel('');
+            setDescription('');
+            setBarColors('single');
+            setPieStyle('donut');
             setFilterTree({ type: 'group', logic: 'and', children: [] });
         }
         if (!initial) draftId.current = generateWidgetId();
@@ -462,6 +474,14 @@ export function WidgetFormDialog({
             delete config.hide_zero_groups;
             if (hideZeroGroups) config.hide_zero_groups = true;
         }
+        // v0.1.478 — descripción (todos los widgets con datos), colores de las
+        // barras y del embudo, y forma de la torta.
+        delete config.description;
+        if (!isContent && description.trim() !== '') config.description = description.trim();
+        delete config.bar_colors;
+        if ((type === 'chart_bar' || type === 'funnel') && barColors === 'options') config.bar_colors = 'options';
+        delete config.pie_style;
+        if (type === 'chart_pie' && pieStyle === 'bar') config.pie_style = 'bar';
         // v0.1.105 — etiqueta del centro del donut (vacía = "Total").
         if (type === 'chart_pie') {
             delete (config as { center_label?: string }).center_label;
@@ -629,6 +649,23 @@ export function WidgetFormDialog({
                                 placeholder={__('Ej. Leads activos')}
                             />
                         </div>
+
+                        {!isContentWidget(type) && (
+                            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+                                <Label htmlFor="w-description">{__('Descripción (opcional)')}</Label>
+                                <Input
+                                    id="w-description"
+                                    value={description}
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    placeholder={__('Ej. Suma del valor de cada oportunidad')}
+                                    maxLength={140}
+                                    data-testid="imcrm-widget-description"
+                                />
+                                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                                    {__('Se ve debajo del título. Sin descripción, se muestra qué se mide y de qué lista.')}
+                                </p>
+                            </div>
+                        )}
 
                         <div className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-3">
                             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
@@ -940,7 +977,41 @@ export function WidgetFormDialog({
                             </div>
                         )}
 
+                        {(type === 'chart_bar' || type === 'funnel') && (
+                            <div className="imcrm-grid imcrm-gap-1.5">
+                                <Label htmlFor="w-bar-colors" className="imcrm-text-xs imcrm-text-muted-foreground">
+                                    {__('Colores')}
+                                </Label>
+                                <Select
+                                    id="w-bar-colors"
+                                    value={barColors}
+                                    onChange={(e) => setBarColors(e.target.value === 'options' ? 'options' : 'single')}
+                                    data-testid="imcrm-widget-bar-colors"
+                                >
+                                    <option value="single">{type === 'funnel' ? __('Un solo tono, de claro a oscuro') : __('Un solo color')}</option>
+                                    <option value="options">{__('El color de cada opción')}</option>
+                                </Select>
+                            </div>
+                        )}
+
                         {type === 'chart_pie' && (
+                            <div className="imcrm-grid imcrm-gap-1.5">
+                                <Label htmlFor="w-pie-style" className="imcrm-text-xs imcrm-text-muted-foreground">
+                                    {__('Forma')}
+                                </Label>
+                                <Select
+                                    id="w-pie-style"
+                                    value={pieStyle}
+                                    onChange={(e) => setPieStyle(e.target.value === 'bar' ? 'bar' : 'donut')}
+                                    data-testid="imcrm-widget-pie-style"
+                                >
+                                    <option value="donut">{__('Dona')}</option>
+                                    <option value="bar">{__('Barra segmentada')}</option>
+                                </Select>
+                            </div>
+                        )}
+
+                        {type === 'chart_pie' && pieStyle === 'donut' && (
                             <div className="imcrm-grid imcrm-gap-1.5">
                                 <Label htmlFor="pie-center-label" className="imcrm-text-xs imcrm-text-muted-foreground">
                                     {__('Etiqueta del centro')}

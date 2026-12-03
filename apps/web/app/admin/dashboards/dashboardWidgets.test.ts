@@ -118,7 +118,8 @@ describe('v0.1.286 — diálogo del widget y tablero', () => {
     it('defaults reales de "Mostrar" por tipo', () => {
         expect(presentationDefaults('chart_bar')).toEqual({ average: false, labels: false, legend: false });
         expect(presentationDefaults('chart_line').average).toBe(true);
-        expect(presentationDefaults('chart_pie')).toEqual({ average: false, labels: true, legend: true });
+        // v0.1.478 — el % del donut va en la leyenda (dentro del aro, sólo si se pide).
+        expect(presentationDefaults('chart_pie')).toEqual({ average: false, labels: false, legend: true });
     });
 
     it('un filtro con raíz suelta se abre como grupo (no se pierde al guardar)', () => {

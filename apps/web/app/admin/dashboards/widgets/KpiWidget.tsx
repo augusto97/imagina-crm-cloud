@@ -45,7 +45,9 @@ import type { WidgetSpec } from '@/types/dashboard';
 import type { FieldEntity } from '@/types/field';
 
 import { formatMetricValue } from './widgetFormat';
-import { CompareDeltaLine } from './CompareParts';
+import { compareDeltaParts } from './CompareParts';
+import { CHART_ACCENT } from './useChartColors';
+import { useElementSize } from './useElementSize';
 import { widgetCompareOf } from './compareView';
 
 import { WidgetError } from './WidgetError';
@@ -149,7 +151,7 @@ export function KpiWidget({ dashboardId, widget }: KpiWidgetProps): JSX.Element 
         : undefined;
 
     return (
-        <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-1.5">
+        <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-2.5">
             <WidgetHeader
                 title={widget.title || __('KPI')}
                 subtitle={subtitle}
@@ -160,7 +162,9 @@ export function KpiWidget({ dashboardId, widget }: KpiWidgetProps): JSX.Element 
                 ) : undefined}
             />
 
-            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-justify-center imcrm-gap-1.5 imcrm-min-h-0">
+            {/* v0.1.478 — número, variación y tendencia arrancan arriba; el
+                minigráfico va abajo de todo, a lo ancho. */}
+            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1.5 imcrm-min-h-0">
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-6 imcrm-w-6 imcrm-animate-spin imcrm-text-muted-foreground" />
                 ) : data.isError ? (
@@ -208,31 +212,37 @@ function Body({
         ? Math.max(0, Math.min(100, (numeric / goal) * 100))
         : null;
 
+    const delta = compareDeltaParts({
+        compare,
+        current: value,
+        format: (n) => formatMetricValue(n, metric, field, { withSymbol: prefix === '' }),
+        affix: (s) => withAffixes(s, prefix, suffix),
+    });
+
     return (
         <>
-            <span
-                className={cn(
-                    'imcrm-text-[26px] imcrm-font-bold imcrm-leading-none imcrm-tabular-nums',
-                    // Color condicional SOLO cuando hay meta: verde al
-                    // alcanzarla, ámbar por debajo. Sin meta, el color del
-                    // texto lo decide el tema / la capa de estilo del card.
-                    goal === undefined
-                        ? 'imcrm-text-foreground'
-                        : reached
-                            ? 'imcrm-text-emerald-600 dark:imcrm-text-emerald-400'
-                            : 'imcrm-text-amber-600 dark:imcrm-text-amber-400',
-                )}
-            >
-                {withAffixes(formatted, prefix, suffix)}
-            </span>
-
-            {/* v0.1.462 — «+12 % vs. mes anterior». */}
-            <CompareDeltaLine
-                compare={compare}
-                current={value}
-                format={(n) => formatMetricValue(n, metric, field, { withSymbol: prefix === '' })}
-                affix={(s) => withAffixes(s, prefix, suffix)}
-            />
+            {/* v0.1.478 (ADR-S116) — el número con letra proporcional (las
+                cifras tabulares lo «desarman» a este tamaño) y la variación
+                en una píldora al lado; la comparación, debajo. */}
+            <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2.5 imcrm-gap-y-1">
+                <span
+                    className={cn(
+                        'imcrm-text-[30px] imcrm-font-semibold imcrm-leading-none imcrm-tracking-tight',
+                        // Color condicional SOLO cuando hay meta: verde al
+                        // alcanzarla, ámbar por debajo. Sin meta, el color del
+                        // texto lo decide el tema / la capa de estilo del card.
+                        goal === undefined
+                            ? 'imcrm-text-foreground'
+                            : reached
+                                ? 'imcrm-text-emerald-600 dark:imcrm-text-emerald-400'
+                                : 'imcrm-text-amber-600 dark:imcrm-text-amber-400',
+                    )}
+                >
+                    {withAffixes(formatted, prefix, suffix)}
+                </span>
+                {delta.chip}
+            </div>
+            {delta.caption}
 
             {goal !== undefined && pct !== null && (
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
@@ -245,7 +255,7 @@ function Body({
                             style={{ width: `${pct}%` }}
                         />
                     </div>
-                    <span className="imcrm-text-[10px] imcrm-tabular-nums imcrm-text-muted-foreground">
+                    <span className="imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground">
                         {pct.toFixed(0)}% {__('de la meta')} ({withAffixes(field ? formatMetricValue(goal, metric, field, { withSymbol: prefix === '' }) : formatNumber(goal), prefix, suffix)})
                     </span>
                 </div>
@@ -256,32 +266,42 @@ function Body({
     );
 }
 
-/** Mini-tendencia de 30 días — línea simple, sin ejes ni labels. */
+/**
+ * Mini-tendencia de 30 días. v0.1.478 — a todo el ancho, abajo de la
+ * tarjeta: línea de 2 px en el color de los gráficos, un lavado suave debajo
+ * y el punto de hoy con un aro del color de la tarjeta.
+ */
 function Sparkline({ values }: { values: number[] }): JSX.Element {
-    const w = 120;
-    const h = 26;
+    // Un indicador bajo no deja lugar: sin al menos 18 px no se dibuja (un
+    // punto suelto sin línea se lee como un error).
+    const box = useElementSize();
+    const w = 100;
+    const h = 32;
     const max = Math.max(...values);
     const min = Math.min(...values);
-    const range = max - min || 1;
+    const range = max - min;
     const step = w / (values.length - 1);
-    const points = values
-        .map((v, i) => `${(i * step).toFixed(1)},${(h - 2 - ((v - min) / range) * (h - 4)).toFixed(1)}`)
-        .join(' ');
+    const pts = values.map((v, i) => [i * step, h - 3 - (range === 0 ? 0.5 : (v - min) / range) * (h - 7)] as const);
+    const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`).join(' ');
+    const last = pts[pts.length - 1] ?? [w, h / 2];
     return (
-        <svg
-            viewBox={`0 0 ${w} ${h}`}
-            className="imcrm-h-[26px] imcrm-w-full imcrm-max-w-[160px]"
-            preserveAspectRatio="none"
-            aria-hidden
-        >
-            <polyline
-                points={points}
-                fill="none"
-                stroke="hsl(var(--imcrm-primary))"
-                strokeWidth="1.6"
-                strokeLinejoin="round"
-                strokeLinecap="round"
-            />
-        </svg>
+        // Toma el alto que sobra (hasta 40 px): en un indicador bajo se achica
+        // en vez de quedar cortado por el borde de la tarjeta.
+        <div className="imcrm-mt-auto imcrm-flex imcrm-max-h-10 imcrm-min-h-0 imcrm-w-full imcrm-flex-1 imcrm-flex-col imcrm-pt-1" aria-hidden data-testid="imcrm-kpi-spark">
+            <div ref={box.ref} className="imcrm-relative imcrm-min-h-0 imcrm-w-full imcrm-flex-1">
+                {box.height >= 18 && (
+                    <>
+                        <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="imcrm-absolute imcrm-inset-0 imcrm-h-full imcrm-w-full imcrm-overflow-visible">
+                            <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={CHART_ACCENT} fillOpacity={0.1} />
+                            <path d={line} fill="none" stroke={CHART_ACCENT} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+                        </svg>
+                        <span
+                            className="imcrm-absolute imcrm-h-2 imcrm-w-2 imcrm-rounded-full imcrm-ring-2 imcrm-ring-card"
+                            style={{ left: `calc(${(last[0] / w) * 100}% - 4px)`, top: `calc(${(last[1] / h) * 100}% - 4px)`, backgroundColor: CHART_ACCENT }}
+                        />
+                    </>
+                )}
+            </div>
+        </div>
     );
 }

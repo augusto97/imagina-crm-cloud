@@ -12,7 +12,7 @@
 >   estado actual, hilos abiertos y bitácora. Al empezar una sesión se leen
 >   sus §0–§9 y el comienzo de §10; el resto se busca. **Se actualiza en cada
 >   release.**
-> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S115). Fuente de
+> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S116). Fuente de
 >   verdad de las decisiones técnicas: buscar el ADR del módulo que se toca
 >   (§7 de este archivo dice cuál). No contradecirlo sin proponer un ADR nuevo.
 > - **`docs/historial.md`** — qué se hizo en cada versión hasta v0.1.475, con
@@ -205,7 +205,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 | Dentro del registro | `comments` `activity` `checklists` `time-tracking` `approvals` `recurrences` `buttons` | `admin/records` `admin/comments` `admin/approvals` | S49 S58 S63 S64 |
 | Vistas especiales | `workload` `gantt` (calendario y kanban en `records`) | `admin/records` | S53 S56 S57 S62 |
 | Consultas y agregados | `aggregate` (QueryBuilder en `records`) | — | S32 S33 |
-| Tableros e informes | `dashboards` `dashboard-sharing` `reports` | `admin/dashboards` `admin/reports` `public-dashboard/` | S50 S113 S114 |
+| Tableros e informes | `dashboards` `dashboard-sharing` `reports` | `admin/dashboards` `admin/reports` `public-dashboard/` | S50 S113 S114 S116 |
 | Automatizaciones | `automations` `company-hours` | `admin/automations` | S47 S98 |
 | IA y MCP | `ai` (asistente, MCP, OAuth) `ai-agents` `ai-assist` `ai-fields` `list-suggestions` `onboarding` | `admin/assistant` `admin/agents` `admin/onboarding` | S21 S41 S60 S61 S71 S72 S89 S109 |
 | Páginas públicas | `forms` `booking` `contact-widgets` `shop` `public-lists` `public-cache` | `admin/forms` `admin/booking` `admin/widgets` `admin/shop` `public-form/` `public-widget/` `public-shop/` | S14 S39 S67 S94 S95 S97 S99 S102 S103 |

@@ -8870,7 +8870,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.164.0 (Integraciones y tareas periódicas a escala)
+**Versión del documento:** 1.165.0 (Tableros con aspecto de informe profesional — ADR-S116)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11082,3 +11082,64 @@ mostrarlo. Un reemplazo interno de `settings` (sin mezcla) conserva
 `features`: perderlas volvería a encender todo. Quedan fuera por ahora:
 apagar comentarios, actividad y archivos (son de toda ficha) y funciones por
 rol dentro de una misma lista.
+
+### ADR-S116 — Tableros con aspecto de informe profesional (v0.1.478 →)
+
+**Contexto.** El usuario (2026-12-03): los tableros «todavía no están al nivel
+de un dashboard de informes profesional o una página que parezca un informe
+para mostrarle a un cliente». Diagnóstico sobre los tableros de las plantillas
+con datos: barras pintadas con el color de cada opción (un arcoíris sin
+significado), contenido flotando centrado en tarjetas altas, indicadores sin
+variación ni tendencia, subtítulos técnicos («Conteo · Oportunidades»), tablas
+con columnas vacías, la barra de arriba con dos desplegables técnicos y cinco
+botones iguales, y nada para mostrar a un cliente (logo, rango de fechas, PDF
+prolijo). Se le mostró una maqueta (lienzo «Maqueta: tablero de Ventas
+rediseñado») y respondió «Me gusta la maqueta, haz todas las fases».
+
+**Decisión — cuatro fases, una versión cada una.** Informes (ADR-S114) y el
+enlace público (ADR-S50) dibujan con el mismo `WidgetRenderer`: lo que mejora
+la base visual les llega sin código propio.
+
+1. **Base visual (v0.1.478).**
+   - Tokens de color de los gráficos en `globals.css`: `--imcrm-chart-accent`
+     (`#0e88a8` claro / `#22a6c4` oscuro: el verde azulado de la app con la
+     saturación que el chequeo de daltonismo pide a una serie), `--imcrm-chart-muted`
+     (gris de «sin valor», «Otros» y lo que no cuenta), `--imcrm-chart-grid` y
+     `--imcrm-cat-1..8`, paleta de categorías en ORDEN FIJO validada con el
+     script de la guía de visualización (separación para daltonismo ≥ 8 entre
+     vecinos, en claro y en oscuro). `paletteColor(i)` recorre esos 8 (antes
+     12 tonos de las opciones).
+   - **Barras y embudo: un solo color sin elegir** (`config.bar_colors`:
+     `single` | `options`). Una serie se lee de un vistazo; el color de cada
+     opción queda a un clic («El color de cada opción»). El embudo usa una
+     escala de UN tono (`rampColor`: el color mezclado con la superficie en la
+     primera etapa y con la tinta en la última, por `color-mix`, así sigue al
+     modo oscuro), también validada como escala ordinal. Torta y series de un
+     desglose siguen con el color de la opción (ahí el color ES la identidad)
+     y, sin color propio, la paleta nueva.
+   - Barras y etapas **arrancan arriba** (antes centradas con aire arriba y
+     abajo), sin fondo gris detrás, sin transparencia, base cuadrada y punta
+     redondeada; la cifra afuera, a la derecha.
+   - **Torta**: aro más delgado con 2 px de aire entre partes, el % en la
+     leyenda (dentro del aro sólo si se pide: el blanco sobre amarillo no se
+     leía) y una forma nueva, **«Barra segmentada»** (`config.pie_style: 'bar'`),
+     para un todo partido en pocas partes.
+   - **Indicadores**: número a 30 px con cifras proporcionales, la variación
+     del «Comparar con…» (ADR-S113) en una píldora verde o roja al lado y la
+     comparación debajo (`compareDeltaParts`); el minigráfico a todo el ancho
+     con lavado suave y punto final, que se achica (y no se dibuja con menos
+     de 18 px) en un indicador bajo.
+   - **Descripción** opcional por widget (`config.description`) que reemplaza
+     el subtítulo técnico. El editor del widget la guarda junto con
+     `bar_colors` y `pie_style` (el `config` se arma desde cero al guardar: una
+     clave sin manejar se perdería).
+   - Tablas: encabezado suave, más aire, números a la derecha, y **no se
+     dibujan las columnas sin ningún dato** en las filas que se ven.
+2. **Ver y editar separados (v0.1.479)**, 3. **Informe para el cliente
+   (v0.1.480)** y 4. **Pantalla de tableros y plantillas (v0.1.481)**: se
+   detallan en sus adendas.
+
+**Consecuencias.** Los tableros existentes cambian de aspecto sin tocar su
+configuración: barras y embudos pasan a un color (vuelven a los de las
+opciones con un clic). Un color nuevo de gráfico se agrega a los tokens, nunca
+como tono suelto en un widget.

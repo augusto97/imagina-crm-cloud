@@ -454,7 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.477**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.478**
+(**tableros con aspecto de informe, fase 1 de 4**: colores, indicadores y
+gráficos nuevos; ADR-S116). Antes **v0.1.477**
 (**las carpetas del menú se cambian de lugar**: arrastrándolas o con «…» →
 Subir/Bajar). Antes **v0.1.476** (**los formularios y agendas insertados toman
 siempre su alto justo**, aunque el sitio retrase los scripts; ver §11). Antes **v0.1.475**
@@ -497,7 +499,14 @@ aquí, en el apéndice de `docs/historial.md`.
   editar y barra nueva — un solo selector de período («Este mes · vs mes
   anterior»), secciones con título y texto; (3) informe para el cliente —
   encabezado con logo, rango y fecha, enlace público y PDF A4 con ese diseño;
-  (4) índice con miniaturas y plantillas rediseñadas.
+  (4) índice con miniaturas y plantillas rediseñadas. Se le hizo la
+  **maqueta** (lienzo «Maqueta: tablero de Ventas rediseñado»,
+  https://claude.ai/artifact/5mdxjFhShdnfdm4HvE7cNm: tablero en la app,
+  informe carta para el cliente y celular) y respondió **«Me gusta la
+  maqueta, has todas las fases»** → ADR-S116. **v0.1.478 HECHA** (fase 1).
+  Quedan las fases 2 (v0.1.479), 3 (v0.1.480) y 4 (v0.1.481). Pendiente de la
+  fase 2: la etiqueta del período («Este año») se encima con el ícono del
+  indicador.
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
   tienda para una lista… productos simples, variables, de pago único y de
   suscripción; analízalo a fondo antes de desarrollar»). **DECIDIDO**: «Haz
@@ -1717,6 +1726,29 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-03 · v0.1.478 (función nueva)** — **Tableros con aspecto de
+  informe, fase 1: la base visual** (ADR-S116; pedido del usuario con la
+  maqueta aprobada). Qué: tokens de color de los gráficos en `globals.css`
+  (`--imcrm-chart-accent`, `--imcrm-chart-muted`, `--imcrm-chart-grid`,
+  `--imcrm-cat-1..8`, claro y oscuro, validados con el chequeo de daltonismo);
+  barras y embudo de UN color sin elegir (`config.bar_colors`: «El color de
+  cada opción» en el editor) y el embudo en escala de un tono (`rampColor`,
+  `color-mix`); barras y etapas arriba, sin fondo ni transparencia, cifra
+  afuera; torta con aro delgado y 2 px entre partes, % en la leyenda y la
+  forma nueva «Barra segmentada» (`config.pie_style`, `SegmentedBar.tsx`);
+  indicador con número a 30 px, píldora de variación y comparación debajo
+  (`compareDeltaParts`) y minigráfico a lo ancho que no se dibuja con menos de
+  18 px; descripción por widget (`config.description`) en vez de «Suma ·
+  Lista»; tablas con encabezado suave, números a la derecha y sin columnas
+  vacías; líneas, pronóstico y tabla dinámica con el color de los gráficos.
+  Llega solo al enlace público y a los informes (mismo `WidgetRenderer`). El
+  editor del widget arma el `config` desde cero: las tres claves nuevas se
+  cargan y guardan a mano (el E2E lo comprueba). Pruebas: front 48/48 en
+  tableros (4 nuevas de colores), la suite completa, lint y `build:cloud`;
+  shared 14/14; E2E escritorio y celular 13/13 (barras de un color, embudo
+  en escala, indicador con minigráfico y variación, descripción, barra
+  segmentada, el editor conserva lo nuevo, tabla sin «Período» vacío, celular
+  sin desborde). Sin migración ni endpoint.
 - **2026-12-03 · v0.1.477 (cambio menor)** — **Las carpetas se cambian de
   lugar.** El usuario: «las carpetas no se pueden reubicar». Las listas ya se
   arrastraban (orden y entrar/salir de carpetas) pero las carpetas no tenían

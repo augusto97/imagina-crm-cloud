@@ -46,7 +46,7 @@ export function TableWidget({ dashboardId, widget }: TableWidgetProps): JSX.Elem
         <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-3">
             <WidgetHeader title={widget.title || __('Top registros')} subtitle={subtitle} right={<CompareBadge compare={widgetCompareOf(data.data)} />} />
 
-            <div className="imcrm-flex imcrm-flex-1 imcrm-min-h-0 imcrm-flex-col imcrm-overflow-auto imcrm-rounded-lg imcrm-border imcrm-border-border">
+            <div className="imcrm-flex imcrm-flex-1 imcrm-min-h-0 imcrm-flex-col imcrm-overflow-auto imcrm-rounded-xl imcrm-border imcrm-border-border/70">
                 {data.isLoading ? (
                     <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center imcrm-py-6">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
@@ -79,6 +79,9 @@ function Body({
     const byId = new Map(fields.map((f) => [f.id, f]));
     const bySlug = new Map(fields.map((f) => [f.slug, f]));
     const titles = useRelationColumnTitles(columns, rows, fields);
+    // v0.1.478 — una columna sin NINGÚN dato en las filas que se ven sólo
+    // agrega «—» a la tabla: no se dibuja (con datos, vuelve sola).
+    const shown = rows.length === 0 ? columns : columns.filter((col) => rows.some((r) => !isBlank(r.fields[col.slug])));
     if (rows.length === 0) {
         return (
             <p className="imcrm-py-6 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
@@ -89,13 +92,13 @@ function Body({
 
     return (
         <table className="imcrm-w-full imcrm-text-sm">
-            <thead className="imcrm-sticky imcrm-top-0 imcrm-z-[1] imcrm-bg-canvas">
-                <tr className="imcrm-border-b imcrm-border-border">
-                    {columns.map((col) => (
+            <thead className="imcrm-sticky imcrm-top-0 imcrm-z-[1] imcrm-bg-muted/60 imcrm-backdrop-blur">
+                <tr className="imcrm-border-b imcrm-border-border/70">
+                    {shown.map((col) => (
                         <th
                             key={col.slug}
                             scope="col"
-                            className="imcrm-whitespace-nowrap imcrm-px-3 imcrm-py-2 imcrm-text-left imcrm-text-[11px] imcrm-font-semibold imcrm-text-muted-foreground"
+                            className={`imcrm-whitespace-nowrap imcrm-px-3 imcrm-py-2.5 imcrm-text-[12px] imcrm-font-medium imcrm-text-muted-foreground ${isNumericColumn(col) ? 'imcrm-text-right' : 'imcrm-text-left'}`}
                         >
                             {col.label}
                         </th>
@@ -108,14 +111,14 @@ function Body({
                         key={row.id}
                         className="imcrm-border-t imcrm-border-border/50 hover:imcrm-bg-accent/40"
                     >
-                        {columns.map((col) => {
+                        {shown.map((col) => {
                             const field = (col.id !== undefined ? byId.get(col.id) : undefined) ?? bySlug.get(col.slug);
                             return (
                                 <td
                                     key={col.slug}
-                                    className="imcrm-max-w-[260px] imcrm-whitespace-nowrap imcrm-px-3 imcrm-py-1.5 imcrm-align-middle imcrm-text-[13px]"
+                                    className={`imcrm-max-w-[260px] imcrm-whitespace-nowrap imcrm-px-3 imcrm-py-2.5 imcrm-align-middle imcrm-text-[13px]${isNumericColumn(col) ? ' imcrm-text-right imcrm-font-medium imcrm-tabular-nums' : ''}`}
                                 >
-                                    <div className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-overflow-hidden">
+                                    <div className={`imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-overflow-hidden${isNumericColumn(col) ? ' imcrm-justify-end' : ''}`}>
                                         {cell(col, row.fields[col.slug], field, titles.get(col.slug))}
                                     </div>
                                 </td>
@@ -223,4 +226,17 @@ function TableCompareTotals({ compare, fields }: { compare: ReturnType<typeof wi
             })}
         </div>
     );
+}
+
+/** v0.1.478 — ¿Está vacío el valor de una celda? (`null`, texto vacío o lista vacía). */
+export function isBlank(v: unknown): boolean {
+    if (v === null || v === undefined) return true;
+    if (typeof v === 'string') return v.trim() === '';
+    if (Array.isArray(v)) return v.length === 0;
+    return false;
+}
+
+/** v0.1.478 — Las columnas de números van a la derecha (se comparan de un vistazo). */
+function isNumericColumn(col: Column): boolean {
+    return col.type === 'number' || col.type === 'currency' || col.type === 'percent' || col.type === 'duration';
 }

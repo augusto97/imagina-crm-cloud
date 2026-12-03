@@ -12,17 +12,65 @@ import { OTHERS_GROUP_KEY } from '@/types/dashboard';
 import { groupDisplayLabels } from './widgetFormat';
 
 /**
- * Paleta de fallback para categorías sin color definido (campos que
- * no son select, opciones sin color, buckets de fecha, etc.).
- * Ordenada para máximo contraste entre categorías adyacentes.
+ * v0.1.478 (ADR-S116) — Paleta de categorías: 8 colores en ORDEN FIJO,
+ * validados para daltonismo (tokens `--imcrm-cat-1..8` de globals.css, con
+ * su versión para el modo oscuro). Antes eran 12 tonos de las opciones
+ * recorridos en círculo: vecinos que se confundían y un arcoíris sin
+ * significado. Pasado el 8 vuelve a empezar (el servidor ya junta el resto
+ * en «Otros», así que casi nunca llega).
  */
-export const CHART_PALETTE = [
-    'blue', 'amber', 'green', 'violet', 'rose', 'cyan',
-    'orange', 'teal', 'pink', 'lime', 'indigo', 'slate',
-] as const;
+export const CHART_PALETTE_SIZE = 8;
 
 export function paletteColor(i: number): string {
-    return `hsl(var(--imcrm-opt-${CHART_PALETTE[i % CHART_PALETTE.length]}))`;
+    return `var(--imcrm-cat-${(i % CHART_PALETTE_SIZE) + 1})`;
+}
+
+/** v0.1.478 — El color de toda serie única (barras, líneas, embudo, indicadores). */
+export const CHART_ACCENT = 'var(--imcrm-chart-accent)';
+/** v0.1.478 — «Sin valor», «Otros» y lo que no cuenta: gris, nunca un color de serie. */
+export const CHART_MUTED = 'var(--imcrm-chart-muted)';
+
+/** v0.1.478 — ¿Es el grupo de los registros sin valor? */
+export function isEmptyGroup(label: string): boolean {
+    return label === '' || label === '(sin valor)' || label === '[]' || label === 'null';
+}
+
+/**
+ * v0.1.478 — Cómo se pintan las barras y el embudo (`config.bar_colors`):
+ * `single` (sin elegir) = un solo color, el de los gráficos; `options` = el
+ * color de cada opción del campo (como en el Kanban). Una serie con un solo
+ * color se lee de un vistazo; el arcoíris obliga a buscar qué significa
+ * cada color.
+ */
+export type BarColorMode = 'single' | 'options';
+
+export function barColorMode(config: Record<string, unknown>): BarColorMode {
+    return config.bar_colors === 'options' ? 'options' : 'single';
+}
+
+/** v0.1.478 — El color de una barra según el modo: gris para «sin valor» y «Otros». */
+export function barColor(mode: BarColorMode, map: Map<string, string>, label: string, index: number): string {
+    if (label === OTHERS_GROUP_KEY || isEmptyGroup(label)) return CHART_MUTED;
+    return mode === 'options' ? categoryColor(map, label, index) : CHART_ACCENT;
+}
+
+/**
+ * v0.1.478 — Escala de UN tono para cosas en orden (las etapas de un
+ * embudo): del color de los gráficos mezclado con la superficie (la primera
+ * etapa, la más clara) al mezclado con la tinta (la última, la más oscura).
+ * Validada con el chequeo ordinal: tono único, pasos visibles y la punta
+ * clara despegada del fondo. Con `color-mix` sigue al modo oscuro solo.
+ */
+export function rampColor(index: number, count: number): string {
+    if (count <= 1) return CHART_ACCENT;
+    const p = index / (count - 1);
+    if (p === 0.5) return CHART_ACCENT;
+    if (p < 0.5) {
+        const surface = Math.round(42 * (1 - p / 0.5));
+        return `color-mix(in srgb, var(--imcrm-chart-accent) ${100 - surface}%, hsl(var(--imcrm-card)))`;
+    }
+    const ink = Math.round(38 * ((p - 0.5) / 0.5));
+    return `color-mix(in srgb, var(--imcrm-chart-accent) ${100 - ink}%, hsl(var(--imcrm-foreground)))`;
 }
 
 interface GroupOption {
@@ -163,7 +211,7 @@ export function categoryColor(
     index: number,
 ): string {
     // v0.1.286 — "Otros" (el resto de los grupos) en un gris neutro.
-    if (label === OTHERS_GROUP_KEY) return 'hsl(var(--imcrm-muted-foreground) / 0.55)';
+    if (label === OTHERS_GROUP_KEY || isEmptyGroup(label)) return CHART_MUTED;
     return map.get(label) ?? map.get(prettyGroupLabel(label)) ?? paletteColor(index);
 }
 
@@ -173,6 +221,11 @@ export function categoryColor(
  * chips de opción. Antes era siempre blanca (2,1:1 sobre ámbar o verde).
  */
 export function inkOn(color: string): string {
+    // v0.1.478 — la paleta nueva: blanco, salvo el amarillo (4) y el gris.
+    const cat = /^var\(--imcrm-cat-(\d)\)$/.exec(color);
+    if (cat) return cat[1] === '4' ? '#0b0b0b' : '#ffffff';
+    if (color === CHART_ACCENT || color.startsWith('color-mix(')) return '#ffffff';
+    if (color === CHART_MUTED) return '#101828';
     const preset = /^hsl\(var\(--imcrm-opt-([a-z]+)\)\)$/.exec(color);
     const raw = preset ? preset[1] : /^#[0-9a-f]{3,6}$/i.test(color) ? color : null;
     if (raw === null || raw === undefined) return 'hsl(var(--imcrm-foreground))';

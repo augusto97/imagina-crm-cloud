@@ -224,8 +224,8 @@ function SparkLine({
                     >
                         <defs>
                             <linearGradient id={`imcrm-area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="hsl(var(--imcrm-primary))" stopOpacity="0.30" />
-                                <stop offset="100%" stopColor="hsl(var(--imcrm-primary))" stopOpacity="0" />
+                                <stop offset="0%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.18" />
+                                <stop offset="100%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.02" />
                             </linearGradient>
                         </defs>
 
@@ -239,9 +239,8 @@ function SparkLine({
                                     x2={width - PAD_X}
                                     y1={yFor(v)}
                                     y2={yFor(v)}
-                                    stroke="hsl(var(--imcrm-border))"
+                                    stroke="var(--imcrm-chart-grid)"
                                     strokeWidth="1"
-                                    opacity="0.45"
                                 />
                             );
                         })}
@@ -275,7 +274,7 @@ function SparkLine({
                             fill="none"
                             stroke="currentColor"
                             strokeWidth="2"
-                            className="imcrm-text-primary"
+                            className="imcrm-text-[color:var(--imcrm-chart-accent)]"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                         />
@@ -287,10 +286,10 @@ function SparkLine({
                                 key={p.label}
                                 cx={p.x}
                                 cy={p.y}
-                                r={hover === i ? 4.5 : 3}
-                                className="imcrm-fill-primary"
+                                r={hover === i ? 4.5 : 3.5}
+                                className="imcrm-fill-[color:var(--imcrm-chart-accent)]"
                                 stroke="hsl(var(--imcrm-card))"
-                                strokeWidth="1.5"
+                                strokeWidth="2"
                             />
                         ))}
                         {showLabels && points.map((p) => (
@@ -438,12 +437,12 @@ function ComparedSparkLine({
                     >
                         <defs>
                             <linearGradient id={`imcrm-area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="hsl(var(--imcrm-primary))" stopOpacity="0.26" />
-                                <stop offset="100%" stopColor="hsl(var(--imcrm-primary))" stopOpacity="0" />
+                                <stop offset="0%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.18" />
+                                <stop offset="100%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.02" />
                             </linearGradient>
                         </defs>
                         {[0.25, 0.5, 0.75].map((f) => (
-                            <line key={f} x1={PAD_X} x2={width - PAD_X} y1={yFor(max * f)} y2={yFor(max * f)} stroke="hsl(var(--imcrm-border))" strokeWidth="1" opacity="0.45" />
+                            <line key={f} x1={PAD_X} x2={width - PAD_X} y1={yFor(max * f)} y2={yFor(max * f)} stroke="var(--imcrm-chart-grid)" strokeWidth="1" />
                         ))}
                         <text x={width - PAD_X} y={PAD_TOP - 3} textAnchor="end" className="imcrm-fill-muted-foreground" style={{ fontSize: 9 }}>
                             {format(max)}
@@ -462,14 +461,14 @@ function ComparedSparkLine({
                             />
                         )}
                         {curPath !== '' && (
-                            <path d={curPath} fill="none" stroke="currentColor" strokeWidth="2" className="imcrm-text-primary" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d={curPath} fill="none" stroke="currentColor" strokeWidth="2" className="imcrm-text-[color:var(--imcrm-chart-accent)]" strokeLinecap="round" strokeLinejoin="round" />
                         )}
                         {hover !== null && (
                             <line x1={xFor(hover)} x2={xFor(hover)} y1={PAD_TOP} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
                         )}
                         {cur.map((p, i) =>
                             p && (points.length <= 40 || hover === i) ? (
-                                <circle key={`c-${i}`} cx={p.x} cy={p.y} r={hover === i ? 4 : 2.5} className="imcrm-fill-primary" stroke="hsl(var(--imcrm-card))" strokeWidth="1.5" />
+                                <circle key={`c-${i}`} cx={p.x} cy={p.y} r={hover === i ? 4.5 : 3.5} className="imcrm-fill-[color:var(--imcrm-chart-accent)]" stroke="hsl(var(--imcrm-card))" strokeWidth="2" />
                             ) : null,
                         )}
                         {hover !== null && prev[hover] && (
@@ -544,7 +543,7 @@ function ComparedSparkLine({
             </div>
             <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-x-3 imcrm-gap-y-0.5 imcrm-text-[10px] imcrm-text-muted-foreground">
                 <span className="imcrm-inline-flex imcrm-items-center imcrm-gap-1">
-                    <span className="imcrm-inline-block imcrm-h-0.5 imcrm-w-4 imcrm-rounded imcrm-bg-primary" aria-hidden />
+                    <span className="imcrm-inline-block imcrm-h-0.5 imcrm-w-4 imcrm-rounded imcrm-bg-[color:var(--imcrm-chart-accent)]" aria-hidden />
                     {capitalize(legend.now)}
                 </span>
                 <span className="imcrm-inline-flex imcrm-items-center imcrm-gap-1">
