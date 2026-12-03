@@ -454,7 +454,13 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.482**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.483**
+(**los gráficos ya no cortan su recuadro ni muestran scroll**). **ESPERANDO
+RESPUESTA DEL USUARIO**: maqueta de **estilos prediseñados para tableros**
+(https://claude.ai/artifact/TgBzA5vAoSkjp77fkzFpuE — Esencial, Minimal,
+Ejecutivo oscuro, Suave, Vibrante, Informe + selector con ajustes finos);
+recomendación dada: seguir con el motor propio (HTML/SVG, el mismo de PDF,
+imagen y correo) y sumarle los estilos; ver §11. Antes **v0.1.482**
 (**revisión de estabilidad, rendimiento y aspecto**: cobros sin transacción
 abierta, comentarios con tope, pie de tabla sin cálculos de más, detalles
 visuales y «tablero» en vez de «dashboard»; pendientes de esa revisión en
@@ -1740,6 +1746,21 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.483 (cambio menor)** — **Gráficos sin recuadro
+  cortado ni scroll** (reporte del usuario con capturas). Barras apiladas
+  (`BreakdownChart`/`BreakdownLines`): el recuadro del grupo iba DENTRO de la
+  caja con scroll (se cortaba y estiraba el scroll); ahora va por portal, fijo
+  en la pantalla y del lado donde cabe (como `ChartTip`), y los segmentos ya no
+  llevan `title` (el navegador sumaba un segundo recuadro). Barras con
+  comparación (`BarChartWidget`): el ancho de la cifra ahora cuenta la
+  variación («−23,6 %»); se salía y daba scroll horizontal. Las cajas con
+  scroll de un eje bloquean el otro (barras, embudo, dona). Verificado con un
+  tablero igual al del usuario: recuadro completo y ningún widget con scroll.
+  **Además**: el usuario pidió estilos prediseñados para el tablero completo y
+  dudó del motor de gráficos → maqueta con 6 estilos + selector (enlace en
+  §10); esperando que elija. Recomendación: motor propio + estilos (una
+  librería tipo ECharts suma ~300 KB y obliga a rehacer PDF/imagen/correo).
 
 - **2026-12-03 · v0.1.482 (cambio menor)** — **Revisión de estabilidad,
   rendimiento y aspecto** (pedido del usuario). Medido con el build de

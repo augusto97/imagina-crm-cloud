@@ -25,7 +25,7 @@ import {
 import { formatMetricValue } from './widgetFormat';
 import { CompareBadge, RowDelta } from './CompareParts';
 import { compareTipRows, openHint, shareText, useChartTip, type ChartTip } from './ChartTip';
-import { isAdditiveMetric, isReadyCompare, previousByKey, previousTotal, widgetCompareOf, type ReadyCompare } from './compareView';
+import { deltaView, isAdditiveMetric, isReadyCompare, previousByKey, previousTotal, widgetCompareOf, type ReadyCompare } from './compareView';
 import { useSegmentNav } from './useSegmentNav';
 import { AverageBadge, AVG_LINE_COLOR, useWidgetSubtitle, WidgetHeader } from './WidgetHeader';
 import { BreakdownBars, useBreakdownModel } from './BreakdownChart';
@@ -141,7 +141,7 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
             {/* v0.1.478 — las barras arrancan ARRIBA, debajo del título (antes
               * flotaban centradas en la tarjeta con aire arriba y abajo). Las
               * columnas verticales sí llenan el alto. */}
-            <div className={`imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto${vertical ? ' [&>*]:imcrm-flex-1' : ''}`}>
+            <div className={`imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto imcrm-overflow-x-hidden${vertical ? ' [&>*]:imcrm-flex-1' : ''}`}>
                 {data.isLoading ? (
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
@@ -207,7 +207,16 @@ function BarRows({
     const avgPct = (avg / max) * 100;
     // v0.1.252 — la columna del valor se mide con el número más largo (antes
     // fija en 4rem: «84,219,000» salía cortado). `ch` + tabular-nums = exacto.
-    const valueCh = Math.max(...rows.map((r) => format(r.value).length)) + 5;
+    // v0.1.483 — con comparación, al lado va la variación («−23,6 %», en letra
+    // más chica): antes no se contaba, la cifra se salía y aparecía un scroll
+    // horizontal en el widget.
+    const valueCh = Math.max(
+        ...rows.map((r) => {
+            const prev = before.get(r.label);
+            const delta = compare ? ((prev === undefined || prev === null ? null : deltaView(r.value, prev, compare.invert === true))?.text ?? '—') : '';
+            return format(r.value).length + (compare ? Math.ceil(delta.length * 0.8) + 2 : 5);
+        }),
+    );
 
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
@@ -326,7 +335,7 @@ function ColumnBars({
     const colTotal = rows.reduce((sum, r) => sum + r.value, 0) || 1;
     const avg = rows.reduce((sum, r) => sum + r.value, 0) / rows.length;
     return (
-        <div className="imcrm-h-full imcrm-overflow-x-auto" data-testid="imcrm-column-bars">
+        <div className="imcrm-h-full imcrm-overflow-x-auto imcrm-overflow-y-hidden" data-testid="imcrm-column-bars">
             <div className="imcrm-relative imcrm-flex imcrm-h-full imcrm-min-h-[8rem] imcrm-items-stretch imcrm-gap-1.5" style={{ minWidth: rows.length * 34 }}>
                 {rows.map((row, i) => {
                     const color = barColor(colorMode, colorMap, row.label, i);

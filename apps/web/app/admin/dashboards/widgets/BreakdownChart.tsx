@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { asDisplayField } from '@/lib/fieldTypeCatalog';
 import { useFields } from '@/hooks/useFields';
@@ -100,10 +101,10 @@ export function BreakdownBars({
 }): JSX.Element {
     const boxRef = useRef<HTMLDivElement>(null);
     const [hover, setHover] = useState<HoverState | null>(null);
+    // v0.1.483 — posición en la PANTALLA: el recuadro va por portal (antes
+    // vivía dentro de la caja con scroll, se cortaba y estiraba el scroll).
     const track = (e: React.MouseEvent, index: number): void => {
-        const box = boxRef.current?.getBoundingClientRect();
-        if (!box) return;
-        setHover({ group: index, x: e.clientX - box.left, y: e.clientY - box.top });
+        setHover({ group: index, x: e.clientX, y: e.clientY });
     };
     const clickable = (g: ChartGroup, s: ChartSeries): boolean => onSegment !== null && g.navigable && s.navigable;
     const segTitle = (g: ChartGroup, s: ChartSeries, v: number): string => {
@@ -116,7 +117,9 @@ export function BreakdownBars({
         'data-testid': 'imcrm-chart-segment',
         'data-series': s.key,
         'data-group': g.key,
-        title: segTitle(g, s, v),
+        // v0.1.483 — sin `title`: el navegador sumaba su propio recuadro
+        // (oscuro, tardío) encima del nuestro.
+        'aria-label': segTitle(g, s, v),
         role: clickable(g, s) ? 'button' : undefined,
         tabIndex: clickable(g, s) ? 0 : undefined,
         onClick: clickable(g, s) && onSegment !== null ? () => onSegment(g.key, s.key) : undefined,
@@ -137,7 +140,7 @@ export function BreakdownBars({
                 ref={boxRef}
                 className={cn(
                     'imcrm-relative imcrm-min-h-0 imcrm-flex-1',
-                    orientation === 'horizontal' ? 'imcrm-overflow-y-auto' : 'imcrm-overflow-x-auto',
+                    orientation === 'horizontal' ? 'imcrm-overflow-y-auto imcrm-overflow-x-hidden' : 'imcrm-overflow-x-auto imcrm-overflow-y-hidden',
                 )}
                 onMouseLeave={() => setHover(null)}
             >
@@ -208,7 +211,6 @@ export function BreakdownBars({
                         mode={mode}
                         x={hover.x}
                         y={hover.y}
-                        boxWidth={boxRef.current?.clientWidth ?? 0}
                     />
                 )}
             </div>
@@ -316,27 +318,40 @@ export function BreakdownTooltip({
     mode,
     x,
     y,
-    boxWidth,
 }: {
     group: ChartGroup;
     series: ChartSeries[];
     format: (n: number) => string;
     mode: 'stacked' | 'grouped';
+    /** Posición del puntero en la PANTALLA (`clientX`/`clientY`). */
     x: number;
     y: number;
-    boxWidth: number;
 }): JSX.Element {
     const sum = groupStackSum(group);
     const rows = series.filter((s) => (group.values.get(s.key) ?? 0) !== 0);
-    // Del lado del cursor donde haya lugar.
-    const left = boxWidth > 0 && x > boxWidth / 2 ? undefined : x + 12;
-    const right = boxWidth > 0 && x > boxWidth / 2 ? boxWidth - x + 12 : undefined;
-    return (
+    const ref = useRef<HTMLDivElement>(null);
+    // v0.1.483 — Fijo en la pantalla y por portal (como `ChartTip`): ningún
+    // contenedor con scroll lo corta. Del lado del puntero donde haya lugar.
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const gap = 12;
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        let left = x + gap;
+        let top = y + gap;
+        if (left + w > window.innerWidth - 8) left = x - w - gap;
+        if (top + h > window.innerHeight - 8) top = y - h - gap;
+        el.style.left = `${Math.max(8, left)}px`;
+        el.style.top = `${Math.max(8, top)}px`;
+    });
+    return createPortal(
         <div
+            ref={ref}
             role="tooltip"
             data-testid="imcrm-breakdown-tooltip"
-            className="imcrm-pointer-events-none imcrm-absolute imcrm-z-20 imcrm-w-max imcrm-max-w-[16rem] imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-popover imcrm-p-2 imcrm-text-[11px] imcrm-text-popover-foreground imcrm-shadow-imcrm-md"
-            style={{ left, right, top: Math.max(0, y - 8) }}
+            className="imcrm-pointer-events-none imcrm-fixed imcrm-z-[90] imcrm-w-max imcrm-max-w-[18rem] imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-popover imcrm-p-2 imcrm-text-[11px] imcrm-text-popover-foreground imcrm-shadow-imcrm-md"
+            style={{ left: x + 12, top: y + 12 }}
         >
             <p className="imcrm-mb-1 imcrm-truncate imcrm-font-semibold">{group.label}</p>
             <ul className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
@@ -359,6 +374,7 @@ export function BreakdownTooltip({
                 <span className="imcrm-text-muted-foreground">{__('Total')}</span>
                 <span className="imcrm-font-semibold imcrm-tabular-nums">{format(group.total)}</span>
             </p>
-        </div>
+        </div>,
+        document.body,
     );
 }
