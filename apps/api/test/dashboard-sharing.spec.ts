@@ -305,6 +305,18 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         expect(b.branding.app_name).toBe('Afuera SA');
     });
 
+    it('v0.1.484 — el estilo del tablero viaja al enlace público (y uno desconocido llega como estándar)', async () => {
+        const admin = await publicDash.getAdmin(tenantId, dashId, asManager());
+        const token = admin.path!.split('/').pop()!;
+        expect((await publicDash.bundle(token, undefined)).settings).toMatchObject({ style: 'estandar' });
+        const before = (await dashboards.get(tenantId, dashId, asManager())).settings;
+        await dashboards.update(tenantId, dashId, asManager(), { settings: { ...before, style: 'nocturno' } });
+        expect((await publicDash.bundle(token, undefined)).settings).toMatchObject({ style: 'nocturno' });
+        await dashboards.update(tenantId, dashId, asManager(), { settings: { ...before, style: 'neon' } });
+        expect((await publicDash.bundle(token, undefined)).settings).toMatchObject({ style: 'estandar' });
+        await dashboards.update(tenantId, dashId, asManager(), { settings: before });
+    });
+
     it('el período sólo cambia si quien publicó lo permitió', async () => {
         const admin = await publicDash.getAdmin(tenantId, dashId, asManager());
         const token = admin.path!.split('/').pop()!;

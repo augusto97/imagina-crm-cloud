@@ -31,7 +31,7 @@ export function WidgetHeader({
     return (
         <header className="imcrm-drag-handle imcrm-flex imcrm-shrink-0 imcrm-cursor-grab imcrm-select-none imcrm-items-start imcrm-justify-between imcrm-gap-2 active:imcrm-cursor-grabbing [@media(hover:none)]:imcrm-flex-col [@media(hover:none)]:imcrm-gap-1">
             <div className="imcrm-min-w-0">
-                <h3 className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground">
+                <h3 className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground" data-widget-title>
                     {title}
                 </h3>
                 {subtitle != null && subtitle !== '' && (

@@ -16,7 +16,7 @@ export function HeadingWidget({ widget }: { widget: WidgetSpec }): JSX.Element {
         // v0.1.479 (ADR-S116) — encabezado de SECCIÓN, como en un informe: pegado
         // abajo (sobre la fila que presenta), con su explicación al lado en gris.
         <div className="imcrm-drag-handle imcrm-flex imcrm-h-full imcrm-cursor-grab imcrm-select-none imcrm-flex-wrap imcrm-items-end imcrm-justify-between imcrm-gap-x-4 imcrm-gap-y-0.5 imcrm-pb-1 active:imcrm-cursor-grabbing">
-            <h2 className="imcrm-truncate imcrm-text-[17px] imcrm-font-semibold imcrm-leading-tight imcrm-tracking-tight">
+            <h2 className="imcrm-truncate imcrm-text-[17px] imcrm-font-semibold imcrm-leading-tight imcrm-tracking-tight" data-heading-text>
                 {widget.title || __('Sección')}
             </h2>
             {sub !== '' && (

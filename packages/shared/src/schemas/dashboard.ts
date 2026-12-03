@@ -123,6 +123,21 @@ export type DashboardVisibility = z.infer<typeof dashboardVisibilitySchema>;
  */
 export const dashboardSettingsSchema = z.record(z.string(), z.unknown());
 
+/**
+ * v0.1.484 (ADR-S117) — El ESTILO del tablero completo (`settings.style`):
+ * `estandar` (el de siempre), `estudio` (claro, cifras grandes y comparación
+ * punteada), `nocturno` (oscuro con brillo) e `informe` (una hoja: títulos con
+ * serifa, una serie resaltada y el resto en gris). No toca datos ni permisos.
+ */
+export const DASHBOARD_STYLES = ['estandar', 'estudio', 'nocturno', 'informe'] as const;
+export type DashboardStyle = (typeof DASHBOARD_STYLES)[number];
+
+/** El estilo guardado en los ajustes; uno desconocido (o ninguno) es `estandar`. */
+export function dashboardStyleOf(settings: unknown): DashboardStyle {
+    const raw = settings !== null && typeof settings === 'object' ? (settings as { style?: unknown }).style : undefined;
+    return typeof raw === 'string' && (DASHBOARD_STYLES as readonly string[]).includes(raw) ? (raw as DashboardStyle) : 'estandar';
+}
+
 export const dashboardSchema = z.object({
     id: idSchema,
     user_id: idSchema.nullable(),

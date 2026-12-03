@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
     AlertCircle,
     Briefcase,
@@ -48,6 +49,9 @@ import { formatMetricValue } from './widgetFormat';
 import { compareDeltaParts } from './CompareParts';
 import { CHART_ACCENT } from './useChartColors';
 import { useElementSize } from './useElementSize';
+import { linePath } from './chartPath';
+import { splitAffixes } from './splitAffixes';
+import { useChartLook } from '../dashboardStyle';
 import { widgetCompareOf } from './compareView';
 
 import { WidgetError } from './WidgetError';
@@ -210,6 +214,9 @@ function Body({
 }): JSX.Element {
     const formatted = formatMetricValue(value, metric, field, { withSymbol: prefix === '' });
     const numeric = typeof value === 'number' ? value : null;
+    const look = useChartLook();
+    const full = withAffixes(formatted, prefix, suffix);
+    const parts = splitAffixes(full);
     const reached = goal !== undefined && numeric !== null && numeric >= goal;
     const pct = goal !== undefined && numeric !== null
         ? Math.max(0, Math.min(100, (numeric / goal) * 100))
@@ -240,8 +247,19 @@ function Body({
                                 ? 'imcrm-text-emerald-600 dark:imcrm-text-emerald-400'
                                 : 'imcrm-text-amber-600 dark:imcrm-text-amber-400',
                     )}
+                    data-kpi-value
                 >
-                    {withAffixes(formatted, prefix, suffix)}
+                    {/* v0.1.484 (ADR-S117) — con estilo, la moneda y la unidad
+                        van más chicas y tenues al lado de la cifra. */}
+                    {look.smallUnits && (parts.lead !== '' || parts.trail !== '') ? (
+                        <>
+                            {parts.lead !== '' && <span className="imcrm-text-[0.6em] imcrm-font-medium imcrm-text-muted-foreground">{parts.lead}</span>}
+                            {parts.core}
+                            {parts.trail !== '' && <span className="imcrm-text-[0.6em] imcrm-font-medium imcrm-text-muted-foreground">{parts.trail}</span>}
+                        </>
+                    ) : (
+                        full
+                    )}
                 </span>
                 {delta.chip}
             </div>
@@ -285,7 +303,9 @@ function Sparkline({ values }: { values: number[] }): JSX.Element {
     const range = max - min;
     const step = w / (values.length - 1);
     const pts = values.map((v, i) => [i * step, h - 3 - (range === 0 ? 0.5 : (v - min) / range) * (h - 7)] as const);
-    const line = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(2)} ${y.toFixed(2)}`).join(' ');
+    const look = useChartLook();
+    const gradId = `imcrm-kpi-${useId().replace(/:/g, '')}`;
+    const line = linePath(pts.map(([x, y]) => ({ x, y })), look.smooth);
     const last = pts[pts.length - 1] ?? [w, h / 2];
     return (
         // Toma el alto que sobra (hasta 40 px): en un indicador bajo se achica
@@ -295,7 +315,16 @@ function Sparkline({ values }: { values: number[] }): JSX.Element {
                 {box.height >= 18 && (
                     <>
                         <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="imcrm-absolute imcrm-inset-0 imcrm-h-full imcrm-w-full imcrm-overflow-visible">
-                            <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={CHART_ACCENT} fillOpacity={0.1} />
+                            <defs>
+                                <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stopColor={CHART_ACCENT} stopOpacity={look.style === 'estandar' ? 0.1 : look.areaTop} />
+                                    <stop offset="100%" stopColor={CHART_ACCENT} stopOpacity={look.style === 'estandar' ? 0.1 : 0} />
+                                </linearGradient>
+                            </defs>
+                            <path d={`${line} L${w} ${h} L0 ${h} Z`} fill={`url(#${gradId})`} />
+                            {look.glow && (
+                                <path d={line} fill="none" stroke={CHART_ACCENT} strokeWidth={7} strokeOpacity={0.22} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+                            )}
                             <path d={line} fill="none" stroke={CHART_ACCENT} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
                         </svg>
                         <span

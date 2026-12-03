@@ -60,6 +60,9 @@ export function WidgetCard({
             )}
             style={styleCss}
             data-widget-card={widget.id}
+            // v0.1.484 (ADR-S117) — el estilo del tablero sólo viste las
+            // tarjetas que el usuario no pintó a mano.
+            data-chrome={chromeless ? 'bare' : styled ? 'styled' : content ? 'content' : 'card'}
         >
             {overlay}
             <div className={cn('imcrm-flex imcrm-h-full imcrm-min-h-0 imcrm-flex-col', dragWhole && 'imcrm-drag-handle imcrm-cursor-grab active:imcrm-cursor-grabbing')}>

@@ -799,7 +799,7 @@ export const TOURS: TourDef[] = [
                 placement: 'bottom',
                 art: 'tab-tipos',
                 title: 'Edita el tablero',
-                body: 'El tablero se abre para leer. Con **Editar** agregas widgets (cifras, barras, donas, embudos, tablas…), los mueves y los agrandas; con **Listo** vuelves a leer.',
+                body: 'El tablero se abre para leer. Con **Editar** agregas widgets (cifras, barras, donas, embudos, tablas…), los mueves y los agrandas, y con **Estilo** eliges cómo se ve todo (Estudio, Nocturno o Informe); con **Listo** vuelves a leer.',
                 when: (ctx) => ctx.can('manage_dashboards'),
             },
             {

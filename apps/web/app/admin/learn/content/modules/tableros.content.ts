@@ -568,6 +568,12 @@ export const articles: LearnArticle[] = [
                 tone: 'tip',
                 md: 'Usa el color con intención: una **Banda oscura** para el KPI más importante, tarjetas normales para el resto. Si todo es de colores, nada resalta.',
             },
+            { t: 'h', text: 'El estilo del tablero' },
+            {
+                t: 'p',
+                md: 'Al editar, el botón **Estilo** cambia cómo se ve el tablero completo con un clic: **Estándar** (el de siempre), **Estudio** (claro, cifras grandes, curvas suaves y el período anterior punteado), **Nocturno** (oscuro, con brillo; ideal para una pantalla en la oficina) o **Informe** (una hoja con títulos con serifa, sin cajas, con lo más importante resaltado y el resto en gris). Los datos no cambian, y el enlace público se ve igual.',
+            },
+            { t: 'demo', key: 'tab-estilo', caption: 'Elegir el estilo del tablero.', fallback: 'tab-hero' },
             { t: 'h', text: 'La página entera' },
             {
                 t: 'settings',

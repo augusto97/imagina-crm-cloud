@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileDown, Loader2 } from 'lucide-react';
-import type { PublicDashboardBundle } from '@imagina-base/shared';
+import { dashboardStyleOf, type PublicDashboardBundle } from '@imagina-base/shared';
 
 import { DashboardGrid } from '@/admin/dashboards/DashboardGrid';
+import { DashboardStyleContext, styleThemeAttr, useStyleFonts } from '@/admin/dashboards/dashboardStyle';
 import { downloadPdfFrom } from '@/admin/dashboards/downloadDashboardPdf';
 import { WidgetCard } from '@/admin/dashboards/WidgetCard';
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
@@ -69,6 +70,9 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
         refetchInterval: 5 * 60_000,
     });
     const bundle = query.data;
+    // v0.1.484 (ADR-S117) — el estilo que eligió quien publicó.
+    const dashStyle = dashboardStyleOf(bundle?.settings);
+    useStyleFonts(dashStyle);
 
     useEffect(() => {
         if (!bundle) return;
@@ -122,6 +126,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
     const widgets = bundle.widgets as WidgetSpec[];
 
     return (
+        <DashboardStyleContext.Provider value={dashStyle}>
         <DashboardBundleContext.Provider value={{ period, filters: [] }}>
             <WidgetDataOverrideContext.Provider value={override}>
                 <MemberDirectoryContext.Provider value={directory}>
@@ -129,6 +134,8 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                         <div
                             className="imcrm-mx-auto imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-p-4 sm:imcrm-p-6"
                             style={{ maxWidth: layout.maxWidth, fontFamily: layout.fontFamily }}
+                            data-dash-style={dashStyle}
+                            data-imcrm-theme={styleThemeAttr(dashStyle)}
                         >
                             {/* v0.1.480 (ADR-S116, fase 3) — con aspecto de INFORME para un
                                 cliente: la barra de la marca (logo y nombre), el título
@@ -173,7 +180,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                                     </div>
                                 </div>
                                 <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1.5">
-                                    <h1 className="imcrm-text-[28px] imcrm-font-bold imcrm-leading-tight imcrm-tracking-tight">{bundle.name}</h1>
+                                    <h1 className="imcrm-text-[28px] imcrm-font-bold imcrm-leading-tight imcrm-tracking-tight" data-dash-title>{bundle.name}</h1>
                                     {bundle.description && <p className="imcrm-text-[15px] imcrm-text-muted-foreground">{bundle.description}</p>}
                                     <p className="imcrm-text-[12px] imcrm-text-muted-foreground" data-testid="imcrm-public-updated">
                                         {`Datos al ${formatDateTimeStr(bundle.generated_at)}`}
@@ -213,6 +220,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                 </MemberDirectoryContext.Provider>
             </WidgetDataOverrideContext.Provider>
         </DashboardBundleContext.Provider>
+        </DashboardStyleContext.Provider>
     );
 }
 
