@@ -454,8 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.484**
-(**estilos de tablero, fase 1 de 4** — ADR-S117: Estándar, Estudio,
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.485**
+(**estilos de tablero, fase 2 de 4** — ADR-S117: formas nuevas de los
+widgets). Antes **v0.1.484** (**fase 1 de 4**: Estándar, Estudio,
 Nocturno e Informe con el botón «Estilo» al editar). El usuario aprobó las
 TRES direcciones de la segunda maqueta («me gustan todas, implementalas
 todas»): siguen las fases 2 (variantes de widgets), 3 (widgets nuevos) y 4
@@ -1761,6 +1762,21 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.485 (función nueva)** — **Estilos de tablero, fase 2
+  de 4: formas nuevas de los widgets** (ADR-S117). «Forma» en el formulario
+  del widget: línea/área `line_style: 'hero'` («Cifra principal con
+  gráfico»: `HeroFigure` con el total —o el último valor si la métrica no
+  suma—, la variación, «2025: …» y la leyenda arriba; sin leyenda repetida
+  abajo), barras horizontales sin desglose `bar_style: 'list'` (`BarListRows`:
+  el nombre dentro de una barra de fondo suave, la mayor más fuerte; en el
+  Informe el resto en gris), medidor `gauge_style: 'ring' | 'bar'`
+  (`GaugeRing` con degradado y `GaugeBar` con «faltan …» y la marca de
+  antes). El PDF, la imagen y el correo siguen dibujando la forma clásica
+  (pendiente de la fase 4). Pruebas: `HeroFigure.test` 2 (jsdom) y la suite
+  1078; navegador: «Prueba gráficos» con las 4 formas en Estudio, Nocturno e
+  Informe. Trampa: un espacio no separable LITERAL en el código rompe el lint
+  (`no-irregular-whitespace`): escribir `\u00a0`.
 
 - **2026-12-03 · v0.1.484 (función nueva)** — **Estilos de tablero, fase 1
   de 4** (ADR-S117; el usuario: «me gustan todas, implementalas todas»).

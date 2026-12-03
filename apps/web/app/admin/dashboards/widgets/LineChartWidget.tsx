@@ -17,6 +17,7 @@ import { useSegmentNav } from './useSegmentNav';
 import { useElementSize } from './useElementSize';
 import { CompareBadge, compareLegendText } from './CompareParts';
 import { areaPath as areaD, linePath } from './chartPath';
+import { HeroFigure, HeroLegend } from './HeroFigure';
 import { useChartLook } from '../dashboardStyle';
 import {
     deltaView,
@@ -91,6 +92,17 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
     const ready = isReadyCompare(compare) ? compare : null;
     const compared = ready ? comparedPoints(ready, rows) : null;
     const compareTotal = compared && isAdditiveMetric(metric) ? trendTotals(compared.map((p) => ({ label: p.label, prev_label: p.prevLabel, value: p.value, previous: p.previous }))) : null;
+    // v0.1.485 (ADR-S117, fase 2) — «Cifra principal con gráfico»: el total
+    // (o el último valor, si la métrica no suma) grande arriba de la curva.
+    const hero = widget.config.line_style === 'hero';
+    const heroValue = compareTotal
+        ? { value: compareTotal.current, previous: compareTotal.previous as number | null }
+        : rows.length > 0
+            ? isAdditiveMetric(metric)
+                ? { value: rows.reduce((s, r) => s + r.value, 0), previous: null }
+                : { value: rows[rows.length - 1]!.value, previous: null }
+            : null;
+    const look = useChartLook();
 
     if (payload !== null) {
         const stacked = widget.config.stack_mode !== 'grouped';
@@ -124,13 +136,18 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                 title={widget.title || __('Tendencia mensual')}
                 subtitle={subtitle}
                 right={
-                    compare ? (
+                    hero && ready ? (
+                        <HeroLegend compare={ready} highlight={look.highlight} />
+                    ) : compare ? (
                         <CompareBadge compare={compare} total={compareTotal} format={fmt} />
                     ) : showAvg && avg !== null ? (
                         <AverageBadge value={avg} format={fmt} />
                     ) : null
                 }
             />
+            {hero && heroValue && !data.isLoading && !data.isError && (
+                <HeroFigure value={heroValue.value} previous={heroValue.previous} compare={ready} format={fmt} />
+            )}
 
             <div className="imcrm-flex imcrm-flex-1 imcrm-items-stretch imcrm-justify-center imcrm-min-h-0">
                 {data.isLoading ? (
@@ -140,7 +157,7 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                 ) : data.isError ? (
                     <WidgetError error={data.error} />
                 ) : ready && compared && compared.length > 0 ? (
-                    <ComparedSparkLine points={compared} area={area ?? false} showLabels={showLabels} format={fmt} compare={ready} />
+                    <ComparedSparkLine points={compared} area={area ?? false} showLabels={showLabels} format={fmt} compare={ready} hideLegend={hero} />
                 ) : rows.length > 0 ? (
                     <SparkLine
                         rows={rows}
@@ -374,12 +391,15 @@ function ComparedSparkLine({
     showLabels,
     format,
     compare,
+    hideLegend = false,
 }: {
     points: ComparedPoint[];
     area: boolean;
     showLabels: boolean;
     format: (n: number) => string;
     compare: ReadyCompare;
+    /** v0.1.485 — con la cifra principal la leyenda va arriba (no se repite abajo). */
+    hideLegend?: boolean;
 }): JSX.Element {
     const { ref, width, height } = useElementSize();
     const gradId = useId().replace(/:/g, '');
@@ -546,6 +566,7 @@ function ComparedSparkLine({
                     </span>
                 )}
             </div>
+            {!hideLegend && (
             <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-x-3 imcrm-gap-y-0.5 imcrm-text-[10px] imcrm-text-muted-foreground">
                 <span className="imcrm-inline-flex imcrm-items-center imcrm-gap-1">
                     <span className="imcrm-inline-block imcrm-h-0.5 imcrm-w-4 imcrm-rounded imcrm-bg-[color:var(--imcrm-chart-accent)]" aria-hidden />
@@ -556,6 +577,7 @@ function ComparedSparkLine({
                     {capitalize(legend.before)}
                 </span>
             </div>
+            )}
         </div>
     );
 }

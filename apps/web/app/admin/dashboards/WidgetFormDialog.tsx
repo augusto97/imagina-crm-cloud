@@ -159,6 +159,11 @@ export function WidgetFormDialog({
     const [description, setDescription] = useState('');
     const [barColors, setBarColors] = useState<'single' | 'options'>('single');
     const [pieStyle, setPieStyle] = useState<'donut' | 'bar'>('donut');
+    // v0.1.485 (ADR-S117, fase 2) — formas nuevas: barras como lista, línea
+    // con la cifra principal, medidor como anillo o barra con marcador.
+    const [barStyle, setBarStyle] = useState<'bars' | 'list'>('bars');
+    const [lineStyle, setLineStyle] = useState<'chart' | 'hero'>('chart');
+    const [gaugeStyle, setGaugeStyle] = useState<'arc' | 'ring' | 'bar'>('arc');
     // v0.1.286 — contar también las subtareas, orden y tope de categorías.
     const [includeSubtasks, setIncludeSubtasks] = useState(false);
     const [chartSort, setChartSort] = useState<string>('');
@@ -327,6 +332,9 @@ export function WidgetFormDialog({
             setDescription(typeof initial.config.description === 'string' ? initial.config.description : '');
             setBarColors(initial.config.bar_colors === 'options' ? 'options' : 'single');
             setPieStyle(initial.config.pie_style === 'bar' ? 'bar' : 'donut');
+            setBarStyle(initial.config.bar_style === 'list' ? 'list' : 'bars');
+            setLineStyle(initial.config.line_style === 'hero' ? 'hero' : 'chart');
+            setGaugeStyle(initial.config.gauge_style === 'ring' ? 'ring' : initial.config.gauge_style === 'bar' ? 'bar' : 'arc');
         } else {
             setTitle('');
             setType('kpi');
@@ -482,6 +490,12 @@ export function WidgetFormDialog({
         if ((type === 'chart_bar' || type === 'funnel') && barColors === 'options') config.bar_colors = 'options';
         delete config.pie_style;
         if (type === 'chart_pie' && pieStyle === 'bar') config.pie_style = 'bar';
+        delete config.bar_style;
+        if (type === 'chart_bar' && barStyle === 'list' && barOrientation === 'horizontal' && subGroupByFieldId === 0) config.bar_style = 'list';
+        delete config.line_style;
+        if ((type === 'chart_line' || type === 'chart_area') && lineStyle === 'hero' && subGroupByFieldId === 0) config.line_style = 'hero';
+        delete config.gauge_style;
+        if (type === 'gauge' && gaugeStyle !== 'arc') config.gauge_style = gaugeStyle;
         // v0.1.105 — etiqueta del centro del donut (vacía = "Total").
         if (type === 'chart_pie') {
             delete (config as { center_label?: string }).center_label;
@@ -990,6 +1004,48 @@ export function WidgetFormDialog({
                                 >
                                     <option value="single">{type === 'funnel' ? __('Un solo tono, de claro a oscuro') : __('Un solo color')}</option>
                                     <option value="options">{__('El color de cada opción')}</option>
+                                </Select>
+                            </div>
+                        )}
+
+                        {type === 'chart_bar' && barOrientation === 'horizontal' && subGroupByFieldId === 0 && (
+                            <div className="imcrm-grid imcrm-gap-1.5">
+                                <Label htmlFor="w-bar-style" className="imcrm-text-xs imcrm-text-muted-foreground">
+                                    {__('Forma')}
+                                </Label>
+                                <Select id="w-bar-style" value={barStyle} onChange={(e) => setBarStyle(e.target.value === 'list' ? 'list' : 'bars')} data-testid="imcrm-widget-bar-style">
+                                    <option value="bars">{__('Barras')}</option>
+                                    <option value="list">{__('Lista (el nombre dentro de la barra)')}</option>
+                                </Select>
+                            </div>
+                        )}
+
+                        {(type === 'chart_line' || type === 'chart_area') && subGroupByFieldId === 0 && (
+                            <div className="imcrm-grid imcrm-gap-1.5">
+                                <Label htmlFor="w-line-style" className="imcrm-text-xs imcrm-text-muted-foreground">
+                                    {__('Forma')}
+                                </Label>
+                                <Select id="w-line-style" value={lineStyle} onChange={(e) => setLineStyle(e.target.value === 'hero' ? 'hero' : 'chart')} data-testid="imcrm-widget-line-style">
+                                    <option value="chart">{__('Gráfico')}</option>
+                                    <option value="hero">{__('Cifra principal con gráfico')}</option>
+                                </Select>
+                            </div>
+                        )}
+
+                        {type === 'gauge' && (
+                            <div className="imcrm-grid imcrm-gap-1.5">
+                                <Label htmlFor="w-gauge-style" className="imcrm-text-xs imcrm-text-muted-foreground">
+                                    {__('Forma')}
+                                </Label>
+                                <Select
+                                    id="w-gauge-style"
+                                    value={gaugeStyle}
+                                    onChange={(e) => setGaugeStyle(e.target.value === 'ring' ? 'ring' : e.target.value === 'bar' ? 'bar' : 'arc')}
+                                    data-testid="imcrm-widget-gauge-style"
+                                >
+                                    <option value="arc">{__('Medio círculo')}</option>
+                                    <option value="ring">{__('Anillo')}</option>
+                                    <option value="bar">{__('Barra con marcador')}</option>
                                 </Select>
                             </div>
                         )}

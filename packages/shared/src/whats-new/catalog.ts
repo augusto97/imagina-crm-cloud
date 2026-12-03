@@ -4371,4 +4371,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.485-widgets-formas',
+        version: '0.1.485',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Formas nuevas para tus gráficos: cifra principal, lista, anillo y barra de meta',
+        summary:
+            'Al editar un widget, la opción «Forma» trae diseños nuevos: la línea como cifra principal con su gráfico comparado, las barras como lista con el nombre adentro, y el medidor como anillo o como barra con marcador.',
+        media: { illustration: 'tab-tipos' },
+        body: [
+            '- **Cifra principal con gráfico**: el total grande, cuánto subió o bajó y cuánto era antes, arriba de la curva.',
+            '- **Lista**: ideal para rankings con nombres largos.',
+            '- **Anillo** y **Barra con marcador**: el avance hacia una meta, con una marca de dónde estabas antes.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

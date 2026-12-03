@@ -154,7 +154,11 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
                     vertical ? (
                         <ColumnBars rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
                     ) : (
-                        <BarRows rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
+                        widget.config.bar_style === 'list' ? (
+                            <BarListRows rows={rows} showAvg={false} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
+                        ) : (
+                            <BarRows rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
+                        )
                     )
                 ) : (
                     <p className="imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
@@ -423,4 +427,68 @@ function highlightIndex(rows: Array<{ value: number }>, highlight: boolean, mode
 function styledBarColor(look: { highlight: boolean }, hi: number | null, i: number): string | null {
     if (!look.highlight || hi === null) return null;
     return i === hi ? CHART_ACCENT : 'var(--imcrm-chart-dim)';
+}
+
+/**
+ * v0.1.485 (ADR-S117, fase 2) — Barras como LISTA (al estilo de Tremor): el
+ * nombre va dentro de una barra de fondo suave y la cifra a la derecha. Lee
+ * mejor rankings con nombres largos («Elementor Pro, Rank Math…») que no
+ * entran en la columna de etiquetas.
+ */
+function BarListRows({ rows, colorMap, colorMode, labelMap, onSegment, format, compare, before, tip }: Parameters<typeof BarRows>[0]): JSX.Element {
+    const look = useChartLook();
+    const hi = highlightIndex(rows, true, colorMode);
+    const max = Math.max(...rows.map((r) => r.value), 1);
+    const total = rows.reduce((sum, r) => sum + r.value, 0) || 1;
+    return (
+        <ul className="imcrm-flex imcrm-flex-col imcrm-gap-1.5" data-testid="imcrm-bar-list">
+            {rows.map((row, i) => {
+                const pct = (row.value / max) * 100;
+                const own = colorMode === 'options' ? barColor(colorMode, colorMap, row.label, i) : CHART_ACCENT;
+                const dimmed = look.highlight && colorMode !== 'options' && i !== hi;
+                const color = dimmed ? 'var(--imcrm-chart-dim)' : own;
+                const navigable = onSegment !== null && !isOthersGroup(row.label);
+                const name = othersAwareLabel(row, labelMap);
+                return (
+                    <li
+                        key={row.label}
+                        className={`imcrm-grid imcrm-grid-cols-[minmax(0,1fr)_auto] imcrm-items-center imcrm-gap-3 imcrm-rounded-lg${navigable ? ' imcrm-cursor-pointer' : ''}`}
+                        aria-label={`${name}: ${format(row.value)}`}
+                        data-testid="imcrm-bar-row"
+                        {...tip.bind(
+                            row.label,
+                            () => ({
+                                title: name,
+                                subtitle: compare?.label,
+                                rows: compare
+                                    ? compareTipRows(compare, row.value, before.get(row.label), format)
+                                    : [{ color: own, value: format(row.value) }, { label: __('Del total'), value: shareText(row.value, total) }],
+                                hint: openHint(navigable),
+                            }),
+                            navigable && onSegment !== null ? () => onSegment(row.label) : null,
+                        )}
+                    >
+                        <div className="imcrm-relative imcrm-h-8 imcrm-min-w-0 imcrm-overflow-hidden imcrm-rounded-lg">
+                            <div
+                                className="imcrm-absolute imcrm-inset-y-0 imcrm-left-0 imcrm-rounded-lg imcrm-transition-[filter] hover:imcrm-brightness-95"
+                                style={{ width: `${Math.max(pct, 1.5)}%`, backgroundColor: color, opacity: dimmed ? 0.55 : i === hi ? 0.3 : 0.16 }}
+                                aria-hidden
+                            />
+                            <span className={`imcrm-relative imcrm-block imcrm-truncate imcrm-px-3 imcrm-text-[13px] imcrm-leading-8 imcrm-text-foreground${i === hi ? ' imcrm-font-semibold' : ''}`}>
+                                {name}
+                            </span>
+                        </div>
+                        <span className="imcrm-whitespace-nowrap imcrm-text-right imcrm-text-[13px] imcrm-tabular-nums">
+                            <span className="imcrm-font-semibold imcrm-text-foreground">{format(row.value)}</span>
+                            {compare ? (
+                                <RowDelta current={row.value} previous={before.get(row.label)} invert={compare.invert === true} className="imcrm-ml-1.5 imcrm-text-[11px]" />
+                            ) : (
+                                <span className="imcrm-ml-1.5 imcrm-text-[11px] imcrm-text-muted-foreground">{((row.value / total) * 100).toFixed(0)} %</span>
+                            )}
+                        </span>
+                    </li>
+                );
+            })}
+        </ul>
+    );
 }
