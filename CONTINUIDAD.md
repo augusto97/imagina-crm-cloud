@@ -454,11 +454,26 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.483**
-(**los gráficos ya no cortan su recuadro ni muestran scroll**). **ESPERANDO
-RESPUESTA DEL USUARIO**: maqueta de **estilos prediseñados para tableros**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.484**
+(**estilos de tablero, fase 1 de 4** — ADR-S117: Estándar, Estudio,
+Nocturno e Informe con el botón «Estilo» al editar). El usuario aprobó las
+TRES direcciones de la segunda maqueta («me gustan todas, implementalas
+todas»): siguen las fases 2 (variantes de widgets), 3 (widgets nuevos) y 4
+(informe narrado completo), una versión cada una, sin volver a preguntar.
+Antes **v0.1.483**
+(**los gráficos ya no cortan su recuadro ni muestran scroll**). Historia de
+la maqueta de **estilos prediseñados para tableros**
 (https://claude.ai/artifact/TgBzA5vAoSkjp77fkzFpuE — Esencial, Minimal,
-Ejecutivo oscuro, Suave, Vibrante, Informe + selector con ajustes finos);
+Ejecutivo oscuro, Suave, Vibrante, Informe + selector con ajustes finos) →
+al usuario NO le gustó («muy simple, no se ve premium»); se investigaron
+referencias (Stripe, Linear, Tremor, informes de consultoría) y se hizo una
+**segunda propuesta** en la página «Segunda propuesta» del mismo lienzo:
+**Estudio** (claro: cifra principal con frase y comparación punteada,
+«Lo más importante», meta con marcador, lista con barras de fondo, tabla con
+tendencias, seguimiento por día), **Nocturno** (oscuro con brillo: anillo de
+metas, mapa de calor día×hora, barras agrupadas) e **Informe narrado**
+(títulos que cuentan la conclusión, una serie resaltada y el resto en gris,
+anotaciones, gráfico de pendiente, recomendación);
 recomendación dada: seguir con el motor propio (HTML/SVG, el mismo de PDF,
 imagen y correo) y sumarle los estilos; ver §11. Antes **v0.1.482**
 (**revisión de estabilidad, rendimiento y aspecto**: cobros sin transacción
@@ -1746,6 +1761,29 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.484 (función nueva)** — **Estilos de tablero, fase 1
+  de 4** (ADR-S117; el usuario: «me gustan todas, implementalas todas»).
+  `settings.style` (`estandar|estudio|nocturno|informe`, `dashboardStyleOf`
+  en shared) → raíz con `data-dash-style` (+ `data-imcrm-theme="dark"` en
+  Nocturno; el Informe sigue el tema de la app porque las variantes `dark:`
+  de Tailwind miran a cualquier ancestro) y contexto `DashboardStyleContext`
+  / `useChartLook` (`dashboardStyle.tsx`). CSS en `globals.css`: tarjetas sin
+  estilo propio (`data-chrome="card"`), títulos (`data-widget-title`), cifras
+  (`data-kpi-value`), encabezado (`data-dash-header`, filete del Informe) y
+  títulos de sección (`data-heading-text`, Lora). Widgets: curvas suaves
+  (`chartPath.ts`), degradado y brillo en la línea y el minigráfico, el año
+  anterior gris lleno en el Informe, barra mayor resaltada y el resto en
+  `--imcrm-chart-dim`, moneda y unidad chicas (`splitAffixes`). Botón
+  «Estilo» (`DashboardStylePicker`, miniaturas dibujadas, `data-tour`
+  dashboard-style). El enlace público recibe `settings.style`. Lora se carga
+  con `useStyleFonts` (fuentes propias `/email-fonts/`). Ayuda
+  (`dashboard-style`), recorrido, Aprende (+ captura `tab-estilo`) y novedad.
+  Pruebas: shared `dashboard-style.test` 2; front `chartPath` 5,
+  `splitAffixes` 2 y la suite; API `dashboard-sharing` +1 (el estilo viaja,
+  uno desconocido = estándar). Navegador: Ventas y «Prueba gráficos» en los
+  4 estilos, escritorio y celular. Trampa: el estilo cambiado por SQL no se
+  ve sin sesión nueva (caché de TanStack).
 
 - **2026-12-03 · v0.1.483 (cambio menor)** — **Gráficos sin recuadro
   cortado ni scroll** (reporte del usuario con capturas). Barras apiladas

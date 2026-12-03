@@ -16,6 +16,8 @@ import { useChartTip } from './ChartTip';
 import { useSegmentNav } from './useSegmentNav';
 import { useElementSize } from './useElementSize';
 import { CompareBadge, compareLegendText } from './CompareParts';
+import { areaPath as areaD, linePath } from './chartPath';
+import { useChartLook } from '../dashboardStyle';
 import {
     deltaView,
     diffText,
@@ -181,6 +183,9 @@ function SparkLine({
     // un `<title>` sobre un círculo de 3 px: tardaba y casi no se acertaba).
     const tip = useChartTip();
     const [hover, setHover] = useState<number | null>(null);
+    // v0.1.484 (ADR-S117) — curvas, degradado, brillo y puntos según el estilo.
+    const look = useChartLook();
+    const glowId = `imcrm-glow-${gradId}`;
 
     const max = Math.max(...rows.map((r) => r.value), 1);
     const min = 0;
@@ -200,12 +205,10 @@ function SparkLine({
         return { x, y: yFor(row.value), ...row };
     });
 
-    const polylinePoints = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
     const baseY = PAD_TOP + innerH;
-    const areaPath =
-        points.length > 0
-            ? `M ${points[0]!.x.toFixed(1)},${baseY.toFixed(1)} L ${polylinePoints} L ${points[points.length - 1]!.x.toFixed(1)},${baseY.toFixed(1)} Z`
-            : '';
+    const linePathD = linePath(points, look.smooth);
+    const showArea = area || look.style === 'estudio' || look.style === 'nocturno';
+    const areaPathD = points.length > 1 ? areaD(points, look.smooth, baseY) : '';
 
     // Grid lines: 25% / 50% / 75% del rango. Sutiles, estilo Linear.
     const gridFractions = [0.25, 0.5, 0.75];
@@ -224,9 +227,14 @@ function SparkLine({
                     >
                         <defs>
                             <linearGradient id={`imcrm-area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.18" />
-                                <stop offset="100%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.02" />
+                                <stop offset="0%" stopColor="var(--imcrm-chart-accent)" stopOpacity={look.areaTop} />
+                                <stop offset="100%" stopColor="var(--imcrm-chart-accent)" stopOpacity={look.style === 'estandar' ? 0.02 : 0} />
                             </linearGradient>
+                            {look.glow && (
+                                <filter id={glowId} x="-10%" y="-40%" width="120%" height="180%">
+                                    <feGaussianBlur stdDeviation="4" />
+                                </filter>
+                            )}
                         </defs>
 
                         {/* Grid lines de referencia + valor máx a la derecha. */}
@@ -254,7 +262,7 @@ function SparkLine({
                             {format(max)}
                         </text>
 
-                        {area && areaPath !== '' && <path d={areaPath} fill={`url(#imcrm-area-${gradId})`} />}
+                        {showArea && areaPathD !== '' && <path d={areaPathD} fill={`url(#imcrm-area-${gradId})`} />}
                         {showAvg && (
                             // Línea de referencia del promedio — punteada y
                             // roja (paridad ClickUp).
@@ -269,11 +277,14 @@ function SparkLine({
                                 opacity="0.85"
                             />
                         )}
-                        <polyline
-                            points={polylinePoints}
+                        {look.glow && (
+                            <path d={linePathD} fill="none" stroke="var(--imcrm-chart-accent)" strokeWidth="6" opacity="0.55" filter={`url(#${glowId})`} />
+                        )}
+                        <path
+                            d={linePathD}
                             fill="none"
                             stroke="currentColor"
-                            strokeWidth="2"
+                            strokeWidth={look.style === 'informe' ? 3 : look.style === 'estandar' ? 2 : 2.4}
                             className="imcrm-text-[color:var(--imcrm-chart-accent)]"
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -281,7 +292,7 @@ function SparkLine({
                         {hover !== null && points[hover] && (
                             <line x1={points[hover]!.x} x2={points[hover]!.x} y1={PAD_TOP} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
                         )}
-                        {points.map((p, i) => (
+                        {points.map((p, i) => (look.allDots || hover === i || i === points.length - 1) && (
                             <circle
                                 key={p.label}
                                 cx={p.x}
@@ -352,21 +363,6 @@ function capitalize(t: string): string {
     return t.length > 0 ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
 
-/** Arma un trazo que se corta donde falta el valor. */
-function brokenPath(pts: Array<{ x: number; y: number } | null>): string {
-    let d = '';
-    let pen = false;
-    for (const p of pts) {
-        if (!p) {
-            pen = false;
-            continue;
-        }
-        d += `${pen ? 'L' : 'M'} ${p.x.toFixed(1)},${p.y.toFixed(1)} `;
-        pen = true;
-    }
-    return d.trim();
-}
-
 /**
  * v0.1.462 — La línea de ahora (llena) y la de antes (punteada), alineadas
  * por posición. Al pasar el mouse (o tocar) un punto, los dos valores y la
@@ -388,6 +384,8 @@ function ComparedSparkLine({
     const { ref, width, height } = useElementSize();
     const gradId = useId().replace(/:/g, '');
     const [hover, setHover] = useState<number | null>(null);
+    const look = useChartLook();
+    const glowId = `imcrm-glow-${gradId}`;
 
     const max = Math.max(...points.flatMap((p) => [p.value ?? 0, p.previous ?? 0]), 1);
     const innerW = Math.max(width - PAD_X * 2, 0);
@@ -398,12 +396,11 @@ function ComparedSparkLine({
 
     const cur = points.map((p, i) => (p.value === null ? null : { x: xFor(i), y: yFor(p.value) }));
     const prev = points.map((p, i) => (p.previous === null ? null : { x: xFor(i), y: yFor(p.previous) }));
-    const curPath = brokenPath(cur);
-    const prevPath = brokenPath(prev);
-    const curPts = cur.filter((p): p is { x: number; y: number } => p !== null);
-    const areaPath = area && curPts.length > 0
-        ? `M ${curPts[0]!.x.toFixed(1)},${baseY.toFixed(1)} ${curPts.map((p) => `L ${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')} L ${curPts[curPts.length - 1]!.x.toFixed(1)},${baseY.toFixed(1)} Z`
-        : '';
+    // v0.1.484 (ADR-S117) — mismo trazo según el estilo; en el Informe el año
+    // anterior va en gris lleno (no punteado) y el actual, resaltado.
+    const curPath = linePath(cur, look.smooth);
+    const prevPath = linePath(prev, look.smooth);
+    const areaPath = area || look.style === 'estudio' || look.style === 'nocturno' ? areaD(cur, look.smooth, baseY) : '';
     const legend = compareLegendText(compare);
     const step = points.length > 1 ? innerW / (points.length - 1) : innerW;
     const shown = hover !== null ? points[hover] : undefined;
@@ -437,9 +434,14 @@ function ComparedSparkLine({
                     >
                         <defs>
                             <linearGradient id={`imcrm-area-${gradId}`} x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.18" />
-                                <stop offset="100%" stopColor="var(--imcrm-chart-accent)" stopOpacity="0.02" />
+                                <stop offset="0%" stopColor="var(--imcrm-chart-accent)" stopOpacity={look.areaTop} />
+                                <stop offset="100%" stopColor="var(--imcrm-chart-accent)" stopOpacity={look.style === 'estandar' ? 0.02 : 0} />
                             </linearGradient>
+                            {look.glow && (
+                                <filter id={glowId} x="-10%" y="-40%" width="120%" height="180%">
+                                    <feGaussianBlur stdDeviation="4" />
+                                </filter>
+                            )}
                         </defs>
                         {[0.25, 0.5, 0.75].map((f) => (
                             <line key={f} x1={PAD_X} x2={width - PAD_X} y1={yFor(max * f)} y2={yFor(max * f)} stroke="var(--imcrm-chart-grid)" strokeWidth="1" />
@@ -452,22 +454,25 @@ function ComparedSparkLine({
                             <path
                                 d={prevPath}
                                 fill="none"
-                                stroke="hsl(var(--imcrm-muted-foreground))"
-                                strokeWidth="1.75"
-                                strokeDasharray="5 4"
+                                stroke={look.highlight ? 'var(--imcrm-chart-muted)' : 'hsl(var(--imcrm-muted-foreground))'}
+                                strokeWidth={look.highlight ? 2 : 1.75}
+                                strokeDasharray={look.highlight ? undefined : '5 4'}
                                 strokeLinecap="round"
-                                opacity="0.85"
+                                opacity={look.highlight ? 1 : 0.85}
                                 data-testid="imcrm-line-previous"
                             />
                         )}
+                        {curPath !== '' && look.glow && (
+                            <path d={curPath} fill="none" stroke="var(--imcrm-chart-accent)" strokeWidth="6" opacity="0.55" filter={`url(#${glowId})`} />
+                        )}
                         {curPath !== '' && (
-                            <path d={curPath} fill="none" stroke="currentColor" strokeWidth="2" className="imcrm-text-[color:var(--imcrm-chart-accent)]" strokeLinecap="round" strokeLinejoin="round" />
+                            <path d={curPath} fill="none" stroke="currentColor" strokeWidth={look.style === 'informe' ? 3 : look.style === 'estandar' ? 2 : 2.4} className="imcrm-text-[color:var(--imcrm-chart-accent)]" strokeLinecap="round" strokeLinejoin="round" />
                         )}
                         {hover !== null && (
                             <line x1={xFor(hover)} x2={xFor(hover)} y1={PAD_TOP} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
                         )}
                         {cur.map((p, i) =>
-                            p && (points.length <= 40 || hover === i) ? (
+                            p && ((look.allDots && points.length <= 40) || hover === i || i === lastIdx) ? (
                                 <circle key={`c-${i}`} cx={p.x} cy={p.y} r={hover === i ? 4.5 : 3.5} className="imcrm-fill-[color:var(--imcrm-chart-accent)]" stroke="hsl(var(--imcrm-card))" strokeWidth="2" />
                             ) : null,
                         )}

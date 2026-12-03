@@ -5,6 +5,8 @@ import { asDisplayField } from '@/lib/fieldTypeCatalog';
 import { useFields } from '@/hooks/useFields';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+import { styleThemeAttr, useDashboardStyle } from '../dashboardStyle';
 import type { WidgetSpec } from '@/types/dashboard';
 
 import {
@@ -330,6 +332,8 @@ export function BreakdownTooltip({
     const sum = groupStackSum(group);
     const rows = series.filter((s) => (group.values.get(s.key) ?? 0) !== 0);
     const ref = useRef<HTMLDivElement>(null);
+    // v0.1.484 (ADR-S117) — por portal no hereda el tema del tablero: Nocturno lo pide oscuro.
+    const theme = styleThemeAttr(useDashboardStyle());
     // v0.1.483 — Fijo en la pantalla y por portal (como `ChartTip`): ningún
     // contenedor con scroll lo corta. Del lado del puntero donde haya lugar.
     useLayoutEffect(() => {
@@ -350,6 +354,7 @@ export function BreakdownTooltip({
             ref={ref}
             role="tooltip"
             data-testid="imcrm-breakdown-tooltip"
+            data-imcrm-theme={theme}
             className="imcrm-pointer-events-none imcrm-fixed imcrm-z-[90] imcrm-w-max imcrm-max-w-[18rem] imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-popover imcrm-p-2 imcrm-text-[11px] imcrm-text-popover-foreground imcrm-shadow-imcrm-md"
             style={{ left: x + 12, top: y + 12 }}
         >

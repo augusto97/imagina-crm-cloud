@@ -7,6 +7,7 @@ import {
     type PublicDashboardAdmin,
     type PublicDashboardBundle,
     type UpdatePublicDashboardInput,
+    dashboardStyleOf,
 } from '@imagina-base/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
@@ -352,7 +353,8 @@ export class PublicDashboardsService {
         return {
             name: snap.dashboard.name,
             description: snap.dashboard.description,
-            settings: { page: (snap.dashboard.settings as Record<string, unknown>).page ?? null },
+            // v0.1.484 (ADR-S117) — el estilo del tablero viaja: la página pública se ve igual.
+            settings: { page: (snap.dashboard.settings as Record<string, unknown>).page ?? null, style: dashboardStyleOf(snap.dashboard.settings) },
             // Una imagen subida se descarga con sesión: en la página pública va
             // por URL FIRMADA (como el logo y las imágenes del portal).
             widgets: snap.dashboard.widgets.map((w) => {

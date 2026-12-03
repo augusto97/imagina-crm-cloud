@@ -172,6 +172,27 @@ export default [
         ],
     },
     {
+        key: 'tab-estilo',
+        title: 'Cambiar el estilo del tablero',
+        steps: [
+            { run: openVentas },
+            { click: '[data-tour="dashboard-edit"]', caption: 'Toca «Editar» arriba del tablero.', then: '[data-tour="dashboard-style"]' },
+            { click: '[data-tour="dashboard-style"]', caption: 'Toca «Estilo».', then: '[data-testid="imcrm-style-estudio"]' },
+            { shot: '[role="radiogroup"][aria-label="Estilo del tablero"]', caption: 'Elige uno: Estándar, Estudio, Nocturno o Informe. Cambia todo el tablero a la vez; los datos no cambian.' },
+            { click: '[data-testid="imcrm-style-nocturno"]', caption: 'Por ejemplo, «Nocturno»: oscuro y con brillo.' },
+            { wait: 2000 },
+            { shot: '[data-dash-style="nocturno"]', caption: 'El tablero completo cambia de estilo.' },
+            {
+                run: async ({ api, ventasId }) => {
+                    // Deja el tablero como estaba.
+                    const d = await api.get(`/dashboards/${ventasId}`);
+                    const dash = d?.data ?? d;
+                    await api.patch(`/dashboards/${ventasId}`, { settings: { ...(dash.settings ?? {}), style: 'estandar' } });
+                },
+            },
+        ],
+    },
+    {
         key: 'tab-filtros',
         title: 'Cambiar el período de todo el tablero',
         steps: [

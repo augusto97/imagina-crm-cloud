@@ -5,6 +5,8 @@ import { __ } from '@/lib/i18n';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
+import { styleThemeAttr, useDashboardStyle } from '../dashboardStyle';
+
 import { deltaView, diffText, toneClass, type ReadyCompare } from './compareView';
 
 /**
@@ -152,6 +154,8 @@ export function useChartTip(): ChartTip {
 function ChartTipLayer({ store }: { store: TipStore }): JSX.Element | null {
     useSyncExternalStore(store.subscribe, store.getVersion, store.getVersion);
     const ref = useRef<HTMLDivElement | null>(null);
+    // v0.1.484 (ADR-S117) — por portal no hereda el tema del tablero: Nocturno lo pide oscuro.
+    const theme = styleThemeAttr(useDashboardStyle());
     const state = store.state;
 
     useLayoutEffect(() => {
@@ -198,6 +202,7 @@ function ChartTipLayer({ store }: { store: TipStore }): JSX.Element | null {
             ref={ref}
             role="tooltip"
             data-testid="imcrm-chart-tip"
+            data-imcrm-theme={theme}
             className="imcrm-pointer-events-none imcrm-fixed imcrm-z-[90] imcrm-w-max imcrm-max-w-[18rem] imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-popover imcrm-px-2.5 imcrm-py-2 imcrm-text-[11px] imcrm-text-popover-foreground imcrm-shadow-imcrm-md"
             style={{ left: -9999, top: -9999 }}
         >

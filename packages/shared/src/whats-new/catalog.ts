@@ -4355,4 +4355,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.484-tableros-estilos',
+        version: '0.1.484',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Tres estilos nuevos para tus tableros: Estudio, Nocturno e Informe',
+        summary:
+            'Con un clic cambias cómo se ve el tablero completo: Estudio (claro, cifras grandes y curvas con el período anterior punteado), Nocturno (oscuro, con brillo) o Informe (una hoja con títulos con serifa y lo importante resaltado).',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- Se elige al editar el tablero, con el botón **Estilo**.',
+            '- Los datos, los filtros y los permisos no cambian. El enlace público se ve con el mismo estilo.',
+            '- Un widget que pintaste a mano conserva su diseño.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

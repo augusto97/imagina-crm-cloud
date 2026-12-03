@@ -8870,7 +8870,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.165.0 (Tableros con aspecto de informe profesional — ADR-S116)
+**Versión del documento:** 1.166.0 (Estilos de tablero: Estudio, Nocturno e Informe — ADR-S117)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11208,3 +11208,51 @@ como tono suelto en un widget.
   se lee mejor. Los demás tableros de plantillas siguen igual de armados y
   ganan la base visual. Los tableros que ya existen no cambian.
 - Las pruebas del catálogo aceptan widgets sin lista sólo si son títulos.
+
+### ADR-S117 — Estilos de tablero: Estudio, Nocturno e Informe (v0.1.484 →)
+
+**Contexto.** Tras ADR-S116 el usuario pidió (2026-12-03) que los tableros se
+vean «premium» y con estilos prediseñados para aplicar al tablero completo.
+Una primera maqueta (seis variantes de color y borde) no le gustó: «muy
+simple». Se revisaron referencias (Stripe, Linear, Vercel, Tremor, informes de
+consultoría «storytelling with data») y una segunda maqueta con tres
+direcciones —**Estudio** (claro), **Nocturno** (oscuro con brillo) e
+**Informe narrado**— le gustó entera: «implementalas todas». Lienzo:
+https://claude.ai/artifact/TgBzA5vAoSkjp77fkzFpuE (página «Segunda propuesta»).
+
+**Decisión — el motor de gráficos NO cambia.** Todo lo de la maqueta se dibuja
+con el motor propio (HTML/SVG), el mismo del PDF, la imagen y el correo
+(`packages/shared/src/dashboard-report`). Una librería (ECharts ~300 KB)
+obligaba a rehacer 15 tipos de widget y las exportaciones.
+
+**El estilo es del tablero**: `settings.style` ∈ `estandar | estudio |
+nocturno | informe` (`dashboardStyleOf` en shared; desconocido = estándar).
+El front lo aplica con un atributo en la raíz del tablero
+(`data-dash-style`) y variables CSS; los widgets leen el estilo por contexto
+(`useDashboardStyle`) sólo para lo que el CSS no alcanza (curvas, brillo,
+resaltado). Nocturno fuerza el tema oscuro en el tablero
+(`data-imcrm-theme="dark"`, también en los recuadros por portal); Informe
+fuerza el claro (es una hoja) con títulos en Lora (fuente propia, también en
+el PDF); Estudio y Estándar siguen el tema de la app.
+
+**Fases (una versión cada una):**
+1. **Estilos** (v0.1.484): selector «Estilo» al editar (con miniaturas),
+   tarjetas, fondo, tipografía y detalles de gráficos por estilo (curvas
+   suaves y área degradada en Estudio/Nocturno, brillo en Nocturno, en
+   Informe una serie resaltada y el resto en gris con rótulos directos),
+   cifras con la unidad más chica y «antes: …» bajo el indicador comparado.
+   Lo usan la app, el enlace público y la presentación.
+2. **Variantes de widgets** (v0.1.485): indicador «cifra principal» con su
+   gráfico comparado, barras como lista (etiqueta dentro de la barra), meta
+   como barra con marcador y anillo con degradado, tabla con tendencia y
+   estado.
+3. **Widgets nuevos** (v0.1.486): «Lo más importante» (conclusiones
+   automáticas por reglas, sin IA obligatoria), mapa de calor día × hora,
+   seguimiento por día y gráfico de pendiente (antes → ahora).
+4. **Informe narrado completo** (v0.1.487): anotaciones sobre los gráficos,
+   portada del PDF y del enlace público según el estilo, y plantillas que
+   nacen con estos estilos.
+
+**Consecuencias.** Un tablero viejo no cambia (estándar). El estilo no toca
+datos ni permisos. Cada fase lleva su novedad y su línea de ayuda; la fase 1
+regraba las capturas de Tableros.

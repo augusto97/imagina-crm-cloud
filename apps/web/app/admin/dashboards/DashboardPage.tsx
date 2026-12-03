@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
 
+import { dashboardStyleOf, type DashboardStyle } from '@imagina-base/shared';
+
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
 import { isReadyCompare, widgetCompareOf } from '@/admin/dashboards/widgets/compareView';
@@ -56,6 +58,8 @@ import type { GridLayoutChange } from './DashboardGrid';
 import { activeFilterValues, DashboardFiltersBar, readDashboardFilterDefs } from './DashboardFiltersBar';
 import { DashboardFiltersDialog } from './DashboardFiltersDialog';
 import { DashboardPeriodPicker } from './DashboardPeriodPicker';
+import { DashboardStylePicker } from './DashboardStylePicker';
+import { DashboardStyleContext, styleThemeAttr, useStyleFonts } from './dashboardStyle';
 import { downloadDashboardPdf } from './downloadDashboardPdf';
 import { DashboardSettingsDialog } from './DashboardSettingsDialog';
 import { SaveDashboardTemplateDialog } from './SaveDashboardTemplateDialog';
@@ -162,6 +166,9 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     // Un tablero vacío se abre editando (no hay nada que leer todavía).
     const emptyDashboard = dashboard.data !== undefined && dashboard.data.widgets.length === 0;
     const canEdit = useCanEditDashboard(dashboard.data);
+    // v0.1.484 (ADR-S117) — el estilo del tablero completo.
+    const dashStyle = dashboardStyleOf(dashboard.data?.settings);
+    useStyleFonts(dashStyle);
     useEffect(() => {
         if (emptyDashboard && canEdit) setEditMode(true);
     }, [emptyDashboard, canEdit]);
@@ -342,6 +349,15 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         }
     };
 
+    const handleStyle = async (style: DashboardStyle): Promise<void> => {
+        if (!dashboard.data) return;
+        try {
+            await update.mutateAsync({ settings: { ...dashboard.data.settings, style } });
+        } catch (err) {
+            if (err instanceof Error) toast.error(__('No se pudo guardar'), err.message);
+        }
+    };
+
     const handleDeleteDashboard = async (): Promise<void> => {
         if (!dashboard.data) return;
         const ok = await confirm({
@@ -425,8 +441,11 @@ function DashboardView({ id }: { id: number }): JSX.Element {
 
     return (
         <DashboardBundleContext.Provider value={scope}>
+        <DashboardStyleContext.Provider value={dashStyle}>
         <div
             ref={rootRef}
+            data-dash-style={dashStyle}
+            data-imcrm-theme={styleThemeAttr(dashStyle)}
             className={cn(
                 'imcrm-flex imcrm-flex-col imcrm-gap-4',
                 // En fullscreen el elemento ES la pantalla: fondo del tema +
@@ -436,7 +455,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
             )}
             style={chromeStyle}
         >
-            <header className="imcrm-flex imcrm-flex-col imcrm-gap-4 sm:imcrm-flex-row sm:imcrm-flex-wrap sm:imcrm-items-end sm:imcrm-justify-between sm:imcrm-gap-x-6">
+            <header className="imcrm-flex imcrm-flex-col imcrm-gap-4 sm:imcrm-flex-row sm:imcrm-flex-wrap sm:imcrm-items-end sm:imcrm-justify-between sm:imcrm-gap-x-6" data-dash-header>
                 <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1.5 sm:imcrm-min-w-[12rem] sm:imcrm-flex-1 sm:imcrm-basis-0">
                     <Link
                         to="/dashboards"
@@ -446,7 +465,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                         {__('Tableros')}
                     </Link>
                     {/* v0.1.479 — el título del tablero como el de un informe. */}
-                    <h1 className="imcrm-group/title imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-text-[26px] imcrm-font-bold imcrm-leading-tight imcrm-tracking-tight">
+                    <h1 className="imcrm-group/title imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-text-[26px] imcrm-font-bold imcrm-leading-tight imcrm-tracking-tight" data-dash-title>
                         {d.name}
                         {d.user_id === null && (
                             <Badge variant="outline">{__('Compartido')}</Badge>
@@ -515,6 +534,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     {__('Compartir')}
                                 </Button>
                             )}
+                            {editing && <DashboardStylePicker value={dashStyle} onChange={(next) => void handleStyle(next)} saving={update.isPending} />}
                             {editing && <PortalPageSettingsButton value={page} onChange={(next) => void handlePageSettings(next)} />}
                             {editing && (
                                 <Button variant="outline" size="sm" onClick={handleAddWidget} className="imcrm-h-9 imcrm-gap-1.5 imcrm-whitespace-nowrap" data-tour="dashboard-add-widget">
@@ -731,6 +751,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                 />
             )}
         </div>
+        </DashboardStyleContext.Provider>
         </DashboardBundleContext.Provider>
     );
 }

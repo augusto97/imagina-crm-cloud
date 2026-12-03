@@ -11,6 +11,7 @@ import {
     applyHideZero,
     barColor,
     barColorMode,
+    CHART_ACCENT,
     type BarColorMode,
     displayGroupLabel,
     groupKeysOf,
@@ -27,6 +28,7 @@ import { CompareBadge, RowDelta } from './CompareParts';
 import { compareTipRows, openHint, shareText, useChartTip, type ChartTip } from './ChartTip';
 import { deltaView, isAdditiveMetric, isReadyCompare, previousByKey, previousTotal, widgetCompareOf, type ReadyCompare } from './compareView';
 import { useSegmentNav } from './useSegmentNav';
+import { useChartLook } from '../dashboardStyle';
 import { AverageBadge, AVG_LINE_COLOR, useWidgetSubtitle, WidgetHeader } from './WidgetHeader';
 import { BreakdownBars, useBreakdownModel } from './BreakdownChart';
 import type { BreakdownPayload } from './breakdownModel';
@@ -201,6 +203,9 @@ function BarRows({
     before: Map<string, number | null>;
     tip: ChartTip;
 }): JSX.Element {
+    // v0.1.484 (ADR-S117) — en el Informe se resalta la barra mayor y el resto va en gris.
+    const look = useChartLook();
+    const hi = highlightIndex(rows, look.highlight, colorMode);
     const max = Math.max(...rows.map((r) => Math.max(r.value, compare ? (before.get(r.label) ?? 0) : 0)), 1);
     const total = rows.reduce((sum, r) => sum + r.value, 0) || 1;
     const avg = total / rows.length;
@@ -224,7 +229,7 @@ function BarRows({
                 {rows.map((row, i) => {
                     const pct = (row.value / max) * 100;
                     const sharePct = (row.value / total) * 100;
-                    const color = barColor(colorMode, colorMap, row.label, i);
+                    const color = styledBarColor(look, hi, i) ?? barColor(colorMode, colorMap, row.label, i);
                     // "Otros" junta varios grupos: no es un valor que se abra.
                     const navigable = onSegment !== null && !isOthersGroup(row.label);
                     const name = othersAwareLabel(row, labelMap);
@@ -331,6 +336,9 @@ function ColumnBars({
     before: Map<string, number | null>;
     tip: ChartTip;
 }): JSX.Element {
+    // v0.1.484 (ADR-S117) — en el Informe se resalta la barra mayor y el resto va en gris.
+    const look = useChartLook();
+    const hi = highlightIndex(rows, look.highlight, colorMode);
     const max = Math.max(...rows.map((r) => Math.max(r.value, compare ? (before.get(r.label) ?? 0) : 0)), 1);
     const colTotal = rows.reduce((sum, r) => sum + r.value, 0) || 1;
     const avg = rows.reduce((sum, r) => sum + r.value, 0) / rows.length;
@@ -338,7 +346,7 @@ function ColumnBars({
         <div className="imcrm-h-full imcrm-overflow-x-auto imcrm-overflow-y-hidden" data-testid="imcrm-column-bars">
             <div className="imcrm-relative imcrm-flex imcrm-h-full imcrm-min-h-[8rem] imcrm-items-stretch imcrm-gap-1.5" style={{ minWidth: rows.length * 34 }}>
                 {rows.map((row, i) => {
-                    const color = barColor(colorMode, colorMap, row.label, i);
+                    const color = styledBarColor(look, hi, i) ?? barColor(colorMode, colorMap, row.label, i);
                     const navigable = onSegment !== null && !isOthersGroup(row.label);
                     const name = othersAwareLabel(row, labelMap);
                     return (
@@ -400,4 +408,19 @@ function ColumnBars({
             </div>
         </div>
     );
+}
+
+/** La barra que se resalta (la mayor) cuando el estilo resalta y las barras no usan el color de cada opción. */
+function highlightIndex(rows: Array<{ value: number }>, highlight: boolean, mode: BarColorMode): number | null {
+    if (!highlight || mode === 'options' || rows.length < 2) return null;
+    let best = 0;
+    rows.forEach((r, i) => {
+        if (r.value > rows[best]!.value) best = i;
+    });
+    return best;
+}
+
+function styledBarColor(look: { highlight: boolean }, hi: number | null, i: number): string | null {
+    if (!look.highlight || hi === null) return null;
+    return i === hi ? CHART_ACCENT : 'var(--imcrm-chart-dim)';
 }

@@ -1696,3 +1696,126 @@ body.imcrm-grid-selecting {
 .imcrm-dash-readonly .imcrm-drag-handle {
     cursor: default;
 }
+
+/* ────────────────────────────────────────────────────────────────────────
+ * v0.1.484 (ADR-S117) — Estilos del tablero completo. La raíz del tablero
+ * lleva `data-dash-style`; las tarjetas sin estilo propio `data-chrome="card"`
+ * (las que el usuario pintó a mano no se tocan), los títulos de widget
+ * `data-widget-title`, las cifras grandes `data-kpi-value` y el título del
+ * tablero `data-dash-title`. Lo que el CSS no alcanza (curvas, brillo,
+ * resaltado) lo hacen los widgets con `useChartLook`.
+ * ──────────────────────────────────────────────────────────────────────── */
+[data-dash-style='estudio'],
+[data-dash-style='nocturno'],
+[data-dash-style='informe'] {
+    border-radius: 20px;
+    padding: 24px;
+}
+
+/* Estudio — claro, tarjetas con un pelo de borde y sombra en capas. */
+[data-dash-style='estudio'] {
+    background: hsl(var(--imcrm-muted) / 0.5);
+}
+[data-dash-style='estudio'] [data-chrome='card'] {
+    border-radius: 16px;
+    border-color: hsl(var(--imcrm-border) / 0.9);
+    box-shadow: 0 1px 2px rgb(15 23 41 / 0.04), 0 4px 12px -6px rgb(15 23 41 / 0.08);
+}
+[data-dash-style='estudio'] [data-widget-title] {
+    font-size: 14.5px;
+    letter-spacing: -0.005em;
+}
+[data-dash-style='estudio'] [data-kpi-value] {
+    letter-spacing: -0.03em;
+}
+
+/* Nocturno — casi negro, brillo de color arriba, tarjetas con luz en el borde. */
+[data-dash-style='nocturno'] {
+    background:
+        radial-gradient(1100px 460px at 15% -8%, rgb(34 166 196 / 0.13), transparent 60%),
+        radial-gradient(800px 380px at 100% 0%, rgb(152 135 239 / 0.1), transparent 60%),
+        #08090c;
+    color: hsl(var(--imcrm-foreground));
+}
+[data-dash-style='nocturno'] [data-chrome='card'] {
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 42%), #101218;
+    border-color: rgb(255 255 255 / 0.07);
+    border-radius: 14px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+[data-dash-style='nocturno'] [data-chrome='card']:hover {
+    border-color: rgb(255 255 255 / 0.12);
+}
+[data-dash-style='nocturno'] [data-widget-title] {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: hsl(var(--imcrm-muted-foreground));
+}
+[data-dash-style='nocturno'] [data-kpi-value] {
+    letter-spacing: -0.035em;
+}
+
+/* Informe — una hoja: título con serifa y filete, sin cajas, filetes finos. */
+[data-dash-style='informe'] {
+    background: hsl(var(--imcrm-card));
+    border: 1px solid hsl(var(--imcrm-border) / 0.7);
+    border-radius: 6px;
+    padding: 44px 52px 40px;
+    box-shadow: 0 1px 2px rgb(20 23 28 / 0.05), 0 24px 60px -24px rgb(20 23 28 / 0.2);
+}
+[data-dash-style='informe'] [data-dash-title] {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 38px;
+    letter-spacing: -0.015em;
+}
+/* El filete grueso de los informes, a todo el ancho del encabezado. */
+[data-dash-style='informe'] [data-dash-header] {
+    border-top: 3px solid hsl(var(--imcrm-foreground));
+    padding-top: 16px;
+}
+[data-dash-style='informe'] [data-chrome='card'] {
+    background: transparent;
+    border: none;
+    border-top: 1px solid hsl(var(--imcrm-border));
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 4px 6px;
+}
+[data-dash-style='informe'] [data-widget-title] {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 17px;
+    font-weight: 700;
+}
+[data-dash-style='informe'] [data-kpi-value] {
+    font-family: 'Lora', Georgia, serif;
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+[data-dash-style='informe'] [data-heading-text] {
+    font-family: 'Lora', Georgia, serif;
+}
+@media (max-width: 640px) {
+    [data-dash-style='estudio'],
+    [data-dash-style='nocturno'] {
+        padding: 14px;
+        border-radius: 16px;
+    }
+    [data-dash-style='informe'] {
+        padding: 22px 16px;
+    }
+    [data-dash-style='informe'] [data-dash-title] {
+        font-size: 28px;
+    }
+}
+/* El gris de lo que NO se resalta en el Informe (barras que no son la mayor). */
+[data-dash-style] {
+    --imcrm-chart-dim: #c7ccd4;
+}
+[data-imcrm-theme='dark'] [data-dash-style],
+[data-imcrm-theme='dark'][data-dash-style] {
+    --imcrm-chart-dim: #4a505c;
+}
