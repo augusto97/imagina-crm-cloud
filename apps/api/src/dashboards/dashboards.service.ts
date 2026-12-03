@@ -565,6 +565,62 @@ export class DashboardsService {
             return this.computeForecast(env, cfg, { periodTree, period, cmp, runOpts });
         }
 
+        // v0.1.486 (ADR-S117, fase 3) — «Lo más importante»: se arma con DOS
+        // evaluaciones comunes —la tendencia por mes y el ranking por un campo,
+        // ambos comparados— y el front escribe las conclusiones. Mismo ACL,
+        // período, filtros y comparación que cualquier gráfico.
+        if (widget.type === 'insights') {
+            const dateId = numOrUndef(cfg.date_field_id);
+            const groupId = numOrUndef(cfg.group_by_field_id);
+            const common: Record<string, unknown> = {
+                metric: cfg.metric,
+                ...(cfg.metric_field_id !== undefined ? { metric_field_id: cfg.metric_field_id } : {}),
+                ...(cfg.filter_tree !== undefined ? { filter_tree: cfg.filter_tree } : {}),
+                ...(cfg.include_subtasks !== undefined ? { include_subtasks: cfg.include_subtasks } : {}),
+                period: cfg.period ?? (dateId !== undefined ? { field_id: dateId, preset: 'this_year' } : undefined),
+                compare: cfg.compare ?? { mode: 'previous', to_date: true },
+                ...(cfg.compare_invert === true ? { compare_invert: true } : {}),
+            };
+            const child = (type: WidgetSpec['type'], extra: Record<string, unknown>): WidgetSpec => ({ ...widget, type, config: { ...common, ...extra } });
+            const trend = dateId !== undefined ? await this.computeWidget(env, child('chart_line', { date_field_id: dateId, time_bucket: 'month' })) : null;
+            const ranking = groupId !== undefined ? await this.computeWidget(env, child('chart_bar', { group_by_field_id: groupId, top_n: 8 })) : null;
+            return { insights: { trend, ranking } };
+        }
+
+        // v0.1.486 (ADR-S117, fase 3) — mapa de calor: la misma fecha por día
+        // de la semana (1 = lunes) y, si tiene hora, por hora del día.
+        if (widget.type === 'heatmap') {
+            const dateId = numOrUndef(cfg.date_field_id);
+            const dateField = dateId !== undefined ? ctx.byId.get(dateId) : undefined;
+            if (!dateField || (dateField.type !== 'date' && dateField.type !== 'datetime')) {
+                return { heatmap: { cells: [], hours: false, unavailable: 'Elige un campo de fecha.' } };
+            }
+            const hours = dateField.type === 'datetime';
+            const rr = await this.aggregate.runIn(tx, tenantId, ctx, {
+                metric,
+                field_id: metricFieldId,
+                group_by_field_id: dateField.id,
+                time_bucket: 'weekday',
+                ...(hours ? { sub_group_by_field_id: dateField.id, sub_time_bucket: 'hour' as const } : {}),
+                filter_tree: periodTree,
+            }, { ...runOpts, top: { limit: 7, byValue: false }, ...(hours ? { subTop: { limit: 24, byValue: false } } : {}) });
+            const cells: Array<{ day: number; hour: number | null; value: number | string }> = [];
+            for (const g of rr.groups ?? []) {
+                const day = Number(g.group);
+                if (!Number.isInteger(day) || day < 1 || day > 7) continue;
+                if (!hours) {
+                    cells.push({ day, hour: null, value: displayValue(g.value ?? 0, metric, metricField) });
+                    continue;
+                }
+                for (const sg of g.sub_groups ?? []) {
+                    const hour = Number(sg.group);
+                    if (!Number.isInteger(hour) || hour < 0 || hour > 23) continue;
+                    cells.push({ day, hour, value: displayValue(sg.value ?? 0, metric, metricField) });
+                }
+            }
+            return { heatmap: { cells, hours } };
+        }
+
         if (widget.type === 'kpi' || widget.type === 'gauge') {
             const r = await this.aggregate.runIn(tx, tenantId, ctx, { metric, field_id: metricFieldId, filter_tree: periodTree }, runOpts);
             const value = displayValue(r.value ?? 0, metric, metricField);

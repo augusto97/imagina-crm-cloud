@@ -4387,4 +4387,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.486-widgets-nuevos',
+        version: '0.1.486',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Widgets nuevos: «Lo más importante», mapa de calor, antes → ahora y seguimiento por día',
+        summary:
+            'Tus tableros ahora cuentan lo que pasó: un widget escribe solo las conclusiones del período, otro muestra qué días y a qué horas pasa más, y las barras pueden dibujarse como «antes → ahora» o como bloques por día.',
+        media: { illustration: 'tab-tipos' },
+        body: [
+            '- **Lo más importante**: cuánto fue, el mejor mes, quién lidera y qué cayó, comparado con el período anterior.',
+            '- **Mapa de calor**: elige una fecha (mejor con hora) y ve cuándo se concentra la actividad.',
+            '- En **Forma** de las barras: **Antes → ahora** (con «Comparar con») y **Seguimiento por día** (barras por fecha, desglosadas por un estado).',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

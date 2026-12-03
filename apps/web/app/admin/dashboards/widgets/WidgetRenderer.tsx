@@ -21,6 +21,9 @@ import { TableWidget } from './TableWidget';
 
 // v0.1.462 — el pronóstico se carga a pedido (sólo lo usa quien lo agrega).
 const ForecastWidget = lazy(() => import('./ForecastWidget').then((m) => ({ default: m.ForecastWidget })));
+// v0.1.486 (ADR-S117, fase 3) — widgets nuevos, cargados aparte.
+const InsightsWidget = lazy(() => import('./InsightsWidget').then((m) => ({ default: m.InsightsWidget })));
+const HeatmapWidget = lazy(() => import('./HeatmapWidget').then((m) => ({ default: m.HeatmapWidget })));
 
 /**
  * Elige el componente de un widget por su tipo. Compartido por los tableros
@@ -67,6 +70,18 @@ export function WidgetRenderer({
             return (
                 <Suspense fallback={null}>
                     <ForecastWidget dashboardId={dashboardId} widget={widget} />
+                </Suspense>
+            );
+        case 'insights':
+            return (
+                <Suspense fallback={null}>
+                    <InsightsWidget dashboardId={dashboardId} widget={widget} />
+                </Suspense>
+            );
+        case 'heatmap':
+            return (
+                <Suspense fallback={null}>
+                    <HeatmapWidget dashboardId={dashboardId} widget={widget} />
                 </Suspense>
             );
         case 'chart_line':

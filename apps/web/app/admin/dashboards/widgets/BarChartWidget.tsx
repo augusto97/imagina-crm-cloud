@@ -29,6 +29,7 @@ import { compareTipRows, openHint, shareText, useChartTip, type ChartTip } from 
 import { deltaView, isAdditiveMetric, isReadyCompare, previousByKey, previousTotal, widgetCompareOf, type ReadyCompare } from './compareView';
 import { useSegmentNav } from './useSegmentNav';
 import { useChartLook } from '../dashboardStyle';
+import { SlopeChart, TrackerBlocks } from './BarShapes';
 import { AverageBadge, AVG_LINE_COLOR, useWidgetSubtitle, WidgetHeader } from './WidgetHeader';
 import { BreakdownBars, useBreakdownModel } from './BreakdownChart';
 import type { BreakdownPayload } from './breakdownModel';
@@ -114,6 +115,8 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
                 <WidgetHeader title={widget.title || __('Distribución')} subtitle={subtitle} right={<CompareBadge compare={compare} />} />
                 {data.isError ? (
                     <WidgetError error={data.error} />
+                ) : breakdown.groups.length > 0 && widget.config.bar_style === 'tracker' ? (
+                    <TrackerBlocks model={breakdown} format={fmt} tip={tip} />
                 ) : breakdown.groups.length > 0 ? (
                     <BreakdownBars
                         model={breakdown}
@@ -154,7 +157,9 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
                     vertical ? (
                         <ColumnBars rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
                     ) : (
-                        widget.config.bar_style === 'list' ? (
+                        widget.config.bar_style === 'slope' && ready ? (
+                            <SlopeChart rows={rows} before={before} compare={ready} labelMap={labelMap} format={fmt} tip={tip} />
+                        ) : widget.config.bar_style === 'list' ? (
                             <BarListRows rows={rows} showAvg={false} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
                         ) : (
                             <BarRows rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />

@@ -175,7 +175,7 @@ export class AggregateService {
         tx: Tx,
         tenantId: number,
         ctx: AggregateListContext,
-        req: AggregateRequest,
+        req: AggregateRunRequest,
         opts: AggregateRunOptions = {},
     ): Promise<AggregateResult> {
         const { byId, fieldsById, clock } = ctx;
@@ -198,7 +198,12 @@ export class AggregateService {
             // v0.1.287 — SEGUNDO nivel (subgrupos de la vista agrupada, barras
             // apiladas, tabla dinámica): mismas reglas que el primero.
             if (req.sub_group_by_field_id !== undefined) {
-                if (req.sub_group_by_field_id === groupField.id) throw badRequest('El segundo agrupado tiene que ser otro campo.');
+                // v0.1.486 — la MISMA fecha en dos relojes distintos (día de la
+                // semana × hora, el mapa de calor) sí vale.
+                const sameField = req.sub_group_by_field_id === groupField.id;
+                if (sameField && !(req.time_bucket !== undefined && req.sub_time_bucket !== undefined && req.time_bucket !== req.sub_time_bucket)) {
+                    throw badRequest('El segundo agrupado tiene que ser otro campo.');
+                }
                 const subField = byId.get(req.sub_group_by_field_id);
                 if (!subField) throw badRequest('sub_group_by_field_id no pertenece a la lista');
                 const subExpr = groupingExpr(subField, req.sub_time_bucket, fieldsById, clock.timeZone);
@@ -1091,7 +1096,7 @@ export function groupKeyExpr(field: Field, fieldsById: Map<number, FilterableFie
  */
 function groupingExpr(
     field: Field,
-    bucket: TimeBucket | undefined,
+    bucket: GroupBucket | undefined,
     fieldsById: Map<number, FilterableField>,
     timeZone: string,
 ): SQL {
@@ -1191,7 +1196,7 @@ function metricsFor(type: FieldType, ff?: FilterableField): AggregateMetric[] {
  * (así el ORDER BY del group sigue siendo correcto) y son los labels que
  * muestra el chart: 2026-07-21 / 2026-W30 / 2026-07 / 2026-Q3 / 2026.
  */
-function timeBucketExpr(field: Field, bucket: TimeBucket, timeZone: string, expr?: SQL): SQL {
+function timeBucketExpr(field: Field, bucket: GroupBucket, timeZone: string, expr?: SQL): SQL {
     // v0.1.263 — un datetime cae en el día/mes del reloj de la EMPRESA (una
     // venta a las 9 pm del 31 en Colombia es de ese mes, no del siguiente).
     const raw = expr ?? fieldTypedExpr({ id: field.id, type: field.type });
@@ -1207,8 +1212,27 @@ function timeBucketExpr(field: Field, bucket: TimeBucket, timeZone: string, expr
             return sql`to_char(date_trunc('quarter', ${typed}), 'YYYY-"Q"Q')`;
         case 'year':
             return sql`to_char(date_trunc('year', ${typed}), 'YYYY')`;
+        // v0.1.486 (ADR-S117) — relojes para el mapa de calor: día de la
+        // semana ISO (1 = lunes … 7 = domingo) y hora (00–23, en la hora de la
+        // empresa si es fecha y hora; una fecha sola cae en 00).
+        case 'weekday':
+            return sql`to_char(${typed}, 'ID')`;
+        case 'hour':
+            return sql`to_char(${typed}, 'HH24')`;
     }
 }
+
+/**
+ * Las granularidades de agrupado: las del calendario (públicas, `TIME_BUCKETS`)
+ * y, sólo para uso interno (el mapa de calor), día de la semana y hora.
+ */
+export type GroupBucket = TimeBucket | 'weekday' | 'hour';
+
+/** Lo que recibe `runIn`: el pedido público, con los relojes internos permitidos. */
+export type AggregateRunRequest = Omit<AggregateRequest, 'time_bucket' | 'sub_time_bucket'> & {
+    time_bucket?: GroupBucket;
+    sub_time_bucket?: GroupBucket;
+};
 
 /** Postgres devuelve numéricos como string; los convertimos a number. */
 function normalize(val: unknown): number | string | null {

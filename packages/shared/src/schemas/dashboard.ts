@@ -26,6 +26,11 @@ export const widgetTypeSchema = z.enum([
     // v0.1.462 — pronóstico de ventas: monto × probabilidad de la etapa, por
     // período de la fecha de cierre (embudo ponderado, idea J3).
     'forecast',
+    // v0.1.486 (ADR-S117, fase 3) — «Lo más importante»: conclusiones
+    // automáticas (el mejor período, quién lidera, qué cayó) sobre una tendencia
+    // y un ranking comparados; y el mapa de calor día de la semana × hora.
+    'insights',
+    'heatmap',
     // v0.1.98 — bloques de CONTENIDO (no evalúan datos; el backend devuelve
     // {} y el front los renderiza desde su config): título, texto, imagen,
     // separador y espaciador. Convierten al dashboard en una página armable.
