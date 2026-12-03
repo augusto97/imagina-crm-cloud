@@ -458,7 +458,16 @@ funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión pu
 (**los gráficos ya no cortan su recuadro ni muestran scroll**). **ESPERANDO
 RESPUESTA DEL USUARIO**: maqueta de **estilos prediseñados para tableros**
 (https://claude.ai/artifact/TgBzA5vAoSkjp77fkzFpuE — Esencial, Minimal,
-Ejecutivo oscuro, Suave, Vibrante, Informe + selector con ajustes finos);
+Ejecutivo oscuro, Suave, Vibrante, Informe + selector con ajustes finos) →
+al usuario NO le gustó («muy simple, no se ve premium»); se investigaron
+referencias (Stripe, Linear, Tremor, informes de consultoría) y se hizo una
+**segunda propuesta** en la página «Segunda propuesta» del mismo lienzo:
+**Estudio** (claro: cifra principal con frase y comparación punteada,
+«Lo más importante», meta con marcador, lista con barras de fondo, tabla con
+tendencias, seguimiento por día), **Nocturno** (oscuro con brillo: anillo de
+metas, mapa de calor día×hora, barras agrupadas) e **Informe narrado**
+(títulos que cuentan la conclusión, una serie resaltada y el resto en gris,
+anotaciones, gráfico de pendiente, recomendación);
 recomendación dada: seguir con el motor propio (HTML/SVG, el mismo de PDF,
 imagen y correo) y sumarle los estilos; ver §11. Antes **v0.1.482**
 (**revisión de estabilidad, rendimiento y aspecto**: cobros sin transacción
