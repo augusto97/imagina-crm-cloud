@@ -289,11 +289,11 @@ export function Sidebar(): JSX.Element {
                     <PanelNavItem
                         to="/dashboards"
                         icon={LayoutGrid}
-                        label={__('Todos los dashboards')}
+                        label={__('Todos los tableros')}
                         active={pathname === '/dashboards'}
                     />
                     {dashboards.data && dashboards.data.length > 0 && (
-                        <PanelSection label={__('Tus dashboards')}>
+                        <PanelSection label={__('Tus tableros')}>
                             {/* v0.1.286 — reordenables arrastrando. */}
                             <DashboardsPanelList
                                 dashboards={dashboards.data}
@@ -439,7 +439,7 @@ export function Sidebar(): JSX.Element {
                         // ni en dos renglones: «Tableros», con el nombre
                         // completo en el tooltip.
                         label={__('Tableros')}
-                        hint={__('Dashboards')}
+                        hint={__('Tableros')}
                         onPeek={() => peek('dashboards')}
                         onUnpeek={unpeek}
                     />
@@ -778,7 +778,7 @@ function FavoritesSection({
     if (sections.length === 0 && favViews.length === 0) {
         return (
             <p className="imcrm-px-2.5 imcrm-text-xs imcrm-leading-relaxed imcrm-text-muted-foreground">
-                {__('Toca el pin de una lista o un dashboard en su menú para anclarlo aquí. Las vistas se anclan desde el menú de su pestaña.')}
+                {__('Toca el pin de una lista o un tablero en su menú para anclarlo aquí. Las vistas se anclan desde el menú de su pestaña.')}
             </p>
         );
     }
@@ -809,7 +809,7 @@ function FavoritesSection({
                               ? __('Sin carpeta')
                               : s.kind === 'lists'
                                 ? __('Listas')
-                                : __('Dashboards')
+                                : __('Tableros')
                     }
                     icon={s.kind === 'folder' ? <FolderSquare group={s.group} size="sm" /> : undefined}
                 >

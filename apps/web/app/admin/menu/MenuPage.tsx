@@ -181,7 +181,7 @@ export function MenuPage(): JSX.Element | null {
                 )}
                 {!onBar.has('favorites') && <MenuLink to="/favorites" icon={Pin} label={__('Favoritos')} hint={__('Lo que anclaste para tenerlo a mano')} testId="menu-favorites" />}
                 {canSeeDashboards && !onBar.has('dashboards') && (
-                    <MenuLink to="/dashboards" icon={BarChart3} label={__('Tableros')} hint={__('Dashboards con cifras y gráficos de tus listas')} testId="menu-dashboards" />
+                    <MenuLink to="/dashboards" icon={BarChart3} label={__('Tableros')} hint={__('Tableros con cifras y gráficos de tus listas')} testId="menu-dashboards" />
                 )}
                 {/* v0.1.449 (ADR-S108) — la consola de la agencia. */}
                 {isAgencyAdmin && <MenuLink to="/agency" icon={Building2} label={__('Empresas cliente')} hint={__('Las empresas de los clientes de tu agencia')} testId="menu-agency" />}

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { suggestCollectionFields } from '@imagina-base/shared';
 
@@ -21,6 +21,8 @@ interface FakeCall {
 const net = vi.hoisted(() => ({
     calls: [] as FakeCall[],
     handler: (_call: FakeCall): { status: number; body: string } => ({ status: 404, body: '' }),
+    /** v0.1.482 — corre MIENTRAS «el proveedor» responde (para mirar la base en ese momento). */
+    during: null as null | (() => Promise<void>),
 }));
 vi.mock('../src/common/safe-fetch', async (importOriginal) => {
     const real = await importOriginal<typeof import('../src/common/safe-fetch')>();
@@ -32,6 +34,7 @@ vi.mock('../src/common/safe-fetch', async (importOriginal) => {
         ) => {
             const call = { url, method: opts.method, headers: opts.headers, body: opts.body };
             net.calls.push(call);
+            if (net.during) await net.during();
             const res = net.handler(call);
             return { status: res.status, body: res.body, contentType: 'application/json' };
         },
@@ -159,6 +162,7 @@ describe('Cobros de las empresas — Mercado Pago y Wompi (v0.1.251)', () => {
     beforeEach(async () => {
         net.calls.length = 0;
         net.handler = () => ({ status: 404, body: '' });
+        net.during = null;
         dispatcher.events.length = 0;
         for (const tid of [tenantId, otherTenantId]) {
             await withTenant(pg.db, tid, async (tx) => {
@@ -366,6 +370,38 @@ describe('Cobros de las empresas — Mercado Pago y Wompi (v0.1.251)', () => {
     });
 
     // ── Cobrar desde un registro + aviso ────────────────────────────────
+
+    it('v0.1.482 — «Cobrar» no deja una transacción abierta mientras el proveedor responde', async () => {
+        fakeMercadoPago();
+        const connId = await connectMp();
+        const inv = await seedInvoice();
+        await svc.setupFields(tenantId, admin, inv.slug);
+        // Antes, el link se creaba DENTRO de la transacción: mientras el
+        // proveedor tardaba (hasta 45 s), esa conexión quedaba tomada y un
+        // proveedor lento podía dejar a toda la app sin conexiones.
+        const open: number[] = [];
+        net.during = async () => {
+            const res = await pg.db.execute(
+                sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and state like 'idle in transaction%'`,
+            );
+            open.push(Number((res.rows[0] as { n: number }).n));
+        };
+        const link = await svc.createForRecord(tenantId, admin, inv.slug, inv.recordId, {
+            connection_id: connId,
+            title: 'Factura FAC-001',
+            amount: 150000,
+            currency: 'COP',
+            payer_email: null,
+            expires_days: 7,
+        });
+        net.during = null;
+        expect(link).toMatchObject({ provider: 'mercadopago', status: 'pending', amount: 150000 });
+        expect(open.length).toBeGreaterThan(0);
+        expect(open).toEqual(open.map(() => 0));
+        // Y el link quedó guardado en el registro como siempre.
+        const data = await recordData(inv.listId, inv.recordId);
+        expect(Object.values(data)).toContain(link.url);
+    });
 
     it('crear un link desde el registro: queda en las columnas de cobro y el aviso lo pasa a pagado', async () => {
         const mp = fakeMercadoPago();

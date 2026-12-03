@@ -45,7 +45,7 @@ export function DashboardsIndexPage(): JSX.Element {
         if (!src) return;
         try {
             await duplicate.mutateAsync(src);
-            toast.success(__('Dashboard duplicado'));
+            toast.success(__('Tablero duplicado'));
         } catch (err) {
             if (err instanceof Error) toast.error(__('No se pudo duplicar'), err.message);
         }
@@ -56,18 +56,18 @@ export function DashboardsIndexPage(): JSX.Element {
             <header className="imcrm-flex imcrm-flex-col imcrm-gap-3 sm:imcrm-flex-row sm:imcrm-items-start sm:imcrm-justify-between sm:imcrm-gap-4">
                 <div className="imcrm-min-w-0">
                     <h1 className="imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight">
-                        {tab === 'informes' ? __('Informes') : __('Dashboards')}
+                        {tab === 'informes' ? __('Informes') : __('Tableros')}
                     </h1>
                     <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground">
                         {tab === 'informes'
                             ? __('Documentos con indicadores, gráficos y tablas de varias listas: para leer, descargar en PDF o Excel y mandar por correo.')
-                            : __('Indicadores y gráficos sobre tus listas. Comparte un dashboard con tu equipo o créalo solo para ti.')}
+                            : __('Indicadores y gráficos sobre tus listas. Comparte un tablero con tu equipo o créalo solo para ti.')}
                     </p>
                 </div>
                 {canManage && tab === 'tableros' && (
                     <Button className="imcrm-shrink-0 imcrm-gap-2 imcrm-self-start" onClick={() => setCreateOpen(true)} data-tour="dashboards-new">
                         <Plus className="imcrm-h-4 imcrm-w-4" />
-                        {__('Nuevo dashboard')}
+                        {__('Nuevo tablero')}
                     </Button>
                 )}
                 {canManage && tab === 'informes' && (
@@ -128,8 +128,8 @@ export function DashboardsIndexPage(): JSX.Element {
                                                 type="button"
                                                 onClick={(e) => void handleDuplicate(e, d.id)}
                                                 className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
-                                                aria-label={__('Duplicar dashboard')}
-                                                title={__('Duplicar dashboard')}
+                                                aria-label={__('Duplicar tablero')}
+                                                title={__('Duplicar tablero')}
                                             >
                                                 <Copy className="imcrm-h-3.5 imcrm-w-3.5" />
                                             </button>
@@ -196,14 +196,14 @@ function DashboardsEmpty({ onCreate }: { onCreate?: () => void }): JSX.Element {
     return (
         <EmptyState
             icon={BarChart3}
-            title={__('Aún no hay dashboards')}
+            title={__('Aún no hay tableros')}
             description={onCreate
                 ? __('Crea un tablero con indicadores y gráficos sobre cualquiera de tus listas.')
                 : __('Todavía no hay tableros compartidos contigo.')}
             action={onCreate ? (
                 <Button onClick={onCreate} className="imcrm-gap-2">
                     <Plus className="imcrm-h-4 imcrm-w-4" />
-                    {__('Crear dashboard')}
+                    {__('Crear tablero')}
                 </Button>
             ) : undefined}
         />

@@ -461,8 +461,11 @@ export function SectionView({ section, gap }: { section: LayoutSection; gap: num
                         className="imcrm-lay-col imcrm-flex imcrm-min-w-0 imcrm-flex-col"
                         style={{ gap, ['--span' as string]: String(w), ...(plan.mode === 'grid' ? {} : { gridColumn: 'auto' }) }}
                     >
-                        {(plan.blocks[i] ?? []).map((b) => (
-                            <LayoutBlockView key={b.id} block={b} />
+                        {(plan.blocks[i] ?? []).map((b, _j, col) => (
+                            // v0.1.482 — una tarjeta sola en su columna ocupa
+                            // todo el alto de la fila: las cifras de una misma
+                            // fila (una con medidor, otra sin) quedan parejas.
+                            <LayoutBlockView key={b.id} block={b} fill={col.length === 1} />
                         ))}
                     </div>
                 ))}

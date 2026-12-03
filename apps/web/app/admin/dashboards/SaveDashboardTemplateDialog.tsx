@@ -84,7 +84,7 @@ export function SaveDashboardTemplateDialog({
                         <div>
                             <Dialog.Title className="imcrm-text-base imcrm-font-semibold">{__('Guardar como plantilla')}</Dialog.Title>
                             <Dialog.Description className="imcrm-text-sm imcrm-text-muted-foreground">
-                                {__('Queda en la galería de "Nuevo dashboard". Al usarla, se elige la lista y a qué campo corresponde cada uno de los que usan estos widgets.')}
+                                {__('Queda en la galería de "Nuevo tablero". Al usarla, se elige la lista y a qué campo corresponde cada uno de los que usan estos widgets.')}
                             </Dialog.Description>
                         </div>
                         <Dialog.Close asChild>
@@ -112,7 +112,7 @@ export function SaveDashboardTemplateDialog({
                         </div>
                         {dataWidgets === 0 && (
                             <p className="imcrm-rounded-md imcrm-border imcrm-border-amber-300 imcrm-bg-amber-50 imcrm-p-2 imcrm-text-xs imcrm-text-amber-800">
-                                {__('Este dashboard no tiene widgets sobre una lista: no hay nada que convertir en plantilla.')}
+                                {__('Este tablero no tiene widgets sobre una lista: no hay nada que convertir en plantilla.')}
                             </p>
                         )}
                         {error !== null && (

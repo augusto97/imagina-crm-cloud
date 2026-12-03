@@ -961,7 +961,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         category: 'dashboards',
         minutes: 2,
         body: [
-            '1. Ve a **Tableros** y toca **Nuevo dashboard**: desde una plantilla o en blanco.',
+            '1. Ve a **Tableros** y toca **Nuevo tablero**: desde una plantilla o en blanco.',
             '2. El tablero se abre para leer: toca **Editar** y luego **Añadir widget**. Elige: KPI, Columnas, Barras, Torta (dona o barra segmentada), Línea, Embudo, Tabla, Medidor…',
             '3. Elige la lista, qué se mide (cuántos, la suma de un monto…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción.',
             '4. Mientras editas, acomoda los widgets arrastrándolos por su título y agrándalos desde la esquina. Toca **Listo** para volver a leer. Arriba cambias el período de todo el tablero.',

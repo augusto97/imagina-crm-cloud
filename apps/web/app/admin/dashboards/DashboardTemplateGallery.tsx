@@ -114,7 +114,7 @@ export function DashboardTemplateGallery({ onCreated }: Props): JSX.Element {
                 __('¿Borrar la plantilla "%s"?'),
                 t.name,
             ),
-            description: __('Los dashboards creados a partir de ella no se tocan.'),
+            description: __('Los tableros creados a partir de ella no se tocan.'),
             confirmLabel: __('Borrar plantilla'),
             destructive: true,
         });
@@ -254,7 +254,7 @@ export function DashboardTemplateGallery({ onCreated }: Props): JSX.Element {
 
                         <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-pt-3">
                             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-                                <Label htmlFor="tpl-dash-name">{__('Nombre del dashboard')}</Label>
+                                <Label htmlFor="tpl-dash-name">{__('Nombre del tablero')}</Label>
                                 <Input id="tpl-dash-name" value={name} onChange={(e) => setName(e.target.value)} />
                             </div>
                             <DashboardVisibilityFields
@@ -269,7 +269,7 @@ export function DashboardTemplateGallery({ onCreated }: Props): JSX.Element {
                             )}
                             <Button onClick={() => void create()} disabled={apply.isPending || name.trim() === '' || missingList} className="imcrm-gap-2">
                                 {apply.isPending ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <LayoutTemplate className="imcrm-h-4 imcrm-w-4" />}
-                                {apply.isPending ? __('Creando…') : __('Crear dashboard')}
+                                {apply.isPending ? __('Creando…') : __('Crear tablero')}
                             </Button>
                         </div>
                     </>

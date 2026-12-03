@@ -37,6 +37,14 @@ export type RelationPath = z.infer<typeof relationPathSchema>;
 export const RECORD_VIEW_BACKLINK_ROWS = 20;
 /** Cuántas entradas de actividad viajan (el panel lateral pide 100). */
 export const RECORD_VIEW_ACTIVITY_LIMIT = 100;
+
+/**
+ * v0.1.482 — Los comentarios que trae la ficha (los más nuevos). Un registro
+ * que junta miles (un ticket con cada correo como comentario, una
+ * automatización que comenta en cada cambio) ya no carga megas en cada
+ * apertura: los más viejos quedan fuera de la ficha.
+ */
+export const RECORD_VIEW_COMMENTS_LIMIT = 500;
 /** Cuántas listas del otro lado viajan con sus campos (la ficha automática usa 4). */
 export const RECORD_VIEW_LINKED_LISTS = 4;
 /** Cuántas subtareas viajan en la ficha. */

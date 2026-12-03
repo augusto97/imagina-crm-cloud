@@ -68,7 +68,7 @@ export default function TabCrear(): JSX.Element {
         <Stage label="Crear un tablero desde una plantilla: se elige «Embudo de ventas», después la lista Oportunidades, y la app sugiere sola qué campo es la etapa, el monto, la fecha de cierre y el responsable." tint="violet">
             <Keyframes css={CSS} />
             <div style={{ position: 'absolute', inset: 0, fontSize: 10, lineHeight: 1.25 }}>
-            <Win x={14} y={12} w={452} h={276} title="Nuevo dashboard">
+            <Win x={14} y={12} w={452} h={276} title="Nuevo tablero">
                 {/* Pestañas */}
                 <At x={12} y={6} style={{ display: 'flex', gap: 14 }}>
                     <span style={{ display: 'inline-flex', paddingBottom: 4, borderBottom: `2px solid ${primary()}` }}>
@@ -218,7 +218,7 @@ export default function TabCrear(): JSX.Element {
                         }}
                     >
                         <T size={8.5} weight={700} color={C.primaryFg}>
-                            Crear dashboard
+                            Crear tablero
                         </T>
                     </span>
                 </At>

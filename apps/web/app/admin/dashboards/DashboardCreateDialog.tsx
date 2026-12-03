@@ -54,7 +54,7 @@ export function DashboardCreateDialog({ open, onOpenChange }: DashboardCreateDia
                 >
                     <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-2">
                         <div>
-                            <Dialog.Title className="imcrm-text-base imcrm-font-semibold">{__('Nuevo dashboard')}</Dialog.Title>
+                            <Dialog.Title className="imcrm-text-base imcrm-font-semibold">{__('Nuevo tablero')}</Dialog.Title>
                             <Dialog.Description className="imcrm-text-sm imcrm-text-muted-foreground">
                                 {mode === 'blank'
                                     ? __('Crea el tablero; los widgets se agregan desde su propia página.')
@@ -79,7 +79,7 @@ export function DashboardCreateDialog({ open, onOpenChange }: DashboardCreateDia
                         ) : (
                             <DashboardTemplateGallery
                                 onCreated={(dashboard, warnings) => {
-                                    toast.success(__('Dashboard creado desde la plantilla'), dashboard.name);
+                                    toast.success(__('Tablero creado desde la plantilla'), dashboard.name);
                                     for (const w of warnings) toast.error(__('Un widget no se pudo crear'), w);
                                     onOpenChange(false);
                                     navigate(`/dashboards/${dashboard.id}`);

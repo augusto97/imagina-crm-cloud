@@ -345,7 +345,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     const handleDeleteDashboard = async (): Promise<void> => {
         if (!dashboard.data) return;
         const ok = await confirm({
-            title: __('Eliminar dashboard'),
+            title: __('Eliminar tablero'),
             description: __('Va a la papelera con sus widgets (su enlace público deja de funcionar y los envíos programados no salen). Puedes recuperarlo durante 30 días.'),
             destructive: true,
             confirmLabel: __('Eliminar'),
@@ -357,7 +357,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
             navigate('/dashboards');
         } catch (err) {
             if (err instanceof Error) {
-                toast.error(__('No se pudo eliminar el dashboard'), err.message);
+                toast.error(__('No se pudo eliminar el tablero'), err.message);
             }
         }
     };
@@ -366,7 +366,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         return (
             <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-py-12 imcrm-text-sm imcrm-text-muted-foreground">
                 <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
-                {__('Cargando dashboard…')}
+                {__('Cargando tablero…')}
             </div>
         );
     }
@@ -377,10 +377,10 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                 <Button asChild variant="ghost" size="sm" className="imcrm-gap-2">
                     <Link to="/dashboards">
                         <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
-                        {__('Volver a Dashboards')}
+                        {__('Volver a Tableros')}
                     </Link>
                 </Button>
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('Dashboard no encontrado.')}</p>
+                <p className="imcrm-text-sm imcrm-text-destructive">{__('Tablero no encontrado.')}</p>
             </div>
         );
     }
@@ -456,8 +456,8 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                             type="button"
                             onClick={() => setSettingsDialogOpen(true)}
                             className="imcrm-ml-1 imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground imcrm-opacity-0 imcrm-transition-opacity hover:imcrm-bg-accent hover:imcrm-text-foreground group-hover/title:imcrm-opacity-100 focus-visible:imcrm-opacity-100"
-                            aria-label={__('Configuración del dashboard')}
-                            title={__('Configuración del dashboard')}
+                            aria-label={__('Configuración del tablero')}
+                            title={__('Configuración del tablero')}
                         >
                             <Pencil className="imcrm-h-4 imcrm-w-4" />
                         </button>
@@ -601,7 +601,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                                 className="imcrm-text-destructive focus:imcrm-text-destructive"
                                             >
                                                 <Trash2 className="imcrm-h-4 imcrm-w-4" />
-                                                {__('Eliminar dashboard')}
+                                                {__('Eliminar tablero')}
                                             </DropdownMenuItem>
                                         </>
                                     )}
@@ -658,7 +658,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                     fallback={
                         <div className="imcrm-flex imcrm-h-32 imcrm-items-center imcrm-justify-center imcrm-text-sm imcrm-text-muted-foreground">
                             <Loader2 className="imcrm-mr-2 imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
-                            {__('Cargando dashboard…')}
+                            {__('Cargando tablero…')}
                         </div>
                     }
                 >
@@ -789,7 +789,7 @@ function EmptyState({ onAdd }: { onAdd?: () => void }): JSX.Element {
             <span className="imcrm-flex imcrm-h-12 imcrm-w-12 imcrm-items-center imcrm-justify-center imcrm-rounded-full imcrm-bg-muted imcrm-text-muted-foreground">
                 <BarChart3 className="imcrm-h-6 imcrm-w-6" />
             </span>
-            <h2 className="imcrm-text-base imcrm-font-medium">{__('Dashboard vacío')}</h2>
+            <h2 className="imcrm-text-base imcrm-font-medium">{__('Tablero vacío')}</h2>
             <p className="imcrm-max-w-md imcrm-text-sm imcrm-text-muted-foreground">
                 {onAdd
                     ? __('Agrega tu primer widget: un indicador, un gráfico de barras o de tendencia.')

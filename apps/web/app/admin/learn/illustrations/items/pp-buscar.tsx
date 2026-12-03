@@ -103,7 +103,7 @@ export default function PpBuscar(): JSX.Element {
                     <span style={{ position: 'relative', flex: 1, height: 14 }}>
                         <span data-a="" style={{ position: 'absolute', left: 0, top: 0, display: 'flex', animationName: 'bs-ph', opacity: 0 }}>
                             <T size={9.5} color={C.mutedFg}>
-                                Buscar listas, registros, dashboards…
+                                Buscar listas, registros, tableros…
                             </T>
                         </span>
                         <span data-a="" style={{ position: 'absolute', left: 0, top: 0, display: 'flex', overflow: 'hidden', width: 39, borderRight: `1.5px solid ${primary()}`, animationName: 'bs-type' }}>

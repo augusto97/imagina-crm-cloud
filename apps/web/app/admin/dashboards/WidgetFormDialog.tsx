@@ -1702,7 +1702,7 @@ function PeriodPicker({
             <p className="imcrm-text-[10px] imcrm-text-muted-foreground">
                 {preset === 'custom'
                     ? __('Rango fijo: el widget muestra solo los registros entre esas dos fechas (inclusive).')
-                    : __('Limita el widget a un rango relativo. Se recalcula en cada carga del dashboard — "este mes" será siempre el mes actual.')}
+                    : __('Limita el widget a un rango relativo. Se recalcula en cada carga del tablero — "este mes" será siempre el mes actual.')}
             </p>
         </div>
     );
