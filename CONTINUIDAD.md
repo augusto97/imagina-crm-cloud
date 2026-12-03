@@ -454,7 +454,10 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.480**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.481**
+(**tableros, fase 4 de 4**: miniaturas en la pantalla de tableros y
+plantillas que nacen como un informe; ADR-S116 — el rediseño quedó COMPLETO).
+Antes **v0.1.480**
 (**tableros, fase 3 de 4**: el tablero como informe para un cliente — PDF con
 la marca desde la app y desde el enlace, y el enlace público como informe;
 ADR-S116). Antes **v0.1.479**
@@ -508,9 +511,13 @@ aquí, en el apéndice de `docs/historial.md`.
   **maqueta** (lienzo «Maqueta: tablero de Ventas rediseñado»,
   https://claude.ai/artifact/5mdxjFhShdnfdm4HvE7cNm: tablero en la app,
   informe carta para el cliente y celular) y respondió **«Me gusta la
-  maqueta, has todas las fases»** → ADR-S116. **v0.1.478, v0.1.479 y
-  v0.1.480 HECHAS** (fases 1, 2 y 3). Queda la fase 4 (v0.1.481, pantalla de
-  tableros con miniaturas y plantillas rediseñadas).
+  maqueta, has todas las fases»** → ADR-S116. **COMPLETO: v0.1.478 a
+  v0.1.481** (base visual; leer/editar y período único; informe para el
+  cliente en PDF y enlace; miniaturas y plantillas). Queda a criterio del
+  usuario: rehacer con secciones los tableros de plantillas menos usados
+  (Selección, Asistencia, Gastos, Contratos, Incidencias, Compras,
+  Portafolio, OKRs), un modo oscuro del informe/PDF y que los Informes
+  (ADR-S114) usen el mismo encabezado con logo del PDF del tablero.
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
   tienda para una lista… productos simples, variables, de pago único y de
   suscripción; analízalo a fondo antes de desarrollar»). **DECIDIDO**: «Haz
@@ -1730,6 +1737,19 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-03 · v0.1.481 (función nueva)** — **Tableros, fase 4: la
+  pantalla de tableros y las plantillas** (ADR-S116, adenda; cierra el
+  rediseño). Miniatura de cada tablero en el índice (`DashboardThumbnail`:
+  los widgets en su lugar con un dibujito por tipo, sin pedir datos) y
+  tarjetas nuevas. Las 8 plantillas de «Nuevo dashboard» y los tableros de
+  Ventas, Cartera, Avance del proyecto, Salud del soporte y Stock nacen con
+  títulos de sección (`section()` en `blueprint-dsl.ts` y en
+  `system-dashboards.ts`), descripciones, alturas justas y barra segmentada
+  donde va. Guion de capturas retocado (regraba Tableros). Pruebas: API
+  `templates.spec` + `onboarding.spec` 40/40 (aceptan títulos sin lista);
+  front `DashboardThumbnail.test` 2/2 (nuevo), la suite, lint y
+  `build:cloud`; E2E 5/5 (miniatura por tablero, plantilla con secciones y
+  descripciones, celular sin desborde, sin errores). Sin migración.
 - **2026-12-03 · v0.1.480 (función nueva)** — **Tableros, fase 3: el
   informe para un cliente** (ADR-S116, adenda). PDF con aspecto de informe
   (`dashboard-pdf.ts`: logo de la marca, empresa, período en palabras con

@@ -209,7 +209,12 @@ describe('Tokens del blueprint (puros)', () => {
             const keys = new Set(t.blueprint.lists.map((l) => l.key));
             for (const d of t.blueprint.dashboards) {
                 for (const w of d.widgets) {
-                    const lk = w.list === 0 ? '' : w.list.$list;
+                    // v0.1.481 — un título de sección no tiene lista (bloque de contenido).
+                    if (w.list === 0) {
+                        expect(w.type, `${t.key}/${d.name}/${w.title}: sin lista sólo un bloque de contenido`).toBe('heading');
+                        continue;
+                    }
+                    const lk = w.list.$list;
                     expect(keys.has(lk), `${t.key}/${d.name}/${w.title}: lista`).toBe(true);
                     const l = t.blueprint.lists.find((x) => x.key === lk)!;
                     const slugs = new Set(l.fields.map((f) => f.slug));
@@ -857,7 +862,9 @@ describe('Duplicar listas y plantillas (Postgres real, v0.1.166)', () => {
         const ventas = dashboards.find((d) => d.name === 'Ventas')!;
         expect(ventas).toBeDefined();
         expect(ventas.widgets.length).toBeGreaterThanOrEqual(6);
-        expect(ventas.widgets.every((w) => w.list_id === list.id)).toBe(true);
+        // Los widgets con datos apuntan a la lista nueva; los títulos de sección (v0.1.481), a ninguna.
+        expect(ventas.widgets.filter((w) => w.type !== 'heading').every((w) => w.list_id === list.id)).toBe(true);
+        expect(ventas.widgets.filter((w) => w.type === 'heading').every((w) => w.list_id === 0)).toBe(true);
         const funnel = ventas.widgets.find((w) => w.type === 'funnel')!;
         expect(funnel.config.group_by_field_id).toBe(etapa.id);
         const sum = ventas.widgets.find((w) => w.type === 'chart_bar' && w.title === 'Monto por etapa')!;

@@ -154,6 +154,17 @@ export const widget = (
 ): BlueprintWidget => ({ type, list: listRef(listKey), title, config, layout: { x, y, w, h } });
 export const kpi = (listKey: string, title: string, config: Record<string, unknown>, x: number, y = 0, w = 3) =>
     widget('kpi', listKey, title, { metric: 'count', ...config }, x, y, w, 2);
+/**
+ * v0.1.481 (ADR-S116, fase 4) — Un título de SECCIÓN a lo ancho (bloque de
+ * contenido, sin lista): ordena el tablero en partes, como un informe.
+ */
+export const section = (title: string, subtitle: string, y: number): BlueprintWidget => ({
+    type: 'heading',
+    list: 0,
+    title,
+    config: { subtitle },
+    layout: { x: 0, y, w: 12, h: 1 },
+});
 export const dashboard = (name: string, description: string, widgets: BlueprintWidget[]): BlueprintDashboard => ({
     name,
     description,
