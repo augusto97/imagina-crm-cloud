@@ -5,7 +5,7 @@
  * Si no hay un número, todo queda en `core`.
  */
 export function splitAffixes(text: string): { lead: string; core: string; trail: string } {
-    const m = /^([^\d\-−+]*)([-−+]?\d[\d.,\s ]*\d|[-−+]?\d)(.*)$/s.exec(text);
+    const m = /^([^\d\-−+]*)([-−+]?\d[\d.,\s\u00a0]*\d|[-−+]?\d)(.*)$/s.exec(text);
     if (!m) return { lead: '', core: text, trail: '' };
     return { lead: m[1]!, core: m[2]!, trail: m[3]! };
 }
