@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildWidgetReport, reportFileName, type ReportContext, type ReportField } from './report';
+import { buildWidgetReport, reportFileName, reportRampColor, type ReportContext, type ReportField } from './report';
 import { csvDialect, csvSafeText, widgetReportCsv } from './report-csv';
 import { reportEmailHtml } from './report-email';
 import { widgetReportSvg } from './report-svg';
@@ -37,9 +37,41 @@ describe('v0.1.292 — reporte de un widget (PNG, CSV, correo y PDF)', () => {
         expect(r.subtitle).toBe('Suma · Ventas');
         // Orden de las opciones del campo; "(sin valor)" al final, gris.
         expect(r.rows.map((x) => x.label)).toEqual(['Pendiente', 'Hecho', '(sin valor)']);
-        expect(r.rows[0]!.color).toBe('#f59f0a');
+        // v0.1.480 — barras de UN color (el de los gráficos), como en la app.
+        expect(r.rows[0]!.color).toBe('#0e88a8');
         expect(r.rows[1]!.text).toBe('$1.500.000');
-        expect(r.rows[2]!.color).toBe('#9aa1ad');
+        expect(r.rows[2]!.color).toBe('#98a2b3');
+        // Con «El color de cada opción», el de la opción.
+        const byOption = buildWidgetReport(
+            { type: 'chart_bar', title: 'Por estado', list_id: 1, config: { metric: 'sum', metric_field_id: 3, group_by_field_id: 1, bar_colors: 'options' } },
+            { data: [{ label: 'hecho', value: 1500000 }, { label: 'pendiente', value: 250000 }] },
+            ctx(),
+        );
+        expect(byOption?.kind === 'categories' && byOption.rows[0]!.color).toBe('#f59f0a');
+    });
+
+    it('v0.1.480 — un KPI con prefijo propio no repite el símbolo de la moneda; la descripción va de subtítulo', () => {
+        const r = buildWidgetReport(
+            { type: 'kpi', title: 'Monto', list_id: 1, config: { metric: 'sum', metric_field_id: 3, prefix: '$', description: 'Valor de las oportunidades' } },
+            { value: 21250000, metric: 'sum' },
+            ctx(),
+        );
+        expect(r?.kind === 'kpi' && r.valueText).toBe('$21.250.000');
+        expect(r?.subtitle).toBe('Valor de las oportunidades');
+    });
+
+    it('v0.1.480 — el embudo en escala de un tono, de claro a oscuro', () => {
+        const r = buildWidgetReport(
+            { type: 'funnel', title: 'Embudo', list_id: 1, config: { group_by_field_id: 1 } },
+            { data: [{ label: 'hecho', value: 2 }, { label: 'pendiente', value: 5 }] },
+            ctx(),
+        );
+        expect(r?.kind).toBe('categories');
+        if (r?.kind !== 'categories') return;
+        expect(r.rows.map((x) => x.color)).toEqual([reportRampColor(0, 2), reportRampColor(1, 2)]);
+        expect(reportRampColor(0, 5)).toBe('#73bacd');
+        expect(reportRampColor(2, 5)).toBe('#0e88a8');
+        expect(reportRampColor(4, 5)).toBe('#095468');
     });
 
     it('personas por su nombre y buckets de fecha legibles', () => {

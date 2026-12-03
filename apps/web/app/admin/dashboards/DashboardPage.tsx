@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
 
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
@@ -56,6 +56,7 @@ import type { GridLayoutChange } from './DashboardGrid';
 import { activeFilterValues, DashboardFiltersBar, readDashboardFilterDefs } from './DashboardFiltersBar';
 import { DashboardFiltersDialog } from './DashboardFiltersDialog';
 import { DashboardPeriodPicker } from './DashboardPeriodPicker';
+import { downloadDashboardPdf } from './downloadDashboardPdf';
 import { DashboardSettingsDialog } from './DashboardSettingsDialog';
 import { SaveDashboardTemplateDialog } from './SaveDashboardTemplateDialog';
 import { ShareDashboardDialog, type ShareTab } from './ShareDashboardDialog';
@@ -156,6 +157,8 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     // v0.1.479 (ADR-S116, fase 2) — el tablero se abre para LEER: mover,
     // agrandar, añadir y borrar widgets aparece al tocar «Editar».
     const [editMode, setEditMode] = useState(false);
+    // v0.1.480 (ADR-S116, fase 3) — «Descargar PDF»: el informe para un cliente.
+    const [downloadingPdf, setDownloadingPdf] = useState(false);
     // Un tablero vacío se abre editando (no hay nada que leer todavía).
     const emptyDashboard = dashboard.data !== undefined && dashboard.data.widgets.length === 0;
     const canEdit = useCanEditDashboard(dashboard.data);
@@ -548,6 +551,20 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="imcrm-w-56">
+                                    <DropdownMenuItem
+                                        disabled={downloadingPdf}
+                                        onSelect={() => {
+                                            setDownloadingPdf(true);
+                                            void downloadDashboardPdf(id, { period: globalPeriod, compare: globalCompare, filters: scope.filters ?? [] })
+                                                .catch((err: unknown) => toast.error(__('No se pudo armar el PDF'), err instanceof Error ? err.message : undefined))
+                                                .finally(() => setDownloadingPdf(false));
+                                        }}
+                                        data-testid="imcrm-dashboard-pdf"
+                                        data-tour="dashboard-pdf"
+                                    >
+                                        {downloadingPdf ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <FileDown className="imcrm-h-4 imcrm-w-4" />}
+                                        {__('Descargar PDF (informe)')}
+                                    </DropdownMenuItem>
                                     <DropdownMenuItem onSelect={enterTv} data-testid="imcrm-dashboard-present">
                                         <MonitorPlay className="imcrm-h-4 imcrm-w-4" />
                                         {__('Presentar en pantalla completa')}

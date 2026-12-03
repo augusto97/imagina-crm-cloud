@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type CreateFieldInput, type Field, type WidgetSpec } from '@imagina-base/shared';
+import { NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ActivityRepository } from '../src/activity/activity.repository';
@@ -12,6 +13,7 @@ import { AuditService } from '../src/audit/audit.service';
 import { AutomationDispatcher } from '../src/automations/automation-dispatcher.service';
 import { PlansService } from '../src/billing/plans.service';
 import { loadEnv } from '../src/config/env';
+import { DashboardPdfService, PUBLIC_PDF_LIMIT } from '../src/dashboard-sharing/dashboard-pdf.service';
 import { DashboardSnapshotService, referencedFieldIds } from '../src/dashboard-sharing/dashboard-snapshot.service';
 import { DashboardSubscriptionScheduler } from '../src/dashboard-sharing/dashboard-subscription-scheduler';
 import { DashboardSubscriptionsService } from '../src/dashboard-sharing/dashboard-subscriptions.service';
@@ -311,6 +313,27 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         const withPeriod = await publicDash.bundle(token, 'today');
         expect(withPeriod.period).toBe('today');
         expect(withPeriod.data.kf).toMatchObject({ value: 1 });
+    });
+
+    it('v0.1.480 — «Descargar PDF»: desde la app con el período y desde el enlace, con tope por enlace y el mismo 404 opaco', async () => {
+        const counts = new Map<string, number>();
+        const fakeRedis = {
+            incr: (k: string) => Promise.resolve(counts.set(k, (counts.get(k) ?? 0) + 1).get(k)!),
+            expire: () => Promise.resolve(1),
+        };
+        const pdfs = new DashboardPdfService(tenantDb, snapshots, publicDash, undefined, new TenantTimeZones(tenantDb), fakeRedis as never);
+        const fromApp = await pdfs.render(tenantId, dashId, asManager(), { period_preset: 'this_month', compare: 'previous' });
+        expect(fromApp.buffer.subarray(0, 5).toString()).toBe('%PDF-');
+        expect(fromApp.filename).toMatch(/^tablero-ventas-\d{4}-\d{2}-\d{2}\.pdf$/);
+        const admin = await publicDash.getAdmin(tenantId, dashId, asManager());
+        const token = admin.path!.split('/').pop()!;
+        const pub = await pdfs.renderPublic(token, 'today');
+        expect(pub.buffer.subarray(0, 5).toString()).toBe('%PDF-');
+        // Tope por enlace: al pasarlo, 429 sin armar nada.
+        counts.set(`pdash:pdf:${token}`, PUBLIC_PDF_LIMIT);
+        await expect(pdfs.renderPublic(token, undefined)).rejects.toMatchObject({ status: 429 });
+        // Un enlace desconocido: el mismo 404 opaco que la página.
+        await expect(pdfs.renderPublic('x'.repeat(24), undefined)).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('el enlace público pasa por la caché y el tope de armados: visitas simultáneas calculan una vez y un período desconocido no suma cálculos', async () => {

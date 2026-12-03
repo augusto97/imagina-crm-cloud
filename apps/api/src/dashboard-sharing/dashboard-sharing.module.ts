@@ -5,6 +5,8 @@ import { DashboardsModule } from '../dashboards/dashboards.module';
 import { DomainsModule } from '../domains/domains.module';
 import { FieldsModule } from '../fields/fields.module';
 import { FilesModule } from '../files/files.module';
+import { DashboardPdfController } from './dashboard-pdf.controller';
+import { DashboardPdfService } from './dashboard-pdf.service';
 import { DashboardSnapshotService } from './dashboard-snapshot.service';
 import { DashboardSubscriptionScheduler } from './dashboard-subscription-scheduler';
 import { DashboardSubscriptionsController } from './dashboard-subscriptions.controller';
@@ -30,10 +32,12 @@ import { PublicDashboardsService } from './public-dashboards.service';
         PublicDashboardsDataController,
         PublicDashboardPageController,
         DashboardSubscriptionsController,
+        DashboardPdfController,
     ],
     providers: [
         DashboardSnapshotService,
         PublicDashboardsService,
+        DashboardPdfService,
         DashboardSubscriptionScheduler,
         DashboardSubscriptionsService,
         DashboardSubscriptionsQueue,

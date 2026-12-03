@@ -22,7 +22,7 @@ export const REPORT_LIGHT_THEME: ReportSvgTheme = {
     text: '#1f2937',
     muted: '#6b7280',
     border: '#e5e7eb',
-    accent: '#0e7490',
+    accent: '#0e88a8',
 };
 
 export interface ReportSvgOptions {
@@ -246,14 +246,12 @@ function drawBars(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): voi
     const withCmp = r.compare !== null;
     rows.forEach((row, i) => {
         const y = c.top + i * rowH;
-        text(c, c.pad, y + 15, row.label, { size: 11, fill: c.t.muted, maxWidth: labelW });
+        text(c, c.pad, y + 15, row.label, { size: 11, fill: c.t.text, maxWidth: labelW });
         const w = (Math.max(0, row.value) / max) * barW;
         const barH = withCmp ? 11 : 15;
-        if (r.chart === 'funnel') rect(c, x0 + (barW - w) / 2, y + 4, w, barH, row.color, { rx: 3 });
-        else {
-            rect(c, x0, y + 4, barW, barH, c.t.border, { rx: 3, opacity: 0.45 });
-            rect(c, x0, y + 4, w, barH, row.color, { rx: 3 });
-        }
+        // v0.1.480 (ADR-S116) — como en la app: desde la izquierda, sin fondo
+        // gris detrás (también el embudo, antes centrado).
+        rect(c, x0, y + 4, Math.max(w, 2), barH, row.color, { rx: 3 });
         if (withCmp) {
             // La barra de antes: delgada y tenue, debajo.
             const pw = (Math.max(0, row.previous ?? 0) / max) * barW;

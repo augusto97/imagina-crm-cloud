@@ -70,13 +70,37 @@ export const OPTION_COLOR_HEX: Readonly<Record<string, string>> = {
     pink: '#ec4699',
 };
 
-/** Misma secuencia que la paleta de los gráficos de la app. */
-export const REPORT_PALETTE: readonly string[] = ['blue', 'amber', 'green', 'violet', 'rose', 'cyan', 'orange', 'teal', 'pink', 'lime', 'indigo', 'slate'].map(
-    (k) => OPTION_COLOR_HEX[k]!,
-);
+/**
+ * v0.1.480 (ADR-S116) — La MISMA paleta de categorías que los gráficos de la
+ * app (`--imcrm-cat-1..8` del tema claro), en el mismo orden fijo y validada
+ * para daltonismo. El primero es el color de los gráficos.
+ */
+export const REPORT_ACCENT = '#0e88a8';
+export const REPORT_PALETTE: readonly string[] = [REPORT_ACCENT, '#f47230', '#6a4ce2', '#f2a600', '#ee7fac', '#008a17', '#257de0', '#ec4647'];
+
+/** v0.1.480 — Mezcla dos hex (`a` = cuánto del segundo). */
+function mixHex(base: string, other: string, a: number): string {
+    const rgb = (h: string): number[] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const x = rgb(base);
+    const y = rgb(other);
+    return `#${x.map((v, i) => Math.round(v * (1 - a) + y[i]! * a).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * v0.1.480 — La escala de un tono del embudo (la de la app, `rampColor`):
+ * la primera etapa mezclada con blanco, la del medio el color, la última
+ * mezclada con negro. Validada como escala ordinal sobre blanco.
+ */
+export function reportRampColor(index: number, count: number, accent = REPORT_ACCENT): string {
+    if (count <= 1) return accent;
+    const p = index / (count - 1);
+    if (p < 0.5) return mixHex(accent, '#ffffff', 0.42 * (1 - p / 0.5));
+    if (p > 0.5) return mixHex(accent, '#000000', 0.38 * ((p - 0.5) / 0.5));
+    return accent;
+}
 
 /** Gris neutro de «Otros» y «(sin valor)». */
-export const REPORT_NEUTRAL = '#9aa1ad';
+export const REPORT_NEUTRAL = '#98a2b3';
 
 export const EMPTY_GROUP_LABEL = '(sin valor)';
 
@@ -325,6 +349,14 @@ function looseNumber(n: number, max: number, format: ReportFormat): string {
  * los conteos enteros, la duración como «1h 30m», el porcentaje con «%», la
  * moneda con sus decimales y las fechas en el formato de la empresa.
  */
+/** v0.1.480 — El texto de un monto sin el símbolo de su moneda (cuando el widget pone el suyo). */
+function stripCurrencySymbol(textValue: string, field: ReportField | undefined): string {
+    const f = displayField(field);
+    const cur = f && typeof f.config.currency === 'string' ? f.config.currency : '';
+    const symbol = currencySymbol(cur);
+    return symbol && textValue.startsWith(symbol) ? textValue.slice(symbol.length) : textValue;
+}
+
 export function reportMetricText(
     value: number | string | null | undefined,
     metric: string,
@@ -564,7 +596,9 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
     const metricField = ctx.field(cfg.metric_field_id);
     const metricName = reportMetricName(metric);
     const listName = widget.list_id > 0 ? (ctx.listName?.(widget.list_id) ?? null) : null;
-    const subtitle = [cfg.metric ? metricName : null, listName].filter(Boolean).join(' · ') || null;
+    // v0.1.480 (ADR-S116) — la descripción escrita para quien lee manda sobre «Suma · Ventas».
+    const description = typeof cfg.description === 'string' ? cfg.description.trim() : '';
+    const subtitle = description || [cfg.metric ? metricName : null, listName].filter(Boolean).join(' · ') || null;
     const title = widget.title || defaultTitle(widget.type);
     const base = { title, subtitle, widgetType: widget.type };
     const text = (v: number | string | null | undefined): string => reportMetricText(v, metric, metricField, ctx.format);
@@ -597,7 +631,12 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
                   ...reportDelta(value, cmp.value, `${prefix}${text(cmp.value ?? null)}${suffix}`, cmp.invert === true, ctx.format),
               }
             : null;
-        return { ...base, kind: 'kpi', value, valueText: `${prefix}${text(value)}${suffix}`, goal, delta, gauge: widget.type === 'gauge', compare };
+        // v0.1.480 — con un prefijo propio («$»), el número va SIN el símbolo de
+        // la moneda (como en la app): antes salía «$$21.250.000».
+        const valueText = prefix !== '' && displayField(metricField)?.type === 'currency'
+            ? `${prefix}${stripCurrencySymbol(text(value), metricField)}${suffix}`
+            : `${prefix}${text(value)}${suffix}`;
+        return { ...base, kind: 'kpi', value, valueText, goal, delta, gauge: widget.type === 'gauge', compare };
     }
 
     if (widget.type === 'forecast') {
@@ -823,6 +862,17 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
               previousText: pt.previous === null ? '' : text(pt.previous),
           }))
         : null;
+    // v0.1.480 (ADR-S116) — como en la app: barras de UN color y el embudo
+    // en escala de un tono, salvo que el widget pida el color de cada opción
+    // (`bar_colors: 'options'`); la torta, siempre por opción.
+    const single = (chart === 'bar' || chart === 'funnel') && cfg.bar_colors !== 'options';
+    const stageKeys = rows.filter((r) => r.key !== AGGREGATE_OTHERS_KEY && r.key !== EMPTY_GROUP_LABEL).map((r) => r.key);
+    const rowColor = (key: string, i: number): string => {
+        if (!single) return reportGroupColor(key, groupField, i, ctx);
+        if (key === AGGREGATE_OTHERS_KEY || key === EMPTY_GROUP_LABEL) return REPORT_NEUTRAL;
+        const accent = (ctx.palette ?? REPORT_PALETTE)[0] ?? REPORT_ACCENT;
+        return chart === 'funnel' ? reportRampColor(stageKeys.indexOf(key), stageKeys.length, accent) : accent;
+    };
     return {
         ...base,
         kind: 'categories',
@@ -839,7 +889,7 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
                 value: r.value,
                 raw: typeof r.raw === 'number' || typeof r.raw === 'string' ? r.raw : null,
                 text: text(r.raw),
-                color: timeline ? (ctx.palette ?? REPORT_PALETTE)[0]! : reportGroupColor(r.key, groupField, i, ctx),
+                color: timeline ? (ctx.palette ?? REPORT_PALETTE)[0]! : rowColor(r.key, i),
                 ...(before !== undefined
                     ? { previous: typeof before === 'number' ? before : null, ...reportDelta(r.raw, before, before === null ? '—' : text(before), cInvert, ctx.format) }
                     : {}),

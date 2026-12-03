@@ -454,7 +454,10 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.479**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.480**
+(**tableros, fase 3 de 4**: el tablero como informe para un cliente — PDF con
+la marca desde la app y desde el enlace, y el enlace público como informe;
+ADR-S116). Antes **v0.1.479**
 (**tableros, fase 2 de 4**: se abren para leer, «Editar»/«Listo» y un solo
 botón de período y comparación; ADR-S116). Antes **v0.1.478**
 (**tableros con aspecto de informe, fase 1 de 4**: colores, indicadores y
@@ -505,9 +508,9 @@ aquí, en el apéndice de `docs/historial.md`.
   **maqueta** (lienzo «Maqueta: tablero de Ventas rediseñado»,
   https://claude.ai/artifact/5mdxjFhShdnfdm4HvE7cNm: tablero en la app,
   informe carta para el cliente y celular) y respondió **«Me gusta la
-  maqueta, has todas las fases»** → ADR-S116. **v0.1.478 y v0.1.479 HECHAS**
-  (fases 1 y 2). Quedan las fases 3 (v0.1.480, informe para el cliente) y 4
-  (v0.1.481, pantalla de tableros y plantillas).
+  maqueta, has todas las fases»** → ADR-S116. **v0.1.478, v0.1.479 y
+  v0.1.480 HECHAS** (fases 1, 2 y 3). Queda la fase 4 (v0.1.481, pantalla de
+  tableros con miniaturas y plantillas rediseñadas).
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
   tienda para una lista… productos simples, variables, de pago único y de
   suscripción; analízalo a fondo antes de desarrollar»). **DECIDIDO**: «Haz
@@ -1727,6 +1730,23 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-03 · v0.1.480 (función nueva)** — **Tableros, fase 3: el
+  informe para un cliente** (ADR-S116, adenda). PDF con aspecto de informe
+  (`dashboard-pdf.ts`: logo de la marca, empresa, período en palabras con
+  `pdfPeriodText`, «Datos al…», indicadores y gráficos de a dos con `pdfRows`,
+  pie con la página), «Descargar PDF» desde la app (`GET
+  /dashboards/:id/pdf`, con período, comparación y filtros de la pantalla) y
+  desde el enlace público (`GET /public/dashboards/:token/pdf`, tope 30 cada 10
+  min por enlace → 429); el envío programado adjunta el mismo PDF. El enlace
+  público se ve como informe (barra de marca, título grande, «Datos al…»,
+  botón PDF). En shared, la imagen/CSV/correo/PDF usan la paleta nueva, barras
+  de un color y embudo en escala (`reportRampColor`), la descripción como
+  subtítulo, y se arregló «$$» en un indicador con prefijo propio. Pruebas:
+  API `dashboard-pdf.spec` 5/5 (nuevo) y `dashboard-sharing.spec` 14/14 (PDF
+  desde la app y el enlace, tope 429 y 404 opaco), check-di; shared 59/59;
+  front tableros; E2E 7/7 (PDF desde «…», enlace publicado como informe con su
+  PDF, celular sin desborde, sin errores). Revisado el PDF real en imagen.
+  Sin migración; dos endpoints nuevos.
 - **2026-12-03 · v0.1.479 (función nueva)** — **Tableros, fase 2: leer y
   editar separados** (ADR-S116, adenda). El tablero se abre para leer
   (`editMode`): arriba quedan un solo botón de período y comparación

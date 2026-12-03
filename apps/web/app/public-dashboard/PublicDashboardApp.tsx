@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2 } from 'lucide-react';
+import { FileDown, Loader2 } from 'lucide-react';
 import type { PublicDashboardBundle } from '@imagina-base/shared';
 
 import { DashboardGrid } from '@/admin/dashboards/DashboardGrid';
+import { downloadPdfFrom } from '@/admin/dashboards/downloadDashboardPdf';
 import { WidgetCard } from '@/admin/dashboards/WidgetCard';
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
@@ -43,6 +44,16 @@ async function fetchBundle(token: string, period: string): Promise<PublicDashboa
 export function PublicDashboardApp({ token, dark }: { token: string | null; dark: boolean }): JSX.Element {
     const qc = useQueryClient();
     const [period, setPeriod] = useState(() => periodFromQuery(window.location.search));
+    // v0.1.480 (ADR-S116) — «Descargar PDF» del enlace (con tope por enlace en el servidor).
+    const [pdfState, setPdfState] = useState<'idle' | 'busy' | 'error'>('idle');
+    const downloadPdf = (): void => {
+        if (token === null) return;
+        setPdfState('busy');
+        const qs = period ? `?period=${encodeURIComponent(period)}` : '';
+        void downloadPdfFrom(`/api/v1/public/dashboards/${encodeURIComponent(token)}/pdf${qs}`, {}, 'tablero.pdf')
+            .then(() => setPdfState('idle'))
+            .catch(() => setPdfState('error'));
+    };
     const query = useQuery({
         queryKey: ['public-dashboard', token, period],
         // Definiciones y formato ANTES de que los widgets se dibujen (los leen
@@ -119,37 +130,57 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                             className="imcrm-mx-auto imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-p-4 sm:imcrm-p-6"
                             style={{ maxWidth: layout.maxWidth, fontFamily: layout.fontFamily }}
                         >
-                            <header className="imcrm-flex imcrm-flex-col imcrm-gap-3 sm:imcrm-flex-row sm:imcrm-items-end sm:imcrm-justify-between">
-                                <div className="imcrm-min-w-0">
-                                    {(bundle.branding.logo_url || bundle.branding.app_name) && (
-                                        <div className="imcrm-mb-1 imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xs imcrm-text-muted-foreground">
-                                            {bundle.branding.logo_url && <img src={bundle.branding.logo_url} alt="" className="imcrm-h-5 imcrm-w-auto" />}
-                                            {bundle.branding.app_name && <span>{bundle.branding.app_name}</span>}
+                            {/* v0.1.480 (ADR-S116, fase 3) — con aspecto de INFORME para un
+                                cliente: la barra de la marca (logo y nombre), el título
+                                grande, de cuándo son los datos, el período (si quien
+                                publicó dejó cambiarlo) y «Descargar PDF». */}
+                            <header className="imcrm-flex imcrm-flex-col imcrm-gap-5" data-testid="imcrm-public-report-header">
+                                <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-3 imcrm-border-b imcrm-border-border imcrm-pb-4">
+                                    <div className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-3">
+                                        {bundle.branding.logo_url && <img src={bundle.branding.logo_url} alt="" className="imcrm-h-9 imcrm-w-auto imcrm-max-w-[160px] imcrm-object-contain" />}
+                                        <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col">
+                                            {bundle.branding.app_name && <span className="imcrm-truncate imcrm-text-[15px] imcrm-font-semibold" data-testid="imcrm-public-company">{bundle.branding.app_name}</span>}
+                                            <span className="imcrm-text-[12px] imcrm-text-muted-foreground">Informe del tablero</span>
                                         </div>
-                                    )}
-                                    <h1 className="imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight">{bundle.name}</h1>
-                                    {bundle.description && <p className="imcrm-text-sm imcrm-text-muted-foreground">{bundle.description}</p>}
-                                    <p className="imcrm-mt-1 imcrm-text-[11px] imcrm-text-muted-foreground" data-testid="imcrm-public-updated">
-                                        {`Actualizado: ${formatDateTimeStr(bundle.generated_at)}`}
+                                    </div>
+                                    <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
+                                        {bundle.allow_period && (
+                                            <select
+                                                value={period}
+                                                onChange={(e) => setPeriod(e.target.value)}
+                                                className="imcrm-h-9 imcrm-rounded-lg imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-3 imcrm-text-[13px]"
+                                                aria-label="Período"
+                                                data-testid="imcrm-public-period"
+                                            >
+                                                <option value="">Cada gráfico con su período</option>
+                                                {DATE_RANGE_PRESETS.filter((p) => p.id !== 'custom').map((p) => (
+                                                    <option key={p.id} value={p.id}>
+                                                        {p.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={downloadPdf}
+                                            disabled={pdfState === 'busy'}
+                                            className="imcrm-inline-flex imcrm-h-9 imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-3 imcrm-text-[13px] imcrm-font-medium hover:imcrm-bg-accent disabled:imcrm-opacity-60"
+                                            data-testid="imcrm-public-pdf"
+                                        >
+                                            {pdfState === 'busy' ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <FileDown className="imcrm-h-4 imcrm-w-4" />}
+                                            Descargar PDF
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1.5">
+                                    <h1 className="imcrm-text-[28px] imcrm-font-bold imcrm-leading-tight imcrm-tracking-tight">{bundle.name}</h1>
+                                    {bundle.description && <p className="imcrm-text-[15px] imcrm-text-muted-foreground">{bundle.description}</p>}
+                                    <p className="imcrm-text-[12px] imcrm-text-muted-foreground" data-testid="imcrm-public-updated">
+                                        {`Datos al ${formatDateTimeStr(bundle.generated_at)}`}
                                         {query.isFetching && <Loader2 className="imcrm-ml-1.5 imcrm-inline imcrm-h-3 imcrm-w-3 imcrm-animate-spin" />}
+                                        {pdfState === 'error' && <span className="imcrm-ml-2 imcrm-text-destructive">· No se pudo armar el PDF. Prueba de nuevo en unos minutos.</span>}
                                     </p>
                                 </div>
-                                {bundle.allow_period && (
-                                    <select
-                                        value={period}
-                                        onChange={(e) => setPeriod(e.target.value)}
-                                        className="imcrm-h-8 imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-2 imcrm-text-[13px] sm:imcrm-w-auto"
-                                        aria-label="Período"
-                                        data-testid="imcrm-public-period"
-                                    >
-                                        <option value="">Cada gráfico con su período</option>
-                                        {DATE_RANGE_PRESETS.filter((p) => p.id !== 'custom').map((p) => (
-                                            <option key={p.id} value={p.id}>
-                                                {p.label}
-                                            </option>
-                                        ))}
-                                    </select>
-                                )}
                             </header>
                             <div
                                 className="[&_.imcrm-drag-handle]:imcrm-cursor-auto"

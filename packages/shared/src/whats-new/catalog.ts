@@ -4290,4 +4290,37 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         audience: { roles: ['admin', 'manager'] },
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.480-tablero-informe-pdf',
+        version: '0.1.480',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Tu tablero como informe para un cliente, en PDF y en su enlace',
+        summary:
+            'Descarga el tablero como un informe en PDF con el logo de tu empresa, el período y la fecha de los datos. El enlace público ahora se ve como un informe y también tiene «Descargar PDF».',
+        media: {
+            slides: [
+                {
+                    title: 'Descargar PDF',
+                    text: 'En el tablero, toca «…» → «Descargar PDF (informe)». Sale con el período y la comparación que tienes elegidos, los indicadores y los gráficos de a dos por fila.',
+                    illustration: 'tab-compartir',
+                },
+                {
+                    title: 'Con tu marca',
+                    text: 'Arriba van tu logo y el nombre de tu empresa (los de Ajustes → Marca), el rango de fechas y «Datos al…». Abajo, el número de página.',
+                    illustration: 'tab-hero',
+                },
+                {
+                    title: 'El enlace público, como un informe',
+                    text: 'Quien abre el enlace ve tu marca, el título grande, de cuándo son los datos y un botón para bajar el PDF.',
+                    illustration: 'tab-compartir',
+                },
+            ],
+        },
+        body: [
+            '- El correo programado adjunta el mismo PDF.',
+            '- La imagen, el CSV, el correo y el PDF usan los colores nuevos de los tableros.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];
