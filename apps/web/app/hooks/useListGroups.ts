@@ -4,6 +4,8 @@ import { api } from '@/lib/api';
 import { useIsGuest } from '@/lib/guest';
 import type { ListGroup } from '@/types/list';
 
+import type { FolderPositionChange } from '@/admin/layout/folderOrder';
+
 import { listsKeys } from './useLists';
 
 /**
@@ -66,6 +68,39 @@ export function useUpdateListGroup() {
 export function useDeleteListGroup() {
     return useGroupMutation(async (id: number) => {
         await api.delete(`/list-groups/${id}`);
+    });
+}
+
+/**
+ * v0.1.477 — Reubicar las carpetas: llegan las que cambian de lugar con su
+ * `position` nueva (las calcula `folderOrderChanges`). Optimista: la carpeta
+ * queda en su lugar nuevo al soltarla, sin esperar al servidor; si falla,
+ * vuelve a donde estaba.
+ */
+export function useReorderListGroups() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (changes: FolderPositionChange[]) => {
+            await Promise.all(changes.map((c) => api.patch(`/list-groups/${c.id}`, { position: c.position })));
+        },
+        onMutate: async (changes: FolderPositionChange[]) => {
+            await qc.cancelQueries({ queryKey: listGroupsKeys.list() });
+            const previous = qc.getQueryData<ListGroup[]>(listGroupsKeys.list());
+            if (previous) {
+                const next = new Map(changes.map((c) => [c.id, c.position]));
+                qc.setQueryData<ListGroup[]>(
+                    listGroupsKeys.list(),
+                    previous.map((g) => ({ ...g, position: next.get(g.id) ?? g.position })),
+                );
+            }
+            return { previous };
+        },
+        onError: (_err, _changes, ctx) => {
+            if (ctx?.previous) qc.setQueryData(listGroupsKeys.list(), ctx.previous);
+        },
+        onSettled: () => {
+            void qc.invalidateQueries({ queryKey: listGroupsKeys.list() });
+        },
     });
 }
 
