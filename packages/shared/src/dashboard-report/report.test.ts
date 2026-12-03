@@ -320,6 +320,64 @@ describe('v0.1.462 — la comparación y el pronóstico viajan en el reporte', (
         expect(widgetReportCsv(heat!, { number_format: 'comma_dot' })).toContain('Jueves');
     });
 
+    it('v0.1.488 — el PDF dibuja las formas nuevas: lista, antes → ahora, cifra principal, seguimiento, anillo y barra', () => {
+        const bars = (bar_style: string) =>
+            buildWidgetReport(
+                { type: 'chart_bar', title: 'Por estado', list_id: 1, config: { group_by_field_id: 1, bar_style } },
+                {
+                    data: [{ label: 'hecho', value: 6 }, { label: 'pendiente', value: 3 }],
+                    compare: { ...meta, values: [{ label: 'hecho', value: 4 }, { label: 'pendiente', value: 5 }] },
+                },
+                ctx(),
+            );
+        const list = bars('list');
+        expect(list?.kind === 'categories' && list.shape).toBe('list');
+        expect(widgetReportSvg(list!, { width: 600, height: 320 })).toContain('fill-opacity="0.3"');
+        const slope = bars('slope');
+        expect(slope?.kind === 'categories' && slope.shape).toBe('slope');
+        const slopeSvg = widgetReportSvg(slope!, { width: 600, height: 320 });
+        // Lo que más cae («pendiente»: de 5 a 3) va en rojo y con su variación.
+        expect(slopeSvg).toContain('#e84a6f');
+        expect(slopeSvg).toContain('mes anterior');
+        // Sin «Comparar con» no hay pendiente: barras de siempre.
+        const plain = buildWidgetReport({ type: 'chart_bar', title: 'x', list_id: 1, config: { group_by_field_id: 1, bar_style: 'slope' } }, { data: [{ label: 'a', value: 1 }] }, ctx());
+        expect(plain?.kind === 'categories' && plain.shape).toBeUndefined();
+
+        const hero = buildWidgetReport(
+            { type: 'chart_line', title: 'Ventas', list_id: 1, config: { metric: 'count', date_field_id: 5, time_bucket: 'day', line_style: 'hero' } },
+            {
+                data: [{ label: '2026-11-01', value: 2 }, { label: '2026-11-02', value: 5 }],
+                compare: { ...meta, points: [{ label: '2026-11-01', prev_label: '2026-10-01', value: 2, previous: 1 }, { label: '2026-11-02', prev_label: '2026-10-02', value: 5, previous: 4 }] },
+            },
+            ctx(),
+        );
+        expect(hero?.kind === 'categories' && hero.hero).toMatchObject({ valueText: '7', previousText: '5', deltaText: '+40\u00a0%', tone: 'good', beforeLabel: 'mes anterior' });
+        expect(widgetReportSvg(hero!, { width: 600, height: 340 })).toContain('mes anterior: 5');
+
+        const tracker = buildWidgetReport(
+            { type: 'chart_bar', title: 'Por día', list_id: 1, config: { group_by_field_id: 5, sub_group_by_field_id: 1, bar_style: 'tracker' } },
+            {
+                data: [
+                    { label: '2026-11-01', value: 3, segments: [{ series: 'hecho', value: 2 }, { series: 'pendiente', value: 1 }] },
+                    { label: '2026-11-02', value: 4, segments: [{ series: 'pendiente', value: 4 }] },
+                ],
+                series: [{ key: 'hecho', value: 2 }, { key: 'pendiente', value: 5 }],
+            },
+            ctx(),
+        );
+        expect(tracker?.kind === 'stacked' && tracker.shape).toBe('tracker');
+        expect(widgetReportSvg(tracker!, { width: 600, height: 200 })).toContain('Pendiente');
+
+        const gauge = (gauge_style: string) =>
+            buildWidgetReport({ type: 'gauge', title: 'Meta', list_id: 1, config: { metric: 'count', goal: 10, gauge_style } }, { value: 4, compare: { ...meta, value: 2 } }, ctx());
+        const ring = gauge('ring');
+        expect(ring?.kind === 'kpi' && ring.shape).toBe('ring');
+        expect(widgetReportSvg(ring!, { width: 300, height: 240 })).toContain('40%');
+        const bar = gauge('bar');
+        expect(bar?.kind === 'kpi' && bar.goalLeftText).toBe('6');
+        expect(widgetReportSvg(bar!, { width: 300, height: 160 })).toContain('faltan 6');
+    });
+
     it('tabla y tabla dinámica: totales con «Antes» y «Variación»', () => {
         const table = buildWidgetReport(
             { type: 'table', title: 'Últimas ventas', list_id: 1, config: {} },

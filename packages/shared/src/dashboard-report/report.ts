@@ -225,6 +225,10 @@ export type WidgetReport = ReportBase &
               gauge: boolean;
               /** v0.1.462 — «Comparar con…». */
               compare: (ReportCompare & ReportDelta & { previous: number | string | null }) | null;
+              /** v0.1.488 (ADR-S117) — la forma del medidor (`gauge_style`): anillo o barra con marcador. */
+              shape?: 'ring' | 'bar';
+              /** «$4.500» que faltan para la meta (barra con marcador). */
+              goalLeftText?: string | null;
           }
         | {
               kind: 'categories';
@@ -241,10 +245,16 @@ export type WidgetReport = ReportBase &
               trend: ReportTrendPoint[] | null;
               /** v0.1.487 (ADR-S117) — notas sobre la tendencia, por posición (en `trend` si la hay; si no, en `rows`). */
               notes?: PlacedChartNote[];
+              /** v0.1.488 (ADR-S117) — barras como lista (nombre adentro) o «antes → ahora». */
+              shape?: 'list' | 'slope';
+              /** v0.1.488 — línea «Cifra principal con gráfico»: el total grande arriba. */
+              hero?: { valueText: string; previousText: string | null; deltaText: string | null; tone: ReportTone; beforeLabel: string | null } | null;
           }
         | {
               kind: 'stacked';
               chart: 'bar' | 'area' | 'line';
+              /** v0.1.488 (ADR-S117) — «Seguimiento por día»: un bloque por grupo con el color de la serie que más pesó. */
+              shape?: 'tracker';
               mode: 'stacked' | 'grouped';
               percent: boolean;
               vertical: boolean;
@@ -681,7 +691,19 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
         const valueText = prefix !== '' && displayField(metricField)?.type === 'currency'
             ? `${prefix}${stripCurrencySymbol(text(value), metricField)}${suffix}`
             : `${prefix}${text(value)}${suffix}`;
-        return { ...base, kind: 'kpi', value, valueText, goal, delta, gauge: widget.type === 'gauge', compare };
+        const gaugeShape = widget.type === 'gauge' && (cfg.gauge_style === 'ring' || cfg.gauge_style === 'bar') ? cfg.gauge_style : null;
+        const goalLeftText = gaugeShape === 'bar' && goalRaw !== null && typeof value === 'number' && goalRaw > value ? `${prefix}${text(goalRaw - value)}${suffix}` : null;
+        return {
+            ...base,
+            kind: 'kpi',
+            value,
+            valueText,
+            goal,
+            delta,
+            gauge: widget.type === 'gauge',
+            compare,
+            ...(gaugeShape ? { shape: gaugeShape, goalLeftText } : {}),
+        };
     }
 
     if (widget.type === 'forecast') {
@@ -863,6 +885,7 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
             ...base,
             kind: 'stacked',
             chart: chart as 'bar' | 'area' | 'line',
+            ...(chart === 'bar' && cfg.bar_style === 'tracker' ? { shape: 'tracker' as const } : {}),
             mode: stacked ? 'stacked' : 'grouped',
             percent: stacked && cfg.stack_percent === true,
             vertical: cfg.bar_orientation === 'vertical',
@@ -918,6 +941,28 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
         const accent = (ctx.palette ?? REPORT_PALETTE)[0] ?? REPORT_ACCENT;
         return chart === 'funnel' ? reportRampColor(stageKeys.indexOf(key), stageKeys.length, accent) : accent;
     };
+    // v0.1.488 (ADR-S117) — «Cifra principal con gráfico», como en la app: con
+    // «Comparar con» y una métrica que suma, el total de ahora contra el de
+    // antes; si no, el total (o el último valor si la métrica no suma).
+    const heroFigure = (): NonNullable<Extract<WidgetReport, { kind: 'categories' }>['hero']> | null => {
+        const additive = ['count', 'sum', 'count_empty', 'count_true', 'count_false'].includes(metric);
+        const pts = ccmp?.points ?? [];
+        if (ccmp && additive && pts.some((p) => p.value !== null)) {
+            let cur = 0;
+            let prev = 0;
+            for (const p of pts) {
+                if (p.value === null) continue;
+                cur += p.value;
+                prev += p.previous ?? 0;
+            }
+            const dl = reportDelta(cur, prev, text(prev), cInvert, ctx.format);
+            return { valueText: text(cur), previousText: text(prev), deltaText: dl.deltaText === '—' ? null : dl.deltaText, tone: dl.tone, beforeLabel: ccmp.label.split(' vs. ')[1] ?? null };
+        }
+        if (rows.length === 0) return null;
+        const ordered = [...rows].sort((a, b) => a.index - b.index);
+        const v = additive ? ordered.reduce((sum, r) => sum + r.value, 0) : ordered[ordered.length - 1]!.value;
+        return { valueText: text(v), previousText: null, deltaText: null, tone: 'neutral', beforeLabel: null };
+    };
     return {
         ...base,
         kind: 'categories',
@@ -929,6 +974,10 @@ export function buildWidgetReport(widget: ReportWidget, data: unknown, ctx: Repo
         ...(timeline && (chart === 'line' || chart === 'area')
             ? { notes: placeChartNotes(chartNotesOf(cfg), trend && ccmp?.points ? ccmp.points.map((p) => p.label) : rows.map((r) => r.key)) }
             : {}),
+        ...(chart === 'bar' && cfg.bar_orientation !== 'vertical' && (cfg.bar_style === 'list' || (cfg.bar_style === 'slope' && ccmp !== null && !trend))
+            ? { shape: cfg.bar_style as 'list' | 'slope' }
+            : {}),
+        ...((chart === 'line' || chart === 'area') && cfg.line_style === 'hero' ? { hero: heroFigure() } : {}),
         rows: rows.map((r, i) => {
             const before = ccmp && !trend ? (beforeByKey.has(r.key) ? beforeByKey.get(r.key)! : null) : undefined;
             return {

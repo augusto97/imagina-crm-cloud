@@ -8,8 +8,11 @@ import {
     resolveTimeZone,
     zonedToday,
     type DashboardBundleRequest,
+    type DesignFont,
     type TenantFormat,
     dashboardStyleOf,
+    dashboardStyleOptionsOf,
+    pageFontAsDesignFont,
 } from '@imagina-base/shared';
 import { and, eq } from 'drizzle-orm';
 import type Redis from 'ioredis';
@@ -126,8 +129,7 @@ export class DashboardPdfService {
             periodText: pdfPeriodText(body, zone, snap.format),
             dateText,
             reports,
-            accent: snap.branding.primary_color ?? null,
-            style: dashboardStyleOf(snap.dashboard.settings),
+            ...pdfStyleOf(snap.dashboard.settings, snap.branding.primary_color ?? null),
         });
         return { buffer, filename: `${reportFileName(snap.dashboard.name, zonedToday(zone))}.pdf` };
     }
@@ -155,4 +157,23 @@ export class DashboardPdfService {
             return null;
         }
     }
+}
+
+/**
+ * v0.1.488 (ADR-S117) — El estilo del tablero y sus «Ajustes» para el PDF: el
+ * color de los gráficos (el elegido o el de la marca), la letra de los
+ * títulos y la del texto (la de «Página»). El fondo no: el PDF se imprime.
+ */
+export function pdfStyleOf(
+    settings: unknown,
+    brandAccent: string | null,
+): { style: string; accent: string | null; titleFont: DesignFont | null; textFont: DesignFont | null } {
+    const opts = dashboardStyleOptionsOf(settings);
+    const page = settings !== null && typeof settings === 'object' ? (settings as { page?: { font?: unknown } }).page : undefined;
+    return {
+        style: dashboardStyleOf(settings),
+        accent: opts.accent ?? brandAccent,
+        titleFont: opts.titleFont,
+        textFont: pageFontAsDesignFont(page?.font),
+    };
 }

@@ -1,4 +1,4 @@
-import { reportThemeForStyle, suggestedReportHeight, widgetReportSvg, type WidgetReport } from '@imagina-base/shared';
+import { reportThemeForStyle, suggestedReportHeight, widgetReportSvg, type DesignFont, type WidgetReport } from '@imagina-base/shared';
 import { pdfFontFamily, renderPdfDefinition } from '../documents/document-render';
 import { renderViaPool } from '../documents/pdf-pool';
 
@@ -43,6 +43,9 @@ export interface DashboardPdfInput {
     accent?: string | null;
     /** v0.1.487 (ADR-S117) — el estilo del tablero: Informe pone títulos con serifa y resalta; Estudio/Nocturno, curvas suaves. */
     style?: string | null;
+    /** v0.1.488 — «Ajustes» del estilo: la letra de los títulos y la del texto (la de «Página»). */
+    titleFont?: DesignFont | null;
+    textFont?: DesignFont | null;
     /** @deprecated v0.1.292 — «Empresa · fecha»: hoy se arma con `companyName` y `dateText`. */
     subtitle?: string;
 }
@@ -55,7 +58,8 @@ export function renderDashboardPdf(input: DashboardPdfInput): Promise<Buffer> {
 /** ¿Va a media página? Indicadores, medidores y gráficos de categorías (no las tendencias). */
 export function isHalfWidthReport(r: WidgetReport): boolean {
     if (r.kind === 'kpi') return true;
-    if (r.kind === 'categories') return r.chart !== 'line' && r.chart !== 'area';
+    // v0.1.488 — la lista y el «antes → ahora» necesitan el ancho (nombre adentro de la barra, rótulos de los dos lados).
+    if (r.kind === 'categories') return r.chart !== 'line' && r.chart !== 'area' && r.shape === undefined;
     return false;
 }
 
@@ -116,10 +120,10 @@ function insightsNode(r: Extract<WidgetReport, { kind: 'insights' }>, width: num
 
 /** El tablero en el hilo actual (el de PDF, o el principal si no hay). */
 export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise<Buffer> {
-    const font = pdfFontFamily('inter');
+    const font = pdfFontFamily(input.textFont ?? 'inter');
     const theme = reportThemeForStyle(input.style, input.accent);
-    // Informe: los títulos con serifa (Lora), como en la app.
-    const titleFont = input.style === 'informe' ? pdfFontFamily('lora') : font;
+    // La letra de títulos elegida; si no, Informe con serifa (Lora), como en la app.
+    const titleFont = input.titleFont ? pdfFontFamily(input.titleFont) : input.style === 'informe' ? pdfFontFamily('lora') : font;
     const svgNode = (r: WidgetReport, width: number): Record<string, unknown> =>
         r.kind === 'insights'
             ? insightsNode(r, width, theme.accent, titleFont)

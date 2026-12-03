@@ -1819,3 +1819,19 @@ body.imcrm-grid-selecting {
 [data-imcrm-theme='dark'][data-dash-style] {
     --imcrm-chart-dim: #4a505c;
 }
+
+/* v0.1.488 (ADR-S117) — «Ajustes» del estilo: la letra de los títulos elegida
+   (o la del texto de «Página») gana a la del estilo. En Nocturno, con una letra
+   propia, los títulos de widget dejan las mayúsculas espaciadas de la mono. */
+[data-dash-title-font] [data-dash-title],
+[data-dash-title-font] [data-widget-title],
+[data-dash-title-font] [data-heading-text] {
+    font-family: var(--imcrm-dash-title-font);
+}
+[data-dash-style='nocturno'][data-dash-title-font] [data-widget-title] {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    text-transform: none;
+    color: hsl(var(--imcrm-foreground));
+}

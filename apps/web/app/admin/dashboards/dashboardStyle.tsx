@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect } from 'react';
-import { selfHostedFontFaces, type DashboardStyle } from '@imagina-base/shared';
+import { fontStack, selfHostedFontFaces, type DashboardStyle, type DashboardStyleOptions, type DesignFont } from '@imagina-base/shared';
+
+import { PAGE_FONT_STACKS, type PortalPageSettings } from '@/lib/blockStyle';
 
 /**
  * v0.1.484 (ADR-S117) — El estilo del tablero llega a cada widget por
@@ -57,16 +59,46 @@ export function styleThemeAttr(style: DashboardStyle): 'dark' | undefined {
     return style === 'nocturno' ? 'dark' : undefined;
 }
 
-let loraInjected = false;
+const injectedFonts = new Set<DesignFont>();
 
-/** El Informe usa Lora (fuente propia, también en el PDF): se carga una vez, al usarlo. */
-export function useStyleFonts(style: DashboardStyle): void {
+/**
+ * Las fuentes propias que el tablero usa, cargadas una vez y al usarlas: Lora
+ * para el Informe y (v0.1.488) la letra de títulos que se eligió en «Ajustes».
+ */
+export function useStyleFonts(style: DashboardStyle, titleFont: DesignFont | null = null): void {
     useEffect(() => {
-        if (style !== 'informe' || loraInjected || typeof document === 'undefined') return;
-        loraInjected = true;
+        if (typeof document === 'undefined') return;
+        const wanted = [...(style === 'informe' ? (['lora'] as DesignFont[]) : []), ...(titleFont ? [titleFont] : [])].filter((f) => !injectedFonts.has(f));
+        if (wanted.length === 0) return;
+        for (const f of wanted) injectedFonts.add(f);
         const el = document.createElement('style');
-        el.id = 'imcrm-dash-style-fonts';
-        el.textContent = selfHostedFontFaces(['lora'], window.location.origin);
+        el.dataset.imcrmDashFonts = wanted.join(' ');
+        el.textContent = selfHostedFontFaces(wanted, window.location.origin);
         document.head.appendChild(el);
-    }, [style]);
+    }, [style, titleFont]);
+}
+
+/**
+ * v0.1.488 (ADR-S117) — Lo que los ajustes del estilo ponen en la raíz del
+ * tablero: el color de los gráficos (las variables que leen todos los
+ * widgets), el fondo de «Página» EN LUGAR del fondo del estilo (antes quedaba
+ * como un recuadro adentro) y la letra de los títulos (la elegida, o la del
+ * texto de «Página» si no se eligió una).
+ */
+export function styleRootProps(
+    style: DashboardStyle,
+    opts: DashboardStyleOptions,
+    page: PortalPageSettings,
+): { style: React.CSSProperties; titleFont: boolean; pageBgOnRoot: boolean } {
+    const css: Record<string, string> = {};
+    if (opts.accent) {
+        css['--imcrm-chart-accent'] = opts.accent;
+        // `cat-1` se resuelve en la raíz del documento: hay que repetirlo aquí.
+        css['--imcrm-cat-1'] = opts.accent;
+    }
+    const pageBgOnRoot = style !== 'estandar' && page.bg !== undefined;
+    if (pageBgOnRoot) css.background = page.bg!;
+    const stack = opts.titleFont ? fontStack(opts.titleFont) : page.font !== undefined ? PAGE_FONT_STACKS[page.font] : null;
+    if (stack) css['--imcrm-dash-title-font'] = stack;
+    return { style: css as React.CSSProperties, titleFont: stack !== null, pageBgOnRoot };
 }

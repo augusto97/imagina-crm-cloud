@@ -16,7 +16,6 @@ import {
     type DashboardSubscriptionInput,
     type Capability,
     type Role,
-    dashboardStyleOf,
 } from '@imagina-base/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
@@ -33,7 +32,7 @@ import { tenantIsReadOnly } from '../tenancy/read-only';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { TenantTimeZones } from '../tenancy/tenant-time-zone.service';
 import { renderDashboardPdf } from './dashboard-pdf';
-import { DashboardPdfService } from './dashboard-pdf.service';
+import { DashboardPdfService, pdfStyleOf } from './dashboard-pdf.service';
 import { DashboardSnapshotService } from './dashboard-snapshot.service';
 import { DashboardSubscriptionScheduler } from './dashboard-subscription-scheduler';
 import { PublicDashboardsService } from './public-dashboards.service';
@@ -360,8 +359,7 @@ export class DashboardSubscriptionsService {
                         dateText: dateText ?? null,
                         subtitle,
                         reports,
-                        accent,
-                        style: dashboardStyleOf(snap.dashboard.settings),
+                        ...pdfStyleOf(snap.dashboard.settings, accent ?? null),
                     }),
             };
         }

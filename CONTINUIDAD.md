@@ -454,7 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.487**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.488**
+(**ajustes del estilo** —color de los gráficos, fondo, letra de títulos y de
+texto— y **el PDF dibuja las formas nuevas**). Antes **v0.1.487**
 (**estilos de tablero, fase 4 de 4 — ADR-S117 COMPLETO**: notas sobre los
 gráficos, PDF con el estilo del tablero, «Lo más importante» y mapa de calor
 en PDF/imagen/correo, plantillas «Informe mensual de ventas» y «Pantalla de
@@ -464,9 +466,10 @@ de calor, antes → ahora y seguimiento por día). Antes **v0.1.485**
 (**fase 2 de 4**: formas nuevas de los widgets). Antes **v0.1.484** (**fase 1 de 4**: Estándar, Estudio,
 Nocturno e Informe con el botón «Estilo» al editar). El usuario aprobó las
 TRES direcciones de la segunda maqueta («me gustan todas, implementalas
-todas»): las cuatro fases ya salieron (v0.1.484-487). Pendiente conocido: el
-PDF y la imagen dibujan las FORMAS de la fase 2/3 (cifra principal, lista,
-anillo, antes → ahora, seguimiento por día) con la forma clásica.
+todas»): las cuatro fases ya salieron (v0.1.484-487); en v0.1.488 el PDF ya
+dibuja las formas nuevas y el estilo tiene «Ajustes» (pedido del usuario:
+«no veo que se puedan cambiar luego esos ajustes como colores y tipografía,
+y si los edito en el de página no los toma»).
 Antes **v0.1.483**
 (**los gráficos ya no cortan su recuadro ni muestran scroll**). Historia de
 la maqueta de **estilos prediseñados para tableros**
@@ -1768,6 +1771,31 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.488 (función nueva)** — **El PDF dibuja las formas
+  nuevas y el estilo tiene «Ajustes»** (ADR-S117). Pedido del usuario: «haz
+  que el PDF también dibuje las formas nuevas» + «no veo que se puedan cambiar
+  luego colores y tipografía, y si los edito en Página no los toma».
+  **PDF/imagen**: el reporte lleva la forma (`categories.shape` list/slope,
+  `categories.hero`, `stacked.shape` tracker, `kpi.shape` ring/bar con
+  `goalLeftText`) y `report-svg` la dibuja (`drawBarList`, `drawSlope`,
+  `drawHero`, `drawTracker`, `drawRing`, `drawGaugeBar`); lista y antes →
+  ahora van a todo el ancho del PDF. `spreadLabels` pasó a shared (lo usan la
+  app y el PDF). TRAMPAS: las fuentes del PDF (subconjunto latino) no traen
+  «→» ni «▲▼» → el SVG cambia «→» por «›» y la variación usa «↑↓».
+  **Ajustes del estilo** (en el botón Estilo, que ahora queda abierto):
+  `settings.style_accent` (color de los gráficos → `--imcrm-chart-accent` y
+  `--imcrm-cat-1` en la raíz: `cat-1` se resuelve en `:root`, hay que
+  repetirlo), `settings.style_title_font` (cualquier `DesignFont`, cargada al
+  usarla; `[data-dash-title-font]` gana a la letra del estilo), y el fondo y
+  la letra del texto son `page.bg`/`page.font` (los de «Página»: un solo
+  valor). Arreglo: con un estilo, `page.bg` pinta la RAÍZ (antes quedaba un
+  recuadro adentro del fondo del estilo) y `page.font` llega también a los
+  títulos. El enlace público recibe `style_accent`/`style_title_font`; el PDF
+  usa color y letras (`pdfStyleOf`), no el fondo. Muestras y menús nativos en
+  el panel (un popover dentro de otro se cierra solo). Pruebas: shared
+  `report` +1 (las seis formas), `dashboard-style` +2; web y API de tableros;
+  navegador escritorio y celular + PDF de las dos plantillas.
 
 - **2026-12-03 · v0.1.487 (función nueva)** — **Estilos de tablero, fase 4
   de 4: informe narrado** (ADR-S117 completo). **Notas sobre el gráfico**:

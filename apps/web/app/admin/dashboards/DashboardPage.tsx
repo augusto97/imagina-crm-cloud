@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
 
-import { dashboardStyleOf, type DashboardStyle } from '@imagina-base/shared';
+import { dashboardStyleOf, dashboardStyleOptionsOf, type DashboardStyle, type DashboardStyleOptions } from '@imagina-base/shared';
 
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
@@ -59,7 +59,7 @@ import { activeFilterValues, DashboardFiltersBar, readDashboardFilterDefs } from
 import { DashboardFiltersDialog } from './DashboardFiltersDialog';
 import { DashboardPeriodPicker } from './DashboardPeriodPicker';
 import { DashboardStylePicker } from './DashboardStylePicker';
-import { DashboardStyleContext, styleThemeAttr, useStyleFonts } from './dashboardStyle';
+import { DashboardStyleContext, styleRootProps, styleThemeAttr, useStyleFonts } from './dashboardStyle';
 import { downloadDashboardPdf } from './downloadDashboardPdf';
 import { DashboardSettingsDialog } from './DashboardSettingsDialog';
 import { SaveDashboardTemplateDialog } from './SaveDashboardTemplateDialog';
@@ -168,7 +168,9 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     const canEdit = useCanEditDashboard(dashboard.data);
     // v0.1.484 (ADR-S117) — el estilo del tablero completo.
     const dashStyle = dashboardStyleOf(dashboard.data?.settings);
-    useStyleFonts(dashStyle);
+    // v0.1.488 — los ajustes finos del estilo (color de los gráficos y letra de los títulos).
+    const styleOpts = dashboardStyleOptionsOf(dashboard.data?.settings);
+    useStyleFonts(dashStyle, styleOpts.titleFont);
     useEffect(() => {
         if (emptyDashboard && canEdit) setEditMode(true);
     }, [emptyDashboard, canEdit]);
@@ -349,6 +351,25 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         }
     };
 
+    // v0.1.488 — «Ajustes» del estilo: un valor vacío vuelve a lo del estilo.
+    const handleStyleOptions = async (patch: { accent?: string | null; titleFont?: DashboardStyleOptions['titleFont'] }): Promise<void> => {
+        if (!dashboard.data) return;
+        const settings: Record<string, unknown> = { ...dashboard.data.settings };
+        if ('accent' in patch) {
+            if (patch.accent) settings.style_accent = patch.accent;
+            else delete settings.style_accent;
+        }
+        if ('titleFont' in patch) {
+            if (patch.titleFont) settings.style_title_font = patch.titleFont;
+            else delete settings.style_title_font;
+        }
+        try {
+            await update.mutateAsync({ settings });
+        } catch (err) {
+            if (err instanceof Error) toast.error(__('No se pudo guardar'), err.message);
+        }
+    };
+
     const handleStyle = async (style: DashboardStyle): Promise<void> => {
         if (!dashboard.data) return;
         try {
@@ -423,8 +444,11 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     // override global de los foregrounds aquí teñía también las tarjetas que
     // pintan su propio fondo con los tokens del tema (y quedaban blanco sobre
     // blanco con un fondo de página oscuro).
+    // v0.1.488 — con un estilo, el fondo de «Página» reemplaza el del estilo
+    // (va en la raíz); el recuadro de fondo queda sólo para el Estándar.
+    const root = styleRootProps(dashStyle, styleOpts, page);
     const canvasStyle: React.CSSProperties =
-        page.bg !== undefined ? { backgroundColor: page.bg, borderRadius: 12, padding: 16 } : {};
+        page.bg !== undefined && !root.pageBgOnRoot ? { backgroundColor: page.bg, borderRadius: 12, padding: 16 } : {};
     // v0.1.286 — sin permiso (o presentando) nada se edita: ni botones, ni
     // arrastre, ni el cursor de "agarrar".
     const editing = canEdit && !tvMode && editMode;
@@ -446,6 +470,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         <div
             ref={rootRef}
             data-dash-style={dashStyle}
+            data-dash-title-font={root.titleFont ? '' : undefined}
             data-imcrm-theme={styleThemeAttr(dashStyle)}
             className={cn(
                 'imcrm-flex imcrm-flex-col imcrm-gap-4',
@@ -454,7 +479,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                 tvMode && 'imcrm-overflow-y-auto imcrm-bg-background imcrm-p-6',
                 !editing && '[&_.imcrm-drag-handle]:imcrm-cursor-auto',
             )}
-            style={chromeStyle}
+            style={{ ...chromeStyle, ...root.style }}
         >
             <header className="imcrm-flex imcrm-flex-col imcrm-gap-4 sm:imcrm-flex-row sm:imcrm-flex-wrap sm:imcrm-items-end sm:imcrm-justify-between sm:imcrm-gap-x-6" data-dash-header>
                 <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1.5 sm:imcrm-min-w-[12rem] sm:imcrm-flex-1 sm:imcrm-basis-0">
@@ -535,7 +560,17 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     {__('Compartir')}
                                 </Button>
                             )}
-                            {editing && <DashboardStylePicker value={dashStyle} onChange={(next) => void handleStyle(next)} saving={update.isPending} />}
+                            {editing && (
+                                <DashboardStylePicker
+                                    value={dashStyle}
+                                    onChange={(next) => void handleStyle(next)}
+                                    options={styleOpts}
+                                    onOptions={(patch) => void handleStyleOptions(patch)}
+                                    page={page}
+                                    onPage={(next) => void handlePageSettings(next)}
+                                    saving={update.isPending}
+                                />
+                            )}
                             {editing && <PortalPageSettingsButton value={page} onChange={(next) => void handlePageSettings(next)} />}
                             {editing && (
                                 <Button variant="outline" size="sm" onClick={handleAddWidget} className="imcrm-h-9 imcrm-gap-1.5 imcrm-whitespace-nowrap" data-tour="dashboard-add-widget">

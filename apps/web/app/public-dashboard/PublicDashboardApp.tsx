@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileDown, Loader2 } from 'lucide-react';
-import { dashboardStyleOf, type PublicDashboardBundle } from '@imagina-base/shared';
+import { dashboardStyleOf, dashboardStyleOptionsOf, type PublicDashboardBundle } from '@imagina-base/shared';
 
 import { DashboardGrid } from '@/admin/dashboards/DashboardGrid';
-import { DashboardStyleContext, styleThemeAttr, useStyleFonts } from '@/admin/dashboards/dashboardStyle';
+import { DashboardStyleContext, styleRootProps, styleThemeAttr, useStyleFonts } from '@/admin/dashboards/dashboardStyle';
 import { downloadPdfFrom } from '@/admin/dashboards/downloadDashboardPdf';
 import { WidgetCard } from '@/admin/dashboards/WidgetCard';
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
@@ -72,7 +72,9 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
     const bundle = query.data;
     // v0.1.484 (ADR-S117) — el estilo que eligió quien publicó.
     const dashStyle = dashboardStyleOf(bundle?.settings);
-    useStyleFonts(dashStyle);
+    // v0.1.488 — y sus ajustes finos (color de los gráficos, letra de los títulos).
+    const styleOpts = dashboardStyleOptionsOf(bundle?.settings);
+    useStyleFonts(dashStyle, styleOpts.titleFont);
 
     useEffect(() => {
         if (!bundle) return;
@@ -123,6 +125,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
     const page = readPageSettings((bundle.settings as { page?: unknown }).page);
     const surfaceDark = page.bg !== undefined ? hexLuminance(page.bg) <= 0.5 : dark || dashStyle === 'nocturno';
     const layout = pageStyleCss(page);
+    const root = styleRootProps(dashStyle, styleOpts, page);
     const widgets = bundle.widgets as WidgetSpec[];
 
     return (
@@ -133,8 +136,9 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                     <div className="imcrm-min-h-screen imcrm-bg-background imcrm-text-foreground" data-testid="imcrm-public-dashboard">
                         <div
                             className="imcrm-mx-auto imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-p-4 sm:imcrm-p-6"
-                            style={{ maxWidth: layout.maxWidth, fontFamily: layout.fontFamily }}
+                            style={{ maxWidth: layout.maxWidth, fontFamily: layout.fontFamily, ...root.style }}
                             data-dash-style={dashStyle}
+                            data-dash-title-font={root.titleFont ? '' : undefined}
                             data-imcrm-theme={styleThemeAttr(dashStyle)}
                         >
                             {/* v0.1.480 (ADR-S116, fase 3) — con aspecto de INFORME para un
@@ -191,7 +195,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                             </header>
                             <div
                                 className="[&_.imcrm-drag-handle]:imcrm-cursor-auto"
-                                style={page.bg !== undefined ? { backgroundColor: page.bg, borderRadius: 12, padding: 16 } : undefined}
+                                style={page.bg !== undefined && !root.pageBgOnRoot ? { backgroundColor: page.bg, borderRadius: 12, padding: 16 } : undefined}
                             >
                                 {widgets.length === 0 ? (
                                     <p className="imcrm-py-12 imcrm-text-center imcrm-text-sm imcrm-text-muted-foreground">Este tablero todavía no tiene gráficos.</p>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_STYLES, dashboardStyleOf } from './dashboard';
+import { DASHBOARD_STYLES, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont } from './dashboard';
 
 describe('dashboardStyleOf (ADR-S117)', () => {
     it('lee el estilo guardado', () => {
@@ -12,5 +12,18 @@ describe('dashboardStyleOf (ADR-S117)', () => {
         expect(dashboardStyleOf(null)).toBe('estandar');
         expect(dashboardStyleOf(undefined)).toBe('estandar');
         expect(dashboardStyleOf('informe')).toBe('estandar');
+    });
+});
+
+describe('ajustes del estilo (v0.1.488)', () => {
+    it('lee sólo un color hexadecimal y una fuente conocida', () => {
+        expect(dashboardStyleOptionsOf(undefined)).toEqual({ accent: null, titleFont: null });
+        expect(dashboardStyleOptionsOf({ style_accent: '#2563EB', style_title_font: 'playfair' })).toEqual({ accent: '#2563eb', titleFont: 'playfair' });
+        expect(dashboardStyleOptionsOf({ style_accent: 'red', style_title_font: 'comic' })).toEqual({ accent: null, titleFont: null });
+    });
+    it('la letra de «Página» tiene su par en el PDF', () => {
+        expect(pageFontAsDesignFont('serif')).toBe('serif');
+        expect(pageFontAsDesignFont('rounded')).toBe('nunito');
+        expect(pageFontAsDesignFont(undefined)).toBeNull();
     });
 });

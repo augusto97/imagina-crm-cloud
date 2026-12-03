@@ -212,3 +212,4 @@ export * from './dashboard-report/forecast';
 export * from './dashboard-report/period-field';
 export * from './dashboard-report/insights';
 export * from './dashboard-report/annotations';
+export * from './dashboard-report/labels';
