@@ -1,3 +1,5 @@
+import { spreadLabels } from '@imagina-base/shared';
+
 import { __ } from '@/lib/i18n';
 
 import type { ChartTip } from './ChartTip';
@@ -7,20 +9,8 @@ import { useElementSize } from './useElementSize';
 import { displayGroupLabel } from './useChartColors';
 import { formatBucketLabel } from './widgetFormat';
 
-/** Separa etiquetas que caerían encimadas (mínimo `gap` px entre una y otra, de arriba abajo). */
-export function spreadLabels(ys: number[], gap: number, min: number, max: number): number[] {
-    const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
-    const pos = order.map((o) => o.y);
-    // De arriba abajo: cada una al menos `gap` debajo de la anterior…
-    for (let k = 0; k < pos.length; k++) pos[k] = Math.max(pos[k]!, k > 0 ? pos[k - 1]! + gap : min);
-    // …y de abajo arriba: ninguna se pasa del borde ni pisa a la de abajo.
-    for (let k = pos.length - 1; k >= 0; k--) pos[k] = Math.min(pos[k]!, k < pos.length - 1 ? pos[k + 1]! - gap : max);
-    const out = new Array<number>(ys.length);
-    order.forEach((o, k) => {
-        out[o.i] = pos[k]!;
-    });
-    return out;
-}
+// v0.1.488 — la misma función que usa el PDF (en shared).
+export { spreadLabels };
 
 /**
  * v0.1.486 (ADR-S117, fase 3) — «Antes → ahora» (gráfico de pendiente): cada

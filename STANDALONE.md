@@ -11261,8 +11261,15 @@ Estudio/Nocturno, curvas suaves) y siempre es claro (se imprime). Las frases
 de «Lo más importante» se arman en shared (`buildInsights`) y en el PDF van
 como texto nativo de pdfmake (el SVG de pdfkit separa cada `<tspan>` con un
 espacio de más). Las plantillas de tablero pueden nacer con `settings.style`.
-Queda fuera: el PDF y la imagen dibujan las formas de las fases 2-3 con la
-forma clásica (barras, línea, medidor).
+
+**v0.1.488 — formas en el PDF y «Ajustes» del estilo.** El reporte lleva la
+forma de cada widget y el SVG la dibuja (cifra principal, lista, anillo,
+barra con marcador, antes → ahora, seguimiento por día). Sobre el estilo, el
+usuario ajusta el color de los gráficos (`style_accent`) y la letra de los
+títulos (`style_title_font`); el fondo y la letra del texto son los de
+«Página» (`page.bg`, `page.font`): un solo valor, y con un estilo el fondo
+pinta la raíz del tablero en vez de un recuadro adentro. El PDF usa color y
+letras, nunca el fondo (se imprime).
 
 **Consecuencias.** Un tablero viejo no cambia (estándar). El estilo no toca
 datos ni permisos. Cada fase lleva su novedad y su línea de ayuda; la fase 1

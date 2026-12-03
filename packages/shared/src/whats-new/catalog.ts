@@ -4419,4 +4419,21 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.488-estilo-ajustes',
+        version: '0.1.488',
+        date: '2026-12-03',
+        kind: 'improvement',
+        title: 'Ajusta el estilo de tu tablero: color, fondo y letras',
+        summary:
+            'En «Estilo», al editar, ahora hay ajustes para cambiar el color de los gráficos, el fondo, la letra de los títulos y la del texto. Y el PDF dibuja las formas nuevas: cifra principal, lista, anillo, barra con marcador, antes → ahora y seguimiento por día.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- **Color de los gráficos**: nueve sugeridos o el tuyo.',
+            '- **Fondo** y **letra del texto**: son los mismos de «Página»; ahora reemplazan los del estilo (antes el fondo quedaba en un recuadro).',
+            '- **Letra de los títulos**: cualquiera de las del editor (Playfair, Montserrat, Lora…). El PDF la usa también.',
+            '- **PDF**: los widgets salen con la forma que elegiste.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

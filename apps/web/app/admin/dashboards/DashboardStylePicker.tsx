@@ -1,11 +1,42 @@
-import { useState } from 'react';
-import { Check, Palette } from 'lucide-react';
-import type { DashboardStyle } from '@imagina-base/shared';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Palette, RotateCcw } from 'lucide-react';
+import { DESIGN_FONT_DEFS, DESIGN_FONTS, type DashboardStyle, type DashboardStyleOptions, type DesignFont } from '@imagina-base/shared';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select } from '@/components/ui/select';
+import type { PageFont, PortalPageSettings } from '@/lib/blockStyle';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+/** Colores de los gráficos que se leen bien en claro y en oscuro (además del propio). */
+const ACCENTS: Array<{ hex: string; name: string }> = [
+    { hex: '#0e88a8', name: __('Turquesa') },
+    { hex: '#2563eb', name: __('Azul') },
+    { hex: '#4f46e5', name: __('Índigo') },
+    { hex: '#7c3aed', name: __('Violeta') },
+    { hex: '#db2777', name: __('Rosa') },
+    { hex: '#dc2626', name: __('Rojo') },
+    { hex: '#ea580c', name: __('Naranja') },
+    { hex: '#16a34a', name: __('Verde') },
+    { hex: '#475569', name: __('Pizarra') },
+];
+
+const BACKGROUNDS: Array<{ hex: string; name: string }> = [
+    { hex: '#ffffff', name: __('Blanco') },
+    { hex: '#f4f5f7', name: __('Gris claro') },
+    { hex: '#faf6ee', name: __('Crema') },
+    { hex: '#eef4fb', name: __('Azul claro') },
+    { hex: '#0f172a', name: __('Azul noche') },
+    { hex: '#08090c', name: __('Negro') },
+];
+
+const PAGE_FONTS: Array<{ id: PageFont; name: string }> = [
+    { id: 'sans', name: __('Sin serifa') },
+    { id: 'serif', name: __('Con serifa') },
+    { id: 'rounded', name: __('Redondeada') },
+    { id: 'mono', name: __('Monoespaciada') },
+];
 
 const OPTIONS: Array<{ id: DashboardStyle; name: string; hint: string }> = [
     { id: 'estandar', name: __('Estándar'), hint: __('El de siempre') },
@@ -21,10 +52,20 @@ const OPTIONS: Array<{ id: DashboardStyle; name: string; hint: string }> = [
 export function DashboardStylePicker({
     value,
     onChange,
+    options,
+    onOptions,
+    page,
+    onPage,
     saving,
 }: {
     value: DashboardStyle;
     onChange: (style: DashboardStyle) => void;
+    /** v0.1.488 — ajustes finos: color de los gráficos y letra de los títulos. */
+    options: DashboardStyleOptions;
+    onOptions: (patch: { accent?: string | null; titleFont?: DesignFont | null }) => void;
+    /** El fondo y la letra del texto son los de «Página»: el mismo valor. */
+    page: PortalPageSettings;
+    onPage: (next: PortalPageSettings) => void;
     saving?: boolean;
 }): JSX.Element {
     const [open, setOpen] = useState(false);
@@ -43,7 +84,7 @@ export function DashboardStylePicker({
                     {__('Estilo')}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="end" className="imcrm-w-[min(30rem,calc(100vw-1.5rem))] imcrm-p-3">
+            <PopoverContent align="end" className="imcrm-max-h-[min(85vh,44rem)] imcrm-w-[min(30rem,calc(100vw-1.5rem))] imcrm-overflow-y-auto imcrm-p-3">
                 <p className="imcrm-px-1 imcrm-pb-0.5 imcrm-text-[13px] imcrm-font-semibold">{__('Estilo del tablero')}</p>
                 <p className="imcrm-px-1 imcrm-pb-3 imcrm-text-xs imcrm-text-muted-foreground">
                     {__('Cambia cómo se ven todas las tarjetas y gráficos a la vez. Los datos no cambian.')}
@@ -57,10 +98,8 @@ export function DashboardStylePicker({
                                 type="button"
                                 role="radio"
                                 aria-checked={selected}
-                                onClick={() => {
-                                    onChange(o.id);
-                                    setOpen(false);
-                                }}
+                                // v0.1.488 — queda abierto: abajo están los ajustes.
+                                onClick={() => onChange(o.id)}
                                 data-testid={`imcrm-style-${o.id}`}
                                 className={cn(
                                     'imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-xl imcrm-border imcrm-p-1.5 imcrm-text-left imcrm-transition-colors',
@@ -79,8 +118,180 @@ export function DashboardStylePicker({
                         );
                     })}
                 </div>
+                <StyleAdjustments options={options} onOptions={onOptions} page={page} onPage={onPage} />
             </PopoverContent>
         </Popover>
+    );
+}
+
+/**
+ * v0.1.488 (ADR-S117) — «Ajustes» del estilo: el color de los gráficos, el
+ * fondo, la letra de los títulos y la del texto. Muestras y menús nativos
+ * (un popover dentro de otro se cierra solo).
+ */
+function StyleAdjustments({
+    options,
+    onOptions,
+    page,
+    onPage,
+}: {
+    options: DashboardStyleOptions;
+    onOptions: (patch: { accent?: string | null; titleFont?: DesignFont | null }) => void;
+    page: PortalPageSettings;
+    onPage: (next: PortalPageSettings) => void;
+}): JSX.Element {
+    const setPage = (patch: Partial<PortalPageSettings>): void => {
+        const next: PortalPageSettings = { ...page, ...patch };
+        for (const k of Object.keys(next) as Array<keyof PortalPageSettings>) if (next[k] === undefined) delete next[k];
+        onPage(next);
+    };
+    const touched = options.accent !== null || options.titleFont !== null || page.bg !== undefined || page.font !== undefined;
+    return (
+        <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-border-t imcrm-border-border imcrm-px-1 imcrm-pt-3" data-testid="imcrm-style-adjust">
+            <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
+                <p className="imcrm-text-[13px] imcrm-font-semibold">{__('Ajustes')}</p>
+                {touched && (
+                    <button
+                        type="button"
+                        className="imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-[12px] imcrm-text-muted-foreground hover:imcrm-text-foreground"
+                        onClick={() => {
+                            onOptions({ accent: null, titleFont: null });
+                            setPage({ bg: undefined, font: undefined });
+                        }}
+                        data-testid="imcrm-style-reset"
+                    >
+                        <RotateCcw className="imcrm-h-3 imcrm-w-3" />
+                        {__('Volver a lo del estilo')}
+                    </button>
+                )}
+            </div>
+            <SwatchRow
+                label={__('Color de los gráficos')}
+                value={options.accent}
+                swatches={ACCENTS}
+                onChange={(hex) => onOptions({ accent: hex })}
+                testid="imcrm-style-accent"
+            />
+            <SwatchRow
+                label={__('Fondo')}
+                value={page.bg ?? null}
+                swatches={BACKGROUNDS}
+                onChange={(hex) => setPage({ bg: hex ?? undefined })}
+                testid="imcrm-style-bg"
+            />
+            <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-3 sm:imcrm-grid-cols-2">
+                <label className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                    <span className="imcrm-text-[12px] imcrm-text-muted-foreground">{__('Letra de los títulos')}</span>
+                    <Select
+                        value={options.titleFont ?? ''}
+                        onChange={(e) => onOptions({ titleFont: e.target.value === '' ? null : (e.target.value as DesignFont) })}
+                        data-testid="imcrm-style-title-font"
+                    >
+                        <option value="">{__('La del estilo')}</option>
+                        {DESIGN_FONTS.map((f) => (
+                            <option key={f} value={f}>
+                                {DESIGN_FONT_DEFS[f].label}
+                            </option>
+                        ))}
+                    </Select>
+                </label>
+                <label className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                    <span className="imcrm-text-[12px] imcrm-text-muted-foreground">{__('Letra del texto')}</span>
+                    <Select
+                        value={page.font ?? ''}
+                        onChange={(e) => setPage({ font: e.target.value === '' ? undefined : (e.target.value as PageFont) })}
+                        data-testid="imcrm-style-text-font"
+                    >
+                        <option value="">{__('La del estilo')}</option>
+                        {PAGE_FONTS.map((f) => (
+                            <option key={f.id} value={f.id}>
+                                {f.name}
+                            </option>
+                        ))}
+                    </Select>
+                </label>
+            </div>
+            <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
+                {__('El fondo y la letra del texto son los mismos de «Página». El PDF usa el color y las letras (el fondo no: se imprime en blanco).')}
+            </p>
+        </div>
+    );
+}
+
+/** Una fila de muestras de color: «La del estilo», las sugeridas y una propia. */
+function SwatchRow({
+    label,
+    value,
+    swatches,
+    onChange,
+    testid,
+}: {
+    label: string;
+    value: string | null;
+    swatches: Array<{ hex: string; name: string }>;
+    onChange: (hex: string | null) => void;
+    testid: string;
+}): JSX.Element {
+    const custom = value !== null && !swatches.some((s) => s.hex === value.toLowerCase());
+    // El selector propio guarda al soltar (no en cada movimiento del color).
+    const [draft, setDraft] = useState(value ?? '#0e88a8');
+    const timer = useRef<number | null>(null);
+    useEffect(() => {
+        if (value) setDraft(value);
+    }, [value]);
+    useEffect(() => () => {
+        if (timer.current !== null) window.clearTimeout(timer.current);
+    }, []);
+    const chip = 'imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-rounded-full imcrm-border imcrm-border-black/10 imcrm-transition-shadow';
+    const ring = 'imcrm-ring-2 imcrm-ring-primary imcrm-ring-offset-2 imcrm-ring-offset-popover';
+    return (
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+            <span className="imcrm-text-[12px] imcrm-text-muted-foreground">{label}</span>
+            <div role="radiogroup" aria-label={label} className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2" data-testid={testid}>
+                <button
+                    type="button"
+                    role="radio"
+                    aria-checked={value === null}
+                    onClick={() => onChange(null)}
+                    className={cn(
+                        'imcrm-h-7 imcrm-rounded-full imcrm-border imcrm-border-border imcrm-px-2.5 imcrm-text-[11.5px]',
+                        value === null ? 'imcrm-bg-primary/10 imcrm-font-semibold imcrm-text-foreground' : 'imcrm-text-muted-foreground hover:imcrm-bg-accent',
+                    )}
+                >
+                    {__('La del estilo')}
+                </button>
+                {swatches.map((sw) => {
+                    const on = value !== null && value.toLowerCase() === sw.hex;
+                    return (
+                        <button
+                            key={sw.hex}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            aria-label={sw.name}
+                            title={sw.name}
+                            onClick={() => onChange(sw.hex)}
+                            className={cn(chip, on && ring)}
+                            style={{ background: sw.hex }}
+                        />
+                    );
+                })}
+                <label className={cn(chip, 'imcrm-relative imcrm-cursor-pointer imcrm-overflow-hidden', custom && ring)} title={__('Otro color')} style={{ background: custom ? value ?? undefined : 'conic-gradient(#f43f5e, #f59e0b, #22c55e, #06b6d4, #6366f1, #d946ef, #f43f5e)' }}>
+                    <span className="imcrm-sr-only">{__('Otro color')}</span>
+                    <input
+                        type="color"
+                        value={draft}
+                        className="imcrm-absolute imcrm-inset-0 imcrm-h-full imcrm-w-full imcrm-cursor-pointer imcrm-opacity-0"
+                        onChange={(e) => {
+                            const hex = e.target.value.toLowerCase();
+                            setDraft(hex);
+                            if (timer.current !== null) window.clearTimeout(timer.current);
+                            timer.current = window.setTimeout(() => onChange(hex), 500);
+                        }}
+                    />
+                </label>
+            </div>
+        </div>
     );
 }
 

@@ -1,4 +1,5 @@
 import type { WidgetReport } from './report';
+import { spreadLabels } from './labels';
 
 /**
  * v0.1.292 — Un widget dibujado como SVG autocontenido (sin CSS, sin
@@ -81,7 +82,9 @@ interface Ctx {
 
 function text(c: Ctx, x: number, y: number, s: string, o: { size?: number; weight?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; maxWidth?: number; font?: string } = {}): void {
     const size = o.size ?? 12;
-    const value = o.maxWidth !== undefined ? fitText(s, o.maxWidth, size) : s;
+    // v0.1.488 — las fuentes del PDF (subconjunto latino) no traen «→»: sale un cuadrito.
+    const safe = s.replace(/→/g, '›');
+    const value = o.maxWidth !== undefined ? fitText(safe, o.maxWidth, size) : safe;
     c.out.push(
         `<text x="${n2(x)}" y="${n2(y)}" font-family="${esc(o.font ?? c.font)}" font-size="${size}"${o.weight ? ` font-weight="${o.weight}"` : ''} fill="${esc(o.fill ?? c.t.text)}"${o.anchor && o.anchor !== 'start' ? ` text-anchor="${o.anchor}"` : ''}>${esc(value)}</text>`,
     );
@@ -150,11 +153,16 @@ export function widgetReportSvg(report: WidgetReport, opts: ReportSvgOptions): s
             break;
         case 'categories':
             if (report.chart === 'pie') drawDonut(c, report);
-            else if (report.chart === 'line' || report.chart === 'area') drawTrend(c, report);
+            else if (report.chart === 'line' || report.chart === 'area') {
+                if (report.hero) drawHero(c, report, report.hero);
+                drawTrend(c, report);
+            } else if (report.shape === 'slope') drawSlope(c, report);
+            else if (report.shape === 'list') drawBarList(c, report);
             else drawBars(c, report);
             break;
         case 'stacked':
-            drawStacked(c, report);
+            if (report.shape === 'tracker') drawTracker(c, report);
+            else drawStacked(c, report);
             break;
         case 'table':
             drawTableTotals(c, report);
@@ -186,6 +194,8 @@ const BAD = '#e84a6f';
 
 function drawKpi(c: Ctx, r: Extract<WidgetReport, { kind: 'kpi' }>): void {
     const bodyH = c.bottom - c.top;
+    if (r.gauge && r.goal && r.shape === 'ring') return drawRing(c, r, r.goal);
+    if (r.gauge && r.goal && r.shape === 'bar') return drawGaugeBar(c, r, r.goal);
     if (r.gauge && r.goal) {
         const pct = Math.max(0, r.goal.pct);
         const cx = c.W / 2;
@@ -224,7 +234,8 @@ function drawKpi(c: Ctx, r: Extract<WidgetReport, { kind: 'kpi' }>): void {
         const pct = r.delta.pct;
         const up = pct !== null && pct > 0;
         const down = pct !== null && pct < 0;
-        const label = pct === null ? '—' : `${up ? '▲' : down ? '▼' : '•'} ${Math.abs(Math.round(pct * 10) / 10)}%`;
+        // ↑ ↓ (no ▲ ▼): las fuentes del PDF no traen los triángulos.
+        const label = pct === null ? '—' : `${up ? '↑' : down ? '↓' : '•'} ${Math.abs(Math.round(pct * 10) / 10)}%`;
         text(c, c.pad, y2, label, { size: 12, weight: 700, fill: up ? GOOD : down ? BAD : c.t.muted });
         text(c, c.pad + label.length * 12 * 0.6 + 8, y2, `vs. ${r.delta.previousText}${r.delta.periodDays ? ` (${r.delta.periodDays} días antes)` : ''}`, {
             size: 11,
@@ -645,21 +656,27 @@ export function suggestedReportHeight(report: WidgetReport, opts: { bare?: boole
             body = report.hours ? 7 * 20 + 46 : 92;
             break;
         case 'kpi':
-            body = report.gauge ? 170 : 60 + (report.delta ? 22 : 0) + (report.compare ? 20 : 0) + (report.goal ? 36 : 0);
+            body = report.gauge ? (report.goal && report.shape === 'bar' ? 92 : 170) : 60 + (report.delta ? 22 : 0) + (report.compare ? 20 : 0) + (report.goal ? 36 : 0);
             break;
         case 'forecast':
             body = 90 + (report.compare ? 18 : 0) + (report.goal ? 30 : 0) + Math.max(1, report.buckets.length) * 24;
             break;
         case 'categories':
-            body = report.chart === 'pie'
+            body = report.shape === 'slope'
+                ? Math.max(170, Math.min(8, report.rows.filter((x) => typeof x.previous === 'number').length) * 30 + 60)
+                : report.shape === 'list'
+                ? Math.max(1, report.rows.length) * 30 + 16 + (report.compare ? 18 : 0)
+                : report.chart === 'pie'
                 ? Math.max(200, Math.min(report.rows.length, 14) * 18 + 30)
                 : report.chart === 'line' || report.chart === 'area'
-                  ? 220 + (report.trend ? 20 : 0)
+                  ? 220 + (report.trend ? 20 : 0) + (report.hero ? (report.hero.previousText ? 64 : 46) : 0)
                   : Math.max(1, report.rows.length) * 24 + 16 + (report.compare ? 18 : 0);
             break;
         case 'stacked': {
             const legendRows = Math.ceil(report.series.length / 4);
-            body = report.chart !== 'bar' || report.vertical
+            body = report.shape === 'tracker'
+                ? 84 + legendRows * 16
+                : report.chart !== 'bar' || report.vertical
                 ? 240 + legendRows * 16
                 : legendRows * 16 + 16 + Math.max(1, report.groups.length) * (report.mode === 'grouped' ? Math.max(22, report.series.length * 6 + 10) : 24);
             break;
@@ -774,4 +791,171 @@ function drawNotes(c: Ctx, notes: ReadonlyArray<{ index: number; text: string }>
         const anchor = x > c.W - c.pad - 90 ? 'end' : 'start';
         text(c, anchor === 'end' ? x - 5 : x + 5, y + 6, n.text, { size: 9.5, weight: 600, fill: c.t.text, anchor, maxWidth: 150 });
     }
+}
+
+// ── v0.1.488 (ADR-S117) — Las formas nuevas de los widgets, también en el PDF y la imagen ──
+
+/** Ancho aproximado de un texto (las cifras en negrita ocupan ~0,6 del tamaño). */
+function approxWidth(s: string, size: number, bold = false): number {
+    return s.length * size * (bold ? 0.6 : 0.55);
+}
+
+const SLOPE_MUTED = '#98a2b3';
+
+/** «Cifra principal con gráfico»: el total grande, la variación y cuánto era antes; abajo, la tendencia. */
+function drawHero(c: Ctx, _r: Extract<WidgetReport, { kind: 'categories' }>, h: NonNullable<Extract<WidgetReport, { kind: 'categories' }>['hero']>): void {
+    const size = 30;
+    const base = c.top + size + 4;
+    text(c, c.pad, base, h.valueText, { size, weight: 700, maxWidth: c.W - c.pad * 2 - 90 });
+    if (h.deltaText) {
+        const x = c.pad + Math.min(approxWidth(h.valueText, size, true), c.W - c.pad * 2 - 90) + 12;
+        const w = approxWidth(h.deltaText, 11, true) + 16;
+        const fill = toneFill(c, h.tone);
+        rect(c, x, base - 15, w, 20, fill, { rx: 10, opacity: 0.13 });
+        text(c, x + w / 2, base - 1, h.deltaText, { size: 11, weight: 700, fill, anchor: 'middle' });
+    }
+    let used = size + 10;
+    if (h.previousText) {
+        text(c, c.pad, c.top + used + 12, `${h.beforeLabel ?? 'Antes'}: ${h.previousText}`, { size: 11, fill: c.t.muted, maxWidth: c.W - c.pad * 2 });
+        used += 18;
+    }
+    c.top += used + 4;
+}
+
+/** Barras como «Lista»: el nombre adentro de una barra suave y la cifra a la derecha. */
+function drawBarList(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): void {
+    if (r.rows.length === 0) return emptyNote(c);
+    c.top += compareCaption(c, r.compare);
+    const rowH = 30;
+    const fit = Math.max(1, Math.floor((c.bottom - c.top) / rowH));
+    const rows = r.rows.length > fit ? r.rows.slice(0, fit - 1) : r.rows;
+    const rest = r.rows.length - rows.length;
+    const total = r.rows.reduce((s, x) => s + Math.max(0, x.value), 0) || 1;
+    const side = (row: (typeof rows)[number]): { text: string; fill: string } =>
+        r.compare
+            ? { text: row.deltaText && row.deltaText !== '—' ? row.deltaText : '', fill: toneFill(c, row.tone) }
+            : { text: `${Math.round((Math.max(0, row.value) / total) * 100)} %`, fill: c.t.muted };
+    const sideW = Math.max(...rows.map((x) => approxWidth(side(x).text, 10))) + 6;
+    const valueW = Math.min(130, Math.max(...rows.map((x) => approxWidth(x.text, 11.5, true)))) + 8;
+    const barMax = Math.max(40, c.W - c.pad * 2 - valueW - sideW - 6);
+    const max = Math.max(...rows.map((x) => x.value), 1);
+    const oneColor = rows.every((x) => x.color === rows[0]?.color);
+    const hiValue = Math.max(...rows.map((x) => x.value));
+    rows.forEach((row, i) => {
+        const y = c.top + i * rowH;
+        const isHi = row.value === hiValue;
+        const dim = c.t.highlight === true && oneColor && !isHi;
+        rect(c, c.pad, y + 2, Math.max((barMax * Math.max(0, row.value)) / max, 4), rowH - 6, dim ? DIM : row.color, { rx: 6, opacity: dim ? 0.55 : isHi ? 0.3 : 0.16 });
+        text(c, c.pad + 10, y + rowH / 2 + 3, row.label, { size: 11.5, weight: isHi ? 700 : 400, fill: c.t.text, maxWidth: barMax - 14 });
+        const sd = side(row);
+        text(c, c.W - c.pad, y + rowH / 2 + 3, sd.text, { size: 10, fill: sd.fill, anchor: 'end' });
+        text(c, c.W - c.pad - sideW, y + rowH / 2 + 3, row.text, { size: 11.5, weight: 700, anchor: 'end' });
+    });
+    if (rest > 0) text(c, c.pad, c.top + rows.length * rowH + 14, `y ${rest} más…`, { size: 11, fill: c.t.muted });
+}
+
+/** «Antes → ahora»: una línea por categoría del valor anterior al actual; lo que más cae, en rojo. */
+function drawSlope(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): void {
+    const items = r.rows.filter((x) => typeof x.previous === 'number').slice(0, 8);
+    if (items.length === 0) return emptyNote(c);
+    const [nowLabel, beforeLabel] = (r.compare?.label ?? '').split(' vs. ');
+    const T = c.top + 30;
+    const B = c.bottom - 8;
+    const max = Math.max(1, ...items.flatMap((x) => [x.value, x.previous ?? 0]));
+    const y = (v: number): number => T + (B - T) * (1 - Math.max(0, v) / max);
+    const lx = Math.max(c.pad + 120, Math.min(c.W * 0.36, c.pad + 220));
+    const rx = Math.max(lx + 60, c.W - Math.max(c.pad + 100, Math.min(c.W * 0.3, 170)));
+    let worst: { key: string; change: number } | null = null;
+    for (const x of items) {
+        const p = x.previous ?? 0;
+        const ch = p > 0 ? (x.value - p) / p : 0;
+        const bad = x.tone === 'bad' || (x.tone === undefined && ch < 0);
+        if (bad && ch !== 0 && (worst === null || Math.abs(ch) > Math.abs(worst.change))) worst = { key: x.key, change: ch };
+    }
+    text(c, lx, c.top + 14, beforeLabel || 'Antes', { size: 10.5, weight: 700, fill: c.t.muted, anchor: 'middle' });
+    text(c, rx, c.top + 14, nowLabel || 'Ahora', { size: 10.5, weight: 700, fill: c.t.muted, anchor: 'middle' });
+    line(c, lx, T - 8, lx, B, c.t.border);
+    line(c, rx, T - 8, rx, B, c.t.border);
+    const leftY = spreadLabels(items.map((x) => y(x.previous ?? 0)), 13, T, B);
+    const rightY = spreadLabels(items.map((x) => y(x.value)), 13, T, B);
+    items.forEach((x, i) => {
+        const isWorst = worst !== null && worst.key === x.key;
+        const color = isWorst ? BAD : SLOPE_MUTED;
+        line(c, lx, y(x.previous ?? 0), rx, y(x.value), color, { width: isWorst ? 3 : 1.6 });
+        c.out.push(`<circle cx="${n2(lx)}" cy="${n2(y(x.previous ?? 0))}" r="3.5" fill="${color}"/>`);
+        c.out.push(`<circle cx="${n2(rx)}" cy="${n2(y(x.value))}" r="3.5" fill="${color}"/>`);
+        const fill = isWorst ? BAD : c.t.text;
+        text(c, lx - 8, leftY[i]! + 4, `${x.label} · ${x.previousText ?? ''}`, { size: 10.5, weight: isWorst ? 700 : 400, fill, anchor: 'end', maxWidth: lx - 8 - c.pad });
+        const delta = x.deltaText && x.deltaText !== '—' ? ` (${x.deltaText})` : '';
+        text(c, rx + 8, rightY[i]! + 4, `${x.text}${delta}`, { size: 10.5, weight: isWorst ? 700 : 400, fill, maxWidth: c.W - c.pad - rx - 8 });
+    });
+}
+
+/** «Seguimiento por día»: un bloque por fecha con el color de la opción que más pesó. */
+function drawTracker(c: Ctx, r: Extract<WidgetReport, { kind: 'stacked' }>): void {
+    const groups = r.groups.filter((g) => g.key !== '(sin valor)');
+    if (groups.length === 0) return emptyNote(c);
+    const n = groups.length;
+    const gap = n > 45 ? 1.5 : 3;
+    const w = Math.max(1, (c.W - c.pad * 2 - gap * (n - 1)) / n);
+    const y = c.top + 8;
+    const h = 30;
+    groups.forEach((g, i) => {
+        let top = -1;
+        let best = 0;
+        g.values.forEach((v, k) => {
+            if (v > best) {
+                best = v;
+                top = k;
+            }
+        });
+        rect(c, c.pad + i * (w + gap), y, w, h, top >= 0 ? r.series[top]!.color : c.t.border, { rx: Math.min(3, w / 2) });
+    });
+    text(c, c.pad, y + h + 15, groups[0]!.label, { size: 10, fill: c.t.muted });
+    if (n > 1) text(c, c.W - c.pad, y + h + 15, groups[n - 1]!.label, { size: 10, fill: c.t.muted, anchor: 'end' });
+    legend(c, r.series.map((s) => ({ label: s.label, color: s.color })), c.pad, y + h + 38, c.W - c.pad);
+}
+
+/** Medidor como «Anillo»: el avance alrededor, el porcentaje adentro y una marca de dónde estaba antes. */
+function drawRing(c: Ctx, r: Extract<WidgetReport, { kind: 'kpi' }>, goal: NonNullable<Extract<WidgetReport, { kind: 'kpi' }>['goal']>): void {
+    const pct = Math.max(0, Math.min(1, goal.pct / 100));
+    const bodyH = c.bottom - c.top;
+    const rad = Math.max(30, Math.min(c.W * 0.26, bodyH * 0.4));
+    const cx = c.W / 2;
+    const cy = c.top + rad + 12;
+    const sw = Math.max(8, rad * 0.18);
+    const color = pct >= 1 ? GOOD : c.t.accent;
+    c.out.push(`<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(rad)}" fill="none" stroke="${esc(c.t.border)}" stroke-width="${n2(sw)}"/>`);
+    if (pct >= 0.999) {
+        c.out.push(`<circle cx="${n2(cx)}" cy="${n2(cy)}" r="${n2(rad)}" fill="none" stroke="${esc(color)}" stroke-width="${n2(sw)}"/>`);
+    } else if (pct > 0) {
+        const a = -Math.PI / 2 + pct * 2 * Math.PI;
+        c.out.push(
+            `<path d="M ${n2(cx)},${n2(cy - rad)} A ${n2(rad)} ${n2(rad)} 0 ${pct > 0.5 ? 1 : 0} 1 ${n2(cx + rad * Math.cos(a))},${n2(cy + rad * Math.sin(a))}" fill="none" stroke="${esc(color)}" stroke-width="${n2(sw)}" stroke-linecap="round"/>`,
+        );
+    }
+    const prev = typeof r.compare?.previous === 'number' ? Math.max(0, Math.min(1, r.compare.previous / goal.value)) : null;
+    if (prev !== null) {
+        const a = -Math.PI / 2 + prev * 2 * Math.PI;
+        const k1 = rad - sw * 0.9;
+        const k2 = rad + sw * 0.9;
+        line(c, cx + k1 * Math.cos(a), cy + k1 * Math.sin(a), cx + k2 * Math.cos(a), cy + k2 * Math.sin(a), c.t.text, { width: 1.6 });
+    }
+    text(c, cx, cy + rad * 0.12, `${Math.round(pct * 100)}%`, { size: Math.round(Math.min(30, rad * 0.42)), weight: 700, anchor: 'middle' });
+    text(c, cx, cy + rad * 0.12 + 16, `${r.valueText} / ${goal.text}`, { size: 10.5, fill: c.t.muted, anchor: 'middle', maxWidth: rad * 1.6 });
+}
+
+/** Medidor como «Barra con marcador»: la cifra, cuánto falta y la barra con la marca de antes. */
+function drawGaugeBar(c: Ctx, r: Extract<WidgetReport, { kind: 'kpi' }>, goal: NonNullable<Extract<WidgetReport, { kind: 'kpi' }>['goal']>): void {
+    const pct = Math.max(0, Math.min(1, goal.pct / 100));
+    const size = 26;
+    text(c, c.pad, c.top + size + 2, r.valueText, { size, weight: 700, maxWidth: c.W - c.pad * 2 });
+    const sub = `${Math.round(pct * 100)}% de ${goal.text}${r.goalLeftText ? ` · faltan ${r.goalLeftText}` : ''}`;
+    text(c, c.pad, c.top + size + 22, sub, { size: 11, fill: c.t.muted, maxWidth: c.W - c.pad * 2 });
+    const y = c.top + size + 36;
+    const w = c.W - c.pad * 2;
+    rect(c, c.pad, y, w, 10, c.t.border, { rx: 5 });
+    rect(c, c.pad, y, Math.max(w * pct, pct > 0 ? 10 : 0), 10, pct >= 1 ? GOOD : c.t.accent, { rx: 5 });
+    const prev = typeof r.compare?.previous === 'number' ? Math.max(0, Math.min(1, r.compare.previous / goal.value)) : null;
+    if (prev !== null) rect(c, c.pad + w * prev - 1, y - 4, 2, 18, c.t.text, { rx: 1 });
 }

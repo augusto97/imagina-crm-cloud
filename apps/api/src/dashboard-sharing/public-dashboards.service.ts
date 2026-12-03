@@ -8,6 +8,7 @@ import {
     type PublicDashboardBundle,
     type UpdatePublicDashboardInput,
     dashboardStyleOf,
+    dashboardStyleOptionsOf,
 } from '@imagina-base/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
@@ -354,7 +355,15 @@ export class PublicDashboardsService {
             name: snap.dashboard.name,
             description: snap.dashboard.description,
             // v0.1.484 (ADR-S117) — el estilo del tablero viaja: la página pública se ve igual.
-            settings: { page: (snap.dashboard.settings as Record<string, unknown>).page ?? null, style: dashboardStyleOf(snap.dashboard.settings) },
+            settings: {
+                page: (snap.dashboard.settings as Record<string, unknown>).page ?? null,
+                style: dashboardStyleOf(snap.dashboard.settings),
+                // v0.1.488 — los ajustes finos del estilo (sólo color y letra: nada más de los ajustes sale).
+                ...(() => {
+                    const o = dashboardStyleOptionsOf(snap.dashboard.settings);
+                    return { ...(o.accent ? { style_accent: o.accent } : {}), ...(o.titleFont ? { style_title_font: o.titleFont } : {}) };
+                })(),
+            },
             // Una imagen subida se descarga con sesión: en la página pública va
             // por URL FIRMADA (como el logo y las imágenes del portal).
             widgets: snap.dashboard.widgets.map((w) => {

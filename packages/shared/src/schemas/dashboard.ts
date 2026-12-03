@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { aggregateMetricSchema } from './aggregate';
 import { idSchema, isoDateTimeSchema } from './common';
+import { DESIGN_FONTS, type DesignFont } from './design-style';
 
 /**
  * Dashboards + widgets (CONTRACT.md §5). Los widgets se evalúan con el motor de
@@ -141,6 +142,34 @@ export type DashboardStyle = (typeof DASHBOARD_STYLES)[number];
 export function dashboardStyleOf(settings: unknown): DashboardStyle {
     const raw = settings !== null && typeof settings === 'object' ? (settings as { style?: unknown }).style : undefined;
     return typeof raw === 'string' && (DASHBOARD_STYLES as readonly string[]).includes(raw) ? (raw as DashboardStyle) : 'estandar';
+}
+
+/**
+ * v0.1.488 (ADR-S117) — Ajustes finos sobre el estilo: el color de los
+ * gráficos (`style_accent`) y la letra de los títulos (`style_title_font`).
+ * El fondo y la letra del texto son los de «Página» (`page.bg`, `page.font`):
+ * un solo valor, se cambie desde donde se cambie.
+ */
+export interface DashboardStyleOptions {
+    accent: string | null;
+    titleFont: DesignFont | null;
+}
+
+export function dashboardStyleOptionsOf(settings: unknown): DashboardStyleOptions {
+    const s = settings !== null && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+    const accent = typeof s.style_accent === 'string' && /^#[0-9a-f]{6}$/i.test(s.style_accent) ? s.style_accent.toLowerCase() : null;
+    const tf = s.style_title_font;
+    const titleFont = typeof tf === 'string' && (DESIGN_FONTS as readonly string[]).includes(tf) ? (tf as DesignFont) : null;
+    return { accent, titleFont };
+}
+
+/** La letra del texto de «Página» (`page.font`) como fuente del PDF. */
+export function pageFontAsDesignFont(raw: unknown): DesignFont | null {
+    if (raw === 'sans') return 'inter';
+    if (raw === 'serif') return 'serif';
+    if (raw === 'rounded') return 'nunito';
+    if (raw === 'mono') return 'mono';
+    return null;
 }
 
 export const dashboardSchema = z.object({
