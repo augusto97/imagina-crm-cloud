@@ -222,7 +222,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                 narrow
                     // Apilado (celular / card chico): aro centrado arriba,
                     // leyenda debajo ocupando TODO el ancho.
-                    ? 'imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-overflow-y-auto'
+                    ? 'imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-overflow-y-auto imcrm-overflow-x-hidden'
                     // Desktop: par aro+leyenda CENTRADO, leyenda de ancho
                     // acotado (antes flex-1 → un océano entre nombre y valor).
                     : 'imcrm-flex imcrm-items-center imcrm-justify-center imcrm-gap-6',
@@ -370,7 +370,7 @@ function Donut({ rows, format, showLabels, showLegend, narrow, ringMax, colorMap
                             ? 'imcrm-w-full imcrm-shrink-0'
                             // Ancho acotado (≤320px): nombre, valor y % quedan
                             // juntos; toma el espacio que el aro deja libre.
-                            : 'imcrm-min-w-0 imcrm-flex-1 imcrm-max-w-[320px] imcrm-max-h-full imcrm-overflow-y-auto',
+                            : 'imcrm-min-w-0 imcrm-flex-1 imcrm-max-w-[320px] imcrm-max-h-full imcrm-overflow-y-auto imcrm-overflow-x-hidden',
                     )}
                 >
                     {(legendExpanded ? legendRows : legendRows.slice(0, 8)).map((row) => {

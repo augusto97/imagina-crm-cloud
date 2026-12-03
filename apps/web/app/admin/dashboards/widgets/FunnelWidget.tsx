@@ -79,7 +79,7 @@ export function FunnelWidget({ dashboardId, widget }: FunnelWidgetProps): JSX.El
             <WidgetHeader title={widget.title || __('Embudo')} subtitle={subtitle} right={<CompareBadge compare={compare} total={total} format={fmt} />} />
 
             {/* v0.1.478 — las etapas arrancan arriba, debajo del título. */}
-            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto">
+            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto imcrm-overflow-x-hidden">
                 {data.isLoading ? (
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />

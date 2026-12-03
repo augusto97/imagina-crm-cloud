@@ -70,7 +70,8 @@ export function BreakdownLines({
         const box = e.currentTarget.getBoundingClientRect();
         const x = e.clientX - box.left;
         setHover(nearest(x));
-        setPointer({ x, y: e.clientY - box.top });
+        // v0.1.483 — el recuadro va fuera de la tarjeta (fijo en la pantalla).
+        setPointer({ x: e.clientX, y: e.clientY });
     };
     const onClick = (e: React.MouseEvent<SVGSVGElement>): void => {
         if (onSegment === null || n === 0) return;
@@ -149,7 +150,6 @@ export function BreakdownLines({
                         mode={mode}
                         x={pointer.x}
                         y={pointer.y}
-                        boxWidth={width}
                     />
                 )}
             </div>
