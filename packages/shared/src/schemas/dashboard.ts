@@ -201,6 +201,37 @@ export const dashboardBundleRequestSchema = z.object({
 });
 export type DashboardBundleRequest = z.infer<typeof dashboardBundleRequestSchema>;
 
+/**
+ * v0.1.480 (ADR-S116) — «Descargar PDF» de un tablero (`GET
+ * /dashboards/:id/pdf`): el período y la comparación que se ven en pantalla,
+ * y los filtros del tablero como JSON (los mismos `{field_id, value}` del
+ * bundle). Un JSON roto o de otra forma se ignora (sin filtros).
+ */
+export const dashboardPdfRequestSchema = z.object({
+    period: z.string().max(64).optional(),
+    compare: z.string().max(64).optional(),
+    filters: z.string().max(4000).optional(),
+});
+export type DashboardPdfRequest = z.infer<typeof dashboardPdfRequestSchema>;
+
+/** v0.1.480 — La consulta del PDF → el pedido del bundle (filtros validados con su schema). */
+export function dashboardPdfBundle(q: DashboardPdfRequest): DashboardBundleRequest {
+    let filters: DashboardBundleRequest['filters'];
+    if (q.filters) {
+        try {
+            const parsed = z.array(dashboardFilterValueSchema).max(10).safeParse(JSON.parse(q.filters));
+            if (parsed.success && parsed.data.length > 0) filters = parsed.data;
+        } catch {
+            // JSON roto: sin filtros.
+        }
+    }
+    return {
+        ...(q.period ? { period_preset: q.period } : {}),
+        ...(q.compare ? { compare: q.compare } : {}),
+        ...(filters ? { filters } : {}),
+    };
+}
+
 /** v0.1.286 — Vista previa de un widget SIN guardar (el diálogo de edición). */
 export const widgetPreviewRequestSchema = dashboardBundleRequestSchema.extend({
     widget: widgetSpecSchema,

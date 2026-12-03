@@ -11164,3 +11164,31 @@ como tono suelto en un widget.
   abajo, con su explicación al lado): con ellos el tablero se ordena en partes.
 - El recorrido de Tableros apunta a «Editar» (`dashboard-edit`) y el guion de
   capturas entra al modo edición antes de añadir o editar.
+
+**Adenda fase 3 (v0.1.480) — el tablero como informe para un cliente.**
+- **PDF con aspecto de informe** (`dashboard-pdf.ts`): encabezado con el logo
+  de la marca (`branding.logo_file_id`, PNG o JPG hasta 2 MB; cualquier
+  problema = sin logo, nunca sin PDF), el nombre de la marca o la empresa,
+  «Informe del tablero», el período en palabras (`pdfPeriodText`: «Del
+  01/11/2026 al 30/11/2026 · vs período anterior», con las fechas de la
+  empresa; sin período del tablero no se dice) y «Datos al …»; el título
+  grande con la descripción; los indicadores y los gráficos de categorías de a
+  DOS por fila (`pdfRows`) y las tendencias, tablas y tablas dinámicas a lo
+  ancho; pie con empresa · tablero · página.
+- **Descargar PDF** (`DashboardPdfService`): desde la app, `GET
+  /dashboards/:id/pdf?period&compare&filters` (`view_dashboards`, con el
+  acceso de quien lo pide y lo que tiene en pantalla; `dashboardPdfRequestSchema`
+  y `dashboardPdfBundle` en shared), en «…» → «Descargar PDF (informe)»; desde
+  el enlace público, `GET /public/dashboards/:token/pdf?period` con el acceso de
+  quien publicó, el período sólo si lo permitió y **tope de 30 PDF cada 10
+  minutos por enlace** (`incrWithTtl`, 429): armar un PDF cuesta y ahí no hay
+  sesión. El envío programado adjunta el mismo PDF.
+- **Enlace público como informe**: barra de la marca (logo, nombre, «Informe
+  del tablero»), período (si se permite) y «Descargar PDF», el título a 28 px,
+  la descripción y «Datos al …».
+- **Mismos colores en la imagen, el CSV, el correo y el PDF** (shared
+  `report.ts`): `REPORT_PALETTE` = la paleta de la app, barras de un color y
+  embudo en escala de un tono (`reportRampColor`) salvo `bar_colors:
+  'options'`, el gris nuevo de «sin valor», barras del SVG desde la izquierda
+  y sin fondo, la descripción del widget como subtítulo, y un indicador con
+  prefijo propio ya no repite el símbolo de la moneda («$$»).

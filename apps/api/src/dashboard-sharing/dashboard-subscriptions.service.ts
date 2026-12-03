@@ -32,6 +32,7 @@ import { tenantIsReadOnly } from '../tenancy/read-only';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { TenantTimeZones } from '../tenancy/tenant-time-zone.service';
 import { renderDashboardPdf } from './dashboard-pdf';
+import { DashboardPdfService } from './dashboard-pdf.service';
 import { DashboardSnapshotService } from './dashboard-snapshot.service';
 import { DashboardSubscriptionScheduler } from './dashboard-subscription-scheduler';
 import { PublicDashboardsService } from './public-dashboards.service';
@@ -69,7 +70,7 @@ export interface SubscriptionContent {
     branding: Branding;
     tenantName: string;
     /** El PDF adjunto (sólo se arma si se pide). */
-    pdf: (opts: { subtitle: string; accent: string }) => Promise<Buffer>;
+    pdf: (opts: { subtitle: string; accent: string; company?: string; dateText?: string }) => Promise<Buffer>;
 }
 
 /**
@@ -115,6 +116,7 @@ export class DashboardSubscriptionsService {
         @Optional() private readonly domains?: DomainsService,
         @Optional() private readonly timeZones?: TenantTimeZones,
         @Optional() private readonly incidents?: IncidentHub,
+        @Optional() private readonly pdfs?: DashboardPdfService,
     ) {}
 
     /** v0.1.464 (J1) — El módulo de informes se registra al arrancar. */
@@ -346,7 +348,19 @@ export class DashboardSubscriptionsService {
                 format: snap.format,
                 branding: snap.branding,
                 tenantName: snap.tenantName,
-                pdf: ({ subtitle, accent }) => renderDashboardPdf({ title: dash.name, subtitle, reports, accent }),
+                // v0.1.480 (ADR-S116) — el mismo PDF de «Descargar PDF»: logo y
+                // nombre de la marca, la hora de los datos y los gráficos de a dos.
+                pdf: async ({ subtitle, accent, company, dateText }) =>
+                    renderDashboardPdf({
+                        title: dash.name,
+                        description: snap.dashboard.description ?? null,
+                        companyName: company ?? null,
+                        logo: this.pdfs ? await this.pdfs.logoDataUrl(tenantId, snap.branding.logo_file_id) : null,
+                        dateText: dateText ?? null,
+                        subtitle,
+                        reports,
+                        accent,
+                    }),
             };
         }
         const zone = resolveTimeZone(this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE);
@@ -372,7 +386,7 @@ export class DashboardSubscriptionsService {
         });
         let attachments: MailAttachment[] | undefined;
         if (input.attach_pdf) {
-            const pdf = await content.pdf({ subtitle: `${company} · ${dateText}`, accent });
+            const pdf = await content.pdf({ subtitle: `${company} · ${dateText}`, accent, company, dateText });
             attachments = [{ filename: `${reportFileName(dash.name, zonedToday(zone))}.pdf`, contentType: 'application/pdf', contentBase64: pdf.toString('base64') }];
         }
         // Uno por destinatario: nadie ve los correos de los demás.

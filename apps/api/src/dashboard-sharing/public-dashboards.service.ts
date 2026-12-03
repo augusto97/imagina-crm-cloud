@@ -296,6 +296,18 @@ export class PublicDashboardsService {
         return row;
     }
 
+    /**
+     * v0.1.480 (ADR-S116) — Para «Descargar PDF» del enlace: la fila vigente,
+     * el acceso ACTUAL de quien publicó y el período que vale (sólo si dejó
+     * cambiarlo). Mismo 404 opaco que la página.
+     */
+    async pdfTarget(token: string, period: string | undefined): Promise<{ tenantId: number; dashboardId: number; viewer: DashboardViewer; period: string; token: string }> {
+        const row = await this.cachedRow(token);
+        const viewer = await this.snapshots.viewerFor(row.tenantId, row.publishedBy);
+        if (!viewer) throw notFound();
+        return { tenantId: row.tenantId, dashboardId: row.dashboardId, viewer, period: row.allowPeriod ? normalizeDashboardPeriod(period) : '', token: row.token };
+    }
+
     /** Los dominios que pueden insertarlo (para la cabecera `frame-ancestors`). */
     async pageConfig(token: string): Promise<{ allowed_domains: string[] }> {
         const row = await this.cachedRow(token);

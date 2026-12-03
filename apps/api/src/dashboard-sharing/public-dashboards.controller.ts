@@ -17,6 +17,8 @@ import type { DashboardViewer } from '../dashboards/dashboards.service';
 import { TenantGuard } from '../tenancy/tenant.guard';
 import { devPublicPage, loadBuiltPublicPage, missingBuildPage, publicDashboardCsp, unavailableDashboardPage } from './public-dashboard-page';
 import { PublicBusyError } from '../public-cache/public-cache';
+import { DashboardPdfService } from './dashboard-pdf.service';
+import { sendPdf } from './dashboard-pdf.controller';
 import { PublicDashboardsService } from './public-dashboards.service';
 import { aclOf } from '../tenancy/acl-of';
 import { PlanModule } from '../tenancy/plan-module.decorator';
@@ -65,7 +67,24 @@ export class PublicDashboardsAdminController {
  */
 @Controller('public/dashboards')
 export class PublicDashboardsDataController {
-    constructor(private readonly publicDashboards: PublicDashboardsService) {}
+    constructor(
+        private readonly publicDashboards: PublicDashboardsService,
+        private readonly pdf: DashboardPdfService,
+    ) {}
+
+    /**
+     * v0.1.480 (ADR-S116) — El PDF del enlace (con el período de la página si
+     * quien publicó dejó cambiarlo). Con tope por enlace (429).
+     */
+    @Get(':token/pdf')
+    async downloadPdf(
+        @Param('token') token: string,
+        @Query('period') period: string | undefined,
+        @Res() reply: FastifyReply,
+    ): Promise<void> {
+        void reply.header('X-Robots-Tag', 'noindex');
+        sendPdf(reply, await this.pdf.renderPublic(token, typeof period === 'string' ? period : undefined));
+    }
 
     @Get(':token')
     async bundle(

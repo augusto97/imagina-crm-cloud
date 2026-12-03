@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { dashboardPdfBundle, type TenantFormat, type WidgetReport } from '@imagina-base/shared';
+import { isHalfWidthReport, pdfRows, renderDashboardPdfLocal } from '../src/dashboard-sharing/dashboard-pdf';
+import { imageKindOf, pdfPeriodText } from '../src/dashboard-sharing/dashboard-pdf.service';
+
+/** PNG de 1×1 (transparente). */
+const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+const kpi = (title: string): WidgetReport => ({ kind: 'kpi', title, subtitle: null, value: 16, valueText: '16', goal: null, delta: null, gauge: false, compare: null }) as unknown as WidgetReport;
+const cats = (title: string, chart: 'bar' | 'pie' | 'funnel' | 'line'): WidgetReport =>
+    ({
+        kind: 'categories',
+        title,
+        subtitle: null,
+        chart,
+        dimension: 'Etapa',
+        metricName: 'Conteo',
+        compare: null,
+        trend: null,
+        rows: [
+            { key: 'a', label: 'Nuevo', value: 6, raw: 6, text: '6', color: '#0e88a8' },
+            { key: 'b', label: 'Ganado', value: 2, raw: 2, text: '2', color: '#095468' },
+        ],
+        total: 8,
+        totalText: '8',
+    }) as unknown as WidgetReport;
+
+const format = { date_format: 'dmy', number_format: 'dot_comma', time_format: 'h24' } as unknown as TenantFormat;
+
+describe('v0.1.480 — el PDF del tablero con aspecto de informe (ADR-S116)', () => {
+    it('indicadores y gráficos de categorías de a dos por fila; tendencias y tablas a lo ancho', () => {
+        const a = kpi('A');
+        const b = kpi('B');
+        const c = cats('C', 'bar');
+        const line = cats('L', 'line');
+        const d = cats('D', 'pie');
+        expect(isHalfWidthReport(a)).toBe(true);
+        expect(isHalfWidthReport(line)).toBe(false);
+        // A+B juntos, C solo (le sigue una tendencia), la tendencia, D solo al final.
+        expect(pdfRows([a, b, c, line, d]).map((r) => r.map((x) => x.title))).toEqual([['A', 'B'], ['C'], ['L'], ['D']]);
+        expect(pdfRows([])).toEqual([]);
+    });
+
+    it('el período en palabras, con las fechas de la empresa y la comparación', () => {
+        const now = new Date('2026-11-15T15:00:00Z');
+        expect(pdfPeriodText({ period_preset: 'this_month', compare: 'previous' }, 'America/Bogota', format, now)).toBe('Del 01/11/2026 al 30/11/2026 · vs período anterior');
+        expect(pdfPeriodText({ period_preset: 'custom:2026-10-01:2026-10-31', compare: 'last_year' }, 'America/Bogota', format, now)).toBe('Del 01/10/2026 al 31/10/2026 · vs año pasado');
+        expect(pdfPeriodText({ period_preset: 'today' }, 'America/Bogota', format, now)).toBe('El 15/11/2026');
+        // Sin período del tablero (cada gráfico con el suyo): el PDF no lo dice.
+        expect(pdfPeriodText({}, 'America/Bogota', format, now)).toBeNull();
+    });
+
+    it('sólo PNG o JPG sirven de logo', () => {
+        expect(imageKindOf(Buffer.from(PNG_1PX, 'base64'))).toBe('png');
+        expect(imageKindOf(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpeg');
+        expect(imageKindOf(Buffer.from('<svg/>'))).toBeNull();
+    });
+
+    it('arma un PDF válido con el logo, el encabezado de la marca y los gráficos', async () => {
+        const pdf = await renderDashboardPdfLocal({
+            title: 'Ventas',
+            description: 'Pipeline, monto por etapa y cierres.',
+            companyName: 'Café Aurora',
+            logo: `data:image/png;base64,${PNG_1PX}`,
+            periodText: 'Del 01/11/2026 al 30/11/2026',
+            dateText: '03/12/2026 09:00',
+            reports: [kpi('Oportunidades'), kpi('Monto'), cats('Embudo', 'funnel'), cats('Por origen', 'pie'), cats('Tendencia', 'line')],
+        });
+        expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+        expect(pdf.length).toBeGreaterThan(5000);
+        // Un logo que no es PNG ni JPG se ignora: igual sale el PDF.
+        const noLogo = await renderDashboardPdfLocal({ title: 'Vacío', logo: 'data:image/svg+xml;base64,PHN2Zy8+', reports: [] });
+        expect(noLogo.subarray(0, 5).toString()).toBe('%PDF-');
+    });
+
+    it('la consulta de «Descargar PDF»: período, comparación y filtros válidos (un JSON roto se ignora)', () => {
+        expect(dashboardPdfBundle({ period: 'this_month', compare: 'previous', filters: JSON.stringify([{ field_id: 3, value: 'x' }]) })).toEqual({
+            period_preset: 'this_month',
+            compare: 'previous',
+            filters: [{ field_id: 3, value: 'x' }],
+        });
+        expect(dashboardPdfBundle({ filters: '{roto' })).toEqual({});
+        expect(dashboardPdfBundle({})).toEqual({});
+    });
+});
