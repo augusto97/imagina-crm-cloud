@@ -4257,4 +4257,37 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.479-tableros-leer-editar',
+        version: '0.1.479',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Tableros: se abren para leer y se editan con un botón',
+        summary:
+            'El tablero se abre limpio, como un informe. Con «Editar» mueves, agrandas, añades o quitas widgets, y con «Listo» vuelves a leer. Arriba, un solo botón elige el período y con qué compararlo.',
+        media: {
+            slides: [
+                {
+                    title: 'Un tablero para leer',
+                    text: 'Arriba quedan el período, Compartir y Editar. Presentar en pantalla completa, la configuración y los filtros están en «…».',
+                    illustration: 'tab-hero',
+                },
+                {
+                    title: 'Período y comparación en un solo botón',
+                    text: 'Toca el período: elige «Este mes» y, abajo, «El período anterior». Cada cifra muestra si vas mejor o peor.',
+                    illustration: 'tab-explorar',
+                },
+                {
+                    title: 'Editar y Listo',
+                    text: 'Toca «Editar»: aparecen Página, Añadir widget y Listo, y los widgets se mueven por su título. Los cambios se guardan solos.',
+                    illustration: 'tab-configurar',
+                },
+            ],
+        },
+        body: [
+            '- Los bloques de título ahora se ven como encabezados de sección, para ordenar el tablero en partes.',
+        ].join('\n'),
+        audience: { roles: ['admin', 'manager'] },
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

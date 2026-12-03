@@ -454,7 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.478**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.479**
+(**tableros, fase 2 de 4**: se abren para leer, «Editar»/«Listo» y un solo
+botón de período y comparación; ADR-S116). Antes **v0.1.478**
 (**tableros con aspecto de informe, fase 1 de 4**: colores, indicadores y
 gráficos nuevos; ADR-S116). Antes **v0.1.477**
 (**las carpetas del menú se cambian de lugar**: arrastrándolas o con «…» →
@@ -503,10 +505,9 @@ aquí, en el apéndice de `docs/historial.md`.
   **maqueta** (lienzo «Maqueta: tablero de Ventas rediseñado»,
   https://claude.ai/artifact/5mdxjFhShdnfdm4HvE7cNm: tablero en la app,
   informe carta para el cliente y celular) y respondió **«Me gusta la
-  maqueta, has todas las fases»** → ADR-S116. **v0.1.478 HECHA** (fase 1).
-  Quedan las fases 2 (v0.1.479), 3 (v0.1.480) y 4 (v0.1.481). Pendiente de la
-  fase 2: la etiqueta del período («Este año») se encima con el ícono del
-  indicador.
+  maqueta, has todas las fases»** → ADR-S116. **v0.1.478 y v0.1.479 HECHAS**
+  (fases 1 y 2). Quedan las fases 3 (v0.1.480, informe para el cliente) y 4
+  (v0.1.481, pantalla de tableros y plantillas).
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
   tienda para una lista… productos simples, variables, de pago único y de
   suscripción; analízalo a fondo antes de desarrollar»). **DECIDIDO**: «Haz
@@ -1726,6 +1727,23 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-03 · v0.1.479 (función nueva)** — **Tableros, fase 2: leer y
+  editar separados** (ADR-S116, adenda). El tablero se abre para leer
+  (`editMode`): arriba quedan un solo botón de período y comparación
+  (`DashboardPeriodPicker`, mismos valores y guardado que los dos desplegables
+  de antes), los filtros, Compartir, Editar y «…» (Presentar, Configuración,
+  Filtros, Plantilla, Eliminar); «Editar» muestra Página, Añadir widget,
+  Listo, un aviso y recién ahí arrastrar/agrandar/editar widgets. Un tablero
+  vacío se abre editando. La etiqueta del período no se encima con el ícono
+  del indicador (y no sale si la comparación ya lo dice). Los bloques de
+  título son encabezados de sección. Recorrido (`dashboard-edit`), guías y
+  guion de capturas (`tableros.mjs`: entra a editar, el selector nuevo)
+  actualizados; las capturas del módulo se regraban en el release. Pruebas:
+  front tableros + recorridos 56/56, la suite completa, lint y `build:cloud`;
+  E2E escritorio y celular 16/16 (lectura sin botones de edición, período y
+  comparación en un botón y recordados, rango propio, Presentar en «…»,
+  Editar/Listo, tablero vacío editando, celular sin desborde y el selector
+  dentro de la pantalla). Sin migración ni endpoint.
 - **2026-12-03 · v0.1.478 (función nueva)** — **Tableros con aspecto de
   informe, fase 1: la base visual** (ADR-S116; pedido del usuario con la
   maqueta aprobada). Qué: tokens de color de los gráficos en `globals.css`

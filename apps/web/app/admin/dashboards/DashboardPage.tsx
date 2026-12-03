@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, BarChart3, CalendarRange, Copy, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
 
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
@@ -27,7 +27,6 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { Select } from '@/components/ui/select';
 import {
     DashboardBundleContext,
     dashboardsKeys,
@@ -56,6 +55,7 @@ import { isContentWidget, type DashboardFilterValue, type WidgetSpec } from '@/t
 import type { GridLayoutChange } from './DashboardGrid';
 import { activeFilterValues, DashboardFiltersBar, readDashboardFilterDefs } from './DashboardFiltersBar';
 import { DashboardFiltersDialog } from './DashboardFiltersDialog';
+import { DashboardPeriodPicker } from './DashboardPeriodPicker';
 import { DashboardSettingsDialog } from './DashboardSettingsDialog';
 import { SaveDashboardTemplateDialog } from './SaveDashboardTemplateDialog';
 import { ShareDashboardDialog, type ShareTab } from './ShareDashboardDialog';
@@ -153,7 +153,15 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         });
     };
     const [filtersDialogOpen, setFiltersDialogOpen] = useState(false);
+    // v0.1.479 (ADR-S116, fase 2) — el tablero se abre para LEER: mover,
+    // agrandar, añadir y borrar widgets aparece al tocar «Editar».
+    const [editMode, setEditMode] = useState(false);
+    // Un tablero vacío se abre editando (no hay nada que leer todavía).
+    const emptyDashboard = dashboard.data !== undefined && dashboard.data.widgets.length === 0;
     const canEdit = useCanEditDashboard(dashboard.data);
+    useEffect(() => {
+        if (emptyDashboard && canEdit) setEditMode(true);
+    }, [emptyDashboard, canEdit]);
     const canManage = useCan(CAP.MANAGE_DASHBOARDS);
     const filterDefs = useMemo(
         () => readDashboardFilterDefs(dashboard.data?.settings),
@@ -184,21 +192,6 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         () => ({ period: globalPeriod, filters: activeFilterValues(filterDefs, filterValues), compare: globalCompare }),
         [globalPeriod, filterDefs, filterValues, globalCompare],
     );
-    // v0.1.105 — período PERSONALIZADO (rango fijo): el valor viaja como
-    // `custom:YYYY-MM-DD:YYYY-MM-DD` en el mismo string del período global.
-    const customInit = /^custom:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/.exec(
-        (() => { try { return localStorage.getItem(`imcrm-dash-period-${id}`) ?? ''; } catch { return ''; } })(),
-    );
-    const [customOpen, setCustomOpen] = useState<boolean>(customInit !== null);
-    const [customFrom, setCustomFrom] = useState<string>(customInit?.[1] ?? '');
-    const [customTo, setCustomTo] = useState<string>(customInit?.[2] ?? '');
-    const applyCustom = (from: string, to: string): void => {
-        setCustomFrom(from);
-        setCustomTo(to);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
-            changeGlobalPeriod(`custom:${from}:${to}`);
-        }
-    };
     const changeGlobalPeriod = (preset: string): void => {
         setGlobalPeriod(preset);
         try {
@@ -414,7 +407,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         page.bg !== undefined ? { backgroundColor: page.bg, borderRadius: 12, padding: 16 } : {};
     // v0.1.286 — sin permiso (o presentando) nada se edita: ni botones, ni
     // arrastre, ni el cursor de "agarrar".
-    const editing = canEdit && !tvMode;
+    const editing = canEdit && !tvMode && editMode;
     const dataWidgets = d.widgets.filter((w) => !isContentWidget(w.type));
     const unaffected = globalPeriod !== '' ? unfilteredWidgets(periodScope, dataWidgets) : [];
     const choosePeriodFields = async (changes: Array<{ listId: number; fieldId: number | null }>): Promise<void> => {
@@ -440,20 +433,17 @@ function DashboardView({ id }: { id: number }): JSX.Element {
             )}
             style={chromeStyle}
         >
-            <header className="imcrm-flex imcrm-flex-col imcrm-gap-3 sm:imcrm-flex-row sm:imcrm-flex-wrap sm:imcrm-items-start sm:imcrm-justify-between sm:imcrm-gap-x-4">
-                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1 sm:imcrm-min-w-[12rem] sm:imcrm-flex-1 sm:imcrm-basis-0">
-                    <Button
-                        asChild
-                        variant="ghost"
-                        size="sm"
-                        className="imcrm-gap-2 imcrm-self-start imcrm-text-muted-foreground"
+            <header className="imcrm-flex imcrm-flex-col imcrm-gap-4 sm:imcrm-flex-row sm:imcrm-flex-wrap sm:imcrm-items-end sm:imcrm-justify-between sm:imcrm-gap-x-6">
+                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1.5 sm:imcrm-min-w-[12rem] sm:imcrm-flex-1 sm:imcrm-basis-0">
+                    <Link
+                        to="/dashboards"
+                        className="imcrm-inline-flex imcrm-items-center imcrm-gap-1.5 imcrm-self-start imcrm-rounded imcrm-text-[13px] imcrm-text-muted-foreground hover:imcrm-text-foreground"
                     >
-                        <Link to="/dashboards">
-                            <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
-                            {__('Dashboards')}
-                        </Link>
-                    </Button>
-                    <h1 className="imcrm-group/title imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight">
+                        <ArrowLeft className="imcrm-h-3.5 imcrm-w-3.5" />
+                        {__('Tableros')}
+                    </Link>
+                    {/* v0.1.479 — el título del tablero como el de un informe. */}
+                    <h1 className="imcrm-group/title imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-text-[26px] imcrm-font-bold imcrm-leading-tight imcrm-tracking-tight">
                         {d.name}
                         {d.user_id === null && (
                             <Badge variant="outline">{__('Compartido')}</Badge>
@@ -471,80 +461,25 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                         )}
                     </h1>
                     {d.description && (
-                        <p className="imcrm-text-sm imcrm-text-muted-foreground">{d.description}</p>
+                        <p className="imcrm-text-[15px] imcrm-text-muted-foreground">{d.description}</p>
                     )}
                 </div>
-                {/* v0.1.286 — barra COMPACTA (h-8, 13 px) que no se parte: a
-                    1440 px «Añadir widget» caía a un segundo renglón y el
-                    selector de período se cortaba. Si no entra junto al
-                    título, la barra entera baja a su propio renglón (el
-                    título nunca queda aplastado en una columna angosta). */}
+                {/* v0.1.479 (ADR-S116, fase 2) — una barra corta: UN control de
+                    período y comparación, los filtros, y las acciones según el
+                    modo. Leyendo: Compartir, Editar y «…» (presentar, ajustes).
+                    Editando: Página, Añadir widget, «…» y Listo. */}
                 <div className="imcrm-flex imcrm-max-w-full imcrm-flex-wrap imcrm-items-center imcrm-gap-2 sm:imcrm-flex-none">
-                    {/* v0.1.105 — en modo presentación se OCULTA el chrome de
-                      * edición: queda el período y un botón para SALIR. */}
-                    {/* v0.1.100 — período global: pisa el período de los
-                      * widgets con campo de fecha. '' = cada widget el suyo. */}
-                    <Select
-                        value={customOpen ? 'custom' : globalPeriod}
-                        onChange={(e) => {
-                            const v = e.target.value;
-                            if (v === 'custom') {
-                                setCustomOpen(true);
-                                if (customFrom !== '' && customTo !== '') applyCustom(customFrom, customTo);
-                            } else {
-                                setCustomOpen(false);
-                                changeGlobalPeriod(v);
-                            }
-                        }}
-                        className="imcrm-h-8 imcrm-w-auto imcrm-text-[13px]"
-                        aria-label={__('Período global')}
-                        data-tour="dashboard-period"
-                        title={__('Período para todo el tablero: pisa el período de cada widget con campo de fecha')}
-                    >
-                        <option value="">{__('Cada widget con su período')}</option>
-                        {DATE_RANGE_PRESETS.filter((p) => p.id !== 'custom').map((p) => (
-                            <option key={p.id} value={p.id}>{p.label}</option>
-                        ))}
-                        <option value="custom">{__('Personalizado…')}</option>
-                    </Select>
-                    {customOpen && (
-                        <span className="imcrm-flex imcrm-items-center imcrm-gap-1">
-                            <input
-                                type="date"
-                                value={customFrom}
-                                onChange={(e) => applyCustom(e.target.value, customTo)}
-                                aria-label={__('Desde')}
-                                className="imcrm-h-8 imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-2 imcrm-text-[13px]"
-                            />
-                            <span className="imcrm-text-xs imcrm-text-muted-foreground">→</span>
-                            <input
-                                type="date"
-                                value={customTo}
-                                onChange={(e) => applyCustom(customFrom, e.target.value)}
-                                aria-label={__('Hasta')}
-                                className="imcrm-h-8 imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-2 imcrm-text-[13px]"
-                            />
-                        </span>
-                    )}
-                    <Select
-                        value={globalCompare}
-                        onChange={(e) => changeGlobalCompare(e.target.value)}
-                        className="imcrm-h-8 imcrm-w-auto imcrm-text-[13px]"
-                        aria-label={__('Comparar con')}
-                        data-tour="dashboard-compare"
-                        data-testid="imcrm-dashboard-compare"
-                        title={__('Compara todos los widgets con período contra otro período (lo calcula el servidor con los mismos filtros)')}
-                    >
-                        <option value="">{__('Comparar: lo de cada widget')}</option>
-                        <option value="previous">{__('Comparar con el período anterior')}</option>
-                        <option value="last_year">{__('Comparar con el año pasado')}</option>
-                        <option value="none">{__('No comparar')}</option>
-                    </Select>
+                    <DashboardPeriodPicker
+                        period={globalPeriod}
+                        compare={globalCompare}
+                        onPeriodChange={changeGlobalPeriod}
+                        onCompareChange={changeGlobalCompare}
+                    />
                     {globalPeriod !== '' && !tvMode && (
                         <PeriodFieldsButton
                             scope={periodScope}
                             unfiltered={unaffected}
-                            canEdit={editing}
+                            canEdit={canEdit}
                             saving={update.isPending}
                             onChoose={(changes) => void choosePeriodFields(changes)}
                         />
@@ -554,7 +489,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                         <Button
                             variant="outline"
                             size="sm"
-                            className="imcrm-gap-1.5"
+                            className="imcrm-h-9 imcrm-gap-1.5"
                             onClick={exitTv}
                             title={__('Salir del modo presentación')}
                         >
@@ -562,42 +497,49 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                             {__('Salir')}
                         </Button>
                     ) : (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="imcrm-gap-1.5"
-                            onClick={enterTv}
-                            title={__('Modo presentación (pantalla completa + refresco automático)')}
-                        >
-                            <MonitorPlay className="imcrm-h-4 imcrm-w-4" />
-                            {__('Presentar')}
-                        </Button>
-                    )}
-                    {! tvMode && canManage && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="imcrm-gap-1.5"
-                            onClick={() => setShareTab(canEdit ? 'link' : 'email')}
-                            title={__('Enlace público o envío programado por correo')}
-                            data-testid="imcrm-dashboard-share"
-                            data-tour="dashboard-share"
-                        >
-                            <Share2 className="imcrm-h-4 imcrm-w-4" />
-                            {__('Compartir')}
-                        </Button>
-                    )}
-                    {! tvMode && (canEdit || canManage) && (
                         <>
-                            {canEdit && <PortalPageSettingsButton value={page} onChange={(next) => void handlePageSettings(next)} />}
-                            {/* v0.1.252 — las acciones ocasionales van a un menú: el
-                                header tenía siete botones en fila. */}
+                            {!editing && canManage && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="imcrm-h-9 imcrm-gap-1.5"
+                                    onClick={() => setShareTab(canEdit ? 'link' : 'email')}
+                                    title={__('Enlace público o envío programado por correo')}
+                                    data-testid="imcrm-dashboard-share"
+                                    data-tour="dashboard-share"
+                                >
+                                    <Share2 className="imcrm-h-4 imcrm-w-4" />
+                                    {__('Compartir')}
+                                </Button>
+                            )}
+                            {editing && <PortalPageSettingsButton value={page} onChange={(next) => void handlePageSettings(next)} />}
+                            {editing && (
+                                <Button variant="outline" size="sm" onClick={handleAddWidget} className="imcrm-h-9 imcrm-gap-1.5 imcrm-whitespace-nowrap" data-tour="dashboard-add-widget">
+                                    <Plus className="imcrm-h-4 imcrm-w-4" />
+                                    {__('Añadir widget')}
+                                </Button>
+                            )}
+                            {!editing && canEdit && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="imcrm-h-9 imcrm-gap-1.5"
+                                    onClick={() => setEditMode(true)}
+                                    title={__('Mover, agrandar, añadir o quitar widgets')}
+                                    data-testid="imcrm-dashboard-edit"
+                                    data-tour="dashboard-edit"
+                                >
+                                    <Pencil className="imcrm-h-4 imcrm-w-4" />
+                                    {__('Editar')}
+                                </Button>
+                            )}
+                            {/* v0.1.252 — las acciones ocasionales van a un menú. */}
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant="outline"
                                         size="icon"
-                                        className="imcrm-h-8 imcrm-w-8"
+                                        className="imcrm-h-9 imcrm-w-9"
                                         aria-label={__('Más acciones')}
                                         title={__('Más acciones')}
                                         data-testid="imcrm-dashboard-more"
@@ -606,6 +548,16 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="imcrm-w-56">
+                                    <DropdownMenuItem onSelect={enterTv} data-testid="imcrm-dashboard-present">
+                                        <MonitorPlay className="imcrm-h-4 imcrm-w-4" />
+                                        {__('Presentar en pantalla completa')}
+                                    </DropdownMenuItem>
+                                    {editing && canManage && (
+                                        <DropdownMenuItem onSelect={() => setShareTab('link')}>
+                                            <Share2 className="imcrm-h-4 imcrm-w-4" />
+                                            {__('Compartir')}
+                                        </DropdownMenuItem>
+                                    )}
                                     {canEdit && (
                                         <DropdownMenuItem onSelect={() => setSettingsDialogOpen(true)}>
                                             <Settings className="imcrm-h-4 imcrm-w-4" />
@@ -638,16 +590,27 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     )}
                                 </DropdownMenuContent>
                             </DropdownMenu>
-                            {canEdit && (
-                                <Button size="sm" onClick={handleAddWidget} className="imcrm-gap-1.5 imcrm-whitespace-nowrap" data-tour="dashboard-add-widget">
-                                    <Plus className="imcrm-h-4 imcrm-w-4" />
-                                    {__('Añadir widget')}
+                            {editing && (
+                                <Button size="sm" className="imcrm-h-9 imcrm-gap-1.5" onClick={() => setEditMode(false)} data-testid="imcrm-dashboard-done">
+                                    <Check className="imcrm-h-4 imcrm-w-4" />
+                                    {__('Listo')}
                                 </Button>
                             )}
                         </>
                     )}
                 </div>
             </header>
+            {editing && (
+                <div
+                    className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-3 imcrm-gap-y-1 imcrm-rounded-xl imcrm-border imcrm-border-dashed imcrm-border-primary/40 imcrm-bg-primary/5 imcrm-px-4 imcrm-py-2.5 imcrm-text-[13px] imcrm-text-foreground/80"
+                    data-testid="imcrm-dashboard-editing"
+                >
+                    <Move className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-primary" />
+                    <span className="imcrm-min-w-0 imcrm-flex-1">
+                        {__('Estás editando: arrastra un widget por su título para moverlo, agrándalo desde la esquina y pasa el mouse para editarlo o quitarlo. Los cambios se guardan solos.')}
+                    </span>
+                </div>
+            )}
 
             <DashboardSettingsDialog
                 dashboard={d}
@@ -768,7 +731,10 @@ function PeriodBadge({ dashboardId, widget, globalPeriod, periodScope }: { dashb
     const data = useWidgetData(dashboardId, widget.id);
     // v0.1.462 — con una comparación lista, la cabecera del gráfico ya dice
     // «Este mes vs. mes anterior»: la etiqueta del período la taparía.
-    if (HEADER_COMPARE_TYPES.has(widget.type) && isReadyCompare(widgetCompareOf(data.data))) return null;
+    // v0.1.479 — también en el indicador: su leyenda («vs. 2025») ya lo dice.
+    if ((HEADER_COMPARE_TYPES.has(widget.type) || widget.type === 'kpi') && isReadyCompare(widgetCompareOf(data.data))) return null;
+    // Con ícono arriba a la derecha (indicador, medidor), la etiqueta va a su izquierda.
+    const withIcon = (widget.type === 'kpi' || widget.type === 'gauge') && typeof widget.config.icon === 'string' && widget.config.icon !== '';
     const period = widget.config.period;
     const by = globalPeriod !== '' ? periodScope.fieldFor(widget) : null;
     const overridden = by !== null;
@@ -785,7 +751,8 @@ function PeriodBadge({ dashboardId, widget, globalPeriod, periodScope }: { dashb
                 // v0.1.292 — en pantallas táctiles (sin hover) los botones del
                 // widget quedan siempre visibles arriba: el período baja a la
                 // esquina inferior para no taparlos.
-                'imcrm-pointer-events-none imcrm-absolute imcrm-right-2 imcrm-top-2 imcrm-z-10 imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-medium imcrm-transition-opacity group-hover:imcrm-opacity-0 [@media(hover:none)]:imcrm-top-auto [@media(hover:none)]:imcrm-bottom-2 [@media(hover:none)]:group-hover:imcrm-opacity-100',
+                withIcon ? 'imcrm-right-12' : 'imcrm-right-2',
+                'imcrm-pointer-events-none imcrm-absolute imcrm-top-2 imcrm-z-10 imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-medium imcrm-transition-opacity group-hover:imcrm-opacity-0 [@media(hover:none)]:imcrm-top-auto [@media(hover:none)]:imcrm-bottom-2 [@media(hover:none)]:group-hover:imcrm-opacity-100',
                 overridden ? 'imcrm-bg-primary/10 imcrm-text-primary' : 'imcrm-bg-muted/60 imcrm-text-muted-foreground',
             )}
             title={overridden
