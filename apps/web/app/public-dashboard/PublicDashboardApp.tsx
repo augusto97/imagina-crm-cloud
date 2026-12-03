@@ -121,7 +121,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
     }
 
     const page = readPageSettings((bundle.settings as { page?: unknown }).page);
-    const surfaceDark = page.bg !== undefined ? hexLuminance(page.bg) <= 0.5 : dark;
+    const surfaceDark = page.bg !== undefined ? hexLuminance(page.bg) <= 0.5 : dark || dashStyle === 'nocturno';
     const layout = pageStyleCss(page);
     const widgets = bundle.widgets as WidgetSpec[];
 
@@ -141,7 +141,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                                 cliente: la barra de la marca (logo y nombre), el título
                                 grande, de cuándo son los datos, el período (si quien
                                 publicó dejó cambiarlo) y «Descargar PDF». */}
-                            <header className="imcrm-flex imcrm-flex-col imcrm-gap-5" data-testid="imcrm-public-report-header">
+                            <header className="imcrm-flex imcrm-flex-col imcrm-gap-5" data-testid="imcrm-public-report-header" data-dash-header>
                                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-3 imcrm-border-b imcrm-border-border imcrm-pb-4">
                                     <div className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-3">
                                         {bundle.branding.logo_url && <img src={bundle.branding.logo_url} alt="" className="imcrm-h-9 imcrm-w-auto imcrm-max-w-[160px] imcrm-object-contain" />}

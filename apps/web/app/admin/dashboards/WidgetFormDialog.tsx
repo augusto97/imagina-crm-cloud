@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { readCompareConfig, resolveStageProbabilities, stageOptionsOf } from '@imagina-base/shared';
+import { chartNotesOf, readCompareConfig, resolveStageProbabilities, stageOptionsOf, type ChartNote } from '@imagina-base/shared';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
@@ -12,6 +12,7 @@ import { useListGroups } from '@/hooks/useListGroups';
 import { useLists } from '@/hooks/useLists';
 import { KPI_ICON_OPTIONS } from '@/admin/dashboards/widgets/KpiWidget';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
+import { ChartNotesEditor } from '@/admin/dashboards/ChartNotesEditor';
 import {
     DashboardBundleContext,
     WidgetDataOverrideContext,
@@ -163,6 +164,8 @@ export function WidgetFormDialog({
     // con la cifra principal, medidor como anillo o barra con marcador.
     const [barStyle, setBarStyle] = useState<'bars' | 'list' | 'slope' | 'tracker'>('bars');
     const [lineStyle, setLineStyle] = useState<'chart' | 'hero'>('chart');
+    // v0.1.487 (ADR-S117, fase 4) — notas sobre la tendencia.
+    const [chartNotes, setChartNotes] = useState<ChartNote[]>([]);
     const [gaugeStyle, setGaugeStyle] = useState<'arc' | 'ring' | 'bar'>('arc');
     // v0.1.286 — contar también las subtareas, orden y tope de categorías.
     const [includeSubtasks, setIncludeSubtasks] = useState(false);
@@ -334,10 +337,12 @@ export function WidgetFormDialog({
             setPieStyle(initial.config.pie_style === 'bar' ? 'bar' : 'donut');
             setBarStyle(initial.config.bar_style === 'list' || initial.config.bar_style === 'slope' || initial.config.bar_style === 'tracker' ? initial.config.bar_style : 'bars');
             setLineStyle(initial.config.line_style === 'hero' ? 'hero' : 'chart');
+            setChartNotes(chartNotesOf(initial.config));
             setGaugeStyle(initial.config.gauge_style === 'ring' ? 'ring' : initial.config.gauge_style === 'bar' ? 'bar' : 'arc');
         } else {
             setTitle('');
             setType('kpi');
+            setChartNotes([]);
             setStyle({});
             setContentConfig({});
             setKpiIcon('');
@@ -496,6 +501,11 @@ export function WidgetFormDialog({
         if (type === 'chart_bar' && barStyle === 'tracker' && subGroupByFieldId > 0 && isDateField(fields.data ?? [], groupByFieldId)) config.bar_style = 'tracker';
         delete config.line_style;
         if ((type === 'chart_line' || type === 'chart_area') && lineStyle === 'hero' && subGroupByFieldId === 0) config.line_style = 'hero';
+        delete config.annotations;
+        if ((type === 'chart_line' || type === 'chart_area') && subGroupByFieldId === 0) {
+            const notes = chartNotesOf({ annotations: chartNotes });
+            if (notes.length > 0) config.annotations = notes;
+        }
         delete config.gauge_style;
         if (type === 'gauge' && gaugeStyle !== 'arc') config.gauge_style = gaugeStyle;
         // v0.1.105 — etiqueta del centro del donut (vacía = "Total").
@@ -1086,6 +1096,10 @@ export function WidgetFormDialog({
                                     <option value="hero">{__('Cifra principal con gráfico')}</option>
                                 </Select>
                             </div>
+                        )}
+
+                        {(type === 'chart_line' || type === 'chart_area') && subGroupByFieldId === 0 && (
+                            <ChartNotesEditor value={chartNotes} onChange={setChartNotes} />
                         )}
 
                         {type === 'gauge' && (

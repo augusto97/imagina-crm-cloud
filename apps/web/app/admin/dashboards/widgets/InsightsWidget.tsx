@@ -11,7 +11,7 @@ import { WidgetError } from './WidgetError';
 import { useWidgetSubtitle, WidgetHeader } from './WidgetHeader';
 import { formatBucketLabel, formatMetricValue } from './widgetFormat';
 import { isAdditiveMetric } from './compareView';
-import { buildInsights, type Insight } from './insightsModel';
+import { buildInsights, type Insight } from '@imagina-base/shared';
 import { displayGroupLabel, groupKeysOf, useGroupLabelMap } from './useChartColors';
 
 const ICONS: Record<Insight['kind'], typeof Trophy> = {

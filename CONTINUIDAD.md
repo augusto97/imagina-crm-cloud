@@ -454,14 +454,19 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.486**
-(**estilos de tablero, fase 3 de 4** — ADR-S117: «Lo más importante», mapa
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.487**
+(**estilos de tablero, fase 4 de 4 — ADR-S117 COMPLETO**: notas sobre los
+gráficos, PDF con el estilo del tablero, «Lo más importante» y mapa de calor
+en PDF/imagen/correo, plantillas «Informe mensual de ventas» y «Pantalla de
+la oficina»). Antes **v0.1.486**
+(**fase 3 de 4**: «Lo más importante», mapa
 de calor, antes → ahora y seguimiento por día). Antes **v0.1.485**
 (**fase 2 de 4**: formas nuevas de los widgets). Antes **v0.1.484** (**fase 1 de 4**: Estándar, Estudio,
 Nocturno e Informe con el botón «Estilo» al editar). El usuario aprobó las
 TRES direcciones de la segunda maqueta («me gustan todas, implementalas
-todas»): siguen las fases 2 (variantes de widgets), 3 (widgets nuevos) y 4
-(informe narrado completo), una versión cada una, sin volver a preguntar.
+todas»): las cuatro fases ya salieron (v0.1.484-487). Pendiente conocido: el
+PDF y la imagen dibujan las FORMAS de la fase 2/3 (cifra principal, lista,
+anillo, antes → ahora, seguimiento por día) con la forma clásica.
 Antes **v0.1.483**
 (**los gráficos ya no cortan su recuadro ni muestran scroll**). Historia de
 la maqueta de **estilos prediseñados para tableros**
@@ -1763,6 +1768,33 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.487 (función nueva)** — **Estilos de tablero, fase 4
+  de 4: informe narrado** (ADR-S117 completo). **Notas sobre el gráfico**:
+  `config.annotations: [{date, text}]` en línea/área (hasta 6, 60 letras);
+  `shared/dashboard-report/annotations.ts` ubica cada fecha en el período
+  con el formato de la clave del servidor (día, semana ISO, mes, trimestre,
+  año) — lo usan la app (`ChartNoteMarks`, franja arriba para que el texto no
+  pise la curva; la nota también en el recuadro del punto) y el PDF
+  (`notes` en el reporte `categories`). Editor `ChartNotesEditor` en el
+  formulario (nace con la fecha de hoy de la empresa). **PDF con estilo**:
+  `reportThemeForStyle` (Informe = barra mayor resaltada y el resto gris, año
+  anterior gris lleno, trazo 3; Estudio/Nocturno = curvas suaves), título del
+  documento y de cada widget en Lora con el Informe, filete grueso arriba
+  (también en el enlace público). El PDF lo arman `dashboard-pdf.service` y
+  las suscripciones con `dashboardStyleOf(settings)`. **Insights y heatmap
+  en informes**: `insightsModel` pasó a shared (`buildInsights`); tipos de
+  reporte `insights` y `heatmap` en SVG, CSV y correo. TRAMPA: el SVG del PDF
+  (svg-to-pdfkit) mete un espacio de más en cada corte de `<tspan>` («$620 ,»)
+  → «Lo más importante» va en el PDF con texto nativo de pdfmake.
+  **Plantillas**: «Informe mensual de ventas» (`{style:'informe'}`) y
+  «Pantalla de la oficina» (`{style:'nocturno'}`); `dash()` acepta
+  `settings`. Arreglos de paso: títulos de sección invisibles en Nocturno
+  (la tinta de los bloques sin tarjeta mira `dark`, que ahora incluye
+  Nocturno); leyenda del Informe sin «(punteado)»; el rótulo «2026 vs. 2025 ·
+  2026 vs. 2025» repetido en el PDF. Pruebas: shared `annotations` 3,
+  `report` +3 (notas, estilos, heatmap); API `templates` (roles de las
+  plantillas nuevas); navegador en Estudio, Nocturno e Informe + PDF.
 
 - **2026-12-03 · v0.1.486 (función nueva)** — **Estilos de tablero, fase 3
   de 4: widgets nuevos** (ADR-S117). Tipos `insights` y `heatmap` (shared

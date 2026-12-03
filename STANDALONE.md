@@ -11253,6 +11253,17 @@ el PDF); Estudio y Estándar siguen el tema de la app.
    portada del PDF y del enlace público según el estilo, y plantillas que
    nacen con estos estilos.
 
+**Cómo quedó la fase 4 (v0.1.487).** Las notas viven en la config del widget
+(`annotations: [{date, text}]`) y caen en el período de su fecha con UNA
+función compartida (`placeChartNotes`) para la app y el PDF. El PDF toma el
+estilo del tablero (`reportThemeForStyle`: en Informe resalta y usa Lora; en
+Estudio/Nocturno, curvas suaves) y siempre es claro (se imprime). Las frases
+de «Lo más importante» se arman en shared (`buildInsights`) y en el PDF van
+como texto nativo de pdfmake (el SVG de pdfkit separa cada `<tspan>` con un
+espacio de más). Las plantillas de tablero pueden nacer con `settings.style`.
+Queda fuera: el PDF y la imagen dibujan las formas de las fases 2-3 con la
+forma clásica (barras, línea, medidor).
+
 **Consecuencias.** Un tablero viejo no cambia (estándar). El estilo no toca
 datos ni permisos. Cada fase lleva su novedad y su línea de ayuda; la fase 1
 regraba las capturas de Tableros.

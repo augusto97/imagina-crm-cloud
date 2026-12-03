@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { chartNotesOf, placeChartNotes, type PlacedChartNote } from '@imagina-base/shared';
 import { Loader2 } from 'lucide-react';
 
 import { useWidgetData } from '@/hooks/useDashboards';
@@ -18,6 +19,7 @@ import { useElementSize } from './useElementSize';
 import { CompareBadge, compareLegendText } from './CompareParts';
 import { areaPath as areaD, linePath } from './chartPath';
 import { HeroFigure, HeroLegend } from './HeroFigure';
+import { ChartNoteMarks } from './ChartNoteMarks';
 import { useChartLook } from '../dashboardStyle';
 import {
     deltaView,
@@ -103,6 +105,8 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                 : { value: rows[rows.length - 1]!.value, previous: null }
             : null;
     const look = useChartLook();
+    // v0.1.487 (ADR-S117, fase 4) — notas sobre la tendencia, en el período de su fecha.
+    const notes = placeChartNotes(chartNotesOf(widget.config), ready && compared ? compared.map((p) => p.label) : rows.map((r) => r.label));
 
     if (payload !== null) {
         const stacked = widget.config.stack_mode !== 'grouped';
@@ -157,7 +161,7 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                 ) : data.isError ? (
                     <WidgetError error={data.error} />
                 ) : ready && compared && compared.length > 0 ? (
-                    <ComparedSparkLine points={compared} area={area ?? false} showLabels={showLabels} format={fmt} compare={ready} hideLegend={hero} />
+                    <ComparedSparkLine points={compared} area={area ?? false} showLabels={showLabels} format={fmt} compare={ready} hideLegend={hero} notes={notes} />
                 ) : rows.length > 0 ? (
                     <SparkLine
                         rows={rows}
@@ -165,6 +169,7 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                         showAvg={showAvg}
                         showLabels={showLabels}
                         format={fmt}
+                        notes={notes}
                     />
                 ) : (
                     <p className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center imcrm-text-xs imcrm-text-muted-foreground">{__('Sin datos.')}</p>
@@ -178,18 +183,25 @@ const PAD_X = 10;
 const PAD_TOP = 12;
 const PAD_BOTTOM = 6;
 
+/** Alto de la franja de las notas: una fila, o dos si alguna queda cerca de otra. */
+function notesBand(notes: readonly PlacedChartNote[]): number {
+    return notes.length === 0 ? 0 : notes.length > 1 ? 30 : 18;
+}
+
 function SparkLine({
     rows,
     area,
     showAvg,
     showLabels,
     format,
+    notes = [],
 }: {
     rows: Array<{ label: string; value: number }>;
     area: boolean;
     showAvg: boolean;
     showLabels: boolean;
     format: (n: number) => string;
+    notes?: readonly PlacedChartNote[];
 }): JSX.Element {
     const { ref, width, height } = useElementSize();
     // Id único por instancia — dos area charts en el mismo dashboard no
@@ -208,11 +220,13 @@ function SparkLine({
     const min = 0;
     const avg = rows.reduce((s, r) => s + r.value, 0) / rows.length;
 
+    // v0.1.487 — con notas, una franja arriba para sus textos (no pisan la curva).
+    const padTop = PAD_TOP + notesBand(notes);
     const innerW = Math.max(width - PAD_X * 2, 0);
-    const innerH = Math.max(height - PAD_TOP - PAD_BOTTOM, 0);
+    const innerH = Math.max(height - padTop - PAD_BOTTOM, 0);
 
     const yFor = (value: number): number =>
-        PAD_TOP + innerH - ((value - min) / (max - min || 1)) * innerH;
+        padTop + innerH - ((value - min) / (max - min || 1)) * innerH;
 
     const points = rows.map((row, i) => {
         const x =
@@ -222,7 +236,7 @@ function SparkLine({
         return { x, y: yFor(row.value), ...row };
     });
 
-    const baseY = PAD_TOP + innerH;
+    const baseY = padTop + innerH;
     const linePathD = linePath(points, look.smooth);
     const showArea = area || look.style === 'estudio' || look.style === 'nocturno';
     const areaPathD = points.length > 1 ? areaD(points, look.smooth, baseY) : '';
@@ -271,7 +285,7 @@ function SparkLine({
                         })}
                         <text
                             x={width - PAD_X}
-                            y={PAD_TOP - 3}
+                            y={padTop - 3}
                             textAnchor="end"
                             className="imcrm-fill-muted-foreground"
                             style={{ fontSize: 9 }}
@@ -306,8 +320,9 @@ function SparkLine({
                             strokeLinecap="round"
                             strokeLinejoin="round"
                         />
+                        <ChartNoteMarks notes={notes} xAt={(i) => points[i]?.x ?? 0} top={2} bottom={baseY} width={width} />
                         {hover !== null && points[hover] && (
-                            <line x1={points[hover]!.x} x2={points[hover]!.x} y1={PAD_TOP} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
+                            <line x1={points[hover]!.x} x2={points[hover]!.x} y1={padTop} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
                         )}
                         {points.map((p, i) => (look.allDots || hover === i || i === points.length - 1) && (
                             <circle
@@ -335,9 +350,10 @@ function SparkLine({
                         {/* Zonas anchas para pasar el mouse o tocar cada punto. */}
                         {points.map((p, i) => {
                             const step = points.length > 1 ? innerW / (points.length - 1) : innerW;
+                            const note = notes.find((n) => n.index === i);
                             const h = tip.bind(p.label, () => ({
                                 title: formatBucketLabel(p.label),
-                                rows: [{ value: format(p.value) }],
+                                rows: [{ value: format(p.value) }, ...(note ? [{ label: __('Nota'), value: note.text }] : [])],
                             }));
                             return (
                                 <rect
@@ -392,6 +408,7 @@ function ComparedSparkLine({
     format,
     compare,
     hideLegend = false,
+    notes = [],
 }: {
     points: ComparedPoint[];
     area: boolean;
@@ -400,6 +417,7 @@ function ComparedSparkLine({
     compare: ReadyCompare;
     /** v0.1.485 — con la cifra principal la leyenda va arriba (no se repite abajo). */
     hideLegend?: boolean;
+    notes?: readonly PlacedChartNote[];
 }): JSX.Element {
     const { ref, width, height } = useElementSize();
     const gradId = useId().replace(/:/g, '');
@@ -408,10 +426,11 @@ function ComparedSparkLine({
     const glowId = `imcrm-glow-${gradId}`;
 
     const max = Math.max(...points.flatMap((p) => [p.value ?? 0, p.previous ?? 0]), 1);
+    const padTop = PAD_TOP + notesBand(notes);
     const innerW = Math.max(width - PAD_X * 2, 0);
-    const innerH = Math.max(height - PAD_TOP - PAD_BOTTOM, 0);
-    const baseY = PAD_TOP + innerH;
-    const yFor = (v: number): number => PAD_TOP + innerH - (v / (max || 1)) * innerH;
+    const innerH = Math.max(height - padTop - PAD_BOTTOM, 0);
+    const baseY = padTop + innerH;
+    const yFor = (v: number): number => padTop + innerH - (v / (max || 1)) * innerH;
     const xFor = (i: number): number => (points.length === 1 ? PAD_X + innerW / 2 : PAD_X + (i / (points.length - 1)) * innerW);
 
     const cur = points.map((p, i) => (p.value === null ? null : { x: xFor(i), y: yFor(p.value) }));
@@ -466,7 +485,7 @@ function ComparedSparkLine({
                         {[0.25, 0.5, 0.75].map((f) => (
                             <line key={f} x1={PAD_X} x2={width - PAD_X} y1={yFor(max * f)} y2={yFor(max * f)} stroke="var(--imcrm-chart-grid)" strokeWidth="1" />
                         ))}
-                        <text x={width - PAD_X} y={PAD_TOP - 3} textAnchor="end" className="imcrm-fill-muted-foreground" style={{ fontSize: 9 }}>
+                        <text x={width - PAD_X} y={padTop - 3} textAnchor="end" className="imcrm-fill-muted-foreground" style={{ fontSize: 9 }}>
                             {format(max)}
                         </text>
                         {areaPath !== '' && <path d={areaPath} fill={`url(#imcrm-area-${gradId})`} />}
@@ -488,8 +507,9 @@ function ComparedSparkLine({
                         {curPath !== '' && (
                             <path d={curPath} fill="none" stroke="currentColor" strokeWidth={look.style === 'informe' ? 3 : look.style === 'estandar' ? 2 : 2.4} className="imcrm-text-[color:var(--imcrm-chart-accent)]" strokeLinecap="round" strokeLinejoin="round" />
                         )}
+                        <ChartNoteMarks notes={notes} xAt={xFor} top={2} bottom={baseY} width={width} />
                         {hover !== null && (
-                            <line x1={xFor(hover)} x2={xFor(hover)} y1={PAD_TOP} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
+                            <line x1={xFor(hover)} x2={xFor(hover)} y1={padTop} y2={baseY} stroke="hsl(var(--imcrm-border))" strokeWidth="1" />
                         )}
                         {cur.map((p, i) =>
                             p && ((look.allDots && points.length <= 40) || hover === i || i === lastIdx) ? (
@@ -551,6 +571,9 @@ function ComparedSparkLine({
                                     {sprintf(__('%1$s (%2$s)'), diffText(t.delta.diff, format), t.delta.text)}
                                 </div>
                             )}
+                            {notes.find((n) => n.index === hover) && (
+                                <div className="imcrm-mt-0.5 imcrm-max-w-[200px] imcrm-border-t imcrm-border-border imcrm-pt-0.5 imcrm-font-medium">{notes.find((n) => n.index === hover)!.text}</div>
+                            )}
                         </div>
                     );
                 })()}
@@ -573,8 +596,13 @@ function ComparedSparkLine({
                     {capitalize(legend.now)}
                 </span>
                 <span className="imcrm-inline-flex imcrm-items-center imcrm-gap-1">
-                    <span className="imcrm-inline-block imcrm-w-4 imcrm-border-t-2 imcrm-border-dashed imcrm-border-muted-foreground" aria-hidden />
-                    {capitalize(legend.before)}
+                    {look.highlight ? (
+                        // Informe: el período anterior va en gris lleno (no punteado).
+                        <span className="imcrm-inline-block imcrm-h-0.5 imcrm-w-4 imcrm-rounded imcrm-bg-[color:var(--imcrm-chart-muted)]" aria-hidden />
+                    ) : (
+                        <span className="imcrm-inline-block imcrm-w-4 imcrm-border-t-2 imcrm-border-dashed imcrm-border-muted-foreground" aria-hidden />
+                    )}
+                    {capitalize(look.highlight ? legend.before.replace(/\s*\(punteado\)$/, '') : legend.before)}
                 </span>
             </div>
             )}

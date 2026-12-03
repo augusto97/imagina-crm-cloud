@@ -4403,4 +4403,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.487-informe-narrado',
+        version: '0.1.487',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Informes que se leen solos: notas en los gráficos, PDF con estilo y dos plantillas nuevas',
+        summary:
+            'Marca en una línea lo que pasó en una fecha («lanzamos la campaña»), descarga el PDF con el mismo estilo del tablero y empieza desde dos plantillas que ya vienen con su diseño.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- **Notas sobre el gráfico**: en las líneas y áreas, agrega hasta seis notas con su fecha; salen sobre la curva, en el enlace público y en el PDF.',
+            '- **PDF con estilo**: el Informe sale con títulos con serifa y lo más importante resaltado; Estudio y Nocturno, con curvas suaves. «Lo más importante» y el mapa de calor también van al PDF y al correo.',
+            '- **Plantillas nuevas**: «Informe mensual de ventas» (estilo Informe) y «Pantalla de la oficina» (estilo Nocturno, para la televisión del equipo).',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

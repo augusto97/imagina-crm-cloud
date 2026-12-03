@@ -15,7 +15,22 @@ export interface ReportSvgTheme {
     border: string;
     /** Color de acento (línea de tendencia, mapa de calor). */
     accent: string;
+    /** v0.1.487 (ADR-S117) — Informe: la barra mayor resaltada y el resto en gris; el año anterior gris lleno. */
+    highlight?: boolean;
+    /** v0.1.487 (ADR-S117) — Estudio / Nocturno: las tendencias en curvas suaves. */
+    smooth?: boolean;
 }
+
+/** v0.1.487 (ADR-S117) — El tema del informe según el estilo del tablero (el PDF siempre es claro: se imprime). */
+export function reportThemeForStyle(style: string | null | undefined, accent?: string | null): ReportSvgTheme {
+    const base = { ...REPORT_LIGHT_THEME, ...(accent && /^#[0-9a-f]{6}$/i.test(accent) ? { accent } : {}) };
+    if (style === 'informe') return { ...base, highlight: true };
+    if (style === 'estudio' || style === 'nocturno') return { ...base, smooth: true };
+    return base;
+}
+
+/** Gris de lo que no se resalta (Informe). */
+const DIM = '#c7ccd4';
 
 export const REPORT_LIGHT_THEME: ReportSvgTheme = {
     background: '#ffffff',
@@ -35,6 +50,8 @@ export interface ReportSvgOptions {
     dateText?: string | null;
     /** Sin el encabezado (título/subtítulo): el PDF pone el suyo. */
     bare?: boolean;
+    /** v0.1.487 — fuente del título del widget (el Informe lo pone con serifa). */
+    titleFont?: string;
 }
 
 const DEFAULT_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -62,11 +79,11 @@ interface Ctx {
     out: string[];
 }
 
-function text(c: Ctx, x: number, y: number, s: string, o: { size?: number; weight?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; maxWidth?: number } = {}): void {
+function text(c: Ctx, x: number, y: number, s: string, o: { size?: number; weight?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; maxWidth?: number; font?: string } = {}): void {
     const size = o.size ?? 12;
     const value = o.maxWidth !== undefined ? fitText(s, o.maxWidth, size) : s;
     c.out.push(
-        `<text x="${n2(x)}" y="${n2(y)}" font-family="${esc(c.font)}" font-size="${size}"${o.weight ? ` font-weight="${o.weight}"` : ''} fill="${esc(o.fill ?? c.t.text)}"${o.anchor && o.anchor !== 'start' ? ` text-anchor="${o.anchor}"` : ''}>${esc(value)}</text>`,
+        `<text x="${n2(x)}" y="${n2(y)}" font-family="${esc(o.font ?? c.font)}" font-size="${size}"${o.weight ? ` font-weight="${o.weight}"` : ''} fill="${esc(o.fill ?? c.t.text)}"${o.anchor && o.anchor !== 'start' ? ` text-anchor="${o.anchor}"` : ''}>${esc(value)}</text>`,
     );
 }
 
@@ -122,7 +139,7 @@ export function widgetReportSvg(report: WidgetReport, opts: ReportSvgOptions): s
         c.top = 12;
     } else {
         const dateW = opts.dateText ? opts.dateText.length * 11 * 0.56 + 12 : 0;
-        text(c, c.pad, 30, report.title, { size: 15, weight: 700, maxWidth: W - c.pad * 2 - dateW });
+        text(c, c.pad, 30, report.title, { size: 15, weight: 700, maxWidth: W - c.pad * 2 - dateW, font: opts.titleFont });
         if (opts.dateText) text(c, W - c.pad, 30, opts.dateText, { size: 11, fill: t.muted, anchor: 'end' });
         if (report.subtitle) text(c, c.pad, 48, report.subtitle, { size: 11, fill: t.muted, maxWidth: W - c.pad * 2 });
         c.top = report.subtitle ? 66 : 50;
@@ -148,6 +165,12 @@ export function widgetReportSvg(report: WidgetReport, opts: ReportSvgOptions): s
             break;
         case 'forecast':
             drawForecast(c, report);
+            break;
+        case 'insights':
+            drawInsights(c, report);
+            break;
+        case 'heatmap':
+            drawHeatmap(c, report);
             break;
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${c.out.join('')}</svg>`;
@@ -227,7 +250,7 @@ function toneFill(c: Ctx, tone: 'good' | 'bad' | 'neutral' | undefined): string 
 /** v0.1.462 — «Este mes vs. mes anterior», arriba del gráfico; devuelve lo que ocupó. */
 function compareCaption(c: Ctx, cmp: { label: string; detail: string } | null): number {
     if (!cmp) return 0;
-    text(c, c.pad, c.top + 12, `${cmp.label}${cmp.detail ? ` · ${cmp.detail}` : ''}`, { size: 10, fill: c.t.muted, maxWidth: c.W - c.pad * 2 });
+    text(c, c.pad, c.top + 12, `${cmp.label}${cmp.detail && cmp.detail !== cmp.label ? ` · ${cmp.detail}` : ''}`, { size: 10, fill: c.t.muted, maxWidth: c.W - c.pad * 2 });
     return 18;
 }
 
@@ -244,14 +267,19 @@ function drawBars(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): voi
     const barW = Math.max(20, c.W - c.pad - valueW - x0);
     const max = Math.max(...rows.map((x) => Math.max(x.value, x.previous ?? 0)), 1);
     const withCmp = r.compare !== null;
+    // v0.1.487 (ADR-S117) — Informe: si las barras son de UN color, la mayor resaltada y el resto en gris.
+    const oneColor = rows.every((x) => x.color === rows[0]?.color);
+    const hiValue = Math.max(...rows.map((x) => x.value));
     rows.forEach((row, i) => {
         const y = c.top + i * rowH;
-        text(c, c.pad, y + 15, row.label, { size: 11, fill: c.t.text, maxWidth: labelW });
+        const isHi = row.value === hiValue;
+        text(c, c.pad, y + 15, row.label, { size: 11, fill: c.t.text, maxWidth: labelW, ...(c.t.highlight && oneColor && isHi ? { weight: 700 } : {}) });
         const w = (Math.max(0, row.value) / max) * barW;
         const barH = withCmp ? 11 : 15;
         // v0.1.480 (ADR-S116) — como en la app: desde la izquierda, sin fondo
         // gris detrás (también el embudo, antes centrado).
-        rect(c, x0, y + 4, Math.max(w, 2), barH, row.color, { rx: 3 });
+        const fill = c.t.highlight && oneColor && r.chart === 'bar' ? (isHi ? c.t.accent : DIM) : row.color;
+        rect(c, x0, y + 4, Math.max(w, 2), barH, fill, { rx: 3 });
         if (withCmp) {
             // La barra de antes: delgada y tenue, debajo.
             const pw = (Math.max(0, row.previous ?? 0) / max) * barW;
@@ -311,7 +339,8 @@ function drawTrend(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): vo
     if (pts.length === 0) return emptyNote(c);
     const left = c.pad;
     const right = c.W - c.pad;
-    const top = c.top + 12;
+    const band = notesBand(r.notes);
+    const top = c.top + 12 + band;
     const bottom = c.bottom - 16;
     const max = Math.max(...pts.map((p) => p.value), 1);
     const xAt = (i: number): number => (pts.length === 1 ? (left + right) / 2 : left + (i / (pts.length - 1)) * (right - left));
@@ -323,8 +352,9 @@ function drawTrend(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): vo
     if (r.chart === 'area' && pts.length > 1) {
         c.out.push(`<path d="M ${n2(xAt(0))},${n2(bottom)} L ${poly.split(' ').join(' L ')} L ${n2(xAt(pts.length - 1))},${n2(bottom)} Z" fill="${esc(c.t.accent)}" fill-opacity="0.18"/>`);
     }
-    c.out.push(`<polyline points="${poly}" fill="none" stroke="${esc(c.t.accent)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    c.out.push(`<path d="${svgLine(pts.map((p, i) => ({ x: xAt(i), y: yAt(p.value) })), c.t.smooth === true)}" fill="none" stroke="${esc(c.t.accent)}" stroke-width="${c.t.highlight ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`);
     pts.forEach((p, i) => c.out.push(`<circle cx="${n2(xAt(i))}" cy="${n2(yAt(p.value))}" r="2.5" fill="${esc(c.t.accent)}"/>`));
+    drawNotes(c, r.notes, xAt, top - band - 6, bottom);
     text(c, left, c.bottom, pts[0]!.label, { size: 10, fill: c.t.muted });
     if (pts.length > 1) text(c, right, c.bottom, pts[pts.length - 1]!.label, { size: 10, fill: c.t.muted, anchor: 'end' });
 }
@@ -337,32 +367,40 @@ function drawComparedTrend(c: Ctx, r: Extract<WidgetReport, { kind: 'categories'
     ], c.pad, c.top + 10, c.W - c.pad);
     const left = c.pad;
     const right = c.W - c.pad;
-    const top = c.top + legendH + 8;
+    const band = notesBand(r.notes);
+    const top = c.top + legendH + 8 + band;
     const bottom = c.bottom - 16;
     const max = Math.max(...pts.map((p) => Math.max(p.value ?? 0, p.previous ?? 0)), 1);
     const n = pts.length;
     const xAt = (i: number): number => (n === 1 ? (left + right) / 2 : left + (i / (n - 1)) * (right - left));
     const yAt = (v: number): number => bottom - (Math.max(0, v) / max) * (bottom - top);
     for (const f of [0.25, 0.5, 0.75]) line(c, left, yAt(max * f), right, yAt(max * f), c.t.border, { opacity: 0.8 });
-    const segment = (key: 'value' | 'previous'): string[] => {
-        const out: string[] = [];
-        let cur: string[] = [];
+    const segment = (key: 'value' | 'previous'): Array<Array<{ x: number; y: number }>> => {
+        const out: Array<Array<{ x: number; y: number }>> = [];
+        let cur: Array<{ x: number; y: number }> = [];
         pts.forEach((p, i) => {
             const v = p[key];
             if (v === null) {
-                if (cur.length > 0) out.push(cur.join(' '));
+                if (cur.length > 0) out.push(cur);
                 cur = [];
-            } else cur.push(`${n2(xAt(i))},${n2(yAt(v))}`);
+            } else cur.push({ x: xAt(i), y: yAt(v) });
         });
-        if (cur.length > 0) out.push(cur.join(' '));
+        if (cur.length > 0) out.push(cur);
         return out;
     };
-    for (const poly of segment('previous')) {
-        c.out.push(`<polyline points="${poly}" fill="none" stroke="${esc(c.t.muted)}" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round"/>`);
+    const smooth = c.t.smooth === true;
+    for (const run of segment('previous')) {
+        // v0.1.487 (ADR-S117) — Informe: el año anterior en gris LLENO (no punteado).
+        c.out.push(
+            c.t.highlight
+                ? `<path d="${svgLine(run, smooth)}" fill="none" stroke="${DIM}" stroke-width="2" stroke-linejoin="round"/>`
+                : `<path d="${svgLine(run, smooth)}" fill="none" stroke="${esc(c.t.muted)}" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round"/>`,
+        );
     }
-    for (const poly of segment('value')) {
-        c.out.push(`<polyline points="${poly}" fill="none" stroke="${esc(c.t.accent)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    for (const run of segment('value')) {
+        c.out.push(`<path d="${svgLine(run, smooth)}" fill="none" stroke="${esc(c.t.accent)}" stroke-width="${c.t.highlight ? 3 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`);
     }
+    drawNotes(c, r.notes, xAt, top - band - 4, bottom);
     const first = pts[0]!;
     const last = pts[n - 1]!;
     text(c, left, c.bottom, first.label || first.prevLabel, { size: 10, fill: c.t.muted });
@@ -600,6 +638,12 @@ export function suggestedReportHeight(report: WidgetReport, opts: { bare?: boole
     const max = opts.max ?? 1400;
     let body: number;
     switch (report.kind) {
+        case 'insights':
+            body = Math.max(1, report.items.length) * 34 + 8;
+            break;
+        case 'heatmap':
+            body = report.hours ? 7 * 20 + 46 : 92;
+            break;
         case 'kpi':
             body = report.gauge ? 170 : 60 + (report.delta ? 22 : 0) + (report.compare ? 20 : 0) + (report.goal ? 36 : 0);
             break;
@@ -628,4 +672,106 @@ export function suggestedReportHeight(report: WidgetReport, opts: { bare?: boole
             break;
     }
     return Math.min(max, Math.round(head + body + 16));
+}
+
+/** v0.1.487 (ADR-S117) — «Lo más importante»: cada frase con un punto del tono y sus cifras en negrita. */
+function drawInsights(c: Ctx, r: Extract<WidgetReport, { kind: 'insights' }>): void {
+    if (r.items.length === 0) return emptyNote(c);
+    const tone = (t: 'good' | 'bad' | 'neutral'): string => (t === 'good' ? GOOD : t === 'bad' ? BAD : c.t.accent);
+    const size = 12;
+    const maxW = c.W - c.pad * 2 - 18;
+    r.items.forEach((it, i) => {
+        const y = c.top + 14 + i * 34;
+        c.out.push(`<circle cx="${n2(c.pad + 5)}" cy="${n2(y - 4)}" r="4" fill="${esc(tone(it.tone))}"/>`);
+        // Las partes en línea (negrita donde corresponde), cortadas al ancho.
+        let used = 0;
+        const spans: string[] = [];
+        for (const p of it.parts) {
+            const w = p.text.length * size * (p.strong ? 0.6 : 0.55);
+            if (used + w > maxW) {
+                const room = Math.max(0, Math.floor((maxW - used) / (size * 0.56)) - 1);
+                if (room > 0) spans.push(`<tspan${p.strong ? ' font-weight="700"' : ''}>${esc(p.text.slice(0, room))}…</tspan>`);
+                break;
+            }
+            spans.push(`<tspan${p.strong ? ' font-weight="700"' : ''}>${esc(p.text)}</tspan>`);
+            used += w;
+        }
+        c.out.push(`<text x="${n2(c.pad + 18)}" y="${n2(y)}" font-family="${esc(c.font)}" font-size="${size}" fill="${esc(c.t.text)}">${spans.join('')}</text>`);
+    });
+}
+
+const HEAT_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+/** v0.1.487 (ADR-S117) — Mapa de calor: tonos de un solo color, con el pico en palabras. */
+function drawHeatmap(c: Ctx, r: Extract<WidgetReport, { kind: 'heatmap' }>): void {
+    if (r.cells.length === 0 || r.peakText === null) return emptyNote(c);
+    text(c, c.pad, c.top + 12, `El pico es el ${r.peakText}.`, { size: 12, fill: c.t.text, maxWidth: c.W - c.pad * 2 });
+    const max = Math.max(...r.cells.map((x) => x.value), 1);
+    const at = (day: number, hour: number | null): number => r.cells.find((x) => x.day === day && x.hour === hour)?.value ?? 0;
+    const top = c.top + 26;
+    if (!r.hours) {
+        const w = (c.W - c.pad * 2 - 6 * 6) / 7;
+        HEAT_SHORT.forEach((d, i) => {
+            const v = at(i + 1, null);
+            const x = c.pad + i * (w + 6);
+            rect(c, x, top, w, 34, v > 0 ? c.t.accent : c.t.border, { rx: 4, opacity: v > 0 ? 0.15 + 0.85 * (v / max) : 0.6 });
+            text(c, x + w / 2, top + 21, v > 0 ? (r.cells.find((x2) => x2.day === i + 1)?.text ?? '') : '', { size: 10, weight: 700, anchor: 'middle', fill: v / max > 0.6 ? '#ffffff' : c.t.text });
+            text(c, x + w / 2, top + 48, d, { size: 10, fill: c.t.muted, anchor: 'middle' });
+        });
+        return;
+    }
+    const hoursUsed = r.cells.filter((x) => x.value > 0 && x.hour !== null).map((x) => x.hour!);
+    const from = Math.min(8, ...hoursUsed);
+    const to = Math.max(18, ...hoursUsed);
+    const cols = to - from + 1;
+    const labelW = 30;
+    const cw = (c.W - c.pad * 2 - labelW) / cols;
+    HEAT_SHORT.forEach((d, di) => {
+        const y = top + di * 20;
+        text(c, c.pad, y + 12, d, { size: 9, fill: c.t.muted });
+        for (let h = from; h <= to; h++) {
+            const v = at(di + 1, h);
+            rect(c, c.pad + labelW + (h - from) * cw + 1, y, cw - 2, 16, v > 0 ? c.t.accent : c.t.border, { rx: 3, opacity: v > 0 ? 0.12 + 0.88 * (v / max) : 0.5 });
+        }
+    });
+    for (let h = from; h <= to; h += 2) text(c, c.pad + labelW + (h - from) * cw + cw / 2, top + 7 * 20 + 10, String(h), { size: 9, fill: c.t.muted, anchor: 'middle' });
+}
+
+/** Trazo SVG de una línea: recta o curva suave (Catmull-Rom → Bézier), como en la app. */
+function svgLine(r: Array<{ x: number; y: number }>, smooth: boolean): string {
+    if (r.length === 0) return '';
+    if (!smooth || r.length < 3) return r.map((p, i) => `${i === 0 ? 'M' : 'L'}${n2(p.x)} ${n2(p.y)}`).join(' ');
+    let d = `M${n2(r[0]!.x)} ${n2(r[0]!.y)}`;
+    for (let i = 0; i < r.length - 1; i++) {
+        const p0 = r[i - 1] ?? r[i]!;
+        const p1 = r[i]!;
+        const p2 = r[i + 1]!;
+        const p3 = r[i + 2] ?? p2;
+        d += ` C${n2(p1.x + (p2.x - p0.x) / 6)} ${n2(p1.y + (p2.y - p0.y) / 6)} ${n2(p2.x - (p3.x - p1.x) / 6)} ${n2(p2.y - (p3.y - p1.y) / 6)} ${n2(p2.x)} ${n2(p2.y)}`;
+    }
+    return d;
+}
+
+/**
+ * v0.1.487 (ADR-S117) — Las notas sobre una tendencia: una línea punteada en
+ * el período y el texto arriba (alternando dos alturas si quedan cerca).
+ */
+function notesBand(notes: ReadonlyArray<unknown> | undefined): number {
+    return !notes || notes.length === 0 ? 0 : notes.length > 1 ? 28 : 16;
+}
+
+function drawNotes(c: Ctx, notes: ReadonlyArray<{ index: number; text: string }> | undefined, xAt: (i: number) => number, top: number, bottom: number): void {
+    if (!notes || notes.length === 0) return;
+    let lastX = -Infinity;
+    let row = 0;
+    for (const n of notes) {
+        const x = xAt(n.index);
+        row = x - lastX < 120 ? (row + 1) % 2 : 0;
+        lastX = x;
+        const y = top + 2 + row * 12;
+        line(c, x, y + 3, x, bottom, c.t.text, { opacity: 0.45, dash: '3 3' });
+        c.out.push(`<circle cx="${n2(x)}" cy="${n2(y + 3)}" r="2.5" fill="${esc(c.t.text)}"/>`);
+        const anchor = x > c.W - c.pad - 90 ? 'end' : 'start';
+        text(c, anchor === 'end' ? x - 5 : x + 5, y + 6, n.text, { size: 9.5, weight: 600, fill: c.t.text, anchor, maxWidth: 150 });
+    }
 }

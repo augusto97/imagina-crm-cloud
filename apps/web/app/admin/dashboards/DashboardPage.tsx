@@ -405,7 +405,8 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     const page = readPageSettings((d.settings as { page?: unknown } | undefined)?.page);
     // v0.1.122 — `pageStyleCss` acompaña el fondo elegido con su tinta: un
     // tablero con fondo claro seguía usando la tinta CLARA del tema oscuro.
-    const dark = page.bg !== undefined ? hexLuminance(page.bg) <= 0.5 : themeDark;
+    // v0.1.487 — el estilo Nocturno es oscuro aunque la app esté en claro (tinta de los títulos de sección).
+    const dark = page.bg !== undefined ? hexLuminance(page.bg) <= 0.5 : themeDark || dashStyle === 'nocturno';
     // El fondo elegido pinta el TABLERO, no el chrome de la app: la barra de
     // acciones (Editar, Presentar, Página…) sigue los tokens del tema. Si la
     // tinta de la página se filtrara al chrome, un fondo oscuro dejaba los
