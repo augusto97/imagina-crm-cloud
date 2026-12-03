@@ -4,7 +4,7 @@ import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { WidgetCompare } from '@/types/dashboard';
 
-import { compareTooltip, deltaView, diffText, isReadyCompare, toneClass, type DeltaView, type ReadyCompare } from './compareView';
+import { chipClass, compareTooltip, deltaView, diffText, isReadyCompare, toneClass, type DeltaView, type ReadyCompare } from './compareView';
 
 /**
  * v0.1.462 — Piezas de «Comparar con…» (J2) que comparten los widgets.
@@ -122,6 +122,63 @@ export function CompareDeltaLine({
             </span>
         </span>
     );
+}
+
+/**
+ * v0.1.478 (ADR-S116) — La variación del indicador en dos piezas: la PÍLDORA
+ * («▲ 12 %», al lado del número) y la LEYENDA de abajo («vs mes anterior
+ * ($19,0 M)»). Mismo cálculo y mismo detalle al pasar el mouse que
+ * `CompareDeltaLine`.
+ */
+export function compareDeltaParts({
+    compare,
+    current,
+    format,
+    affix = (s) => s,
+}: {
+    compare: WidgetCompare | null;
+    current: number | string;
+    format: (n: number) => string;
+    affix?: (s: string) => string;
+}): { chip: JSX.Element | null; caption: JSX.Element | null } {
+    if (!compare) return { chip: null, caption: null };
+    if (!isReadyCompare(compare)) {
+        return {
+            chip: null,
+            caption: (
+                <span className="imcrm-text-[12px] imcrm-text-muted-foreground" data-testid="imcrm-compare-unavailable">
+                    {compare.unavailable}
+                </span>
+            ),
+        };
+    }
+    const before = typeof compare.value === 'number' ? compare.value : null;
+    const delta = deltaView(current, before, compare.invert === true);
+    const beforeText = before === null ? '—' : affix(format(before));
+    const title = compareTooltip({
+        compare,
+        nowText: typeof current === 'number' ? affix(format(current)) : String(current),
+        beforeText,
+        diff: delta ? affix(diffText(delta.diff, format)) : null,
+        delta: delta?.text ?? null,
+    });
+    return {
+        chip: delta ? (
+            <span
+                className={cn('imcrm-inline-flex imcrm-items-center imcrm-gap-0.5 imcrm-rounded-full imcrm-px-2 imcrm-py-0.5 imcrm-text-[12px] imcrm-font-semibold imcrm-tabular-nums', chipClass(delta.tone))}
+                title={title}
+                data-testid="imcrm-compare-delta"
+            >
+                <DeltaIcon direction={delta.direction} />
+                {delta.text}
+            </span>
+        ) : null,
+        caption: (
+            <span className="imcrm-truncate imcrm-text-[12px] imcrm-text-muted-foreground" title={title}>
+                {compare.short} ({beforeText})
+            </span>
+        ),
+    };
 }
 
 /** La variación de una fila (barras, dona, embudo, tabla dinámica). */

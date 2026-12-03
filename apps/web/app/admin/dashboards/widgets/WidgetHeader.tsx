@@ -31,11 +31,11 @@ export function WidgetHeader({
     return (
         <header className="imcrm-drag-handle imcrm-flex imcrm-shrink-0 imcrm-cursor-grab imcrm-select-none imcrm-items-start imcrm-justify-between imcrm-gap-2 active:imcrm-cursor-grabbing [@media(hover:none)]:imcrm-flex-col [@media(hover:none)]:imcrm-gap-1">
             <div className="imcrm-min-w-0">
-                <h3 className="imcrm-truncate imcrm-text-[13px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground">
+                <h3 className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground">
                     {title}
                 </h3>
                 {subtitle != null && subtitle !== '' && (
-                    <p className="imcrm-mt-0.5 imcrm-truncate imcrm-text-[11px] imcrm-leading-tight imcrm-text-muted-foreground">
+                    <p className="imcrm-mt-1 imcrm-truncate imcrm-text-[12px] imcrm-leading-tight imcrm-text-muted-foreground">
                         {subtitle}
                     </p>
                 )}
@@ -83,6 +83,10 @@ export function metricLabel(metric: string): string {
  */
 export function useWidgetSubtitle(widget: WidgetSpec): string | null {
     const lists = useLists();
+    // v0.1.478 (ADR-S116) — la DESCRIPCIÓN escrita para quien lee el tablero
+    // («Suma del valor de cada oportunidad») manda sobre «Suma · Oportunidades».
+    const description = typeof widget.config.description === 'string' ? widget.config.description.trim() : '';
+    if (description !== '') return description;
     const parts: string[] = [];
     if (widget.config.metric) parts.push(metricLabel(widget.config.metric));
     const listName = lists.data?.find((l) => l.id === widget.list_id)?.name;

@@ -206,7 +206,7 @@ function ForecastTotals({
                 <Tile
                     label={__('Ponderado')}
                     value={format(totals.weighted)}
-                    tone="imcrm-bg-primary"
+                    tone="imcrm-bg-[color:var(--imcrm-chart-accent)]"
                     testId="imcrm-forecast-weighted"
                     hint={[__('Cada negocio abierto × la probabilidad de su etapa.'), beforeHint('weighted')].filter(Boolean).join('\n')}
                     onClick={onOpen ? () => onOpen(null, 'open') : undefined}
@@ -224,7 +224,7 @@ function ForecastTotals({
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5" data-testid="imcrm-forecast-goal">
                     <div className="imcrm-h-1.5 imcrm-w-full imcrm-overflow-hidden imcrm-rounded-full imcrm-bg-muted">
                         <div
-                            className={cn('imcrm-h-full imcrm-rounded-full', pct >= 100 ? 'imcrm-bg-emerald-500' : 'imcrm-bg-primary')}
+                            className={cn('imcrm-h-full imcrm-rounded-full', pct >= 100 ? 'imcrm-bg-emerald-500' : 'imcrm-bg-[color:var(--imcrm-chart-accent)]')}
                             style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                         />
                     </div>
@@ -282,7 +282,7 @@ function ForecastColumns({ forecast, format, onOpen }: { forecast: ForecastData;
                                     style={{ height: `${Math.max(h, 2)}%` }}
                                 >
                                     <div className="imcrm-w-full imcrm-bg-emerald-500" style={{ height: `${wonPct}%` }} />
-                                    <div className="imcrm-w-full imcrm-bg-primary" style={{ height: `${weightedPct}%` }} />
+                                    <div className="imcrm-w-full imcrm-bg-[color:var(--imcrm-chart-accent)]" style={{ height: `${weightedPct}%` }} />
                                 </div>
                             ) : (
                                 <div className="imcrm-h-px imcrm-w-full imcrm-bg-border" />
@@ -312,7 +312,7 @@ function ForecastColumns({ forecast, format, onOpen }: { forecast: ForecastData;
             )}
             <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-gap-x-3 imcrm-text-[10px] imcrm-text-muted-foreground">
                 <Legend tone="imcrm-bg-emerald-500" text={__('Ganado')} />
-                <Legend tone="imcrm-bg-primary" text={__('Ponderado')} />
+                <Legend tone="imcrm-bg-[color:var(--imcrm-chart-accent)]" text={__('Ponderado')} />
                 <Legend tone="imcrm-border imcrm-border-dashed imcrm-border-primary" text={__('Resto del abierto')} />
             </div>
         </div>
@@ -343,7 +343,7 @@ function ForecastStages({ forecast, format, onOpen }: { forecast: ForecastData; 
     return (
         <div className="imcrm-flex imcrm-min-h-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-1 imcrm-overflow-auto" data-testid="imcrm-forecast-stages">
             {forecast.stages.map((s) => {
-                const tone = s.probability >= 100 ? 'imcrm-bg-emerald-500' : s.probability <= 0 ? 'imcrm-bg-muted-foreground/40' : 'imcrm-bg-primary';
+                const tone = s.probability >= 100 ? 'imcrm-bg-emerald-500' : s.probability <= 0 ? 'imcrm-bg-muted-foreground/40' : 'imcrm-bg-[color:var(--imcrm-chart-accent)]';
                 return (
                     <button
                         key={s.key}

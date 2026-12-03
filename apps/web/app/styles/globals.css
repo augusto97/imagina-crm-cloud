@@ -78,6 +78,24 @@
         --imcrm-opt-fuchsia: 292 84% 60%;
         --imcrm-opt-pink:    330 81% 60%;
 
+        /* v0.1.478 — Colores de los gráficos de los tableros (validados con
+         * el chequeo de daltonismo: claro sobre blanco, oscuro sobre #171717).
+         * `chart-accent` pinta toda serie única (barras, líneas, embudo,
+         * indicadores); `cat-1..8` son las categorías en ORDEN FIJO (nunca se
+         * recorren al azar); `chart-muted` es «sin valor», «Otros» y lo que
+         * no cuenta. Ver ADR-S116. */
+        --imcrm-chart-accent: #0e88a8;
+        --imcrm-chart-muted: #98a2b3;
+        --imcrm-chart-grid: #eaecf0;
+        --imcrm-cat-1: var(--imcrm-chart-accent);
+        --imcrm-cat-2: #f47230;
+        --imcrm-cat-3: #6a4ce2;
+        --imcrm-cat-4: #f2a600;
+        --imcrm-cat-5: #ee7fac;
+        --imcrm-cat-6: #008a17;
+        --imcrm-cat-7: #257de0;
+        --imcrm-cat-8: #ec4647;
+
         /* Variantes "-text" forzadas a lightness 24-32% (light mode)
          * para que el contraste contra un fondo near-white sea WCAG AA
          * sí o sí. Sin esto, colores como `yellow 53%` o `amber 50%`
@@ -264,6 +282,19 @@
         --imcrm-shadow-lg: 0 12px 28px -8px rgb(0 0 0 / 0.60), 0 6px 12px -4px rgb(0 0 0 / 0.40);
         --imcrm-shadow-xl: 0 24px 52px -12px rgb(0 0 0 / 0.72), 0 12px 24px -6px rgb(0 0 0 / 0.48);
         --imcrm-shadow-inset: inset 0 1px 2px 0 rgb(0 0 0 / 0.40);
+
+        /* v0.1.478 — Los mismos tonos, un paso más claros para el fondo oscuro. */
+        --imcrm-chart-accent: #22a6c4;
+        --imcrm-chart-muted: #667085;
+        --imcrm-chart-grid: #2a2d33;
+        --imcrm-cat-1: var(--imcrm-chart-accent);
+        --imcrm-cat-2: #e76624;
+        --imcrm-cat-3: #9887ef;
+        --imcrm-cat-4: #d28e05;
+        --imcrm-cat-5: #e24d8b;
+        --imcrm-cat-6: #0aac23;
+        --imcrm-cat-7: #338ced;
+        --imcrm-cat-8: #eb6263;
 
         /* Override de las variantes "-text" para dark mode: en lugar
          * de oscurecer (chip sobre fondo claro), aclaramos para que

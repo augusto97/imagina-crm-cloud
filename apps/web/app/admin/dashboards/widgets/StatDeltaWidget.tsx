@@ -33,7 +33,7 @@ export function StatDeltaWidget({ dashboardId, widget }: StatDeltaWidgetProps): 
         <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-1.5">
             <WidgetHeader title={widget.title || __('Crecimiento')} subtitle={subtitle} />
 
-            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-justify-center imcrm-gap-1 imcrm-min-h-0">
+            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1.5 imcrm-min-h-0">
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-6 imcrm-w-6 imcrm-animate-spin imcrm-text-muted-foreground" />
                 ) : data.isError ? (
@@ -76,13 +76,13 @@ function Body({
               * línea compacta. Antes el número iba solo y el delta en
               * otra fila → el card necesitaba más alto para lo mismo. */}
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2 imcrm-gap-y-0.5">
-                <span className="imcrm-text-[26px] imcrm-font-bold imcrm-leading-none imcrm-tabular-nums imcrm-text-foreground">
+                <span className="imcrm-text-[30px] imcrm-font-semibold imcrm-leading-none imcrm-tracking-tight imcrm-text-foreground">
                     {format(value)}
                 </span>
                 {deltaPct !== null && (
                     <span
                         className={cn(
-                            'imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-xs imcrm-font-semibold',
+                            'imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-full imcrm-px-2 imcrm-py-0.5 imcrm-text-[12px] imcrm-font-semibold imcrm-tabular-nums',
                             isUp
                                 ? 'imcrm-bg-success/10 imcrm-text-success'
                                 : isDown
@@ -96,7 +96,7 @@ function Body({
                     </span>
                 )}
             </div>
-            <span className="imcrm-text-[11px] imcrm-leading-tight imcrm-text-muted-foreground">
+            <span className="imcrm-text-[12px] imcrm-leading-tight imcrm-text-muted-foreground">
                 {sprintf(
                     /* translators: 1: previous period value, 2: previous period days */
                     __('vs %1$s en los %2$d días previos'),

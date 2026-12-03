@@ -9,7 +9,9 @@ import type { WidgetSpec } from '@/types/dashboard';
 import { WidgetError } from './WidgetError';
 import {
     applyHideZero,
-    categoryColor,
+    barColor,
+    barColorMode,
+    type BarColorMode,
     displayGroupLabel,
     groupKeysOf,
     isOthersGroup,
@@ -61,6 +63,8 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
     const showAvg = widget.config.show_average_line === true;
     const groupFieldId = widget.config.group_by_field_id ?? widget.config.date_field_id;
     const colorMap = useGroupColorMap(widget.list_id, groupFieldId);
+    // v0.1.478 — un solo color (sin elegir) o el de cada opción.
+    const colorMode = barColorMode(widget.config);
     // v0.1.178 — las barras muestran la ETIQUETA de la opción, no el value.
     const labelMap = useGroupLabelMap(widget.list_id, groupFieldId, groupKeysOf(data.data));
     const optionOrder = useGroupOptionOrder(widget.list_id, groupFieldId);
@@ -134,10 +138,10 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
             />
 
             {tip.layer}
-            {/* Sin justify-center en el scroll container: con muchas filas
-              * + overflow, centraría recortando las primeras (inaccesibles).
-              * El centrado vertical lo hace el my-auto del contenido. */}
-            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto [&>*]:imcrm-my-auto">
+            {/* v0.1.478 — las barras arrancan ARRIBA, debajo del título (antes
+              * flotaban centradas en la tarjeta con aire arriba y abajo). Las
+              * columnas verticales sí llenan el alto. */}
+            <div className={`imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-min-h-0 imcrm-overflow-y-auto${vertical ? ' [&>*]:imcrm-flex-1' : ''}`}>
                 {data.isLoading ? (
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
@@ -146,9 +150,9 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
                     <WidgetError error={data.error} />
                 ) : rows.length > 0 ? (
                     vertical ? (
-                        <ColumnBars rows={rows} showAvg={showAvg} colorMap={colorMap} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
+                        <ColumnBars rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
                     ) : (
-                        <BarRows rows={rows} showAvg={showAvg} colorMap={colorMap} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
+                        <BarRows rows={rows} showAvg={showAvg} colorMap={colorMap} colorMode={colorMode} labelMap={labelMap} onSegment={onSegment} format={fmt} compare={ready} before={before} tip={tip} />
                     )
                 ) : (
                     <p className="imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
@@ -176,6 +180,7 @@ function BarRows({
     rows,
     showAvg,
     colorMap,
+    colorMode,
     labelMap,
     onSegment,
     format,
@@ -186,6 +191,7 @@ function BarRows({
     rows: Array<{ label: string; value: number; others?: number }>;
     showAvg: boolean;
     colorMap: Map<string, string>;
+    colorMode: BarColorMode;
     /** v0.1.178 — value → etiqueta de la opción (sólo display). */
     labelMap: Map<string, string>;
     onSegment: ((label: string) => void) | null;
@@ -205,18 +211,18 @@ function BarRows({
 
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-            <ul className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+            <ul className="imcrm-flex imcrm-flex-col imcrm-gap-2">
                 {rows.map((row, i) => {
                     const pct = (row.value / max) * 100;
                     const sharePct = (row.value / total) * 100;
-                    const color = categoryColor(colorMap, row.label, i);
+                    const color = barColor(colorMode, colorMap, row.label, i);
                     // "Otros" junta varios grupos: no es un valor que se abra.
                     const navigable = onSegment !== null && !isOthersGroup(row.label);
                     const name = othersAwareLabel(row, labelMap);
                     return (
                         <li
                             key={row.label}
-                            className={`imcrm-group/bar imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-rounded imcrm-text-xs${navigable ? ' imcrm-cursor-pointer hover:imcrm-bg-accent/40' : ''}`}
+                            className={`imcrm-group/bar imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-rounded-md imcrm-py-0.5 imcrm-text-[13px]${navigable ? ' imcrm-cursor-pointer hover:imcrm-bg-accent/40' : ''}`}
                             aria-label={`${name}: ${format(row.value)}`}
                             data-testid="imcrm-bar-row"
                             {...tip.bind(
@@ -232,12 +238,12 @@ function BarRows({
                                 navigable && onSegment !== null ? () => onSegment(row.label) : null,
                             )}
                         >
-                            <span className="imcrm-w-28 imcrm-shrink-0 imcrm-truncate imcrm-text-muted-foreground">
+                            <span className="imcrm-w-32 imcrm-shrink-0 imcrm-truncate imcrm-text-foreground/80">
                                 {name}
                             </span>
-                            <div className="imcrm-relative imcrm-h-5 imcrm-flex-1 imcrm-overflow-hidden imcrm-rounded imcrm-bg-muted/40">
+                            <div className="imcrm-relative imcrm-h-5 imcrm-flex-1">
                                 <div
-                                    className={`imcrm-absolute imcrm-left-0 imcrm-rounded imcrm-opacity-80 imcrm-transition-opacity group-hover/bar:imcrm-opacity-100 ${compare ? 'imcrm-top-0 imcrm-bottom-[6px]' : 'imcrm-inset-y-0'}`}
+                                    className={`imcrm-absolute imcrm-left-0 imcrm-min-w-[3px] imcrm-rounded-r imcrm-transition-[filter] group-hover/bar:imcrm-brightness-110 ${compare ? 'imcrm-top-0 imcrm-bottom-[6px]' : 'imcrm-inset-y-0'}`}
                                     style={{ width: `${pct}%`, backgroundColor: color }}
                                     aria-hidden
                                 />
@@ -275,8 +281,8 @@ function BarRows({
                                 {compare ? (
                                     <RowDelta current={row.value} previous={before.get(row.label)} invert={compare.invert === true} className="imcrm-ml-1 imcrm-text-[10px]" />
                                 ) : (
-                                    <span className="imcrm-ml-1 imcrm-text-[10px] imcrm-text-muted-foreground">
-                                        {sharePct.toFixed(0)}%
+                                    <span className="imcrm-ml-1.5 imcrm-text-[11px] imcrm-text-muted-foreground">
+                                        {sharePct.toFixed(0)} %
                                     </span>
                                 )}
                             </span>
@@ -297,6 +303,7 @@ function ColumnBars({
     rows,
     showAvg,
     colorMap,
+    colorMode,
     labelMap,
     onSegment,
     format,
@@ -307,6 +314,7 @@ function ColumnBars({
     rows: Array<{ label: string; value: number; others?: number }>;
     showAvg: boolean;
     colorMap: Map<string, string>;
+    colorMode: BarColorMode;
     labelMap: Map<string, string>;
     onSegment: ((label: string) => void) | null;
     format: (n: number) => string;
@@ -321,7 +329,7 @@ function ColumnBars({
         <div className="imcrm-h-full imcrm-overflow-x-auto" data-testid="imcrm-column-bars">
             <div className="imcrm-relative imcrm-flex imcrm-h-full imcrm-min-h-[8rem] imcrm-items-stretch imcrm-gap-1.5" style={{ minWidth: rows.length * 34 }}>
                 {rows.map((row, i) => {
-                    const color = categoryColor(colorMap, row.label, i);
+                    const color = barColor(colorMode, colorMap, row.label, i);
                     const navigable = onSegment !== null && !isOthersGroup(row.label);
                     const name = othersAwareLabel(row, labelMap);
                     return (
@@ -343,10 +351,10 @@ function ColumnBars({
                                 navigable && onSegment !== null ? () => onSegment(row.label) : null,
                             )}
                         >
-                            <span className="imcrm-truncate imcrm-text-center imcrm-text-[10px] imcrm-font-semibold imcrm-tabular-nums imcrm-text-foreground">
+                            <span className="imcrm-truncate imcrm-text-center imcrm-text-[11px] imcrm-font-semibold imcrm-tabular-nums imcrm-text-foreground">
                                 {format(row.value)}
                             </span>
-                            <div className="imcrm-flex imcrm-flex-1 imcrm-items-end imcrm-gap-0.5 imcrm-rounded-t imcrm-bg-muted/30">
+                            <div className="imcrm-flex imcrm-flex-1 imcrm-items-end imcrm-justify-center imcrm-gap-0.5 imcrm-border-b imcrm-border-[color:var(--imcrm-chart-grid)]">
                                 {compare && (
                                     // Lado a lado: la columna de antes, tenue, a la izquierda.
                                     <div
@@ -357,12 +365,12 @@ function ColumnBars({
                                     />
                                 )}
                                 <div
-                                    className={`${compare ? 'imcrm-flex-1' : 'imcrm-w-full'} imcrm-rounded-t imcrm-opacity-80 imcrm-transition-opacity group-hover/col:imcrm-opacity-100`}
+                                    className={`${compare ? 'imcrm-flex-1' : 'imcrm-w-full imcrm-max-w-[40px]'} imcrm-min-h-[2px] imcrm-rounded-t imcrm-transition-[filter] group-hover/col:imcrm-brightness-110`}
                                     style={{ height: `${(Math.max(0, row.value) / max) * 100}%`, backgroundColor: color }}
                                     aria-hidden
                                 />
                             </div>
-                            <span className="imcrm-truncate imcrm-text-center imcrm-text-[10px] imcrm-text-muted-foreground">{name}</span>
+                            <span className="imcrm-truncate imcrm-text-center imcrm-text-[11px] imcrm-text-muted-foreground">{name}</span>
                             {compare && (
                                 <RowDelta current={row.value} previous={before.get(row.label)} invert={compare.invert === true} className="imcrm-truncate imcrm-text-center imcrm-text-[10px]" />
                             )}

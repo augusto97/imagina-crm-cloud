@@ -4224,4 +4224,37 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         audience: { roles: ['admin', 'manager'] },
         action: { label: 'Ver mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.478-tableros-nuevo-aspecto',
+        version: '0.1.478',
+        date: '2026-12-03',
+        kind: 'feature',
+        title: 'Tableros con aspecto de informe: colores, indicadores y gráficos nuevos',
+        summary:
+            'Los tableros se ven más limpios: barras de un solo color, embudo en un tono de claro a oscuro, indicadores con la variación en verde o rojo y su tendencia, y tablas sin columnas vacías. También en el enlace público y en los informes.',
+        media: {
+            slides: [
+                {
+                    title: 'Un color que se lee de un vistazo',
+                    text: 'Las barras y el embudo usan un solo color. Si prefieres el color de cada opción, edita el widget y en «Colores» elige «El color de cada opción».',
+                    illustration: 'tab-explorar',
+                },
+                {
+                    title: 'Indicadores que dicen si vas mejor o peor',
+                    text: 'Con «Comparar con…» el número muestra la variación en una píldora verde o roja, y con una fecha para la tendencia, el minigráfico de los últimos 30 días.',
+                    illustration: 'tab-hero',
+                },
+                {
+                    title: 'Descripciones y barra segmentada',
+                    text: 'Escribe una descripción para quien lee el tablero (reemplaza «Suma · Lista») y muestra una torta como barra segmentada en «Forma».',
+                    illustration: 'tab-configurar',
+                },
+            ],
+        },
+        body: [
+            '- No tienes que hacer nada: tus tableros cambian de aspecto solos.',
+            '- Pronto: un modo para leer separado del de editar y un informe con tu logo para tus clientes.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

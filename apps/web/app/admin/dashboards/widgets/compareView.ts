@@ -57,6 +57,15 @@ export function toneClass(tone: DeltaTone): string {
             : 'imcrm-text-muted-foreground';
 }
 
+/** v0.1.478 — La píldora de la variación (indicadores): fondo suave del tono. */
+export function chipClass(tone: DeltaTone): string {
+    return tone === 'good'
+        ? 'imcrm-bg-emerald-50 imcrm-text-emerald-700 dark:imcrm-bg-emerald-500/15 dark:imcrm-text-emerald-400'
+        : tone === 'bad'
+            ? 'imcrm-bg-rose-50 imcrm-text-rose-700 dark:imcrm-bg-rose-500/15 dark:imcrm-text-rose-400'
+            : 'imcrm-bg-muted imcrm-text-muted-foreground';
+}
+
 /** «+$1.000» / «−$250» / «0» con el formato del valor. */
 export function diffText(diff: number, format: (n: number) => string): string {
     if (diff === 0) return format(0);

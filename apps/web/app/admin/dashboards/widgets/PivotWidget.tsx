@@ -188,7 +188,7 @@ function PivotTable({
                                             navigable && 'imcrm-cursor-pointer hover:imcrm-underline',
                                             alpha >= 0.36 && 'imcrm-font-semibold',
                                         )}
-                                        style={alpha > 0 ? { backgroundColor: `hsl(var(--imcrm-primary) / ${alpha.toFixed(2)})` } : undefined}
+                                        style={alpha > 0 ? { backgroundColor: `color-mix(in srgb, var(--imcrm-chart-accent) ${Math.round(alpha * 100)}%, transparent)` } : undefined}
                                     >
                                         {cellText(v)}
                                     </td>

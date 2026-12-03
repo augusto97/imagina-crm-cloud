@@ -51,9 +51,11 @@ export function WidgetCard({
                       // padding vertical: con p-4 el texto quedaba CORTADO en
                       // alturas de 1 fila.
                       content
-                      ? 'imcrm-rounded-xl imcrm-px-4 imcrm-py-1.5'
-                      : 'imcrm-rounded-xl imcrm-p-4',
-                !chromeless && !styled && 'imcrm-border imcrm-border-border imcrm-bg-card imcrm-shadow-imcrm-sm hover:imcrm-shadow-imcrm-md hover:imcrm-border-primary/25',
+                      ? 'imcrm-rounded-2xl imcrm-px-4 imcrm-py-1.5'
+                      : 'imcrm-rounded-2xl imcrm-p-4',
+                // v0.1.478 — tarjeta más serena: borde de un pelo, sombra mínima
+                // y el realce al pasar el mouse sin teñir el borde de color.
+                !chromeless && !styled && 'imcrm-border imcrm-border-border/70 imcrm-bg-card imcrm-shadow-[0_1px_2px_rgba(16,24,40,0.04)] hover:imcrm-shadow-imcrm-md',
                 blockStyleClass(style),
             )}
             style={styleCss}
