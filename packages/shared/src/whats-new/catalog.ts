@@ -4208,4 +4208,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         audience: { roles: ['admin', 'manager'] },
         action: { label: 'Ver mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.477-mover-carpetas',
+        version: '0.1.477',
+        date: '2026-12-03',
+        kind: 'improvement',
+        title: 'Las carpetas del menú se pueden cambiar de lugar',
+        summary:
+            'Arrastra una carpeta en el menú de la izquierda y suéltala encima o debajo de otra: una línea te muestra dónde va a quedar. Desde el celular, usa su menú «…» → Subir o Bajar.',
+        media: { illustration: 'pp-carpetas' },
+        body: [
+            '- El orden es el mismo para todo tu equipo.',
+            '- Las listas siguen entrando a una carpeta al soltarlas sobre ella.',
+        ].join('\n'),
+        audience: { roles: ['admin', 'manager'] },
+        action: { label: 'Ver mis listas', href: '/lists' },
+    },
 ];

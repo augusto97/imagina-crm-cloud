@@ -1,6 +1,8 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import {
+    ArrowDown,
+    ArrowUp,
     ChevronDown,
     ChevronRight,
     FolderPlus,
@@ -24,8 +26,11 @@ import {
     useDeleteListGroup,
     useListGroups,
     useMoveListToGroup,
+    useReorderListGroups,
     useUpdateListGroup,
 } from '@/hooks/useListGroups';
+
+import { folderOrderChanges } from './folderOrder';
 import { DEFAULT_FOLDER_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -104,6 +109,13 @@ export const ListsTree = memo(function ListsTree({
     const toggleStar = useEventCallback(onToggleStar);
     const createGroup = useCreateListGroup();
     const move = useMoveListToGroup();
+    const reorderGroups = useReorderListGroups();
+    // v0.1.477 — La carpeta que se está arrastrando (para reubicarla) y dónde
+    // caería: antes o después de la carpeta que está debajo del mouse. Es un
+    // gesto aparte del de las listas: mientras se arrastra una carpeta, las
+    // listas y la raíz no la reciben.
+    const folderDragRef = useRef<number | null>(null);
+    const [folderDrop, setFolderDrop] = useState<{ id: number; place: 'before' | 'after' } | null>(null);
 
     const [collapsed, setCollapsed] = useState<number[]>(readCollapsed);
     const [creating, setCreating] = useState(false);
@@ -138,6 +150,17 @@ export const ListsTree = memo(function ListsTree({
         (a, b) => a.position - b.position || a.id - b.id,
     );
 
+    const moveFolder = (moved: number, target: number, place: 'before' | 'after'): void => {
+        const changes = folderOrderChanges(sortedGroups, moved, target, place);
+        if (changes.length > 0) reorderGroups.mutate(changes);
+    };
+
+    /** Mitad de arriba de la cabecera → antes; mitad de abajo → después. */
+    const placeAt = (e: React.DragEvent): 'before' | 'after' => {
+        const r = e.currentTarget.getBoundingClientRect();
+        return e.clientY < r.top + r.height / 2 ? 'before' : 'after';
+    };
+
     /** Índice de la lista dentro del array COMPLETO (lo que espera el reorder). */
     const indexOf = (list: ListSummary): number => lists.findIndex((l) => l.id === list.id);
 
@@ -169,12 +192,14 @@ export const ListsTree = memo(function ListsTree({
             key={list.id}
             draggable={canManageLists}
             onDragStart={() => {
+                folderDragRef.current = null;
                 dragIndexRef.current = indexOf(list);
             }}
             onDragOver={(e) => {
-                if (canManageLists) e.preventDefault();
+                if (canManageLists && folderDragRef.current === null) e.preventDefault();
             }}
             onDrop={(e) => {
+                if (folderDragRef.current !== null) return;
                 e.preventDefault();
                 e.stopPropagation();
                 onReorder(indexOf(list));
@@ -272,9 +297,11 @@ export const ListsTree = memo(function ListsTree({
                 </div>
             )}
 
-            {sortedGroups.map((group) => {
+            {sortedGroups.map((group, i) => {
                 const inside = byGroup.get(group.id) ?? [];
                 const isCollapsed = collapsed.includes(group.id);
+                const prev = sortedGroups[i - 1];
+                const next = sortedGroups[i + 1];
                 return (
                     <div key={group.id} className="imcrm-flex imcrm-flex-col">
                         <FolderHeader
@@ -285,13 +312,52 @@ export const ListsTree = memo(function ListsTree({
                             isDropTarget={dropTarget === group.id}
                             onToggle={() => toggleCollapsed(group.id)}
                             onNewFolder={startCreating}
+                            onDragStart={(e) => {
+                                folderDragRef.current = group.id;
+                                dragIndexRef.current = null;
+                                e.dataTransfer.effectAllowed = 'move';
+                                try {
+                                    e.dataTransfer.setData('text/plain', group.name);
+                                } catch {
+                                    // nada
+                                }
+                            }}
+                            onDragEnd={() => {
+                                folderDragRef.current = null;
+                                setFolderDrop(null);
+                            }}
+                            dropPlace={folderDrop?.id === group.id ? folderDrop.place : null}
+                            onMoveUp={prev ? () => moveFolder(group.id, prev.id, 'before') : undefined}
+                            onMoveDown={next ? () => moveFolder(group.id, next.id, 'after') : undefined}
                             onDragOver={(e) => {
                                 if (!canManageLists) return;
+                                const dragged = folderDragRef.current;
+                                if (dragged !== null) {
+                                    if (dragged === group.id) return;
+                                    e.preventDefault();
+                                    const place = placeAt(e);
+                                    setFolderDrop((f) => (f?.id === group.id && f.place === place ? f : { id: group.id, place }));
+                                    return;
+                                }
                                 e.preventDefault();
                                 setDropTarget(group.id);
                             }}
-                            onDragLeave={() => setDropTarget((t) => (t === group.id ? null : t))}
-                            onDrop={dropOn(group.id)}
+                            onDragLeave={() => {
+                                setDropTarget((t) => (t === group.id ? null : t));
+                                setFolderDrop((f) => (f?.id === group.id ? null : f));
+                            }}
+                            onDrop={(e) => {
+                                const dragged = folderDragRef.current;
+                                if (dragged === null) {
+                                    dropOn(group.id)(e);
+                                    return;
+                                }
+                                e.preventDefault();
+                                e.stopPropagation();
+                                folderDragRef.current = null;
+                                setFolderDrop(null);
+                                moveFolder(dragged, group.id, placeAt(e));
+                            }}
                         />
 
                         {!isCollapsed && (
@@ -312,7 +378,7 @@ export const ListsTree = memo(function ListsTree({
             {/* Raíz: además de listar, es el destino para SACAR de una carpeta. */}
             <ul
                 onDragOver={(e) => {
-                    if (!canManageLists) return;
+                    if (!canManageLists || folderDragRef.current !== null) return;
                     e.preventDefault();
                     setDropTarget('root');
                 }}
@@ -342,6 +408,11 @@ function FolderHeader({
     isDropTarget,
     onToggle,
     onNewFolder,
+    onDragStart,
+    onDragEnd,
+    dropPlace,
+    onMoveUp,
+    onMoveDown,
     onDragOver,
     onDragLeave,
     onDrop,
@@ -353,6 +424,14 @@ function FolderHeader({
     isDropTarget: boolean;
     onToggle: () => void;
     onNewFolder: () => void;
+    /** v0.1.477 — arrastrar la carpeta para reubicarla. */
+    onDragStart: (e: React.DragEvent) => void;
+    onDragEnd: () => void;
+    /** Dónde caería la carpeta que se arrastra (la línea de arriba o de abajo). */
+    dropPlace: 'before' | 'after' | null;
+    /** «Subir» / «Bajar» del menú (sin arrastrar: celular y teclado); ausente = ya está en la punta. */
+    onMoveUp?: () => void;
+    onMoveDown?: () => void;
     onDragOver: (e: React.DragEvent) => void;
     onDragLeave: () => void;
     onDrop: (e: React.DragEvent) => void;
@@ -429,6 +508,9 @@ function FolderHeader({
     return (
         <>
             <div
+                draggable={canManage}
+                onDragStart={canManage ? onDragStart : undefined}
+                onDragEnd={onDragEnd}
                 onDragOver={onDragOver}
                 onDragLeave={onDragLeave}
                 onDrop={onDrop}
@@ -445,7 +527,7 @@ function FolderHeader({
                 className={cn(
                     // v0.1.169 — cabecera de carpeta a 40px en mobile (objetivo
                     // táctil), compacta en lg.
-                    'imcrm-group/gr imcrm-flex imcrm-min-h-10 imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-px-1.5 imcrm-py-1 lg:imcrm-min-h-0',
+                    'imcrm-group/gr imcrm-relative imcrm-flex imcrm-min-h-10 imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-px-1.5 imcrm-py-1 lg:imcrm-min-h-0',
                     isDropTarget
                         ? 'imcrm-bg-primary/10 imcrm-ring-1 imcrm-ring-primary/40'
                         : active
@@ -455,6 +537,16 @@ function FolderHeader({
                           : 'hover:imcrm-bg-accent/40',
                 )}
             >
+                {dropPlace !== null && (
+                    <span
+                        aria-hidden
+                        data-testid="folder-drop-line"
+                        className={cn(
+                            'imcrm-pointer-events-none imcrm-absolute imcrm-inset-x-1 imcrm-h-0.5 imcrm-rounded-full imcrm-bg-primary',
+                            dropPlace === 'before' ? 'imcrm--top-px' : 'imcrm--bottom-px',
+                        )}
+                    />
+                )}
                 {/* v0.1.212 — la cabecera tiene DOS blancos: el cuadrado de
                     color (chevron al hover) pliega/despliega, y el nombre
                     ABRE la carpeta como un espacio con sólo sus listas
@@ -581,6 +673,19 @@ function FolderHeader({
                                     )}
                                     {collapsed ? __('Desplegar') : __('Plegar')}
                                 </DropdownMenuItem>
+                                {(onMoveUp || onMoveDown) && (
+                                    <>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem disabled={!onMoveUp} onSelect={() => onMoveUp?.()} data-testid="folder-move-up">
+                                            <ArrowUp className="imcrm-h-3.5 imcrm-w-3.5" />
+                                            {__('Subir')}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem disabled={!onMoveDown} onSelect={() => onMoveDown?.()} data-testid="folder-move-down">
+                                            <ArrowDown className="imcrm-h-3.5 imcrm-w-3.5" />
+                                            {__('Bajar')}
+                                        </DropdownMenuItem>
+                                    </>
+                                )}
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem danger onSelect={() => void removeGroup()} data-testid="folder-delete">
                                     <Trash2 className="imcrm-h-3.5 imcrm-w-3.5" />

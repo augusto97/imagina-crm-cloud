@@ -454,9 +454,10 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.476**
-(**los formularios y agendas insertados toman siempre su alto justo**, aunque
-el sitio retrase los scripts; ver §11). Antes **v0.1.475**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.477**
+(**las carpetas del menú se cambian de lugar**: arrastrándolas o con «…» →
+Subir/Bajar). Antes **v0.1.476** (**los formularios y agendas insertados toman
+siempre su alto justo**, aunque el sitio retrase los scripts; ver §11). Antes **v0.1.475**
 (**cada lista elige qué funciones usa** — Configuración de la lista →
 Funciones: descripción, resumen con IA, subtareas, checklists, dependencias,
 tiempo registrado y aviso de duplicados; apagar esconde, nunca borra; las
@@ -478,6 +479,25 @@ Las versiones anteriores están en §11 (bitácora) y, resumidas como estaban
 aquí, en el apéndice de `docs/historial.md`.
 
 **Hilos abiertos (lo último que se habló)**
+- 2026-12-03 — **Rediseño premium de los tableros** (el usuario: «todavía no
+  está al nivel de un dashboard de informes profesional o una página que
+  parezca un informe para mostrarle a un cliente… replantéate y rediseña esa
+  parte… que se vea muy profesional y premium»). Diagnóstico hecho con los
+  tableros de las plantillas y datos de ejemplo (capturas en el scratchpad de
+  la sesión, no en el repo): barra con dos desplegables técnicos y cinco
+  botones iguales (ver y editar mezclados); indicadores sin tendencia ni
+  variación y con media tarjeta vacía; gráficos que flotan en tarjetas altas,
+  colores de arcoíris sin significado, «(sin valor)» y correos como nombres;
+  grilla sin jerarquía ni secciones; tablas con columnas vacías; sin «modo
+  informe» (logo, rango de fechas, actualizado, PDF prolijo); índice sin
+  miniaturas. Informes y enlace público usan el mismo `WidgetRenderer`: lo que
+  mejore la base visual les llega. **Propuesta en 4 fases, ESPERANDO OK**:
+  (1) base visual nueva — paleta coherente, indicadores con variación y
+  minigráfico, gráficos que llenan la tarjeta, tablas sobrias; (2) ver vs.
+  editar y barra nueva — un solo selector de período («Este mes · vs mes
+  anterior»), secciones con título y texto; (3) informe para el cliente —
+  encabezado con logo, rango y fecha, enlace público y PDF A4 con ese diseño;
+  (4) índice con miniaturas y plantillas rediseñadas.
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
   tienda para una lista… productos simples, variables, de pago único y de
   suscripción; analízalo a fondo antes de desarrollar»). **DECIDIDO**: «Haz
@@ -1697,6 +1717,19 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-03 · v0.1.477 (cambio menor)** — **Las carpetas se cambian de
+  lugar.** El usuario: «las carpetas no se pueden reubicar». Las listas ya se
+  arrastraban (orden y entrar/salir de carpetas) pero las carpetas no tenían
+  cómo, aunque `PATCH /list-groups/:id` ya aceptaba `position`. Front: la
+  cabecera de la carpeta en `ListsTree.tsx` se arrastra (una línea marca
+  antes/después según la mitad del encabezado; mientras se arrastra una
+  carpeta, listas y raíz no la reciben) y su menú trae «Subir» / «Bajar» (el
+  celular no arrastra). `folderOrderChanges` (`admin/layout/folderOrder.ts`,
+  con test) manda sólo las que cambian; `useReorderListGroups` es optimista.
+  E2E escritorio 9/9 (arrastrar desde el nombre y desde el ícono, Subir,
+  Bajar apagado en la última, una lista sigue entrando a una carpeta).
+  **Pendiente con el usuario**: el rediseño de los tableros (ver §10, hilo
+  2026-12-03).
 - **2026-12-03 · v0.1.476 (cambio menor)** — **Formularios insertados: el
   alto justo en cada paso.** El usuario: en algunos sitios el formulario
   insertado queda con un alto fijo y, si un paso es más corto que otro, deja un
