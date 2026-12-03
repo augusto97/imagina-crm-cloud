@@ -244,6 +244,8 @@ describe('D5 — agenda (puro)', () => {
         expect(html).not.toContain('</script><script>alert(1)');
         expect(html).toContain('<script nonce="n1">');
         expect(html).toContain('imb-form-height');
+        // v0.1.476 — si el script del sitio llega tarde, repite el alto.
+        expect(html).toContain('imb-host-ready');
     });
 
     it('sanear: campos de otro tipo fuera del mapeo, personas que no son del equipo afuera, preguntas mapeadas afuera', () => {

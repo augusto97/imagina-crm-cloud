@@ -498,6 +498,15 @@ const CLIENT_JS = String.raw`
     try { parent.postMessage({ type: 'imb-form-height', height: Math.ceil(h > 0 ? h : document.documentElement.scrollHeight) }, '*'); } catch (e) {}
   }
   if (embedded && !PREVIEW && window.ResizeObserver) new ResizeObserver(reportHeight).observe(document.body);
+  // v0.1.476 — El script del sitio llegó tarde (un plugin de velocidad lo
+  // retrasó): se repiten el alto y, si faltaba, el saludo.
+  if (embedded && !PREVIEW) {
+    window.addEventListener('message', function (e) {
+      if (e.source !== parent || !e.data || e.data.type !== 'imb-host-ready') return;
+      if (!DEMO && MODE !== 'manage' && !hostAttr) { try { parent.postMessage({ type: 'imb-hello' }, '*'); } catch (x) {} }
+      reportHeight();
+    });
+  }
 
   // ── Fechas y zonas ──
   function tzShown() { return st.showTz || (meta && visitorTz !== meta.time_zone ? visitorTz : (meta ? meta.time_zone : 'UTC')); }
