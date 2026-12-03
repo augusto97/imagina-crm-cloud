@@ -381,8 +381,13 @@ export function TableView({
             // numérico SÍ (se compila a SQL desde v0.1.229).
             .filter(footerIsAggregatable)
             .filter((f) => columnVisibility[f.slug] !== false)
+            // v0.1.482 — sólo las columnas con un cálculo elegido en el pie: sin
+            // ninguno no se consulta nada (antes se calculaban sumas, promedios
+            // y únicos de TODAS las columnas en cada carga y cada filtro, para
+            // no mostrarlos: ~0,7 s de base con 100 mil registros).
+            .filter((f) => footerAggregates?.[f.slug] !== undefined)
             .map((f) => f.id),
-        [fields, columnVisibility],
+        [fields, columnVisibility, footerAggregates],
     );
     const aggregates = useAggregates({
         listSlug,

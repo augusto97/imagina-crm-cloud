@@ -80,7 +80,7 @@ export function MyWorkPage(): JSX.Element {
     };
 
     return (
-        <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-4xl imcrm-flex-col imcrm-gap-4 imcrm-py-2" data-testid="my-work">
+        <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-5xl imcrm-flex-col imcrm-gap-4 imcrm-py-2" data-testid="my-work">
             <header className="imcrm-flex imcrm-flex-wrap imcrm-items-end imcrm-justify-between imcrm-gap-2">
                 <div>
                     <h1 className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xl imcrm-font-semibold">

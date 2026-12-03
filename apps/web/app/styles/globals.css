@@ -1690,3 +1690,9 @@ body.imcrm-grid-selecting {
         display: block;
     }
 }
+
+/* v0.1.482 — Tablero en modo lectura: el título de un widget no se arrastra
+   (la manito de «agarrar» prometía algo que no pasa). */
+.imcrm-dash-readonly .imcrm-drag-handle {
+    cursor: default;
+}

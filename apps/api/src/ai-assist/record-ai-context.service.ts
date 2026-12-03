@@ -132,7 +132,7 @@ export class RecordAiContextService {
 
         const tasks: Array<() => Promise<unknown>> = [
             () => (features.description ? soft('descripción', () => this.records.getDescription(tenantId, actor, key, recordId)) : Promise.resolve(null)),
-            () => soft('comentarios', () => this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, recordId))),
+            () => soft('comentarios', () => this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, recordId, CTX_COMMENTS * 6))),
             () =>
                 soft('actividad', async () =>
                     (

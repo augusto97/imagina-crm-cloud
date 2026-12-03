@@ -8,6 +8,7 @@ import {
     listRecordsQuerySchema,
     readRecordLayoutV3,
     RECORD_VIEW_ACTIVITY_LIMIT,
+    RECORD_VIEW_COMMENTS_LIMIT,
     RECORD_VIEW_BACKLINK_ROWS,
     RECORD_VIEW_LINKED_LISTS,
     RECORD_VIEW_SUBTASKS,
@@ -123,7 +124,7 @@ export class RecordViewService {
             () => soft('relaciones', () => this.fields.relationPaths(tenantId, listKey)),
             () =>
                 soft('comentarios', () =>
-                    this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, recordId)),
+                    this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, recordId, RECORD_VIEW_COMMENTS_LIMIT)),
                 ),
             () =>
                 soft('actividad', async () =>
@@ -325,7 +326,7 @@ export class RecordViewService {
             }
         };
         const description = await soft(() => this.records.getDescription(tenantId, actor, listKey, record.id));
-        const comments = await soft(() => this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, record.id)));
+        const comments = await soft(() => this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, record.id, RECORD_VIEW_COMMENTS_LIMIT)));
         const activity = await soft(async () =>
             (await this.activity.list(tenantId, listKey, { recordId: record.id, limit: RECORD_VIEW_ACTIVITY_LIMIT, viewer: who })).data,
         );

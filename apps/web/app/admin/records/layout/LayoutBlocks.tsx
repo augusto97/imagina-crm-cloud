@@ -152,12 +152,15 @@ export function LayoutBlockView({
     open: openProp,
     onOpenChange,
     testId,
+    fill,
 }: {
     block: LayoutBlock;
     /** v0.1.470 — plegado controlado desde afuera (lo recuerda «Otros campos»). */
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     testId?: string;
+    /** v0.1.482 — la tarjeta estira hasta el alto de la fila (sola en su columna). */
+    fill?: boolean;
 }): JSX.Element | null {
     const ctx = useLayoutCtx();
     const dark = useTheme().resolved === 'dark';
@@ -221,6 +224,7 @@ export function LayoutBlockView({
             data-testid={testId}
             className={cn(
                 'imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-overflow-hidden',
+                fill && 'imcrm-flex-1',
                 !styled && surfaceClass(ctx.theme.surface),
                 blockStyleClass(style),
             )}
@@ -518,7 +522,11 @@ function FieldBlock({ block }: { block: LayoutBlock }): JSX.Element | null {
             {showLabel && (
                 <span className={cn('imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground', editable ? 'imcrm-pr-14' : 'imcrm-pr-7')}>
                     <Icon className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />
-                    <span className="imcrm-truncate">{block.title || field.label}</span>
+                    {/* v0.1.482 — hasta dos renglones (en una tarjeta angosta del
+                        celular «Valor del negocio» quedaba en «Valor d…»); una
+                        palabra larga se corta en sílabas con guion donde el
+                        navegador sabe hacerlo (celulares) y, si no, donde haga falta. */}
+                    <span className="imcrm-line-clamp-2 imcrm-hyphens-auto imcrm-break-words">{block.title || field.label}</span>
                 </span>
             )}
             <div className="imcrm-min-w-0">

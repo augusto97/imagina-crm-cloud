@@ -132,7 +132,7 @@ export function GlobalCommandPalette({
                         r.kind === 'record'
                             ? sprintf(__('Registro · %s'), r.context ?? '')
                             : r.kind === 'dashboard'
-                              ? __('Dashboard')
+                              ? __('Tablero')
                               : __('Lista'),
                     icon:
                         r.kind === 'record'
@@ -200,10 +200,10 @@ export function GlobalCommandPalette({
                 out.push({
                     id: `dashboard-${d.id}`,
                     label: d.name,
-                    description: __('Dashboard'),
+                    description: __('Tablero'),
                     icon: dashboardIcon(d.settings),
                     iconColor: dashboardColor(d.settings),
-                    section: __('Dashboards'),
+                    section: __('Tableros'),
                     href: `/dashboards/${d.id}`,
                 });
             }
@@ -217,7 +217,7 @@ export function GlobalCommandPalette({
             { id: 'nav-mywork', label: __('Mi trabajo'), icon: ListChecks, section: __('Ir a'), keywords: 'asignado tareas recordatorios', href: '/my-work' },
             { id: 'nav-favorites', label: __('Favoritos'), icon: Pin, section: __('Ir a'), keywords: 'anclados pin', href: '/favorites' },
             ...(canSeeDashboards
-                ? [{ id: 'nav-dashboards', label: __('Todos los dashboards'), icon: LayoutDashboard, section: __('Ir a'), keywords: 'tableros dashboards', href: '/dashboards' }]
+                ? [{ id: 'nav-dashboards', label: __('Todos los tableros'), icon: LayoutDashboard, section: __('Ir a'), keywords: 'tableros dashboards', href: '/dashboards' }]
                 : []),
             { id: 'nav-settings', label: __('Ajustes'), icon: Settings, section: __('Ir a'), keywords: 'settings configuracion preferencias', href: '/settings' },
             { id: 'nav-account', label: __('Mi cuenta'), description: __('Contraseña, dispositivos y verificación en dos pasos'), icon: UserRound, section: __('Ir a'), keywords: 'perfil cuenta seguridad contrasena', href: '/settings?s=seguridad' },
@@ -351,7 +351,7 @@ export function GlobalCommandPalette({
                                 setQuery(e.target.value);
                                 setActiveIndex(0);
                             }}
-                            placeholder={__('Buscar listas, registros, dashboards…')}
+                            placeholder={__('Buscar listas, registros, tableros…')}
                             className="imcrm-h-12 imcrm-w-full imcrm-bg-transparent imcrm-text-sm placeholder:imcrm-text-muted-foreground focus:imcrm-outline-none"
                         />
                         {searchingRecords && (

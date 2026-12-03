@@ -74,7 +74,7 @@ export function DashboardVisibilityFields({
             )}
 
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                {__('Los administradores siempre ven todos los dashboards.')}
+                {__('Los administradores siempre ven todos los tableros.')}
             </p>
         </div>
     );

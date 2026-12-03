@@ -9,7 +9,7 @@ export const articles: LearnArticle[] = [
         blocks: [
             {
                 t: 'p',
-                md: 'Un **tablero** (en la app también se llama *dashboard*) es una página con indicadores y gráficos que se calculan solos a partir de tus listas. No copias números a una hoja de cálculo ni armas el informe a mano: cada vez que alguien abre el tablero, los números salen de los registros de ese momento. Si hoy se ganó una venta, el tablero ya la cuenta.',
+                md: 'Un **tablero** es una página con indicadores y gráficos que se calculan solos a partir de tus listas. No copias números a una hoja de cálculo ni armas el informe a mano: cada vez que alguien abre el tablero, los números salen de los registros de ese momento. Si hoy se ganó una venta, el tablero ya la cuenta.',
             },
             {
                 t: 'p',
@@ -19,7 +19,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Dónde están los tableros' },
             {
                 t: 'p',
-                md: 'En el menú de la izquierda toca **Tableros**. El panel muestra **Todos los dashboards** y debajo **Tus dashboards**, la lista de los que puedes ver. La página principal muestra cada tablero como una tarjeta con su nombre, cuántos widgets tiene y cuándo se editó. Si un tablero no es para todo el equipo, la tarjeta lo dice con una etiqueta: **Sólo yo** o **Roles**.',
+                md: 'En el menú de la izquierda toca **Tableros**. El panel muestra **Todos los tableros** y debajo **Tus tableros**, la lista de los que puedes ver. La página principal muestra cada tablero como una tarjeta con su nombre, cuántos widgets tiene y cuándo se editó. Si un tablero no es para todo el equipo, la tarjeta lo dice con una etiqueta: **Sólo yo** o **Roles**.',
             },
             {
                 t: 'callout',
@@ -50,11 +50,11 @@ export const articles: LearnArticle[] = [
             {
                 t: 'steps',
                 items: [
-                    'En **Tableros**, toca **Nuevo dashboard**. Se abre en la pestaña **Plantilla**.',
+                    'En **Tableros**, toca **Nuevo tablero**. Se abre en la pestaña **Plantilla**.',
                     'Busca o filtra por categoría y elige una plantilla. A la derecha ves qué widgets trae.',
                     'En **Sobre qué lista**, elige la lista con tus datos (por ejemplo, **Oportunidades**).',
                     'La app sugiere qué campo de tu lista cumple cada papel: la **Etapa**, el **Monto**, la **Fecha de cierre**, el **Responsable**. Revisa cada selector y corrige lo que no corresponda. Sólo aparecen los campos del tipo correcto.',
-                    'Ponle un **Nombre del dashboard**, elige la **Visibilidad** y toca **Crear dashboard**.',
+                    'Ponle un **Nombre del tablero**, elige la **Visibilidad** y toca **Crear tablero**.',
                 ],
             },
             { t: 'demo', key: 'tab-plantilla', caption: 'Crear el tablero «Embudo de ventas» sobre la lista de oportunidades.', fallback: 'tab-crear' },
@@ -75,13 +75,13 @@ export const articles: LearnArticle[] = [
                 t: 'callout',
                 tone: 'tip',
                 title: 'Plantillas propias',
-                md: 'Si armaste un tablero que te gusta, guárdalo como plantilla con **⋯ → Guardar como plantilla**. Aparece en la galería de **Nuevo dashboard** (en **Mis plantillas**) para usarlo sobre otra lista: la app te pide qué campo corresponde a cada uno.',
+                md: 'Si armaste un tablero que te gusta, guárdalo como plantilla con **⋯ → Guardar como plantilla**. Aparece en la galería de **Nuevo tablero** (en **Mis plantillas**) para usarlo sobre otra lista: la app te pide qué campo corresponde a cada uno.',
             },
             { t: 'h', text: 'Crear un tablero en blanco' },
             {
                 t: 'steps',
                 items: [
-                    'Toca **Nuevo dashboard** y cambia a la pestaña **En blanco**.',
+                    'Toca **Nuevo tablero** y cambia a la pestaña **En blanco**.',
                     'Escribe el **Nombre** (por ejemplo «Pipeline comercial») y, si quieres, una **Descripción (opcional)** que aparece debajo del título.',
                     'Elige la **Visibilidad** y toca **Crear**.',
                     'En el tablero vacío toca **Añadir widget** para agregar el primer indicador.',
@@ -109,7 +109,7 @@ export const articles: LearnArticle[] = [
                     { q: '¿Un tablero puede mezclar varias listas?', a: 'Sí. Cada widget elige su propia lista: en el mismo tablero puedes tener las ventas de Oportunidades, los cobros de Facturas y los tickets abiertos de Soporte.' },
                     { q: '¿Se actualiza solo?', a: 'Sí. Los números se calculan al abrir el tablero y se refrescan cuando alguien cambia un registro. En el modo presentación además se recarga cada minuto.' },
                     { q: '¿Cuántos tableros puedo tener?', a: 'Los que necesites. Lo que sí conviene es que cada uno responda a un tema (ventas, cobranza, operación) para que se lea de un vistazo.' },
-                    { q: '¿Cómo lo borro?', a: 'En el tablero toca **⋯ → Eliminar dashboard**. Va a la papelera con sus widgets y se puede recuperar durante 30 días; mientras tanto su enlace público deja de funcionar y sus envíos programados no salen.' },
+                    { q: '¿Cómo lo borro?', a: 'En el tablero toca **⋯ → Eliminar tablero**. Va a la papelera con sus widgets y se puede recuperar durante 30 días; mientras tanto su enlace público deja de funcionar y sus envíos programados no salen.' },
                 ],
             },
             {
@@ -783,7 +783,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Duplicar y guardar como plantilla' },
             {
                 t: 'p',
-                md: 'En la página de **Tableros**, el icono de copiar de cada tarjeta (**Duplicar dashboard**) crea una copia con todos sus widgets. Y **⋯ → Guardar como plantilla** lo deja en la galería para armar otros iguales sobre otras listas: le das un **Nombre de la plantilla**, una **Descripción** y una **Categoría**. Las plantillas que creas se pueden borrar desde la galería; los tableros hechos con ellas no se tocan.',
+                md: 'En la página de **Tableros**, el icono de copiar de cada tarjeta (**Duplicar tablero**) crea una copia con todos sus widgets. Y **⋯ → Guardar como plantilla** lo deja en la galería para armar otros iguales sobre otras listas: le das un **Nombre de la plantilla**, una **Descripción** y una **Categoría**. Las plantillas que creas se pueden borrar desde la galería; los tableros hechos con ellas no se tocan.',
             },
             {
                 t: 'faq',

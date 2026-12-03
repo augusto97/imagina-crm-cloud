@@ -108,7 +108,7 @@ export function DashboardSettingsDialog({
         }
         try {
             await update.mutateAsync(patch);
-            toast.success(__('Dashboard actualizado'));
+            toast.success(__('Tablero actualizado'));
             onOpenChange(false);
         } catch (err) {
             setError(err instanceof ApiError || err instanceof Error ? err.message : 'Error');
@@ -133,7 +133,7 @@ export function DashboardSettingsDialog({
                     <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-2">
                         <div>
                             <Dialog.Title className="imcrm-text-base imcrm-font-semibold">
-                                {__('Configuración del dashboard')}
+                                {__('Configuración del tablero')}
                             </Dialog.Title>
                             <Dialog.Description className="imcrm-text-sm imcrm-text-muted-foreground">
                                 {__('Cambia el nombre, la descripción o la visibilidad.')}

@@ -773,7 +773,7 @@ export const TOURS: TourDef[] = [
                 target: 'dashboards-new',
                 art: 'tab-crear',
                 title: 'Tus tableros',
-                body: 'Cifras y gráficos de tus listas. **Nuevo dashboard** arma uno desde una plantilla o en blanco.',
+                body: 'Cifras y gráficos de tus listas. **Nuevo tablero** arma uno desde una plantilla o en blanco.',
                 when: (ctx) => ctx.can('manage_dashboards'),
             },
             {

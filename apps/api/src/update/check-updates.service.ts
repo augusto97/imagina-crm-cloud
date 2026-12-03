@@ -2,6 +2,9 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV, type Env } from '../config/env';
 import { ReleasesRepository } from './releases.repository';
 
+/** v0.1.482 — Tope de cada consulta a GitHub (antes, sin tope: hasta 5 min colgada). */
+const GITHUB_TIMEOUT_MS = 15_000;
+
 interface GhAsset {
     name: string;
     browser_download_url: string;
@@ -53,7 +56,7 @@ export class CheckUpdatesService {
             headers.authorization = `Bearer ${this.env.UPDATER_GITHUB_TOKEN}`;
         }
 
-        const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers });
+        const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, { headers, signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS) });
         if (!res.ok) {
             this.logger.warn(`GitHub releases/latest ${res.status} para ${repo}`);
             return null;
@@ -88,7 +91,7 @@ export class CheckUpdatesService {
     /** El .sha256 puede ser "<hash>" o "<hash>  <archivo>"; tomamos el primer token. */
     private async fetchChecksum(asset: GhAsset, headers: Record<string, string>): Promise<string | null> {
         try {
-            const res = await fetch(asset.browser_download_url, { headers });
+            const res = await fetch(asset.browser_download_url, { headers, signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS) });
             if (!res.ok) return null;
             const text = (await res.text()).trim();
             return text.split(/\s+/)[0] ?? null;

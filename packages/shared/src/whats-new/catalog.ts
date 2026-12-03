@@ -4338,4 +4338,21 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.482-pulido-estabilidad',
+        version: '0.1.482',
+        date: '2026-12-03',
+        kind: 'improvement',
+        title: 'Más liviana y más pareja',
+        summary:
+            'La tabla ya no calcula totales que nadie pidió, las cifras de la ficha quedan parejas y en toda la app se dice «tablero» (antes, a veces, «dashboard»).',
+        media: { illustration: 'pp-buscar' },
+        body: [
+            '- El pie de la tabla calcula sólo las columnas donde elegiste un cálculo: las listas grandes abren más rápido.',
+            '- En la ficha diseñada, las tarjetas de una misma fila tienen la misma altura y los nombres largos ya no se cortan en el celular.',
+            '- En «Mi trabajo» se ven todas las pestañas.',
+            '- Los cobros de la tienda, la agenda, los formularios y el botón «Cobrar» ya no frenan la app cuando la pasarela de pago tarda en responder.',
+        ].join('\n'),
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

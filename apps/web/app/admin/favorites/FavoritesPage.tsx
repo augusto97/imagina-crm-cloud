@@ -73,7 +73,7 @@ export function FavoritesPage(): JSX.Element {
                     </span>
                     <h2 className="imcrm-text-base imcrm-font-medium">{__('Todavía no anclaste nada')}</h2>
                     <p className="imcrm-max-w-md imcrm-text-sm imcrm-text-muted-foreground">
-                        {__('Pasa el mouse sobre una lista o un dashboard en el menú lateral (o en la página de Listas) y toca el pin para anclarlo aquí. Las vistas se anclan desde el menú de su pestaña.')}
+                        {__('Pasa el mouse sobre una lista o un tablero en el menú lateral (o en la página de Listas) y toca el pin para anclarlo aquí. Las vistas se anclan desde el menú de su pestaña.')}
                     </p>
                 </div>
             ) : (
@@ -95,7 +95,7 @@ export function FavoritesPage(): JSX.Element {
                                           ? __('Sin carpeta')
                                           : s.kind === 'lists'
                                             ? __('Listas')
-                                            : __('Dashboards')}
+                                            : __('Tableros')}
                                 </h2>
                                 <span className="imcrm-rounded imcrm-bg-muted imcrm-px-1.5 imcrm-text-[11px] imcrm-font-medium imcrm-tabular-nums imcrm-text-muted-foreground">
                                     {formatNumber(count)}
@@ -118,7 +118,7 @@ export function FavoritesPage(): JSX.Element {
                                         key={`d-${d.id}`}
                                         to={`/dashboards/${d.id}`}
                                         name={d.name}
-                                        kindLabel={__('Dashboard')}
+                                        kindLabel={__('Tablero')}
                                         icon={dashboardIcon(d.settings)}
                                         color={dashboardColor(d.settings)}
                                         onUnpin={() => update.mutate(toggledFavorites(favs, 'dashboards', d.id))}

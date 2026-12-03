@@ -111,7 +111,8 @@ export function DashboardGrid({
         return (
             <div ref={wrapRef}>
                 <SizedGrid
-                    className="imcrm-layout"
+                    // En el celular nunca se arrastra (sólo se cambia el alto).
+                    className="imcrm-layout imcrm-dash-readonly"
                     cols={1}
                     layout={layout}
                     rowHeight={64}
@@ -175,7 +176,8 @@ function DesktopGrid({
 
     return (
         <SizedGrid
-            className="imcrm-layout"
+            // v0.1.482 — en modo lectura el título no se arrastra: sin la manito.
+            className={editable ? 'imcrm-layout' : 'imcrm-layout imcrm-dash-readonly'}
             cols={12}
             layout={layout}
             // 0.57.42 — densidad estilo Linear: rowHeight 80→64 y

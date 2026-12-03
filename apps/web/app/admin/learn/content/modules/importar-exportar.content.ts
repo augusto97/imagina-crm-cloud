@@ -505,7 +505,7 @@ export const articles: LearnArticle[] = [
                 t: 'faq',
                 items: [
                     { q: '¿Quién ve mis plantillas?', a: 'Todas las personas de tu empresa que pueden crear listas. No se comparten con otras empresas.' },
-                    { q: '¿También hay plantillas de tableros y automatizaciones?', a: 'Sí, cada una en su sección: en **Nuevo dashboard** y en el botón **Desde plantilla** de las automatizaciones de una lista.' },
+                    { q: '¿También hay plantillas de tableros y automatizaciones?', a: 'Sí, cada una en su sección: en **Nuevo tablero** y en el botón **Desde plantilla** de las automatizaciones de una lista.' },
                     { q: '¿Puedo guardar como plantilla varias listas relacionadas juntas?', a: 'Desde la configuración se guarda una lista por vez. Las plantillas de la galería general sí traen packs de varias listas vinculadas (como Facturación).' },
                 ],
             },

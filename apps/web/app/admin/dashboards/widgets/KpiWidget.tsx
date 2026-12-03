@@ -155,8 +155,11 @@ export function KpiWidget({ dashboardId, widget }: KpiWidgetProps): JSX.Element 
             <WidgetHeader
                 title={widget.title || __('KPI')}
                 subtitle={subtitle}
+                // v0.1.482 — el ícono es adorno: en pantallas táctiles lo de la
+                // derecha baja bajo el título (ver WidgetHeader) y quedaba solo en
+                // un renglón, empujando la cifra. Ahí no se dibuja.
                 right={Icon !== undefined ? (
-                    <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-muted imcrm-text-muted-foreground">
+                    <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-muted imcrm-text-muted-foreground [@media(hover:none)]:imcrm-hidden">
                         <Icon className="imcrm-h-4 imcrm-w-4" />
                     </span>
                 ) : undefined}

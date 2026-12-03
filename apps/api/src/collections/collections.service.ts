@@ -186,6 +186,44 @@ export interface PaypalWebhookState {
 
 const DAY = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15_000;
+
+/** Lo que hace falta para crear un link de cobro de un registro. */
+interface CreateLinkOpts {
+    connectionId: number;
+    listId: number;
+    recordId: number;
+    title: string;
+    amount: number;
+    currency: string;
+    payerEmail: string | null;
+    expiresDays: number | null;
+    userId: number | null;
+    /** v0.1.361 — El formulario que lo arma (para la página de vuelta). */
+    formId?: number | null;
+    /** v0.1.361 — Adónde vuelve la persona al pagar, armado con nuestra referencia. */
+    returnUrlFor?: ((reference: string) => string | null) | null;
+    /** v0.1.387 — Vencimiento exacto (la agenda aparta el horario unos minutos). */
+    expiresAt?: Date | null;
+}
+
+interface CreatedLink {
+    link: PaymentLink;
+    write: RecordWrite | null;
+    context: PaymentContext;
+    reference: string;
+    linkField: string | null;
+}
+
+interface LinkConn {
+    name: string;
+    provider: CollectionProvider;
+    creds: IntegrationCreds;
+}
+
+interface LinkPlan {
+    input: LinkInput;
+    returnUrl: string | null;
+}
 /** v0.1.433 — Cuánto se espera a un proveedor que no responde antes de vencer el link igual. */
 const EXPIRE_ASK_GRACE_MS = 24 * 60 * 60 * 1000;
 
@@ -430,21 +468,19 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
         if (!team.some((c) => c.id === opts.connectionId)) {
             throw new CollectionError('La conexión de cobro del formulario ya no existe o no es del equipo.');
         }
-        const created = await this.tenantDb.withTenant(tenantId, (tx) =>
-            this.createLinkInTx(tx, tenantId, {
-                connectionId: opts.connectionId,
-                listId: opts.listId,
-                recordId: opts.recordId,
-                title: opts.title,
-                amount: opts.amount,
-                currency: opts.currency,
-                payerEmail: opts.payerEmail,
-                expiresDays: opts.expiresDays,
-                userId: null,
-                formId: opts.formId,
-                returnUrlFor: opts.returnUrlFor,
-            }),
-        );
+        const created = await this.createLink(tenantId, {
+            connectionId: opts.connectionId,
+            listId: opts.listId,
+            recordId: opts.recordId,
+            title: opts.title,
+            amount: opts.amount,
+            currency: opts.currency,
+            payerEmail: opts.payerEmail,
+            expiresDays: opts.expiresDays,
+            userId: null,
+            formId: opts.formId,
+            returnUrlFor: opts.returnUrlFor,
+        });
         this.afterWrite(tenantId, created.write);
         await this.audit.log({
             tenantId,
@@ -493,21 +529,19 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
         if (!team.some((c) => c.id === opts.connectionId)) {
             throw new CollectionError('La conexión de cobro de la agenda ya no existe o no es del equipo.');
         }
-        const created = await this.tenantDb.withTenant(tenantId, (tx) =>
-            this.createLinkInTx(tx, tenantId, {
-                connectionId: opts.connectionId,
-                listId: opts.listId,
-                recordId: opts.recordId,
-                title: opts.title,
-                amount: opts.amount,
-                currency: opts.currency,
-                payerEmail: opts.payerEmail,
-                expiresDays: opts.expiresAt ? null : 7,
-                expiresAt: opts.expiresAt,
-                userId: null,
-                returnUrlFor: opts.returnUrlFor,
-            }),
-        );
+        const created = await this.createLink(tenantId, {
+            connectionId: opts.connectionId,
+            listId: opts.listId,
+            recordId: opts.recordId,
+            title: opts.title,
+            amount: opts.amount,
+            currency: opts.currency,
+            payerEmail: opts.payerEmail,
+            expiresDays: opts.expiresAt ? null : 7,
+            expiresAt: opts.expiresAt,
+            userId: null,
+            returnUrlFor: opts.returnUrlFor,
+        });
         this.afterWrite(tenantId, created.write);
         await this.audit.log({
             tenantId,
@@ -549,21 +583,19 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
         if (!team.some((c) => c.id === opts.connectionId)) {
             throw new CollectionError('La cuenta de cobro de la tienda ya no existe o no es del equipo.');
         }
-        const created = await this.tenantDb.withTenant(tenantId, (tx) =>
-            this.createLinkInTx(tx, tenantId, {
-                connectionId: opts.connectionId,
-                listId: opts.listId,
-                recordId: opts.recordId,
-                title: opts.title,
-                amount: opts.amount,
-                currency: opts.currency,
-                payerEmail: opts.payerEmail,
-                expiresDays: null,
-                expiresAt: opts.expiresAt,
-                userId: null,
-                returnUrlFor: opts.returnUrlFor,
-            }),
-        );
+        const created = await this.createLink(tenantId, {
+            connectionId: opts.connectionId,
+            listId: opts.listId,
+            recordId: opts.recordId,
+            title: opts.title,
+            amount: opts.amount,
+            currency: opts.currency,
+            payerEmail: opts.payerEmail,
+            expiresDays: null,
+            expiresAt: opts.expiresAt,
+            userId: null,
+            returnUrlFor: opts.returnUrlFor,
+        });
         this.afterWrite(tenantId, created.write);
         await this.audit.log({
             tenantId,
@@ -606,21 +638,19 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
         if (!team.some((c) => c.id === opts.connectionId)) {
             throw new CollectionError('La cuenta de cobro de la agencia ya no existe o no es del equipo.');
         }
-        const created = await this.tenantDb.withTenant(tenantId, (tx) =>
-            this.createLinkInTx(tx, tenantId, {
-                connectionId: opts.connectionId,
-                listId: opts.listId,
-                recordId: opts.recordId,
-                title: opts.title,
-                amount: opts.amount,
-                currency: opts.currency,
-                payerEmail: opts.payerEmail,
-                expiresDays: null,
-                expiresAt: opts.expiresAt,
-                userId: opts.userId,
-                returnUrlFor: opts.returnUrlFor,
-            }),
-        );
+        const created = await this.createLink(tenantId, {
+            connectionId: opts.connectionId,
+            listId: opts.listId,
+            recordId: opts.recordId,
+            title: opts.title,
+            amount: opts.amount,
+            currency: opts.currency,
+            payerEmail: opts.payerEmail,
+            expiresDays: null,
+            expiresAt: opts.expiresAt,
+            userId: opts.userId,
+            returnUrlFor: opts.returnUrlFor,
+        });
         this.afterWrite(tenantId, created.write);
         await this.audit.log({
             tenantId,
@@ -888,26 +918,25 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
         if (!conns.some((c) => c.id === input.connection_id)) {
             throw new NotFoundException({ code: 'connection_not_found', message: 'Esa conexión de cobro no existe o no la puedes usar.', data: { status: 404 } });
         }
-        const result = await this.tenantDb.withTenant(tenantId, async (tx) => {
-            try {
-                return await this.createLinkInTx(tx, tenantId, {
-                    connectionId: input.connection_id,
-                    listId: list.id,
-                    recordId,
-                    title: input.title,
-                    amount: input.amount,
-                    currency: input.currency,
-                    payerEmail: input.payer_email ?? null,
-                    expiresDays: input.expires_days ?? null,
-                    userId: actor.userId,
-                });
-            } catch (err) {
-                if (err instanceof CollectionError) {
-                    throw new BadRequestException({ code: 'payment_link_failed', message: err.message, data: { status: 400 } });
-                }
-                throw err;
+        let result: CreatedLink;
+        try {
+            result = await this.createLink(tenantId, {
+                connectionId: input.connection_id,
+                listId: list.id,
+                recordId,
+                title: input.title,
+                amount: input.amount,
+                currency: input.currency,
+                payerEmail: input.payer_email ?? null,
+                expiresDays: input.expires_days ?? null,
+                userId: actor.userId,
+            });
+        } catch (err) {
+            if (err instanceof CollectionError) {
+                throw new BadRequestException({ code: 'payment_link_failed', message: err.message, data: { status: 400 } });
             }
-        });
+            throw err;
+        }
         this.afterWrite(tenantId, result.write);
         await this.audit.log({
             tenantId,
@@ -922,35 +951,46 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
     }
 
     /**
-     * Crea un link DENTRO de una transacción (el botón y la automatización
-     * comparten esto). Hace la llamada al proveedor y deja el link en el
-     * registro (columnas de cobro de la lista, si las tiene).
+     * Crea un link DENTRO de una transacción (el portal, que lo hace bajo un
+     * candado, y la automatización comparten esto). Hace la llamada al
+     * proveedor y deja el link en el registro (columnas de cobro de la lista,
+     * si las tiene). Fuera de una transacción, `createLink`.
      */
-    async createLinkInTx(
-        tx: Tx,
-        tenantId: number,
-        opts: {
-            connectionId: number;
-            listId: number;
-            recordId: number;
-            title: string;
-            amount: number;
-            currency: string;
-            payerEmail: string | null;
-            expiresDays: number | null;
-            userId: number | null;
-            /** v0.1.361 — El formulario que lo arma (para la página de vuelta). */
-            formId?: number | null;
-            /** v0.1.361 — Adónde vuelve la persona al pagar, armado con nuestra referencia. */
-            returnUrlFor?: ((reference: string) => string | null) | null;
-            /** v0.1.387 — Vencimiento exacto (la agenda aparta el horario unos minutos). */
-            expiresAt?: Date | null;
-        },
-    ): Promise<{ link: PaymentLink; write: RecordWrite | null; context: PaymentContext; reference: string; linkField: string | null }> {
-        const conn = await this.connectors.integrationCredsInTx(tx, tenantId, opts.connectionId);
-        if (!conn) throw new CollectionError(`La conexión #${opts.connectionId} ya no existe.`);
+    async createLinkInTx(tx: Tx, tenantId: number, opts: CreateLinkOpts): Promise<CreatedLink> {
+        const { conn, brand } = await this.linkConnInTx(tx, tenantId, opts.connectionId);
+        const notificationUrl = conn.provider === 'mercadopago' ? await this.hookUrlFor(tenantId, opts.connectionId, conn.provider) : null;
+        const plan = this.linkPlan(conn.provider, opts, notificationUrl);
+        const sent = await this.sendLink(tenantId, opts.connectionId, conn, plan.input, brand);
+        return this.saveLinkInTx(tx, tenantId, opts, conn, plan, sent);
+    }
+
+    /**
+     * v0.1.482 — Lo mismo que `createLinkInTx`, pero SIN una transacción
+     * abierta mientras se habla con el proveedor (hasta 45 s si está lento):
+     * lee la conexión, llama al proveedor y guarda el link en dos
+     * transacciones cortas. Así un proveedor lento no deja a toda la app sin
+     * conexiones a la base (la tienda, la agenda y los formularios públicos
+     * los puede disparar cualquiera, todos a la vez).
+     */
+    async createLink(tenantId: number, opts: CreateLinkOpts): Promise<CreatedLink> {
+        const { conn, brand } = await this.tenantDb.withTenant(tenantId, (tx) => this.linkConnInTx(tx, tenantId, opts.connectionId));
+        const notificationUrl = conn.provider === 'mercadopago' ? await this.hookUrlFor(tenantId, opts.connectionId, conn.provider) : null;
+        const plan = this.linkPlan(conn.provider, opts, notificationUrl);
+        const sent = await this.sendLink(tenantId, opts.connectionId, conn, plan.input, brand);
+        return this.tenantDb.withTenant(tenantId, (tx) => this.saveLinkInTx(tx, tenantId, opts, conn, plan, sent));
+    }
+
+    /** La conexión de cobro (y la marca, que PayPal muestra en su página). */
+    private async linkConnInTx(tx: Tx, tenantId: number, connectionId: number): Promise<{ conn: LinkConn; brand: string | null }> {
+        const conn = await this.connectors.integrationCredsInTx(tx, tenantId, connectionId);
+        if (!conn) throw new CollectionError(`La conexión #${connectionId} ya no existe.`);
         if (!isCollectionProvider(conn.provider)) throw new CollectionError(`«${conn.name}» no es una conexión de cobro.`);
-        const provider = conn.provider;
+        const brand = conn.provider === 'paypal' ? await this.brandName(tx, tenantId) : null;
+        return { conn: { name: conn.name, provider: conn.provider, creds: conn.creds }, brand };
+    }
+
+    /** Lo que se le pide al proveedor (o el motivo legible por el que no se puede). */
+    private linkPlan(provider: CollectionProvider, opts: CreateLinkOpts, notificationUrl: string | null): LinkPlan {
         // v0.1.372 — Wompi sólo cobra en pesos y PayPal nunca en pesos: una
         // moneda que el proveedor no acepta se rechaza con el motivo.
         const currency = (provider === 'wompi' ? 'COP' : opts.currency || collectionCurrencyFor(provider, null)).toUpperCase();
@@ -965,60 +1005,80 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
             payerEmail: opts.payerEmail?.trim() || null,
             expiresAt,
             reference,
-            notificationUrl: provider === 'mercadopago' ? await this.hookUrlFor(tenantId, opts.connectionId, provider) : null,
+            notificationUrl,
             returnUrl,
         };
         const invalid = linkInputError(provider, input);
         if (invalid) throw new CollectionError(invalid);
+        return { input, returnUrl };
+    }
 
-        let created: { externalId: string; url: string } | { error: string };
-        let providerOrders: PaypalOrderRef[] = [];
+    /** La llamada al proveedor: no toca la base. */
+    private async sendLink(
+        tenantId: number,
+        connectionId: number,
+        conn: LinkConn,
+        input: LinkInput,
+        brand: string | null,
+    ): Promise<{ externalId: string; url: string; providerOrders: PaypalOrderRef[] }> {
+        const provider = conn.provider;
         if (provider === 'paypal') {
             // El link que se manda es NUESTRO; la primera orden se crea ya
             // (así una credencial que no sirve se nota ahora y no cuando el
             // cliente intenta pagar). Ver `paypal-gateway.ts`.
-            const order = await this.createPaypalOrder(tx, tenantId, conn.creds, input, 0);
-            providerOrders = [order];
-            created = { externalId: reference, url: this.payUrl(reference) };
-            void this.ensurePaypalWebhook(tenantId, opts.connectionId).catch(() => undefined);
-        } else {
-            const req = createLinkRequest(provider, conn.creds, input, this.bases);
-            try {
-                const res = await safeWebhookFetch(req.url, {
-                    method: req.method,
-                    headers: req.headers,
-                    body: req.body,
-                    captureBody: true,
-                    timeoutMs: FETCH_TIMEOUT_MS,
-                });
-                created = parseCreatedLink(provider, res.status, res.body ?? '', conn.creds, input, this.bases);
-            } catch (err) {
-                const label = COLLECTION_PROVIDER_LABEL[provider];
-                throw new CollectionError(`No pudimos comunicarnos con ${label} (${redact(err, conn.creds)}).`);
-            }
+            const order = await this.createPaypalOrder(brand, conn.creds, input, 0);
+            void this.ensurePaypalWebhook(tenantId, connectionId).catch(() => undefined);
+            return { externalId: input.reference, url: this.payUrl(input.reference), providerOrders: [order] };
+        }
+        const req = createLinkRequest(provider, conn.creds, input, this.bases);
+        let created: { externalId: string; url: string } | { error: string };
+        try {
+            const res = await safeWebhookFetch(req.url, {
+                method: req.method,
+                headers: req.headers,
+                body: req.body,
+                captureBody: true,
+                timeoutMs: FETCH_TIMEOUT_MS,
+            });
+            created = parseCreatedLink(provider, res.status, res.body ?? '', conn.creds, input, this.bases);
+        } catch (err) {
+            const label = COLLECTION_PROVIDER_LABEL[provider];
+            throw new CollectionError(`No pudimos comunicarnos con ${label} (${redact(err, conn.creds)}).`);
         }
         if ('error' in created) throw new CollectionError(created.error);
+        return { ...created, providerOrders: [] };
+    }
 
+    /** Guarda el link y lo deja en el registro. */
+    private async saveLinkInTx(
+        tx: Tx,
+        tenantId: number,
+        opts: CreateLinkOpts,
+        conn: LinkConn,
+        plan: LinkPlan,
+        sent: { externalId: string; url: string; providerOrders: PaypalOrderRef[] },
+    ): Promise<CreatedLink> {
+        const { input, returnUrl } = plan;
         const [row] = await tx
             .insert(paymentLinks)
             .values({
                 tenantId,
                 connectionId: opts.connectionId,
-                provider,
+                provider: conn.provider,
                 listId: opts.listId,
                 recordId: opts.recordId,
-                externalId: created.externalId,
-                url: created.url,
+                externalId: sent.externalId,
+                url: sent.url,
                 title: input.title,
-                amount,
-                currency,
+                amount: input.amount,
+                currency: input.currency,
                 payerEmail: input.payerEmail,
-                expiresAt,
+                expiresAt: input.expiresAt,
                 createdBy: opts.userId,
-                reference,
+                reference: input.reference,
                 formId: opts.formId ?? null,
-                providerOrders,
-                returnUrl: provider === 'paypal' ? returnUrl : null,
+                providerOrders: sent.providerOrders,
+                returnUrl: conn.provider === 'paypal' ? returnUrl : null,
             })
             .returning();
         const link = row!;
@@ -1029,7 +1089,7 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
             paid_amount: null,
             method: null,
         });
-        return { link: toDto(link, conn.name), write, context: paymentContext(link), reference, linkField: await this.linkFieldLabel(tx, tenantId, link.listId) };
+        return { link: toDto(link, conn.name), write, context: paymentContext(link), reference: input.reference, linkField: await this.linkFieldLabel(tx, tenantId, link.listId) };
     }
 
     /** v0.1.365 — El nombre de la columna donde la lista guarda el link (o null). */
@@ -1438,8 +1498,7 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
     }
 
     /** Crea una orden de PayPal para el link (`n` = las que ya creó: hace única la clave de idempotencia). */
-    private async createPaypalOrder(tx: Tx, tenantId: number, creds: IntegrationCreds, input: LinkInput, n: number): Promise<PaypalOrderRef> {
-        const brand = await this.brandName(tx, tenantId);
+    private async createPaypalOrder(brand: string | null, creds: IntegrationCreds, input: LinkInput, n: number): Promise<PaypalOrderRef> {
         const base = this.payUrl(input.reference);
         let res: { status: number; body: string };
         try {
@@ -1542,8 +1601,7 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
                 const reuse = fresh.status === 'pending' ? reusableOrder(orders, new Date()) : null;
                 if (reuse) return reuse.approve_url;
                 const order = await this.createPaypalOrder(
-                    tx,
-                    link.tenantId,
+                    await this.brandName(tx, link.tenantId),
                     conn.creds,
                     {
                         title: fresh.title,

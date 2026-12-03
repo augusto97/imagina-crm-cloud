@@ -454,7 +454,11 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.481**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.482**
+(**revisión de estabilidad, rendimiento y aspecto**: cobros sin transacción
+abierta, comentarios con tope, pie de tabla sin cálculos de más, detalles
+visuales y «tablero» en vez de «dashboard»; pendientes de esa revisión en
+§11). Antes **v0.1.481**
 (**tableros, fase 4 de 4**: miniaturas en la pantalla de tableros y
 plantillas que nacen como un informe; ADR-S116 — el rediseño quedó COMPLETO).
 Antes **v0.1.480**
@@ -1736,6 +1740,27 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-03 · v0.1.482 (cambio menor)** — **Revisión de estabilidad,
+  rendimiento y aspecto** (pedido del usuario). Medido con el build de
+  producción y 20 mil registros: navegación <300 ms, tabla/kanban en 2,5 s con
+  CPU 4x y red lenta, una sola consulta >40 ms. Arreglos: (1) cobros —
+  `createLink` llama al proveedor SIN transacción abierta (tienda, agenda,
+  formularios, agencia, botón «Cobrar»; el portal y la automatización siguen
+  con `createLinkInTx`); prueba nueva en `collections.spec` que falla con el
+  código viejo; (2) la ficha trae los 500 comentarios más nuevos
+  (`RECORD_VIEW_COMMENTS_LIMIT`), la IA 90; (3) MCP con try/catch tras
+  `hijack`; (4) consulta a GitHub con tope de 15 s; (5) el pie de la tabla
+  consulta sólo columnas con cálculo elegido (antes: todas, en cada carga);
+  (6) «Mi trabajo» max-w-5xl (se cortaba «Siguiendo»); (7) ficha diseñada:
+  tarjeta sola en su columna estira (`fill`) y etiquetas a 2 renglones;
+  (8) KPI sin ícono en táctil; sin manito de arrastre en modo lectura;
+  (9) 49 textos «dashboard» → «tablero» (+ Aprende, guía, capturas).
+  **Pendiente** (no urgente): agrupar por un campo casi único trae todos los
+  grupos antes de recortar a 300 (`records-grouped`), `sql-sync` lee `data`
+  de toda la lista en `flagFlips`, el portal/agencia/automatización crean el
+  link con transacción abierta, ~25 peticiones al abrir la app (candidato a
+  bundle), el kanban en el celular gasta 3 renglones en controles.
 
 - **2026-12-03 · v0.1.481 (función nueva)** — **Tableros, fase 4: la
   pantalla de tableros y las plantillas** (ADR-S116, adenda; cierra el

@@ -77,7 +77,7 @@ export default [
         steps: [
             { go: '/dashboards', wait: '[data-tour="dashboard-card"]' },
             { shot: true, caption: 'Cada tablero se ve con una miniatura de cómo está armado: lo reconoces de un vistazo.' },
-            { click: '[data-tour="dashboards-new"]', caption: 'En «Tableros» están todos tus dashboards. Para crear uno, toca «Nuevo dashboard».', then: dialog },
+            { click: '[data-tour="dashboards-new"]', caption: 'En «Tableros» están todos tus tableros. Para crear uno, toca «Nuevo tablero».', then: dialog },
             { wait: 1500 },
             { click: `${dialog} button:has-text("Embudo de ventas")`, caption: 'Elige la plantilla «Embudo de ventas». A la derecha ves qué widgets trae.' },
             { hover: `${dialog} select[aria-label="Lista"]`, caption: 'En «Sobre qué lista», elige tu lista de oportunidades.' },
@@ -91,7 +91,7 @@ export default [
                 },
             },
             { shot: `${dialog} aside fieldset`, caption: 'La app sugiere qué campo es la etapa, el monto, la fecha de cierre y el responsable. Revísalos y ponle nombre.' },
-            { click: `${dialog} button:has-text("Crear dashboard")`, caption: 'Toca «Crear dashboard».', then: '[data-tour="dashboard-period"]' },
+            { click: `${dialog} button:has-text("Crear tablero")`, caption: 'Toca «Crear tablero».', then: '[data-tour="dashboard-period"]' },
             {
                 run: async ({ page, sleep }) => {
                     await page.locator('[data-widget-card]').first().waitFor({ state: 'visible', timeout: 30000 });

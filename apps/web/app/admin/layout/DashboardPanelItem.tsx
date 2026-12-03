@@ -85,7 +85,7 @@ export function DashboardPanelItem({
     const dup = async (): Promise<void> => {
         try {
             await duplicate.mutateAsync(dashboard);
-            toast.success(__('Dashboard duplicado'));
+            toast.success(__('Tablero duplicado'));
         } catch (err) {
             if (err instanceof Error) toast.error(__('No se pudo duplicar'), err.message);
         }
@@ -93,7 +93,7 @@ export function DashboardPanelItem({
 
     const del = async (): Promise<void> => {
         const ok = await confirm({
-            title: __('Eliminar dashboard'),
+            title: __('Eliminar tablero'),
             description: __('Va a la papelera con sus widgets (su enlace público deja de funcionar y los envíos programados no salen). Puedes recuperarlo durante 30 días.'),
             destructive: true,
             confirmLabel: __('Eliminar'),
@@ -105,7 +105,7 @@ export function DashboardPanelItem({
             const pathname = currentPathname();
             if (pathname === base || pathname.startsWith(`${base}/`)) goTo('/dashboards');
         } catch (err) {
-            if (err instanceof Error) toast.error(__('No se pudo eliminar el dashboard'), err.message);
+            if (err instanceof Error) toast.error(__('No se pudo eliminar el tablero'), err.message);
         }
     };
 
