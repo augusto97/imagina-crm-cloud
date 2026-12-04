@@ -106,7 +106,8 @@ export function DashboardsIndexPage(): JSX.Element {
             {dashboards.isLoading ? (
                 <SkeletonGrid />
             ) : dashboards.data && dashboards.data.length > 0 ? (
-                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-4 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3">
+                // v0.1.491 — más tableros por fila en pantallas anchas (antes siempre 3: tarjetas enormes).
+                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-4 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3 xl:imcrm-grid-cols-4 2xl:imcrm-grid-cols-5">
                     {dashboards.data.map((d) => (
                         <Link
                             key={d.id}
@@ -116,12 +117,13 @@ export function DashboardsIndexPage(): JSX.Element {
                         >
                             {/* v0.1.481 (ADR-S116, fase 4) — una miniatura del tablero
                                 (sus widgets en su lugar) para reconocerlo de un vistazo. */}
-                            <div className="imcrm-border-b imcrm-border-border/60 imcrm-bg-muted/30 imcrm-p-3">
+                            {/* v0.1.491 — un solo marco delgado (antes el de la tarjeta más el de la miniatura). */}
+                            <div className="imcrm-border-b imcrm-border-border/60 imcrm-p-1.5">
                                 <DashboardThumbnail widgets={d.widgets} />
                             </div>
-                            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1.5 imcrm-p-4">
+                            <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1 imcrm-px-3.5 imcrm-pb-3 imcrm-pt-2.5">
                                 <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-2">
-                                    <h3 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[15px] imcrm-font-semibold group-hover:imcrm-text-primary">{d.name}</h3>
+                                    <h3 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[14px] imcrm-font-semibold group-hover:imcrm-text-primary">{d.name}</h3>
                                     <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                                         {canManage && (
                                             <button
@@ -148,7 +150,7 @@ export function DashboardsIndexPage(): JSX.Element {
                                     </span>
                                 </div>
                                 {d.description && <p className="imcrm-line-clamp-2 imcrm-text-[13px] imcrm-text-muted-foreground">{d.description}</p>}
-                                <div className="imcrm-mt-auto imcrm-flex imcrm-items-center imcrm-justify-between imcrm-pt-2 imcrm-text-[12px] imcrm-text-muted-foreground">
+                                <div className="imcrm-mt-auto imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pt-1.5 imcrm-text-[11.5px] imcrm-text-muted-foreground">
                                     <span>
                                         {sprintf(
                                             /* translators: %d: number of widgets */
@@ -181,8 +183,8 @@ export function DashboardsIndexPage(): JSX.Element {
 
 function SkeletonGrid(): JSX.Element {
     return (
-        <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-3 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3">
-            {[0, 1, 2].map((i) => (
+        <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-4 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3 xl:imcrm-grid-cols-4 2xl:imcrm-grid-cols-5">
+            {[0, 1, 2, 3].map((i) => (
                 <div
                     key={i}
                     className="imcrm-h-32 imcrm-animate-pulse imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-muted/40"
