@@ -10,6 +10,7 @@ import {
     type WidgetSpec,
 } from '@/types/dashboard';
 
+import { mobileLayout } from './mobileLayout';
 import { useContainerWidth } from './widgets/useContainerWidth';
 
 // `WidthProvider` mide el contenedor y le pasa `width` al grid.
@@ -58,53 +59,35 @@ export function DashboardGrid({
     editable = true,
 }: DashboardGridProps): JSX.Element {
     // v0.1.101 — en contenedores ANGOSTOS (celular) el grid de 12
-    // columnas produce widgets-astilla ilegibles. Bajo 640px apilamos
-    // en UNA columna (orden visual y→x), sin drag/resize y SIN persistir
-    // — el layout canónico de desktop queda intacto.
+    // columnas produce widgets-astilla ilegibles. Bajo 640px se apila en el
+    // orden visual (y→x), sin arrastrar y SIN persistir la posición: el
+    // layout canónico de desktop queda intacto.
     const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
     const stacked = width > 0 && width < 640;
 
     if (stacked) {
-        const ordered = [...widgets].sort((a, b) => {
-            const ay = a.layout?.y ?? 0;
-            const by = b.layout?.y ?? 0;
-            if (ay !== by) return ay - by;
-            return (a.layout?.x ?? 0) - (b.layout?.x ?? 0);
-        });
-        // v0.1.102 — el apilado conserva el RESIZE de ALTO (handle
-        // inferior, táctil): grid RGL de UNA columna, sin drag.
-        // v0.1.286 — y guarda un alto PROPIO del celular (`hm`): antes
-        // persistía `h` y achicar un widget en el teléfono lo achicaba
-        // también en el escritorio.
-        const layout: LayoutItem[] = ordered.map((w, idx) => {
-            const def = defaultLayoutForType(w.type);
-            const min = minLayoutForType(w.type);
-            const desktopH = typeof w.layout?.h === 'number' && w.layout.h > 0 ? w.layout.h : def.h;
-            return {
-                i: w.id,
-                x: 0,
-                y: idx,
-                w: 1,
-                h: typeof w.layout?.hm === 'number' && w.layout.hm > 0 ? w.layout.hm : desktopH,
-                minW: 1,
-                maxW: 1,
-                minH: min.minH,
-            };
-        });
+        // v0.1.489 — de a dos: los indicadores y medidores comparten fila
+        // (`mobileLayout`); el resto va a todo el ancho de una grilla de 2.
+        const layout = mobileLayout(widgets);
+        const byId = new Map(widgets.map((w) => [w.id, w]));
+        const ordered = layout.map((l) => byId.get(l.i)!).filter(Boolean);
+        // v0.1.286 — guarda un alto PROPIO del celular (`hm`): achicar un widget
+        // en el teléfono no lo achica en el escritorio. Los dos de una fila
+        // cambian juntos (si no, quedaba un hueco debajo del más bajo).
         const handleMobileResize = (next: Layout): void => {
+            const changed = new Map<string, number>();
+            for (const item of layout) {
+                const l = next.find((n) => n.i === item.i);
+                if (l !== undefined && l.h !== item.h) {
+                    changed.set(item.i, l.h);
+                    if (item.partner !== null) changed.set(item.partner, l.h);
+                }
+            }
             onLayoutChange(
                 widgets.map((w) => {
-                    const l = next.find((n) => n.i === w.id);
                     const cur = w.layout ?? defaultLayoutForType(w.type);
-                    const changed = l !== undefined && l.h !== (cur.hm ?? cur.h);
-                    return {
-                        id: w.id,
-                        x: cur.x,
-                        y: cur.y,
-                        w: cur.w,
-                        h: cur.h,
-                        ...(changed ? { hm: l.h } : cur.hm !== undefined ? { hm: cur.hm } : {}),
-                    };
+                    const hm = changed.get(w.id) ?? cur.hm;
+                    return { id: w.id, x: cur.x, y: cur.y, w: cur.w, h: cur.h, ...(hm !== undefined ? { hm } : {}) };
                 }),
             );
         };
@@ -113,8 +96,8 @@ export function DashboardGrid({
                 <SizedGrid
                     // En el celular nunca se arrastra (sólo se cambia el alto).
                     className="imcrm-layout imcrm-dash-readonly"
-                    cols={1}
-                    layout={layout}
+                    cols={2}
+                    layout={layout.map(({ partner: _partner, ...l }) => ({ ...l, minW: l.w, maxW: l.w }))}
                     rowHeight={64}
                     margin={[12, 12]}
                     containerPadding={[0, 0]}

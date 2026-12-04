@@ -76,7 +76,11 @@ function Body({
               * línea compacta. Antes el número iba solo y el delta en
               * otra fila → el card necesitaba más alto para lo mismo. */}
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2 imcrm-gap-y-0.5">
-                <span className="imcrm-text-[30px] imcrm-font-semibold imcrm-leading-none imcrm-tracking-tight imcrm-text-foreground">
+                <span
+                    className="imcrm-text-[30px] imcrm-font-semibold imcrm-leading-none imcrm-tracking-tight imcrm-text-foreground"
+                    data-kpi-value
+                    style={{ '--imcrm-kpi-chars': String(format(value).length) } as React.CSSProperties}
+                >
                     {format(value)}
                 </span>
                 {deltaPct !== null && (
@@ -96,7 +100,7 @@ function Body({
                     </span>
                 )}
             </div>
-            <span className="imcrm-text-[12px] imcrm-leading-tight imcrm-text-muted-foreground">
+            <span className="imcrm-text-[12px] imcrm-leading-tight imcrm-text-muted-foreground" data-kpi-caption>
                 {sprintf(
                     /* translators: 1: previous period value, 2: previous period days */
                     __('vs %1$s en los %2$d días previos'),

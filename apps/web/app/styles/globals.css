@@ -1835,3 +1835,19 @@ body.imcrm-grid-selecting {
     text-transform: none;
     color: hsl(var(--imcrm-foreground));
 }
+
+/* v0.1.489 — Tarjetas angostas (en el celular, los indicadores van de a dos
+   por fila): la cifra grande se achica según su largo SÓLO si no cabe entera,
+   y el texto de abajo baja un punto. `imcrm-widget-body` es el contenedor. */
+.imcrm-widget-body {
+    container-type: inline-size;
+}
+@container (max-width: 260px) {
+    .imcrm-widget-body [data-kpi-value] {
+        /* Nunca más grande que lo normal (30px): sólo se achica si no entra. */
+        font-size: min(30px, 100cqw / (var(--imcrm-kpi-chars, 6) * 0.62));
+    }
+    .imcrm-widget-body [data-kpi-caption] {
+        font-size: 11px;
+    }
+}

@@ -30,8 +30,11 @@ export function WidgetHeader({
     // promedio) baja debajo del título para que no lo tapen.
     return (
         <header className="imcrm-drag-handle imcrm-flex imcrm-shrink-0 imcrm-cursor-grab imcrm-select-none imcrm-items-start imcrm-justify-between imcrm-gap-2 active:imcrm-cursor-grabbing [@media(hover:none)]:imcrm-flex-col [@media(hover:none)]:imcrm-gap-1">
-            <div className="imcrm-min-w-0">
-                <h3 className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground" data-widget-title>
+            {/* v0.1.489 — `max-w-full`: en columna (táctil) el bloque medía lo que
+                su texto y no se cortaba con «…»; el título deja lugar al botón
+                de descargar, que en el celular siempre se ve. */}
+            <div className="imcrm-min-w-0 imcrm-max-w-full">
+                <h3 className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground [@media(hover:none)]:imcrm-pr-7" data-widget-title>
                     {title}
                 </h3>
                 {subtitle != null && subtitle !== '' && (
