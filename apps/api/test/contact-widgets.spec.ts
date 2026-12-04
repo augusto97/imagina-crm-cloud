@@ -557,6 +557,12 @@ describe('v0.1.394 — widget de contacto (Postgres + Redis reales)', () => {
         for (const marker of ['__imbFormsEmbed', 'data-imagina-widget', 'imb-w-size', 'imagina-popup', 'imb-conversion', 'imb-host-ready']) {
             expect(min).toContain(marker);
         }
+        // v0.1.490 — lo que el sitio manda por su cuenta espera al «load» de un
+        // marco que sigue en about:blank (loading="lazy"): si no, Chrome escribe
+        // un error de postMessage en la consola del sitio.
+        expect(FORM_EMBED_JS).toContain("w.location.href !== 'about:blank'");
+        expect(FORM_EMBED_JS).toContain("addEventListener('load'");
+        expect(FORM_EMBED_JS).not.toMatch(/contentWindow\.postMessage\(\{ type: 'imb-(host-ready|w-host|w-close)'/);
         // Se puede evaluar (no rompe la sintaxis) y el servidor lo prefiere si está.
         expect(() => new Function(min)).not.toThrow();
         const dir = mkdtempSync(join(tmpdir(), 'imb-embed-'));
