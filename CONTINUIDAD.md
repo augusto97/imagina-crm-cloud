@@ -454,7 +454,8 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.488**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.489**
+(**tableros en el celular: indicadores y medidores de a dos por fila**). Antes **v0.1.488**
 (**ajustes del estilo** —color de los gráficos, fondo, letra de títulos y de
 texto— y **el PDF dibuja las formas nuevas**). Antes **v0.1.487**
 (**estilos de tablero, fase 4 de 4 — ADR-S117 COMPLETO**: notas sobre los
@@ -1771,6 +1772,18 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-04 · v0.1.489 (cambio menor)** — **Tableros en el celular de a
+  dos** (pedido: «en celular todo se ve en una sola línea… hay bloques que se
+  ven mejor de a 2»). `mobileLayout.ts` (puro, con prueba): bajo 640 px la
+  grilla tiene 2 columnas; KPI, «Nuevo vs. anterior» y medidor (≤ media
+  pantalla en el escritorio) van de a dos en el orden del escritorio, el
+  resto completo, uno chico sin pareja completo; la fila toma el alto mayor
+  («Nuevo vs. anterior» pide 3, el medidor en pareja usa 3) y al cambiar el
+  alto en el celular (`hm`) cambian los dos. Tarjetas angostas: la tarjeta es
+  contenedor de consulta y la cifra se achica SÓLO si no cabe
+  (`--imcrm-kpi-chars`); el título deja lugar al botón de descargar en
+  táctil y el subtítulo se corta con «…» (`max-w-full`). Escritorio igual.
 
 - **2026-12-03 · v0.1.488 (función nueva)** — **El PDF dibuja las formas
   nuevas y el estilo tiene «Ajustes»** (ADR-S117). Pedido del usuario: «haz

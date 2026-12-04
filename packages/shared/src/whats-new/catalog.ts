@@ -4436,4 +4436,19 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.489-tableros-celular',
+        version: '0.1.489',
+        date: '2026-12-04',
+        kind: 'improvement',
+        title: 'Tus tableros se ven mejor en el celular',
+        summary:
+            'En el teléfono, los indicadores y medidores ahora van de a dos por fila (antes cada uno ocupaba toda la pantalla), y las cifras largas se achican para caber enteras.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- Los gráficos, tablas y títulos siguen a todo el ancho.',
+            '- Si cambias el alto de un widget en el celular, su pareja de fila cambia con él; en el computador no se mueve nada.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

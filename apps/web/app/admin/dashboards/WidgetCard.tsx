@@ -65,7 +65,9 @@ export function WidgetCard({
             data-chrome={chromeless ? 'bare' : styled ? 'styled' : content ? 'content' : 'card'}
         >
             {overlay}
-            <div className={cn('imcrm-flex imcrm-h-full imcrm-min-h-0 imcrm-flex-col', dragWhole && 'imcrm-drag-handle imcrm-cursor-grab active:imcrm-cursor-grabbing')}>
+            {/* v0.1.489 — `imcrm-widget-body` es un contenedor de consulta: las
+                cifras se achican en las tarjetas angostas (dos por fila en el celular). */}
+            <div className={cn('imcrm-widget-body imcrm-flex imcrm-h-full imcrm-min-h-0 imcrm-flex-col', dragWhole && 'imcrm-drag-handle imcrm-cursor-grab active:imcrm-cursor-grabbing')}>
                 {children}
             </div>
         </article>

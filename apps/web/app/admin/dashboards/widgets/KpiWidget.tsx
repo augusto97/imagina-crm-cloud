@@ -248,6 +248,8 @@ function Body({
                                 : 'imcrm-text-amber-600 dark:imcrm-text-amber-400',
                     )}
                     data-kpi-value
+                    // v0.1.489 — cuántos caracteres tiene: en una tarjeta angosta la cifra se achica para caber.
+                    style={{ '--imcrm-kpi-chars': String(full.length) } as React.CSSProperties}
                 >
                     {/* v0.1.484 (ADR-S117) — con estilo, la moneda y la unidad
                         van más chicas y tenues al lado de la cifra. */}
