@@ -454,7 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.489**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.490**
+(**gráficos del celular a la medida de su contenido** + `embed.js` sin el error
+de `postMessage` con iframes `loading="lazy"`). Antes **v0.1.489**
 (**tableros en el celular: indicadores y medidores de a dos por fila**). Antes **v0.1.488**
 (**ajustes del estilo** —color de los gráficos, fondo, letra de títulos y de
 texto— y **el PDF dibuja las formas nuevas**). Antes **v0.1.487**
@@ -1772,6 +1774,24 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-04 · v0.1.490 (cambio menor)** — Dos pedidos. (1) «Los gráficos
+  también se ven mal en celular»: bajo 640 px, las tarjetas que van de arriba
+  abajo (barras, embudo, tabla, insights, mapa de calor, KPI, torta como
+  barra) MIDEN su contenido en pantalla (`contentHeightPx`: el borde de abajo
+  de la última hoja visible + el período que flota abajo en táctil) y toman
+  ese alto (antes el del escritorio: media tarjeta vacía o scroll adentro);
+  líneas, dona y medidor conservan el suyo; un `hm` propio manda. La grilla
+  del celular va en MEDIAS filas (26 + 12 = 38 px; 2 medias = 1 fila, `hm`
+  sigue en filas enteras) para no sumar 74 px de aire por redondeo; se vuelve
+  a medir con cambios del DOM, del ancho y al cargar las letras. «Antes →
+  ahora» angosto: columnas al ancho y rótulos cortados con «…» (`slopeLeft`/
+  `slopeRight`). (2) `embed.js`: lo que el sitio manda por su cuenta
+  (`imb-host-ready`, `imb-w-host`, `imb-w-close`) espera el `load` del marco si
+  sigue en about:blank (`postToFrame`); Chrome registraba un error de
+  `postMessage` que el try/catch no ataja. Verificado en Chrome con una
+  página de otro origen y el formulario `loading="lazy"` al final: sin error
+  al cargar (con el script anterior, sí) e `imb-context` llega al bajar.
 
 - **2026-12-04 · v0.1.489 (cambio menor)** — **Tableros en el celular de a
   dos** (pedido: «en celular todo se ve en una sola línea… hay bloques que se

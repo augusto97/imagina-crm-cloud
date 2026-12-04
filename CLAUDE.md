@@ -269,6 +269,7 @@ futuro, se agrega aquí en UNA línea.
 **Seguridad y páginas públicas**
 - CSP del SPA acotada al SPA, nunca a `/api/*` (las listas públicas mandan su propio `frame-ancestors`) (v0.1.113). Páginas públicas con CSP por hash: un script en línea nuevo necesita su hash (v0.1.239, 352).
 - `Referrer-Policy: no-referrer` hace que el navegador mande `Origin: null` (v0.1.432).
+- `postMessage` a un iframe que aún no cargó (`loading="lazy"`) cae en su about:blank: Chrome lo anota en consola sin lanzar (el try/catch no sirve) → esperar su `load` (v0.1.490).
 - Fallar en voz alta: nunca degradar en silencio a «enviado/ok»; los secretos nunca vuelven al cliente (sólo `…1234`) (v0.1.150).
 - Adjuntar un archivo por su id exige poder verlo (`assertAttachable`) (v0.1.404).
 

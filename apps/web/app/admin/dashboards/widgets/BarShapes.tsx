@@ -13,6 +13,15 @@ import { formatBucketLabel } from './widgetFormat';
 export { spreadLabels };
 
 /**
+ * v0.1.490 — Un rótulo que cabe en `px` (letra de ~12 px): entero, o cortado
+ * con «…». En el celular los del «antes → ahora» se salían por los lados.
+ */
+export function fitLabel(text: string, px: number, charPx = 6.6): string {
+    const max = Math.max(3, Math.floor(px / charPx));
+    return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/**
  * v0.1.486 (ADR-S117, fase 3) — «Antes → ahora» (gráfico de pendiente): cada
  * categoría es una línea del valor anterior al actual. Lo que cae va en rojo y
  * resalta; lo demás en gris (como los informes de consultoría).
@@ -40,8 +49,13 @@ export function SlopeChart({
     const B = 14;
     const max = Math.max(1, ...items.flatMap((r) => [r.value, before.get(r.label) ?? 0]));
     const y = (v: number): number => T + (H - T - B) * (1 - v / max);
-    const lx = Math.max(110, Math.min(width * 0.36, 220));
-    const rx = Math.max(lx + 60, width - Math.max(90, Math.min(width * 0.3, 170)));
+    // v0.1.490 — en pantallas angostas las columnas se acomodan al ancho
+    // (antes tenían mínimos fijos y los rótulos se salían de la tarjeta).
+    const narrow = width < 440;
+    const lx = narrow ? Math.round(width * 0.4) : Math.max(110, Math.min(width * 0.36, 220));
+    const rx = narrow ? Math.round(width * 0.62) : Math.max(lx + 60, width - Math.max(90, Math.min(width * 0.3, 170)));
+    const leftPx = lx - 10;
+    const rightPx = width - rx - 10;
     const worst = items.reduce<{ label: string; change: number } | null>((a, r) => {
         const p = before.get(r.label) ?? 0;
         const ch = p > 0 ? (r.value - p) / p : 0;
@@ -70,11 +84,11 @@ export function SlopeChart({
                                 <line x1={lx} y1={y(p)} x2={rx} y2={y(r.value)} stroke={color} strokeWidth={isWorst ? 3 : 1.6} />
                                 <circle cx={lx} cy={y(p)} r={3.5} fill={color} />
                                 <circle cx={rx} cy={y(r.value)} r={3.5} fill={color} />
-                                <text x={lx - 8} y={leftY[i]! + 4} textAnchor="end" className={isWorst ? 'imcrm-fill-destructive' : 'imcrm-fill-foreground'} style={{ fontSize: 12, fontWeight: isWorst ? 700 : 400 }}>
-                                    {`${name.length > 22 ? `${name.slice(0, 21)}…` : name} · ${format(p)}`}
+                                <text x={lx - 8} y={leftY[i]! + 4} textAnchor="end" className={isWorst ? 'imcrm-fill-destructive' : 'imcrm-fill-foreground'} style={{ fontSize: narrow ? 11 : 12, fontWeight: isWorst ? 700 : 400 }}>
+                                    {slopeLeft(name, format(p), leftPx)}
                                 </text>
-                                <text x={rx + 8} y={rightY[i]! + 4} className={isWorst ? 'imcrm-fill-destructive' : 'imcrm-fill-foreground'} style={{ fontSize: 12, fontWeight: isWorst ? 700 : 400 }}>
-                                    {`${format(r.value)}${d ? ` (${d.text})` : ''}`}
+                                <text x={rx + 8} y={rightY[i]! + 4} className={isWorst ? 'imcrm-fill-destructive' : 'imcrm-fill-foreground'} style={{ fontSize: narrow ? 11 : 12, fontWeight: isWorst ? 700 : 400 }}>
+                                    {slopeRight(format(r.value), d?.text ?? null, rightPx)}
                                 </text>
                             </g>
                         );
@@ -131,4 +145,17 @@ export function TrackerBlocks({ model, format, tip }: { model: BreakdownModel; f
             {tip.layer}
         </div>
     );
+}
+
+/** Rótulo de la izquierda: «Nombre · antes» si cabe; si no, el nombre cortado y la cifra entera. */
+export function slopeLeft(name: string, before: string, px: number): string {
+    const full = `${name} · ${before}`;
+    if (full.length * 6.6 <= px) return full;
+    return `${fitLabel(name, px - (before.length + 3) * 6.6)} · ${before}`;
+}
+
+/** Rótulo de la derecha: «cifra (variación)» si cabe; si no, sólo la cifra (la variación sigue en el recuadro). */
+export function slopeRight(value: string, delta: string | null, px: number): string {
+    const full = delta ? `${value} (${delta})` : value;
+    return full.length * 6.6 <= px ? full : fitLabel(value, px);
 }

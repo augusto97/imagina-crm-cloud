@@ -4451,4 +4451,19 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.490-graficos-celular',
+        version: '0.1.490',
+        date: '2026-12-04',
+        kind: 'improvement',
+        title: 'Los gráficos del tablero, a la medida en el celular',
+        summary:
+            'En el teléfono, las barras, listas, tablas y frases de tus tableros toman el alto justo de su contenido: sin medias tarjetas vacías ni scroll adentro de la tarjeta. Y el «antes → ahora» ya no se sale de la pantalla.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- Las líneas, la dona y el medidor conservan su alto.',
+            '- Si ajustas el alto de un widget en el celular, manda el tuyo.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

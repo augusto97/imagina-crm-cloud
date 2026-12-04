@@ -831,13 +831,39 @@ export const FORM_EMBED_JS = String.raw`(function () {
     if (full && lockedOverflow === null) { lockedOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; }
     if (!full && lockedOverflow !== null) { document.documentElement.style.overflow = lockedOverflow; lockedOverflow = null; }
   }
+  // v0.1.490 — Un marco que todavía no cargó (loading="lazy" o recién creado)
+  // sigue en about:blank con el origen de ESTA página: postMessage al origen del
+  // formulario no le llega y Chrome escribe un error en la consola (sin lanzar
+  // nada: el try/catch no lo evita). Si leer su dirección da about:blank, aún
+  // no cargó y el mensaje sale en su «load» (una vez, el último pedido); si
+  // leerla lanza error es de otro origen: ya cargó y sale ahora.
+  function frameLoaded(f) {
+    var w = f.contentWindow;
+    if (!w) return false;
+    try { return w.location.href !== 'about:blank'; } catch (e) { return true; }
+  }
+  function postToFrame(f, msg, origin) {
+    if (frameLoaded(f)) {
+      try { f.contentWindow.postMessage(msg, origin); } catch (e) {}
+      return;
+    }
+    var waiting = f.__imbWaiting || (f.__imbWaiting = {});
+    var first = !waiting[msg.type];
+    waiting[msg.type] = { msg: msg, origin: origin };
+    if (!first) return;
+    f.addEventListener('load', function () {
+      var p = waiting[msg.type];
+      delete waiting[msg.type];
+      try { if (p && f.contentWindow) f.contentWindow.postMessage(p.msg, p.origin); } catch (e) {}
+    }, { once: true });
+  }
   var hostTimer = null, scrollTimer = null, scrollBound = false;
   function sendHost(onlyScroll) {
     hostTimer = null;
     for (var i = 0; i < widgetFrames.length; i++) {
       var w = widgetFrames[i];
       if (onlyScroll === true && !w.watchScroll) continue;
-      try { w.frame.contentWindow.postMessage({ type: 'imb-w-host', host: hostInfo() }, w.origin); } catch (e) {}
+      postToFrame(w.frame, { type: 'imb-w-host', host: hostInfo() }, w.origin);
     }
   }
   function onHostResize() { if (!hostTimer) hostTimer = setTimeout(sendHost, 150); }
@@ -870,7 +896,7 @@ export const FORM_EMBED_JS = String.raw`(function () {
         for (var j = 0; j < widgetFrames.length; j++) {
           var w = widgetFrames[j];
           if (w.frame.getAttribute('data-imagina-open') !== '1') continue;
-          try { w.frame.contentWindow.postMessage({ type: 'imb-w-close' }, w.origin); } catch (x) {}
+          postToFrame(w.frame, { type: 'imb-w-close' }, w.origin);
         }
       });
     }
@@ -891,13 +917,14 @@ export const FORM_EMBED_JS = String.raw`(function () {
   // persona toca la página. Lo que el marco avisó antes (su alto, su saludo)
   // no lo oyó nadie y quedaba con el alto del código (640 px): un paso corto
   // dejaba un espacio vacío grande debajo. Se les pide que lo repitan (sólo
-  // llega si el marco ya cargó la dirección de su origen).
+  // llega si el marco ya cargó la dirección de su origen; si todavía no cargó
+  // —loading="lazy"—, se le manda al cargar: v0.1.490).
   function wake() {
     var frames = document.querySelectorAll('iframe[data-imagina-form]');
     for (var i = 0; i < frames.length; i++) {
       var o;
       try { o = new URL(frames[i].src, location.href).origin; } catch (e) { continue; }
-      try { if (frames[i].contentWindow) frames[i].contentWindow.postMessage({ type: 'imb-host-ready' }, o); } catch (e) {}
+      postToFrame(frames[i], { type: 'imb-host-ready' }, o);
     }
   }
   window.__imbFormsEmbed = { add: add };

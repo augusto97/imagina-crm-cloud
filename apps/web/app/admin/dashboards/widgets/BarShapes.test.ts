@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { spreadLabels } from './BarShapes';
+import { fitLabel, slopeLeft, slopeRight, spreadLabels } from './BarShapes';
 import { heatLevel, heatPeak } from './HeatmapWidget';
 
 describe('spreadLabels (ADR-S117 fase 3)', () => {
@@ -31,5 +31,17 @@ describe('mapa de calor (ADR-S117 fase 3)', () => {
         expect(heatPeak(cells, true)?.text).toBe('jueves, de 15:00 a 16:00');
         expect(heatPeak([{ day: 1, hour: null, value: 3 }], false)?.text).toBe('lunes');
         expect(heatPeak([], true)).toBeNull();
+    });
+});
+
+describe('rótulos del «antes → ahora» en pantallas angostas (v0.1.490)', () => {
+    it('caben enteros o se cortan con «…»', () => {
+        expect(fitLabel('Web', 100)).toBe('Web');
+        expect(fitLabel('Propuesta enviada', 66)).toBe('Propuesta…');
+        expect(slopeLeft('Web', '3.334', 200)).toBe('Web · 3.334');
+        expect(slopeLeft('Propuesta enviada', '1', 90)).toBe('Propuest… · 1');
+        expect(slopeRight('3.336', '+11 %', 200)).toBe('3.336 (+11 %)');
+        // Sin lugar para la variación: sólo la cifra (sigue en el recuadro al tocar).
+        expect(slopeRight('3.336', '+111100 %', 90)).toBe('3.336');
     });
 });

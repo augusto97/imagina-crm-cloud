@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import GridLayout, { WidthProvider } from 'react-grid-layout/legacy';
 import type { Layout, LayoutItem } from 'react-grid-layout';
 
@@ -10,7 +11,7 @@ import {
     type WidgetSpec,
 } from '@/types/dashboard';
 
-import { mobileLayout } from './mobileLayout';
+import { FIT_MAX_UNITS, fitsContent, hmForUnits, mobileLayout, MOBILE_ROW_PX, unitsForPx } from './mobileLayout';
 import { useContainerWidth } from './widgets/useContainerWidth';
 
 // `WidthProvider` mide el contenedor y le pasa `width` al grid.
@@ -64,11 +65,13 @@ export function DashboardGrid({
     // layout canónico de desktop queda intacto.
     const [wrapRef, width] = useContainerWidth<HTMLDivElement>();
     const stacked = width > 0 && width < 640;
+    const fit = useMeasuredRows(wrapRef, stacked);
 
     if (stacked) {
         // v0.1.489 — de a dos: los indicadores y medidores comparten fila
         // (`mobileLayout`); el resto va a todo el ancho de una grilla de 2.
-        const layout = mobileLayout(widgets);
+        // v0.1.490 — con el alto que pide su contenido (medido en pantalla).
+        const layout = mobileLayout(widgets, fit);
         const byId = new Map(widgets.map((w) => [w.id, w]));
         const ordered = layout.map((l) => byId.get(l.i)!).filter(Boolean);
         // v0.1.286 — guarda un alto PROPIO del celular (`hm`): achicar un widget
@@ -79,8 +82,10 @@ export function DashboardGrid({
             for (const item of layout) {
                 const l = next.find((n) => n.i === item.i);
                 if (l !== undefined && l.h !== item.h) {
-                    changed.set(item.i, l.h);
-                    if (item.partner !== null) changed.set(item.partner, l.h);
+                    // La grilla del celular va en medias filas; se guarda en filas enteras.
+                    const hm = hmForUnits(l.h);
+                    changed.set(item.i, hm);
+                    if (item.partner !== null) changed.set(item.partner, hm);
                 }
             }
             onLayoutChange(
@@ -98,7 +103,7 @@ export function DashboardGrid({
                     className="imcrm-layout imcrm-dash-readonly"
                     cols={2}
                     layout={layout.map(({ partner: _partner, ...l }) => ({ ...l, minW: l.w, maxW: l.w }))}
-                    rowHeight={64}
+                    rowHeight={MOBILE_ROW_PX}
                     margin={[12, 12]}
                     containerPadding={[0, 0]}
                     isDraggable={false}
@@ -108,7 +113,11 @@ export function DashboardGrid({
                     onResizeStop={handleMobileResize}
                 >
                     {ordered.map((w) => (
-                        <div key={w.id}>{children(w)}</div>
+                        <div key={w.id}>
+                            <div className="imcrm-h-full" data-mobile-slot={fitsContent(w) ? w.id : undefined}>
+                                {children(w)}
+                            </div>
+                        </div>
                     ))}
                 </SizedGrid>
             </div>
@@ -122,6 +131,79 @@ export function DashboardGrid({
             </DesktopGrid>
         </div>
     );
+}
+
+/**
+ * v0.1.490 — El alto que pide el CONTENIDO de una tarjeta (px): hasta el borde
+ * de abajo de lo último que se ve (texto, barras, dibujos), más su margen.
+ * Las cajas que se estiran no cuentan (no son hojas); lo que está fuera de la
+ * vista dentro de un scroll sí (la tarjeta crece para mostrarlo).
+ */
+export function contentHeightPx(slot: HTMLElement): number | null {
+    const card = slot.querySelector<HTMLElement>('[data-widget-card]');
+    const body = card?.querySelector<HTMLElement>('.imcrm-widget-body');
+    if (!card || !body) return null;
+    const top = card.getBoundingClientRect().top;
+    let bottom = 0;
+    const walk = (el: Element): void => {
+        for (const child of Array.from(el.children)) {
+            if (child.getAttribute('role') === 'tooltip') continue;
+            const r = child.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            const leaf = child.children.length === 0 || child.tagName.toLowerCase() === 'svg' || child.tagName === 'IMG';
+            if (leaf) bottom = Math.max(bottom, r.bottom - top);
+            else walk(child);
+        }
+    };
+    walk(body);
+    if (bottom <= 0) return null;
+    const cs = getComputedStyle(card);
+    // El período del widget flota en la esquina de abajo (en pantallas
+    // táctiles): se le deja su lugar para que no tape la última fila.
+    const badge = card.querySelector<HTMLElement>('[data-testid="imcrm-period-badge"]');
+    const badgeH = badge && getComputedStyle(badge).position === 'absolute' && badge.getBoundingClientRect().bottom - card.getBoundingClientRect().top > card.clientHeight / 2
+        ? badge.getBoundingClientRect().height + 6
+        : 0;
+    return bottom + badgeH + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+}
+
+/** Mide las tarjetas del celular cuando su contenido cambia (llegan los datos, se achica la pantalla). */
+function useMeasuredRows(wrapRef: React.RefObject<HTMLDivElement>, active: boolean): ReadonlyMap<string, number> {
+    const [fit, setFit] = useState<ReadonlyMap<string, number>>(() => new Map());
+    useEffect(() => {
+        const root = wrapRef.current;
+        if (!active || root === null || typeof ResizeObserver === 'undefined') return;
+        let timer: number | null = null;
+        const measure = (): void => {
+            timer = null;
+            const next = new Map<string, number>();
+            root.querySelectorAll<HTMLElement>('[data-mobile-slot]').forEach((slot) => {
+                const id = slot.dataset.mobileSlot;
+                const px = contentHeightPx(slot);
+                if (id && px !== null) next.set(id, Math.min(FIT_MAX_UNITS, unitsForPx(px)));
+            });
+            setFit((prev) => (prev.size === next.size && [...next].every(([k, v]) => prev.get(k) === v) ? prev : next));
+        };
+        const schedule = (): void => {
+            if (timer === null) timer = window.setTimeout(measure, 120);
+        };
+        const mo = new MutationObserver(schedule);
+        mo.observe(root, { childList: true, subtree: true, characterData: true });
+        const ro = new ResizeObserver(schedule);
+        ro.observe(root);
+        // Las letras propias (estilos y ajustes) llegan después y corren el contenido.
+        const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+        fonts?.addEventListener?.('loadingdone', schedule);
+        void fonts?.ready.then(schedule);
+        schedule();
+        return () => {
+            fonts?.removeEventListener?.('loadingdone', schedule);
+            mo.disconnect();
+            ro.disconnect();
+            if (timer !== null) window.clearTimeout(timer);
+        };
+    }, [wrapRef, active]);
+    return fit;
 }
 
 function DesktopGrid({
