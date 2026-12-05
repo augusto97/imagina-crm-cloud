@@ -175,6 +175,20 @@ export function dashboardDefaultScope(settings: unknown): { period: string; comp
     return { period: str(s.default_period), compare: str(s.default_compare) };
 }
 
+/**
+ * v0.1.493 — El pedido con el período y la comparación del tablero donde no
+ * traiga los suyos: lo que se calcula Y lo que dice el PDF («Del 1 al 30 de
+ * noviembre») salen de lo mismo.
+ */
+export function withDashboardDefaults<T extends { period_preset?: string; compare?: string }>(body: T, settings: unknown): T {
+    const def = dashboardDefaultScope(settings);
+    return {
+        ...body,
+        ...(body.period_preset === undefined && def.period !== '' ? { period_preset: def.period } : {}),
+        ...(body.compare === undefined && def.compare !== '' ? { compare: def.compare } : {}),
+    };
+}
+
 /** La letra del texto de «Página» (`page.font`) como fuente del PDF. */
 export function pageFontAsDesignFont(raw: unknown): DesignFont | null {
     if (raw === 'sans') return 'inter';

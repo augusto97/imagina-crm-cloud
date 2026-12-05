@@ -832,9 +832,9 @@ export const articles: LearnArticle[] = [
             {
                 t: 'settings',
                 rows: [
-                    { name: '«…» → Descargar PDF (informe)', what: 'El tablero con el logo de tu empresa, el período elegido y la fecha de los datos, con el mismo estilo.', tip: 'Ideal para imprimir o mandar a la junta directiva.' },
+                    { name: '«…» → Descargar PDF (informe)', what: 'El tablero con el logo de tu empresa, el período elegido y la fecha de los datos, con el mismo estilo, sus títulos de sección y sus textos.', tip: 'Ideal para imprimir o mandar a la junta directiva.' },
                     { name: '«…» → Descargar Excel', what: 'Una hoja de portada y una hoja por cada gráfico, con sus números; si compara, con las columnas **Antes** y **Variación (%)**.' },
-                    { name: 'Compartir → Envío por correo', what: 'Todos los días, cada semana o cada mes, a la hora que elijas, a personas del equipo y a correos de afuera, con el PDF adjunto.', tip: 'Antes de guardar, **Enviarme una prueba ahora** te lo manda a ti.' },
+                    { name: '«…» → Programar envío por correo', what: 'Todos los días, cada semana o cada mes, a la hora que elijas, a personas del equipo y a correos de afuera, con el PDF adjunto. Usa el período fijado en el tablero.', tip: 'Fija el período al pie del selector de período (**Fijar en el tablero**). Antes de guardar el envío, **Enviarme una prueba ahora** te lo manda a ti.' },
                 ],
             },
             {

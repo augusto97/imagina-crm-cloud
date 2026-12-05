@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Sheet, Trash2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, Mail, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Sheet, Trash2 } from 'lucide-react';
 
 import { dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, type DashboardStyle, type DashboardStyleOptions } from '@imagina-base/shared';
 
@@ -384,6 +384,23 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         }
     };
 
+    // v0.1.493 (ADR-S118) — fijar (o quitar) el período del TABLERO: lo usan el
+    // PDF, el enlace público, los envíos por correo y quien lo abre por primera vez.
+    const handleFixPeriod = async (fix: { period: string; compare: string } | null): Promise<void> => {
+        if (!dashboard.data) return;
+        const settings: Record<string, unknown> = { ...dashboard.data.settings };
+        delete settings.default_period;
+        delete settings.default_compare;
+        if (fix?.period) settings.default_period = fix.period;
+        if (fix?.compare) settings.default_compare = fix.compare;
+        try {
+            await update.mutateAsync({ settings });
+            toast.success(fix ? __('Período fijado en el tablero') : __('Se quitó el período fijo'));
+        } catch (err) {
+            if (err instanceof Error) toast.error(__('No se pudo guardar'), err.message);
+        }
+    };
+
     const handleStyle = async (style: DashboardStyle): Promise<void> => {
         if (!dashboard.data) return;
         try {
@@ -536,6 +553,8 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                         compare={globalCompare}
                         onPeriodChange={changeGlobalPeriod}
                         onCompareChange={changeGlobalCompare}
+                        fixed={defaults}
+                        onFix={canEdit && !tvMode ? (fix) => void handleFixPeriod(fix) : undefined}
                     />
                     {globalPeriod !== '' && !tvMode && (
                         <PeriodFieldsButton
@@ -620,7 +639,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                         <MoreHorizontal className="imcrm-h-4 imcrm-w-4" />
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="imcrm-w-56">
+                                <DropdownMenuContent align="end" className="imcrm-w-64">
                                     <DropdownMenuItem
                                         disabled={downloadingPdf}
                                         onSelect={() => {
@@ -649,6 +668,13 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                         <Sheet className="imcrm-h-4 imcrm-w-4" />
                                         {__('Descargar Excel')}
                                     </DropdownMenuItem>
+                                    {/* v0.1.493 (ADR-S118) — el envío programado, a la vista (antes sólo dentro de Compartir). */}
+                                    {canManage && (
+                                        <DropdownMenuItem onSelect={() => setShareTab('email')} data-testid="imcrm-dashboard-schedule-email">
+                                            <Mail className="imcrm-h-4 imcrm-w-4" />
+                                            {__('Programar envío por correo')}
+                                        </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem onSelect={enterTv} data-testid="imcrm-dashboard-present">
                                         <MonitorPlay className="imcrm-h-4 imcrm-w-4" />
                                         {__('Presentar en pantalla completa')}

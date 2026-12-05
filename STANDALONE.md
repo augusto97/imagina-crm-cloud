@@ -8870,7 +8870,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.167.0 (Se retiran los Informes: pasan a ser tableros — ADR-S118)
+**Versión del documento:** 1.168.0 (Lo que se rescata del informe y limpieza de la tabla — anexo ADR-S118)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11310,4 +11310,35 @@ retirarlo.
 **Consecuencias.** Un solo editor que mejorar. Queda código muerto menor en
 los envíos (la fuente «informe», sin quien la registre) y el schema de
 informes en shared, a limpiar junto con la tabla.
+
+**Anexo v0.1.493 — limpieza y lo que se rescata del informe.**
+1. **Migración 0145**: borra `reports`, la columna `report_id` de
+   `dashboard_subscriptions` (con su CHECK e índice) y deja `dashboard_id`
+   NOT NULL. Se niega (RAISE) si queda algún informe sin convertir. Fuera
+   también el schema de informes de shared (queda `reportPeriodText` /
+   `reportCompareText` para el Excel), la fuente «informe» de los envíos y
+   `reports` de las listas explícitas (borrar empresa, migrar empresa). Una
+   copia de empresa hecha ANTES de retirarlos se importa convirtiendo sus
+   informes con la misma regla (`reportBlocksToWidgets` en shared), ahora
+   conservando el formato del texto.
+2. **El PDF del tablero lleva el tablero entero**: títulos de sección (con su
+   subtítulo), textos y separadores, en el orden en que se ven
+   (`DashboardSnapshotService.pdfBlocks`). Un título va en el mismo bloque
+   irrompible que la fila que presenta si los dos caben en una hoja, para no
+   quedar solo al pie (la regla `pageBreakBefore` de pdfmake no sirve: anota
+   un bloque irrompible en la hoja donde lo intentó primero).
+3. **Texto con formato sencillo** (`parseSimpleText` en shared): `## subtítulo`,
+   `- viñeta`, `**negrita**`, `[enlace](https://…)` — sólo enlaces http(s),
+   nunca HTML. Lo leen igual el bloque de la app y el PDF (enlaces que se
+   pueden pulsar).
+4. **Fijar el período en el tablero**: al pie del selector de período, quien
+   puede editar guarda lo elegido como `default_period`/`default_compare`
+   (o lo quita). `withDashboardDefaults` (shared) lo aplica en el cálculo y en
+   el texto del período del PDF, el Excel y el correo; el enlace público
+   devuelve el período efectivo y `default_period` para mostrarlo.
+5. **El envío programado, a la vista**: «…» → Programar envío por correo
+   (abre la pestaña de correo de Compartir); un envío nuevo trae el PDF
+   marcado por defecto.
+No se rescatan el salto de página ni la portada (el PDF ya abre con logo,
+título y período).
 

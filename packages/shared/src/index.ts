@@ -213,3 +213,5 @@ export * from './dashboard-report/period-field';
 export * from './dashboard-report/insights';
 export * from './dashboard-report/annotations';
 export * from './dashboard-report/labels';
+export * from './dashboard-report/report-to-dashboard';
+export * from './dashboard-report/simple-text';

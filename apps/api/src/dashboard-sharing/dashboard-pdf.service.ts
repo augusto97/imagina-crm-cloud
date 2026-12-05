@@ -14,7 +14,7 @@ import {
     dashboardStyleOptionsOf,
     pageFontAsDesignFont,
     buildXlsxWorkbook,
-    dashboardDefaultScope,
+    withDashboardDefaults,
     reportCompareText,
     reportPeriodText,
     reportWorkbookSheets,
@@ -124,6 +124,7 @@ export class DashboardPdfService {
     ): Promise<{ buffer: Buffer; filename: string }> {
         const snap = await this.snapshots.snapshot(tenantId, dashboardId, viewer, body);
         const reports = this.snapshots.reports(snap);
+        const blocks = this.snapshots.pdfBlocks(snap);
         const zone = resolveTimeZone(this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE);
         const dateText = formatEmailFieldValue({ type: 'datetime' }, new Date().toISOString(), { ...snap.format, timezone: zone });
         const buffer = await renderDashboardPdf({
@@ -131,9 +132,11 @@ export class DashboardPdfService {
             description: snap.dashboard.description ?? null,
             companyName: snap.branding.app_name ?? snap.tenantName,
             logo: await this.logoDataUrl(tenantId, snap.branding.logo_file_id),
-            periodText: pdfPeriodText(body, zone, snap.format),
+            // v0.1.493 — el período fijado en el tablero cuando el pedido no trae uno.
+            periodText: pdfPeriodText(withDashboardDefaults(body, snap.dashboard.settings), zone, snap.format),
             dateText,
             reports,
+            blocks,
             ...pdfStyleOf(snap.dashboard.settings, snap.branding.primary_color ?? null),
         });
         return { buffer, filename: `${reportFileName(snap.dashboard.name, zonedToday(zone))}.pdf` };
@@ -154,12 +157,12 @@ export class DashboardPdfService {
         const snap = await this.snapshots.snapshot(tenantId, dashboardId, viewer, body);
         const zone = resolveTimeZone(this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE);
         const dateText = formatEmailFieldValue({ type: 'datetime' }, new Date().toISOString(), { ...snap.format, timezone: zone });
-        const def = dashboardDefaultScope(snap.dashboard.settings);
+        const eff = withDashboardDefaults(body, snap.dashboard.settings);
         const bytes = buildXlsxWorkbook(
             reportWorkbookSheets({
                 name: snap.dashboard.name,
-                periodText: reportPeriodText(body.period_preset ?? def.period),
-                compareText: reportCompareText(body.compare ?? def.compare),
+                periodText: reportPeriodText(eff.period_preset ?? ''),
+                compareText: reportCompareText(eff.compare ?? ''),
                 dateText,
                 entries: this.snapshots.reports(snap).map((r) => ({ title: r.title, subtitle: r.subtitle ?? undefined, report: r, error: null })),
             }),

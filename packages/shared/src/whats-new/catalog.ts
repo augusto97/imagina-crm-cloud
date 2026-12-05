@@ -4493,4 +4493,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.493-tablero-como-informe',
+        version: '0.1.493',
+        date: '2026-12-05',
+        kind: 'improvement',
+        title: 'Tu tablero, un informe completo: por correo, con textos y con su período',
+        summary:
+            'El PDF del tablero ahora lleva sus títulos de sección y sus textos; el texto acepta negritas, viñetas, subtítulos y enlaces; puedes fijar el período del tablero para el PDF, el enlace y los correos; y el envío programado está a un toque en el menú «…».',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- **«…» → Programar envío por correo**: cada día, semana o mes, con el PDF adjunto.',
+            '- En el bloque de texto: subtítulos (el renglón empieza con ##), viñetas (con un guion), negritas (entre dos asteriscos) y enlaces (el texto entre corchetes y la dirección entre paréntesis).',
+            '- En el selector de período, **Fijar en el tablero** deja ese período para el PDF, el enlace público y los correos.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

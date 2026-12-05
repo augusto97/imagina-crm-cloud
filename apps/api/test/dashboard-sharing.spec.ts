@@ -328,6 +328,23 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         expect(withPeriod.data.kf).toMatchObject({ value: 1 });
     });
 
+    it('v0.1.493 — el período fijado en el tablero manda en el enlace público (y la página lo muestra)', async () => {
+        const admin = await publicDash.getAdmin(tenantId, dashId, asManager());
+        const token = admin.path!.split('/').pop()!;
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx.update(dashboardsTable).set({ settings: { default_period: 'today' } }).where(eq(dashboardsTable.id, dashId)),
+        );
+        const b = await publicDash.bundle(token, undefined);
+        expect(b.period).toBe('today');
+        expect(b.default_period).toBe('today');
+        expect(b.data.kf).toMatchObject({ value: 1 });
+        // El PDF (de la app sin período elegido) dice cuál es y lleva los mismos datos.
+        const pdfs = new DashboardPdfService(tenantDb, snapshots, publicDash, undefined, new TenantTimeZones(tenantDb));
+        expect((await pdfs.render(tenantId, dashId, asManager())).buffer.subarray(0, 5).toString()).toBe('%PDF-');
+        await withTenant(pg.db, tenantId, (tx) => tx.update(dashboardsTable).set({ settings: {} }).where(eq(dashboardsTable.id, dashId)));
+        expect((await publicDash.bundle(token, undefined)).default_period).toBe('');
+    });
+
     it('v0.1.480 — «Descargar PDF»: desde la app con el período y desde el enlace, con tope por enlace y el mismo 404 opaco', async () => {
         const counts = new Map<string, number>();
         const fakeRedis = {

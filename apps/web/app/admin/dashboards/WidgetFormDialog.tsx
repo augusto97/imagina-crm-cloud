@@ -1191,6 +1191,9 @@ export function WidgetFormDialog({
                                     className="imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-3 imcrm-py-2 imcrm-text-sm focus:imcrm-outline-none focus:imcrm-ring-2 focus:imcrm-ring-primary"
                                     placeholder={__('Notas, contexto del tablero, instrucciones…')}
                                 />
+                                <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
+                                    {__('Formato: ## Subtítulo · - viñeta · **negrita** · [texto del enlace](https://…). También sale así en el PDF.')}
+                                </p>
                             </div>
                         )}
 

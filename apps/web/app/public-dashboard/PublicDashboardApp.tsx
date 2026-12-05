@@ -130,7 +130,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
 
     return (
         <DashboardStyleContext.Provider value={dashStyle}>
-        <DashboardBundleContext.Provider value={{ period, filters: [] }}>
+        <DashboardBundleContext.Provider value={{ period: bundle.period, filters: [] }}>
             <WidgetDataOverrideContext.Provider value={override}>
                 <MemberDirectoryContext.Provider value={directory}>
                     <div className="imcrm-min-h-screen imcrm-bg-background imcrm-text-foreground" data-testid="imcrm-public-dashboard">
@@ -157,13 +157,14 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
                                         {bundle.allow_period && (
                                             <select
-                                                value={period}
+                                                value={period || (bundle.default_period ?? '')}
                                                 onChange={(e) => setPeriod(e.target.value)}
                                                 className="imcrm-h-9 imcrm-rounded-lg imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-3 imcrm-text-[13px]"
                                                 aria-label="Período"
                                                 data-testid="imcrm-public-period"
                                             >
-                                                <option value="">Cada gráfico con su período</option>
+                                                {/* v0.1.493 — con un período fijado en el tablero, «cada gráfico» volvería a él. */}
+                                                {!bundle.default_period && <option value="">Cada gráfico con su período</option>}
                                                 {DATE_RANGE_PRESETS.filter((p) => p.id !== 'custom').map((p) => (
                                                     <option key={p.id} value={p.id}>
                                                         {p.label}

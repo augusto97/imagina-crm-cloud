@@ -6,6 +6,7 @@ import {
     renderDashboardEmail,
     reportFileName,
     resolveTimeZone,
+    withDashboardDefaults,
     FALLBACK_TIME_ZONE,
     zonedToday,
     type Branding,
@@ -21,7 +22,7 @@ import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db } from '../db/client';
-import { customRoles, dashboardSubscriptions, dashboards, memberships, reports as reportsTable, users } from '../db/schema';
+import { customRoles, dashboardSubscriptions, dashboards, memberships, users } from '../db/schema';
 import { DashboardsService, dashboardVisibleTo, type DashboardViewer } from '../dashboards/dashboards.service';
 import { DomainsService } from '../domains/domains.service';
 import { IncidentHub, errorText } from '../incidents/incident-hub';
@@ -32,7 +33,7 @@ import { tenantIsReadOnly } from '../tenancy/read-only';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { TenantTimeZones } from '../tenancy/tenant-time-zone.service';
 import { renderDashboardPdf } from './dashboard-pdf';
-import { DashboardPdfService, pdfStyleOf } from './dashboard-pdf.service';
+import { DashboardPdfService, pdfPeriodText, pdfStyleOf } from './dashboard-pdf.service';
 import { DashboardSnapshotService } from './dashboard-snapshot.service';
 import { DashboardSubscriptionScheduler } from './dashboard-subscription-scheduler';
 import { PublicDashboardsService } from './public-dashboards.service';
@@ -48,9 +49,9 @@ export interface SubscriptionSendResult {
 
 const incidentKey = (id: number) => `dashboard_subscription:${id}`;
 
-/** v0.1.464 (J1) — Qué manda un envío: un tablero o un informe. */
+/** Qué manda un envío: un tablero (v0.1.493: los informes se retiraron, ADR-S118). */
 export interface SubscriptionTarget {
-    kind: 'dashboard' | 'report';
+    kind: 'dashboard';
     id: number;
 }
 
@@ -63,7 +64,7 @@ export interface SubscriptionSubject {
     created_by: number;
 }
 
-/** El contenido de un informe listo para el correo: sus bloques como reportes y su PDF. */
+/** El contenido del tablero listo para el correo: sus gráficos como reportes y su PDF. */
 export interface SubscriptionContent {
     reports: WidgetReport[];
     format: TenantFormat;
@@ -73,20 +74,7 @@ export interface SubscriptionContent {
     pdf: (opts: { subtitle: string; accent: string; company?: string; dateText?: string }) => Promise<Buffer>;
 }
 
-/**
- * v0.1.464 (J1) — Lo que aporta el módulo de informes a los envíos
- * programados. Se REGISTRA al arrancar (el módulo de informes importa éste):
- * así no hay dependencia circular entre los dos.
- */
-export interface ReportSubscriptionSource {
-    /** El informe como lo ve `viewer` (404 si no puede verlo). */
-    get(tenantId: number, reportId: number, viewer: DashboardViewer): Promise<SubscriptionSubject>;
-    /** El informe calculado con el acceso de `viewer`. */
-    content(tenantId: number, reportId: number, viewer: DashboardViewer): Promise<SubscriptionContent>;
-}
-
-const targetOf = (row: Pick<Row, 'dashboardId' | 'reportId'>): SubscriptionTarget =>
-    row.reportId !== null && row.reportId !== undefined ? { kind: 'report', id: row.reportId } : { kind: 'dashboard', id: row.dashboardId ?? 0 };
+const targetOf = (row: Pick<Row, 'dashboardId'>): SubscriptionTarget => ({ kind: 'dashboard', id: row.dashboardId });
 
 /**
  * v0.1.292 (ADR-S50) — Envío programado de un tablero por correo.
@@ -101,7 +89,6 @@ const targetOf = (row: Pick<Row, 'dashboardId' | 'reportId'>): SubscriptionTarge
 @Injectable()
 export class DashboardSubscriptionsService {
     private readonly logger = new Logger(DashboardSubscriptionsService.name);
-    private reportSource: ReportSubscriptionSource | null = null;
 
     constructor(
         @Inject(DRIZZLE) private readonly db: Db,
@@ -118,11 +105,6 @@ export class DashboardSubscriptionsService {
         @Optional() private readonly incidents?: IncidentHub,
         @Optional() private readonly pdfs?: DashboardPdfService,
     ) {}
-
-    /** v0.1.464 (J1) — El módulo de informes se registra al arrancar. */
-    registerReportSource(source: ReportSubscriptionSource): void {
-        this.reportSource = source;
-    }
 
     // ─────────────────────────── CRUD ───────────────────────────
 
@@ -166,14 +148,13 @@ export class DashboardSubscriptionsService {
 
     async createFor(tenantId: number, target: SubscriptionTarget, viewer: DashboardViewer, input: DashboardSubscriptionInput): Promise<DashboardSubscription> {
         const subject = await this.subject(tenantId, target, viewer);
-        await this.assertRecipients(tenantId, subject, input, target.kind);
+        await this.assertRecipients(tenantId, subject, input);
         const [row] = await this.tenantDb.withTenant(tenantId, (tx) =>
             tx
                 .insert(dashboardSubscriptions)
                 .values({
                     tenantId,
-                    dashboardId: target.kind === 'dashboard' ? target.id : null,
-                    reportId: target.kind === 'report' ? target.id : null,
+                    dashboardId: target.id,
                     ownerId: viewer.userId,
                     ...columns(input),
                 })
@@ -195,7 +176,7 @@ export class DashboardSubscriptionsService {
     async updateFor(tenantId: number, target: SubscriptionTarget, id: number, viewer: DashboardViewer, input: DashboardSubscriptionInput): Promise<DashboardSubscription> {
         const subject = await this.subject(tenantId, target, viewer);
         const current = await this.ownRow(tenantId, target, id, viewer);
-        await this.assertRecipients(tenantId, subject, input, target.kind);
+        await this.assertRecipients(tenantId, subject, input);
         const [row] = await this.tenantDb.withTenant(tenantId, (tx) =>
             tx
                 .update(dashboardSubscriptions)
@@ -267,10 +248,8 @@ export class DashboardSubscriptionsService {
     }
 
     /** Lo que se manda, como lo ve `viewer` (404 si no puede verlo). */
-    private async subject(tenantId: number, target: SubscriptionTarget, viewer: DashboardViewer): Promise<SubscriptionSubject> {
-        if (target.kind === 'dashboard') return this.dashboards.get(tenantId, target.id, viewer);
-        if (!this.reportSource) throw new NotFoundException({ code: 'report_not_found', message: 'Ese informe no existe.', data: { status: 404 } });
-        return this.reportSource.get(tenantId, target.id, viewer);
+    private subject(tenantId: number, target: SubscriptionTarget, viewer: DashboardViewer): Promise<SubscriptionSubject> {
+        return this.dashboards.get(tenantId, target.id, viewer);
     }
 
     // ─────────────────────────── Envío ───────────────────────────
@@ -282,11 +261,8 @@ export class DashboardSubscriptionsService {
             if (!r) return null;
             // Papelera: el tablero borrado no se ve (RLS) y su envío no sale.
             // No es una falla (no abre un problema): vuelve a salir al restaurarlo.
-            // Un informe borrado se lleva sus envíos (FK en cascada).
             const target = targetOf(r);
-            const [alive] = target.kind === 'report'
-                ? await tx.select({ id: reportsTable.id }).from(reportsTable).where(eq(reportsTable.id, target.id)).limit(1)
-                : await tx.select({ id: dashboards.id }).from(dashboards).where(eq(dashboards.id, target.id)).limit(1);
+            const [alive] = await tx.select({ id: dashboards.id }).from(dashboards).where(eq(dashboards.id, target.id)).limit(1);
             return { sub: r, target, readOnly: await tenantIsReadOnly(tx, tenantId), trashed: !alive };
         });
         if (!row) {
@@ -295,8 +271,8 @@ export class DashboardSubscriptionsService {
         }
         const sub = row.sub;
         const target = row.target;
-        const noun = target.kind === 'report' ? 'informe' : 'tablero';
-        if (row.trashed) return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: target.kind === 'report' ? 'El informe ya no existe.' : 'El tablero está en la papelera.' });
+        const noun = 'tablero';
+        if (row.trashed) return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: 'El tablero está en la papelera.' });
         if (!sub.enabled) return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: 'El envío está pausado.' });
         if (row.readOnly) {
             // ADR-S09: impaga o archivada = solo-lectura; lo programado no corre.
@@ -324,7 +300,7 @@ export class DashboardSubscriptionsService {
         return this.finish(tenantId, sub, { status: 'sent', sent_to: recipients, error: null });
     }
 
-    /** Calcula el tablero o el informe con el acceso de `viewer`, arma el correo (y el PDF) y lo manda a cada destinatario. */
+    /** Calcula el tablero con el acceso de `viewer`, arma el correo (y el PDF) y lo manda a cada destinatario. */
     private async deliver(
         tenantId: number,
         target: SubscriptionTarget,
@@ -336,13 +312,12 @@ export class DashboardSubscriptionsService {
         to: string[],
         test: boolean,
     ): Promise<void> {
+        const zone = resolveTimeZone(this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE);
         let content: SubscriptionContent;
-        if (target.kind === 'report') {
-            if (!this.reportSource) throw new NotFoundException({ code: 'report_not_found', message: 'Ese informe no existe.', data: { status: 404 } });
-            content = await this.reportSource.content(tenantId, target.id, viewer);
-        } else {
+        {
             const snap = await this.snapshots.snapshot(tenantId, target.id, viewer);
             const reports = this.snapshots.reports(snap);
+            const blocks = this.snapshots.pdfBlocks(snap);
             content = {
                 reports,
                 format: snap.format,
@@ -357,19 +332,21 @@ export class DashboardSubscriptionsService {
                         companyName: company ?? null,
                         logo: this.pdfs ? await this.pdfs.logoDataUrl(tenantId, snap.branding.logo_file_id) : null,
                         dateText: dateText ?? null,
+                        // v0.1.493 — el período fijado en el tablero (el envío no elige otro).
+                        periodText: pdfPeriodText(withDashboardDefaults({}, snap.dashboard.settings), zone, snap.format),
                         subtitle,
                         reports,
+                        blocks,
                         ...pdfStyleOf(snap.dashboard.settings, accent ?? null),
                     }),
             };
         }
-        const zone = resolveTimeZone(this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE);
         const dateText = formatEmailFieldValue({ type: 'datetime' }, new Date().toISOString(), { ...content.format, timezone: zone });
         const company = content.branding.app_name ?? content.tenantName;
         const accent = content.branding.primary_color ?? '#0e7490';
         const base = (this.domains ? await this.domains.baseUrlFor(tenantId, 'app').catch(() => '') : '') || this.env.APP_BASE_URL;
         const subject = `${test ? '[Prueba] ' : ''}${input.subject.trim() || `Resumen de «${dash.name}»`}`;
-        const path = target.kind === 'report' ? `/#/reports/${dash.id}` : `/#/dashboards/${dash.id}`;
+        const path = `/#/dashboards/${dash.id}`;
         const { html, text } = renderDashboardEmail({
             dashboardName: dash.name,
             companyName: company,
@@ -379,10 +356,9 @@ export class DashboardSubscriptionsService {
             message: input.message,
             subject,
             dashboardUrl: `${base.replace(/\/+$/, '')}${path}`,
-            publicUrl: target.kind === 'dashboard' ? await this.publicDashboards.publicUrlFor(tenantId, dash.id) : null,
+            publicUrl: await this.publicDashboards.publicUrlFor(tenantId, dash.id),
             senderName,
             withPdf: input.attach_pdf,
-            kind: target.kind,
         });
         let attachments: MailAttachment[] | undefined;
         if (input.attach_pdf) {
@@ -413,7 +389,7 @@ export class DashboardSubscriptionsService {
             source: target.kind,
             sourceId: target.id,
             ownerId: sub.ownerId,
-            title: target.kind === 'report' ? 'No se pudo enviar el informe programado' : 'No se pudo enviar el resumen programado de un tablero',
+            title: 'No se pudo enviar el resumen programado de un tablero',
             message,
         });
         return this.finish(tenantId, sub, { status: 'failed', sent_to: [], error: message });
@@ -463,9 +439,9 @@ export class DashboardSubscriptionsService {
         }));
     }
 
-    /** Sólo miembros (no clientes del portal) que pueden ver el tablero o el informe. */
-    private async assertRecipients(tenantId: number, dash: SubscriptionSubject, input: DashboardSubscriptionInput, kind: SubscriptionTarget['kind'] = 'dashboard'): Promise<void> {
-        const noun = kind === 'report' ? 'este informe' : 'este tablero';
+    /** Sólo miembros (no clientes del portal) que pueden ver el tablero. */
+    private async assertRecipients(tenantId: number, dash: SubscriptionSubject, input: DashboardSubscriptionInput): Promise<void> {
+        const noun = 'este tablero';
         const ids = [...new Set(input.recipient_user_ids)];
         if (ids.length === 0) return;
         const members = await this.membersByIds(tenantId, ids);
@@ -479,7 +455,7 @@ export class DashboardSubscriptionsService {
             if (!m.capabilities.includes('view_dashboards')) {
                 throw new BadRequestException({
                     code: 'recipient_cannot_see',
-                    message: `${m.name} no puede ver ${kind === 'report' ? 'informes' : 'tableros'} con su rol: dale «Ver tableros» o quítalo de los destinatarios.`,
+                    message: `${m.name} no puede ver tableros con su rol: dale «Ver tableros» o quítalo de los destinatarios.`,
                     data: { status: 400 },
                 });
             }
@@ -512,8 +488,7 @@ export class DashboardSubscriptionsService {
         const tenantTz = this.timeZones ? await this.timeZones.get(tenantId) : null;
         return rows.map((r) => ({
             id: r.id,
-            dashboard_id: r.dashboardId ?? 0,
-            report_id: r.reportId ?? null,
+            dashboard_id: r.dashboardId,
             owner: { id: r.ownerId, name: nameOf.get(r.ownerId) ?? `Usuario ${r.ownerId}` },
             ...inputOf(r),
             effective_time_zone: r.timeZone ?? tenantTz ?? FALLBACK_TIME_ZONE,
@@ -544,7 +519,7 @@ export class DashboardSubscriptionsService {
 }
 
 function targetWhere(target: SubscriptionTarget) {
-    return target.kind === 'report' ? eq(dashboardSubscriptions.reportId, target.id) : eq(dashboardSubscriptions.dashboardId, target.id);
+    return eq(dashboardSubscriptions.dashboardId, target.id);
 }
 
 function columns(input: DashboardSubscriptionInput) {

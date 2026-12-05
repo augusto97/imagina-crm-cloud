@@ -454,12 +454,15 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.492**
-(**se retiraron los Informes**: cada uno es un tablero con estilo Informe,
-con sus envíos; el tablero suma «Descargar Excel» — ADR-S118, migración
-0144; decisión del usuario 2026-12-04, «Retirarla»). Pendiente técnico:
-borrar la tabla `reports` (vacía) y el schema de informes de shared, con las
-listas explícitas de tablas. Antes **v0.1.491** (**la pantalla de tableros
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.493**
+(**lo que se rescata del informe**: el PDF del tablero lleva títulos de
+sección y textos, el texto acepta formato sencillo, se fija el período del
+tablero para PDF/enlace/correos, «…» → Programar envío por correo; y se
+borra la tabla `reports` — migración 0145, anexo de ADR-S118). Antes
+**v0.1.492** (**se retiraron los Informes**: cada uno es un tablero con
+estilo Informe, con sus envíos; el tablero suma «Descargar Excel» —
+ADR-S118, migración 0144; decisión del usuario 2026-12-04, «Retirarla»).
+Antes **v0.1.491** (**la pantalla de tableros
 más compacta**). Antes **v0.1.490**
 (**gráficos del celular a la medida de su contenido** + `embed.js` sin el error
 de `postMessage` con iframes `loading="lazy"`). Antes **v0.1.489**
@@ -1780,6 +1783,39 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-05 · v0.1.493 (función nueva)** — **Lo que se rescata del
+  informe + se borra su tabla** (anexo de ADR-S118; migración **0145**). El
+  usuario pidió borrar la tabla vacía y notó que «los informes tenían el
+  envío periódico a alguien y eso veo que se quitó» (no se había quitado:
+  vivía en Compartir → Envío por correo, poco visible) — «mira qué más
+  podemos rescatar». Hecho: (1) **0145** borra `reports`, `report_id` de los
+  envíos (CHECK e índice) y deja `dashboard_id` NOT NULL; se niega si queda
+  un informe sin convertir. Fuera el schema de informes de shared, la fuente
+  «informe» de los envíos (servicio y front: `SharingKind`/`SharingBase`) y
+  `reports` de borrar/migrar empresa; una copia vieja con informes se importa
+  convirtiéndolos (`reportBlocksToWidgets`, shared, conserva el formato del
+  texto). (2) **PDF con el tablero entero**: `pdfBlocks` del snapshot →
+  títulos de sección, textos y separadores en orden; el título va pegado a
+  su fila en un bloque irrompible si caben (pdfmake anota un bloque
+  irrompible en la hoja del primer intento, así que `pageBreakBefore` no
+  servía). (3) **Texto con formato** (`parseSimpleText`): `##`, `-`, `**`,
+  `[t](https://…)`, sólo enlaces web, nunca HTML; app (`SimpleText.tsx`) y
+  PDF (enlaces que se pulsan). (4) **Fijar el período** al pie del selector
+  (quien edita): guarda `default_period`/`default_compare`;
+  `withDashboardDefaults` lo aplica en cálculo y texto del PDF, Excel y
+  correo; el enlace público devuelve el período efectivo + `default_period`
+  (la página lo muestra en vez de «cada gráfico»). (5) **«…» → Programar
+  envío por correo** (pestaña de correo de Compartir); un envío nuevo trae el
+  PDF marcado. (6) Celular: al medir el alto de una tarjeta, un párrafo,
+  viñeta o título cuenta entero (el borde de un enlace adentro queda más
+  arriba que el del renglón y el último renglón del texto se cortaba).
+  No se rescatan el salto de página ni la portada. Pruebas:
+  shared (parser, defaults, conversión), API `dashboard-pdf` (filas y PDF
+  con enlace), `dashboard-sharing` (período fijo en el enlace),
+  `reports-retirement` (0145 se niega y borra), `tenant-transfer`; web del
+  área; navegador: PDF real de 4 hojas (cada sección empieza con su título),
+  texto con formato, fijar/quitar período y el acceso del menú.
 
 - **2026-12-05 · v0.1.492 (función nueva)** — **Se retiran los Informes**
   (ADR-S118; migración **0144**). El usuario preguntó qué tan útil era el

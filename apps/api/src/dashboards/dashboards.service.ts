@@ -22,7 +22,7 @@ import {
     MAX_COMPARE_POINTS,
     parseCompareOverride,
     readDashboardPeriodFields,
-    dashboardDefaultScope,
+    withDashboardDefaults,
     widgetPeriodField,
     resolveStageProbabilities,
     stageOptionsOf,
@@ -322,14 +322,9 @@ export class DashboardsService {
         viewer: DashboardViewer,
         body: DashboardBundleRequest = {},
     ): Promise<Record<string, unknown>> {
-        // v0.1.492 (ADR-S118) — sin período/comparación en el pedido, los del
-        // tablero por defecto (un informe convertido trae los suyos).
-        const def = dashboardDefaultScope(dash.settings);
-        const scoped: DashboardBundleRequest = {
-            ...body,
-            ...(body.period_preset === undefined && def.period !== '' ? { period_preset: def.period } : {}),
-            ...(body.compare === undefined && def.compare !== '' ? { compare: def.compare } : {}),
-        };
+        // v0.1.492 (ADR-S118) — sin período/comparación en el pedido, los
+        // fijados en el tablero (un informe convertido trae los suyos).
+        const scoped = withDashboardDefaults(body, dash.settings);
         return this.evaluate(tenantId, viewer, dash.widgets, { ...bundleOptions(scoped), periodFields: readDashboardPeriodFields(dash.settings) });
     }
 

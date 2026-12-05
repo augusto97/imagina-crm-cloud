@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dashboardPdfBundle, type TenantFormat, type WidgetReport } from '@imagina-base/shared';
-import { isHalfWidthReport, pdfRows, renderDashboardPdfLocal } from '../src/dashboard-sharing/dashboard-pdf';
+import { isHalfWidthReport, pdfBlockRows, pdfRows, renderDashboardPdfLocal, type DashboardPdfBlock } from '../src/dashboard-sharing/dashboard-pdf';
 import { imageKindOf, pdfPeriodText } from '../src/dashboard-sharing/dashboard-pdf.service';
 
 /** PNG de 1×1 (transparente). */
@@ -71,6 +71,40 @@ describe('v0.1.480 — el PDF del tablero con aspecto de informe (ADR-S116)', ()
         // Un logo que no es PNG ni JPG se ignora: igual sale el PDF.
         const noLogo = await renderDashboardPdfLocal({ title: 'Vacío', logo: 'data:image/svg+xml;base64,PHN2Zy8+', reports: [] });
         expect(noLogo.subarray(0, 5).toString()).toBe('%PDF-');
+    });
+
+    it('v0.1.493 — los títulos, textos y separadores van a lo ancho y cortan la pareja pendiente', () => {
+        const r = (report: WidgetReport): DashboardPdfBlock => ({ kind: 'report', report });
+        const rows = pdfBlockRows([
+            { kind: 'heading', title: 'Resumen', subtitle: 'Lo del mes' },
+            r(kpi('A')),
+            r(kpi('B')),
+            r(kpi('C')),
+            { kind: 'text', text: 'Hola' },
+            r(kpi('D')),
+            { kind: 'divider' },
+        ]);
+        const label = (b: DashboardPdfBlock): string => (b.kind === 'report' ? b.report.title : b.kind);
+        expect(rows.map((row) => row.map(label))).toEqual([['heading'], ['A', 'B'], ['C'], ['text'], ['D'], ['divider']]);
+    });
+
+    it('v0.1.493 — el PDF lleva los títulos de sección y el texto con formato (con el enlace que se puede pulsar)', async () => {
+        const pdf = await renderDashboardPdfLocal({
+            title: 'Resumen del mes',
+            style: 'informe',
+            reports: [kpi('Ventas')],
+            blocks: [
+                { kind: 'heading', title: 'Resumen', subtitle: 'Lo del mes' },
+                { kind: 'text', title: 'Notas', text: '## Lo bueno\nVendimos **más** → bien.\n- Uno\n- Dos\nVer [el detalle](https://ejemplo.com/x).' },
+                { kind: 'report', report: kpi('Ventas') },
+                { kind: 'divider' },
+            ],
+        });
+        expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+        expect(pdf.toString('latin1')).toContain('https://ejemplo.com/x');
+        // Sólo títulos y textos (sin gráficos): igual sale, con el aviso.
+        const onlyText = await renderDashboardPdfLocal({ title: 'Notas', reports: [], blocks: [{ kind: 'text', text: 'Hola' }] });
+        expect(onlyText.subarray(0, 5).toString()).toBe('%PDF-');
     });
 
     it('la consulta de «Descargar PDF»: período, comparación y filtros válidos (un JSON roto se ignora)', () => {

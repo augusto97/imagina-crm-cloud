@@ -139,6 +139,8 @@ export function DashboardGrid({
  * Las cajas que se estiran no cuentan (no son hojas); lo que está fuera de la
  * vista dentro de un scroll sí (la tarjeta crece para mostrarlo).
  */
+const TEXT_LINE_TAGS = new Set(['IMG', 'P', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
+
 export function contentHeightPx(slot: HTMLElement): number | null {
     const card = slot.querySelector<HTMLElement>('[data-widget-card]');
     const body = card?.querySelector<HTMLElement>('.imcrm-widget-body');
@@ -150,7 +152,10 @@ export function contentHeightPx(slot: HTMLElement): number | null {
             if (child.getAttribute('role') === 'tooltip') continue;
             const r = child.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) continue;
-            const leaf = child.children.length === 0 || child.tagName.toLowerCase() === 'svg' || child.tagName === 'IMG';
+            // v0.1.493 — un renglón de texto (párrafo, viñeta, título) cuenta
+            // entero: el borde de un enlace o una negrita adentro queda más
+            // arriba que el del renglón, y el último se cortaba.
+            const leaf = child.children.length === 0 || child.tagName.toLowerCase() === 'svg' || TEXT_LINE_TAGS.has(child.tagName);
             if (leaf) bottom = Math.max(bottom, r.bottom - top);
             else walk(child);
         }
