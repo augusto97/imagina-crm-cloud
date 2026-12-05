@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_STYLES, dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont, withDashboardDefaults } from './dashboard';
+import { DASHBOARD_STYLES, dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont, withDashboardDefaults, type DashboardBundleRequest } from './dashboard';
 
 describe('dashboardStyleOf (ADR-S117)', () => {
     it('lee el estilo guardado', () => {
@@ -40,6 +40,7 @@ describe('período por defecto de un tablero (v0.1.492)', () => {
         expect(withDashboardDefaults({ period_preset: 'this_year' }, fixed)).toEqual({ period_preset: 'this_year', compare: 'previous' });
         // Elegir «de cada widget» ('') también cuenta como elegido.
         expect(withDashboardDefaults({ period_preset: '', compare: 'none' }, fixed)).toEqual({ period_preset: '', compare: 'none' });
-        expect(withDashboardDefaults({ filters: [] }, {})).toEqual({ filters: [] });
+        const withFilters: DashboardBundleRequest = { filters: [] };
+        expect(withDashboardDefaults(withFilters, {})).toEqual({ filters: [] });
     });
 });
