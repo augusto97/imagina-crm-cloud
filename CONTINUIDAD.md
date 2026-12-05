@@ -454,16 +454,13 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.491**
-(**la pantalla de tableros más compacta**). **DECISIÓN PENDIENTE del
-usuario (2026-12-04): ¿retirar «Informes» (ADR-S114)?** Preguntó qué tan útil
-fue ese editor: «no se pueden modificar tamaños, estilos ni nada… ni siquiera
-tiene la ayuda de IA». Nació de la idea J1 del banco (tanda 2026-11-19), no
-de un pedido directo; hoy el tablero ya hace casi todo (secciones, texto,
-modo informe, PDF con estilo, envíos programados, «Lo más importante»). Lo
-propuesto: convertir los informes existentes en tableros (bloques → widgets
-apilados, envíos → del tablero) y quitar la pestaña; lo único propio que
-valdría rescatar es la descarga en Excel (una hoja por widget). Antes **v0.1.490**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.492**
+(**se retiraron los Informes**: cada uno es un tablero con estilo Informe,
+con sus envíos; el tablero suma «Descargar Excel» — ADR-S118, migración
+0144; decisión del usuario 2026-12-04, «Retirarla»). Pendiente técnico:
+borrar la tabla `reports` (vacía) y el schema de informes de shared, con las
+listas explícitas de tablas. Antes **v0.1.491** (**la pantalla de tableros
+más compacta**). Antes **v0.1.490**
 (**gráficos del celular a la medida de su contenido** + `embed.js` sin el error
 de `postMessage` con iframes `loading="lazy"`). Antes **v0.1.489**
 (**tableros en el celular: indicadores y medidores de a dos por fila**). Antes **v0.1.488**
@@ -1783,6 +1780,29 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-05 · v0.1.492 (función nueva)** — **Se retiran los Informes**
+  (ADR-S118; migración **0144**). El usuario preguntó qué tan útil era el
+  editor de informes («no se pueden modificar tamaños, estilos… ni siquiera
+  tiene la ayuda de IA»); se le explicó que salió de la idea J1 y que hoy el
+  tablero lo cubre, y eligió «Retirarla». La migración (plpgsql) convierte
+  cada informe en un tablero con estilo Informe en el mismo orden (título →
+  `heading`, texto → `text` plano sin `**` y con enlaces «t (url)»,
+  separador → `divider`, dato → el mismo widget, columnas lado a lado con el
+  alto del mayor, salto de página → nada), con nombre, descripción,
+  visibilidad, roles, dueño, `from_report_id` y el período/comparación del
+  informe como `default_period`/`default_compare` del tablero (mandan si quien
+  mira no eligió otro: front con localStorage, `evaluateDashboard` en el
+  servidor); sus envíos pasan al tablero y `reports` queda vacía. Fuera: el
+  módulo `reports` del API (y su tarea de PDF), `admin/reports`, la pestaña,
+  la sección del panel y el modo informe del formulario del widget; guía y
+  artículo de Aprende reescritos; `/reports/:id` redirige al tablero
+  convertido. Nuevo: **«…» → Descargar Excel** del tablero
+  (`GET /dashboards/:id/xlsx`). Pruebas: `reports-retirement.spec` (la
+  migración sobre un informe con todos los bloques y un envío; correrla dos
+  veces no duplica), `dashboard-sharing` +1 (Excel y período por defecto),
+  shared `dashboard-style` +1; navegador: el enlace viejo, el tablero
+  convertido, el Excel y la pantalla sin la pestaña.
 
 - **2026-12-04 · v0.1.491 (cambio menor)** — **Pantalla de tableros más
   compacta** (pedido con captura: «la vista previa desperdicia mucho

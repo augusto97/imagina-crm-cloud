@@ -8870,7 +8870,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.166.0 (Estilos de tablero: Estudio, Nocturno e Informe — ADR-S117)
+**Versión del documento:** 1.167.0 (Se retiran los Informes: pasan a ser tableros — ADR-S118)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -10975,7 +10975,7 @@ aparecer y no encontraba las columnas verticales.
    fecha arranca en columnas.
 Sin migración (`settings` del tablero es un registro libre).
 
-### ADR-S114 — Informes: documentos armados con bloques de varias listas
+### ADR-S114 — Informes: documentos armados con bloques de varias listas (RETIRADO en v0.1.492 — ver ADR-S118)
 
 **Contexto.** Los tableros muestran una grilla viva de widgets de cualquier
 lista, pero no sirven para mandar «el resumen del mes»: no tienen orden de
@@ -11274,3 +11274,40 @@ letras, nunca el fondo (se imprime).
 **Consecuencias.** Un tablero viejo no cambia (estándar). El estilo no toca
 datos ni permisos. Cada fase lleva su novedad y su línea de ayuda; la fase 1
 regraba las capturas de Tableros.
+
+### ADR-S118 — Se retiran los Informes: cada uno pasa a ser un tablero (v0.1.492)
+
+**Contexto.** Los Informes (ADR-S114, v0.1.464) nacieron de la idea J1 del
+banco, cuando el tablero no servía para mandar «el resumen del mes». Después
+el tablero sumó todo lo que los justificaba: secciones con título y texto,
+modo informe para el cliente, PDF con estilo y con todas las formas, envíos
+programados, «Lo más importante» y notas (ADR-S116, S117). El usuario
+(2026-12-04): el editor de informes «no deja modificar tamaños, estilos ni
+nada… ni siquiera tiene la ayuda de IA» y duplicaba el de tableros. Eligió
+retirarlo.
+
+**Decisión.**
+1. **Migración 0144**: cada informe pasa a un TABLERO con estilo Informe, en
+   el mismo orden y sin perder datos (título → `heading`, texto → `text` en
+   texto plano, separador → `divider`, dato → el mismo widget, columnas →
+   lado a lado con el alto del mayor, salto de página → nada). Hereda nombre,
+   descripción, visibilidad, roles, dueño y fecha; `from_report_id` recuerda
+   de dónde vino. Sus envíos programados pasan al tablero (`report_id` →
+   `dashboard_id`). La tabla `reports` queda vacía (se borra en una limpieza
+   posterior: varias listas explícitas de tablas la nombran).
+2. **Período por defecto del tablero** (`settings.default_period` /
+   `default_compare`): el del informe. Manda cuando quien mira no eligió otro
+   (en su navegador, en el pedido del PDF, del enlace público o del envío).
+3. **Lo único propio que se rescata**: «Descargar Excel» del tablero
+   (`GET /dashboards/:id/xlsx`, portada + una hoja por gráfico, el mismo
+   escritor de shared).
+4. Se quitan el módulo `reports` del API (rutas, servicio, PDF propio), el
+   editor y la pestaña del front, la sección del panel y la guía/artículo
+   (reescritos: «un informe se arma con un tablero»). `/reports/:id`
+   redirige al tablero convertido (los enlaces de correos viejos siguen
+   llevando a algún lado).
+
+**Consecuencias.** Un solo editor que mejorar. Queda código muerto menor en
+los envíos (la fuente «informe», sin quien la registre) y el schema de
+informes en shared, a limpiar junto con la tabla.
+

@@ -133,21 +133,6 @@ export class DashboardSnapshotService {
         return { dashboard, ...(await this.describe(tenantId, dashboard.widgets, data, viewer)) };
     }
 
-    /**
-     * v0.1.464 (J1) — Widgets sueltos (los bloques de un informe) calculados
-     * con el acceso de `viewer`, con sus campos, listas, personas, formato y
-     * marca. Mismo motor y mismo ACL que un tablero.
-     */
-    async snapshotWidgets(
-        tenantId: number,
-        widgets: WidgetSpec[],
-        viewer: DashboardViewer,
-        body: DashboardBundleRequest = {},
-    ): Promise<WidgetsSnapshot> {
-        const data = await this.dashboards.evaluateWidgets(tenantId, viewer, widgets, body);
-        return this.describe(tenantId, widgets, data, viewer);
-    }
-
     /** Lo que acompaña a los datos ya calculados: campos visibles, listas, personas, formato y marca. */
     async describe(tenantId: number, widgets: WidgetSpec[], data: Record<string, unknown>, viewer: DashboardViewer): Promise<WidgetsSnapshot> {
         const dataWidgets = widgets.filter((w) => !CONTENT_WIDGET_TYPES.includes(w.type) && w.list_id > 0);

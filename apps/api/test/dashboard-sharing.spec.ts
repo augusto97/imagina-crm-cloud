@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { openXlsx } from '@imagina-base/shared';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -346,6 +347,24 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         await expect(pdfs.renderPublic(token, undefined)).rejects.toMatchObject({ status: 429 });
         // Un enlace desconocido: el mismo 404 opaco que la página.
         await expect(pdfs.renderPublic('x'.repeat(24), undefined)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('v0.1.492 — «Descargar Excel» del tablero: portada y una hoja por gráfico; sin período en el pedido, el del tablero por defecto', async () => {
+        const pdfs = new DashboardPdfService(tenantDb, snapshots, publicDash, undefined, new TenantTimeZones(tenantDb));
+        const file = await pdfs.renderXlsx(tenantId, dashId, asManager(), { period_preset: 'this_month', compare: 'previous' });
+        expect(file.filename).toMatch(/^tablero-ventas-\d{4}-\d{2}-\d{2}\.xlsx$/);
+        const book = openXlsx(new Uint8Array(file.buffer));
+        expect(book.sheets.length).toBeGreaterThanOrEqual(2);
+        const cover = book.readSheet(0).rows.map((r) => r.cells.map((c) => (c ? String(c.v) : '')));
+        expect(cover.some((r) => r[0] === 'Período' && r[1] === 'Este mes')).toBe(true);
+        // Un tablero con período por defecto (un informe convertido) lo usa sin que lo pidan.
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx.update(dashboardsTable).set({ settings: { default_period: 'today' } }).where(eq(dashboardsTable.id, dashId)),
+        );
+        const byDefault = await pdfs.renderXlsx(tenantId, dashId, asManager());
+        const cover2 = openXlsx(new Uint8Array(byDefault.buffer)).readSheet(0).rows.map((r) => r.cells.map((c) => (c ? String(c.v) : '')));
+        expect(cover2.some((r) => r[0] === 'Período' && r[1] === 'Hoy')).toBe(true);
+        await withTenant(pg.db, tenantId, (tx) => tx.update(dashboardsTable).set({ settings: {} }).where(eq(dashboardsTable.id, dashId)));
     });
 
     it('el enlace público pasa por la caché y el tope de armados: visitas simultáneas calculan una vez y un período desconocido no suma cálculos', async () => {

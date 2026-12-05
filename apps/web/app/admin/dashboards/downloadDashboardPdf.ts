@@ -35,6 +35,17 @@ export function dashboardPdfQuery(scope: { period: string; compare: string; filt
     return s ? `?${s}` : '';
 }
 
+/**
+ * v0.1.492 (ADR-S118) — «Descargar Excel» del tablero: una hoja por gráfico,
+ * con lo que se ve en pantalla (lo traían los informes, ya retirados).
+ */
+export async function downloadDashboardXlsx(id: number, scope: { period: string; compare: string; filters: unknown[] }): Promise<void> {
+    const boot = getBootData();
+    const headers: Record<string, string> = {};
+    if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
+    await downloadPdfFrom(`${boot.restRoot.replace(/\/$/, '')}/dashboards/${id}/xlsx${dashboardPdfQuery(scope)}`, headers, 'tablero.xlsx');
+}
+
 /** «Descargar PDF» del tablero, con la sesión y la empresa de quien mira. */
 export async function downloadDashboardPdf(id: number, scope: { period: string; compare: string; filters: unknown[] }): Promise<void> {
     const boot = getBootData();

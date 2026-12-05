@@ -27,6 +27,8 @@ export function sendPdf(reply: FastifyReply, file: { buffer: Buffer; filename: s
     reply.raw.end(file.buffer);
 }
 
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 /**
  * v0.1.480 (ADR-S116, fase 3) — «Descargar PDF» del tablero, con el período,
  * la comparación y los filtros que se ven en pantalla, calculado con el
@@ -47,5 +49,25 @@ export class DashboardPdfController {
         @Query(new ZodValidationPipe(dashboardPdfRequestSchema)) q: DashboardPdfRequest,
     ): Promise<void> {
         sendPdf(reply, await this.pdf.render(req.tenant!.tenantId, id, viewer(req), dashboardPdfBundle(q)));
+    }
+
+    /** v0.1.492 (ADR-S118) — «Descargar Excel»: una hoja por gráfico, con lo que se ve en pantalla. */
+    @Get(':id/xlsx')
+    @RequireCapability('view_dashboards')
+    async downloadXlsx(
+        @Req() req: FastifyRequest,
+        @Res() reply: FastifyReply,
+        @Param('id', ParseIntPipe) id: number,
+        @Query(new ZodValidationPipe(dashboardPdfRequestSchema)) q: DashboardPdfRequest,
+    ): Promise<void> {
+        const file = await this.pdf.renderXlsx(req.tenant!.tenantId, id, viewer(req), dashboardPdfBundle(q));
+        reply.raw.writeHead(200, {
+            'content-type': XLSX_MIME,
+            'content-length': String(file.buffer.length),
+            'content-disposition': contentDispositionHeader('attachment', file.filename),
+            'x-content-type-options': 'nosniff',
+            'cache-control': 'private, no-store',
+        });
+        reply.raw.end(file.buffer);
     }
 }
