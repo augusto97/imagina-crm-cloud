@@ -163,6 +163,18 @@ export function dashboardStyleOptionsOf(settings: unknown): DashboardStyleOption
     return { accent, titleFont };
 }
 
+/**
+ * v0.1.492 (ADR-S118) — El período y la comparación POR DEFECTO de un tablero
+ * (`settings.default_period` / `default_compare`): los trae un informe
+ * convertido en tablero. Mandan cuando quien mira no eligió otros (en su
+ * navegador, o en el pedido del PDF, del enlace público o del envío).
+ */
+export function dashboardDefaultScope(settings: unknown): { period: string; compare: string } {
+    const s = settings !== null && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+    const str = (v: unknown): string => (typeof v === 'string' && v.length <= 64 ? v : '');
+    return { period: str(s.default_period), compare: str(s.default_compare) };
+}
+
 /** La letra del texto de «Página» (`page.font`) como fuente del PDF. */
 export function pageFontAsDesignFont(raw: unknown): DesignFont | null {
     if (raw === 'sans') return 'inter';

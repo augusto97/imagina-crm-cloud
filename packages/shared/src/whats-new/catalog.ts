@@ -4477,4 +4477,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'tab-hero' },
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.492-informes-a-tableros',
+        version: '0.1.492',
+        date: '2026-12-05',
+        kind: 'improvement',
+        title: 'Los informes ahora son tableros (y el tablero se descarga en Excel)',
+        summary:
+            'Juntamos todo en un solo lugar: cada informe que tenías es ahora un tablero con estilo Informe, con sus mismos datos, su período y sus envíos por correo. Y cualquier tablero se descarga en Excel, con una hoja por gráfico.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- Ahora tus informes tienen todo lo del tablero: tamaños, estilos, formas de los gráficos y ayuda de la IA.',
+            '- **«…» → Descargar Excel**: una portada y una hoja por gráfico, con sus números.',
+            '- Los enlaces viejos de tus informes llevan a su tablero.',
+        ].join('\n'),
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_STYLES, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont } from './dashboard';
+import { DASHBOARD_STYLES, dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont } from './dashboard';
 
 describe('dashboardStyleOf (ADR-S117)', () => {
     it('lee el estilo guardado', () => {
@@ -25,5 +25,13 @@ describe('ajustes del estilo (v0.1.488)', () => {
         expect(pageFontAsDesignFont('serif')).toBe('serif');
         expect(pageFontAsDesignFont('rounded')).toBe('nunito');
         expect(pageFontAsDesignFont(undefined)).toBeNull();
+    });
+});
+
+describe('período por defecto de un tablero (v0.1.492)', () => {
+    it('lo trae un informe convertido; sin él, vacío', () => {
+        expect(dashboardDefaultScope({ default_period: 'this_month', default_compare: 'previous' })).toEqual({ period: 'this_month', compare: 'previous' });
+        expect(dashboardDefaultScope({})).toEqual({ period: '', compare: '' });
+        expect(dashboardDefaultScope(null)).toEqual({ period: '', compare: '' });
     });
 });

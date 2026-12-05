@@ -135,7 +135,8 @@ export function incidentLink(i: Pick<IncidentDto, 'source' | 'source_id' | 'list
         case 'dashboard':
             return i.source_id ? `/dashboards/${i.source_id}?share=email` : '/dashboards';
         case 'report':
-            return i.source_id ? `/reports/${i.source_id}?share=email` : '/dashboards?tab=informes';
+            // v0.1.492 — los informes son tableros: su enlace viejo redirige al tablero.
+            return i.source_id ? `/reports/${i.source_id}` : '/dashboards';
         case 'helpdesk':
             return list ? `${list}/edit?s=correo` : '/lists';
         case 'ai_agent':

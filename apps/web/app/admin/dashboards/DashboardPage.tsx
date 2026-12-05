@@ -1,8 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Sheet, Trash2 } from 'lucide-react';
 
-import { dashboardStyleOf, dashboardStyleOptionsOf, type DashboardStyle, type DashboardStyleOptions } from '@imagina-base/shared';
+import { dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, type DashboardStyle, type DashboardStyleOptions } from '@imagina-base/shared';
 
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
@@ -60,7 +60,7 @@ import { DashboardFiltersDialog } from './DashboardFiltersDialog';
 import { DashboardPeriodPicker } from './DashboardPeriodPicker';
 import { DashboardStylePicker } from './DashboardStylePicker';
 import { DashboardStyleContext, styleRootProps, styleThemeAttr, useStyleFonts } from './dashboardStyle';
-import { downloadDashboardPdf } from './downloadDashboardPdf';
+import { downloadDashboardPdf, downloadDashboardXlsx } from './downloadDashboardPdf';
 import { DashboardSettingsDialog } from './DashboardSettingsDialog';
 import { SaveDashboardTemplateDialog } from './SaveDashboardTemplateDialog';
 import { ShareDashboardDialog, type ShareTab } from './ShareDashboardDialog';
@@ -193,10 +193,24 @@ function DashboardView({ id }: { id: number }): JSX.Element {
             return '';
         }
     });
+    // v0.1.492 (ADR-S118) — el período y la comparación POR DEFECTO del
+    // tablero (un informe convertido trae los suyos): mandan si en este
+    // navegador no se eligió otra cosa. Elegir «de cada widget» se recuerda
+    // (sin la marca, volvería a mandar el de por defecto).
+    const defaults = dashboardDefaultScope(dashboard.data?.settings);
+    const loaded = dashboard.data !== undefined;
+    useEffect(() => {
+        if (!loaded) return;
+        try {
+            if (defaults.period !== '' && localStorage.getItem(`imcrm-dash-period-${id}`) === null) setGlobalPeriod(defaults.period);
+            const c = defaults.compare;
+            if ((c === 'previous' || c === 'last_year' || c === 'none') && localStorage.getItem(`imcrm-dash-compare-${id}`) === null) setGlobalCompare(c);
+        } catch { /* sin almacenamiento: queda lo de cada widget */ }
+    }, [id, loaded, defaults.period, defaults.compare]);
     const changeGlobalCompare = (v: string): void => {
         setGlobalCompare(v);
         try {
-            if (v === '') localStorage.removeItem(`imcrm-dash-compare-${id}`);
+            if (v === '' && defaults.compare === '') localStorage.removeItem(`imcrm-dash-compare-${id}`);
             else localStorage.setItem(`imcrm-dash-compare-${id}`, v);
         } catch { /* storage lleno/privado — sólo pierde persistencia */ }
     };
@@ -207,7 +221,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     const changeGlobalPeriod = (preset: string): void => {
         setGlobalPeriod(preset);
         try {
-            if (preset === '') localStorage.removeItem(`imcrm-dash-period-${id}`);
+            if (preset === '' && defaults.period === '') localStorage.removeItem(`imcrm-dash-period-${id}`);
             else localStorage.setItem(`imcrm-dash-period-${id}`, preset);
         } catch { /* storage lleno/privado — solo pierde persistencia */ }
     };
@@ -620,6 +634,20 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     >
                                         {downloadingPdf ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <FileDown className="imcrm-h-4 imcrm-w-4" />}
                                         {__('Descargar PDF (informe)')}
+                                    </DropdownMenuItem>
+                                    {/* v0.1.492 (ADR-S118) — una hoja por gráfico (lo traían los informes, ya retirados). */}
+                                    <DropdownMenuItem
+                                        disabled={downloadingPdf}
+                                        onSelect={() => {
+                                            setDownloadingPdf(true);
+                                            void downloadDashboardXlsx(id, { period: globalPeriod, compare: globalCompare, filters: scope.filters ?? [] })
+                                                .catch((err: unknown) => toast.error(__('No se pudo armar el Excel'), err instanceof Error ? err.message : undefined))
+                                                .finally(() => setDownloadingPdf(false));
+                                        }}
+                                        data-testid="imcrm-dashboard-xlsx"
+                                    >
+                                        <Sheet className="imcrm-h-4 imcrm-w-4" />
+                                        {__('Descargar Excel')}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onSelect={enterTv} data-testid="imcrm-dashboard-present">
                                         <MonitorPlay className="imcrm-h-4 imcrm-w-4" />

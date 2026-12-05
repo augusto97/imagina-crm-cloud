@@ -90,9 +90,9 @@ export const meta: LearnModuleMeta = {
         },
         {
             id: 'tableros-informes',
-            title: 'Informes con datos de varias listas',
-            summary: 'Un documento con títulos, textos e indicadores, gráficos o tablas de VARIAS listas, para leer, descargar en PDF o Excel y recibir por correo.',
-            minutes: 7,
+            title: 'Un informe para mandar, armado con un tablero',
+            summary: 'Secciones, textos y gráficos de VARIAS listas en un tablero con estilo Informe, para descargar en PDF o Excel y recibir por correo.',
+            minutes: 5,
             level: 'intermediate',
             keywords: 'informe reporte documento varias listas pdf excel exportar descargar correo programado mensual bloques columnas salto de pagina portada',
             needs: 'manage_dashboards',

@@ -13,6 +13,11 @@ import {
     dashboardStyleOf,
     dashboardStyleOptionsOf,
     pageFontAsDesignFont,
+    buildXlsxWorkbook,
+    dashboardDefaultScope,
+    reportCompareText,
+    reportPeriodText,
+    reportWorkbookSheets,
 } from '@imagina-base/shared';
 import { and, eq } from 'drizzle-orm';
 import type Redis from 'ioredis';
@@ -132,6 +137,34 @@ export class DashboardPdfService {
             ...pdfStyleOf(snap.dashboard.settings, snap.branding.primary_color ?? null),
         });
         return { buffer, filename: `${reportFileName(snap.dashboard.name, zonedToday(zone))}.pdf` };
+    }
+
+    /**
+     * v0.1.492 (ADR-S118) — «Descargar Excel» del tablero: una portada (nombre,
+     * período, comparación y la hora de los datos) y una hoja por gráfico, con
+     * números como números. Lo traía el informe; con los informes retirados lo
+     * tiene el tablero. Mismo cálculo y ACL que el PDF.
+     */
+    async renderXlsx(
+        tenantId: number,
+        dashboardId: number,
+        viewer: DashboardViewer,
+        body: DashboardBundleRequest = {},
+    ): Promise<{ buffer: Buffer; filename: string }> {
+        const snap = await this.snapshots.snapshot(tenantId, dashboardId, viewer, body);
+        const zone = resolveTimeZone(this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE);
+        const dateText = formatEmailFieldValue({ type: 'datetime' }, new Date().toISOString(), { ...snap.format, timezone: zone });
+        const def = dashboardDefaultScope(snap.dashboard.settings);
+        const bytes = buildXlsxWorkbook(
+            reportWorkbookSheets({
+                name: snap.dashboard.name,
+                periodText: reportPeriodText(body.period_preset ?? def.period),
+                compareText: reportCompareText(body.compare ?? def.compare),
+                dateText,
+                entries: this.snapshots.reports(snap).map((r) => ({ title: r.title, subtitle: r.subtitle ?? undefined, report: r, error: null })),
+            }),
+        );
+        return { buffer: Buffer.from(bytes), filename: `${reportFileName(snap.dashboard.name, zonedToday(zone))}.xlsx` };
     }
 
     /**

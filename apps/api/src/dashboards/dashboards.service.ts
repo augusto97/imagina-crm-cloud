@@ -22,6 +22,7 @@ import {
     MAX_COMPARE_POINTS,
     parseCompareOverride,
     readDashboardPeriodFields,
+    dashboardDefaultScope,
     widgetPeriodField,
     resolveStageProbabilities,
     stageOptionsOf,
@@ -321,22 +322,15 @@ export class DashboardsService {
         viewer: DashboardViewer,
         body: DashboardBundleRequest = {},
     ): Promise<Record<string, unknown>> {
-        return this.evaluate(tenantId, viewer, dash.widgets, { ...bundleOptions(body), periodFields: readDashboardPeriodFields(dash.settings) });
-    }
-
-    /**
-     * v0.1.464 (J1) — Widgets sueltos con el motor de los tableros: los
-     * bloques de datos de un INFORME (cada uno con su lista). Mismo ACL, misma
-     * zona, mismo período/comparación global (`body`), mismos topes de
-     * tiempo y de widgets, y cada widget aislado (`{ __error }` con el motivo).
-     */
-    evaluateWidgets(
-        tenantId: number,
-        viewer: DashboardViewer,
-        widgets: WidgetSpec[],
-        body: DashboardBundleRequest = {},
-    ): Promise<Record<string, unknown>> {
-        return this.evaluate(tenantId, viewer, widgets, bundleOptions(body));
+        // v0.1.492 (ADR-S118) — sin período/comparación en el pedido, los del
+        // tablero por defecto (un informe convertido trae los suyos).
+        const def = dashboardDefaultScope(dash.settings);
+        const scoped: DashboardBundleRequest = {
+            ...body,
+            ...(body.period_preset === undefined && def.period !== '' ? { period_preset: def.period } : {}),
+            ...(body.compare === undefined && def.compare !== '' ? { compare: def.compare } : {}),
+        };
+        return this.evaluate(tenantId, viewer, dash.widgets, { ...bundleOptions(scoped), periodFields: readDashboardPeriodFields(dash.settings) });
     }
 
     /**
