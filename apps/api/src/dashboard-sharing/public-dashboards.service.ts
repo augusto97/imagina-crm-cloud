@@ -7,6 +7,7 @@ import {
     type PublicDashboardAdmin,
     type PublicDashboardBundle,
     type UpdatePublicDashboardInput,
+    dashboardDefaultScope,
     dashboardStyleOf,
     dashboardStyleOptionsOf,
 } from '@imagina-base/shared';
@@ -383,7 +384,10 @@ export class PublicDashboardsService {
             },
             format: snap.format,
             allow_period: row.allowPeriod,
-            period: applied,
+            // v0.1.493 — sin período elegido manda el fijado en el tablero: la
+            // página lo muestra (y sus gráficos lo dicen) en vez de «cada gráfico».
+            period: applied || dashboardDefaultScope(snap.dashboard.settings).period,
+            default_period: dashboardDefaultScope(snap.dashboard.settings).period,
             generated_at: new Date().toISOString(),
         };
     }

@@ -1,6 +1,5 @@
 import { bigint, boolean, index, jsonb, pgTable, smallint, text, timestamp, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import { dashboards } from './dashboards';
-import { reports } from './reports';
 import { tenants } from './tenants';
 import { users } from './users';
 
@@ -49,8 +48,9 @@ export const dashboardSubscriptions = pgTable(
         tenantId: bigint('tenant_id', { mode: 'number' })
             .notNull()
             .references(() => tenants.id, { onDelete: 'cascade' }),
-        dashboardId: bigint('dashboard_id', { mode: 'number' }).references(() => dashboards.id, { onDelete: 'cascade' }),
-        reportId: bigint('report_id', { mode: 'number' }).references(() => reports.id, { onDelete: 'cascade' }),
+        dashboardId: bigint('dashboard_id', { mode: 'number' })
+            .notNull()
+            .references(() => dashboards.id, { onDelete: 'cascade' }),
         ownerId: bigint('owner_id', { mode: 'number' })
             .notNull()
             .references(() => users.id, { onDelete: 'cascade' }),
@@ -76,6 +76,5 @@ export const dashboardSubscriptions = pgTable(
         index('dashboard_subscriptions_dashboard_ix').on(t.tenantId, t.dashboardId),
         index('dashboard_subscriptions_dashboard_fk_ix').on(t.dashboardId),
         index('dashboard_subscriptions_owner_ix').on(t.ownerId),
-        index('dashboard_subscriptions_report_ix').on(t.reportId),
     ],
 );

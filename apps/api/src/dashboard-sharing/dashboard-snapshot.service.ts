@@ -25,6 +25,7 @@ import { DashboardsService, type DashboardViewer } from '../dashboards/dashboard
 import { FieldsService } from '../fields/fields.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { aclExtras } from '../lists/list-acl';
+import type { DashboardPdfBlock } from './dashboard-pdf';
 
 /**
  * v0.1.464 (J1) — Unos widgets calculados con el acceso de una persona, con
@@ -200,6 +201,31 @@ export class DashboardSnapshotService {
             format: snap.format,
             listName: (id: number) => listName.get(id) ?? null,
         };
+    }
+
+    /**
+     * v0.1.493 (ADR-S118) — El tablero entero para el PDF, en el orden en que
+     * se ve: los gráficos más los títulos de sección, los textos y los
+     * separadores (las imágenes y los espacios no van).
+     */
+    pdfBlocks(snap: DashboardSnapshot): DashboardPdfBlock[] {
+        const ctx = this.reportContext(snap);
+        const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+        const out: DashboardPdfBlock[] = [];
+        for (const w of [...snap.dashboard.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)) {
+            if (w.type === 'heading') {
+                if (w.title.trim() !== '') out.push({ kind: 'heading', title: w.title, subtitle: str(w.config.subtitle).trim() || null });
+            } else if (w.type === 'text') {
+                const text = str(w.config.text);
+                if (text.trim() !== '') out.push({ kind: 'text', title: w.title.trim() || null, text });
+            } else if (w.type === 'divider') {
+                out.push({ kind: 'divider' });
+            } else if (!CONTENT_WIDGET_TYPES.includes(w.type)) {
+                const report = buildWidgetReport(w, snap.data[w.id], ctx);
+                if (report) out.push({ kind: 'report', report });
+            }
+        }
+        return out;
     }
 
     /** Los widgets con datos como reportes legibles, en el orden en que se ven (fila, columna). */

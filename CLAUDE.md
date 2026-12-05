@@ -197,7 +197,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 `lib/cloud/client.ts`), shapes y lógica pura compartida en
 `packages/shared/src/` (`schemas/`, `field-types/`, `templates/`, `help/`,
 `whats-new/`…). Migraciones: `apps/api/src/db/migrations/NNNN_*.sql` +
-`meta/_journal.json` (última: **0144**).
+`meta/_journal.json` (última: **0145**).
 
 | Área | Módulos API | Front | ADR |
 |---|---|---|---|

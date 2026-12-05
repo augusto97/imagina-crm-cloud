@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_STYLES, dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont } from './dashboard';
+import { DASHBOARD_STYLES, dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, pageFontAsDesignFont, withDashboardDefaults } from './dashboard';
 
 describe('dashboardStyleOf (ADR-S117)', () => {
     it('lee el estilo guardado', () => {
@@ -33,5 +33,13 @@ describe('período por defecto de un tablero (v0.1.492)', () => {
         expect(dashboardDefaultScope({ default_period: 'this_month', default_compare: 'previous' })).toEqual({ period: 'this_month', compare: 'previous' });
         expect(dashboardDefaultScope({})).toEqual({ period: '', compare: '' });
         expect(dashboardDefaultScope(null)).toEqual({ period: '', compare: '' });
+    });
+    it('v0.1.493 — el pedido toma el fijado sólo donde no trae el suyo', () => {
+        const fixed = { default_period: 'last_month', default_compare: 'previous' };
+        expect(withDashboardDefaults({}, fixed)).toEqual({ period_preset: 'last_month', compare: 'previous' });
+        expect(withDashboardDefaults({ period_preset: 'this_year' }, fixed)).toEqual({ period_preset: 'this_year', compare: 'previous' });
+        // Elegir «de cada widget» ('') también cuenta como elegido.
+        expect(withDashboardDefaults({ period_preset: '', compare: 'none' }, fixed)).toEqual({ period_preset: '', compare: 'none' });
+        expect(withDashboardDefaults({ filters: [] }, {})).toEqual({ filters: [] });
     });
 });

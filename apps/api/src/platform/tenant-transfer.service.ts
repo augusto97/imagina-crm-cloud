@@ -34,6 +34,8 @@ import {
     type TenantTransferFile,
     type TenantTransferManifest,
     type TenantTransferStatus,
+    reportBlocksToWidgets,
+    reportDashboardSettings,
 } from '@imagina-base/shared';
 import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
@@ -69,7 +71,6 @@ import {
     dashboards,
     dashboardSubscriptions,
     publicDashboards,
-    reports,
     emailUsage,
     fields,
     listGroups,
@@ -379,8 +380,6 @@ export class TenantTransferService {
             await dump('ai_agents', await this.byTenant(aiAgents, tenantId));
             await dump('ai_agent_lists', await this.byTenant(aiAgentLists, tenantId, liveList(aiAgentLists.listId)));
             await dump('dashboards', await this.byTenant(dashboards, tenantId, sql`${dashboards.deletedAt} IS NULL`));
-            // v0.1.464 (J1) — informes (sus bloques apuntan a listas y campos por id).
-            await dump('reports', await this.byTenant(reports, tenantId));
             // v0.1.292 — envíos programados y enlaces públicos de los tableros.
             // El TOKEN del enlace no viaja (es la credencial de ESTE servidor):
             // el destino emite uno nuevo, igual que con las listas públicas.
@@ -1889,15 +1888,21 @@ export class TenantTransferService {
             createdBy: mapId(maps.user, d.createdBy) ?? fallbackUser ?? 0,
         }));
 
-        // v0.1.464 (J1) — informes: sus bloques (listas, campos, personas de los
-        // filtros) se re-mapean como los widgets de un tablero.
+        // v0.1.493 (ADR-S118) — los informes se retiraron: los de una copia
+        // hecha antes llegan como TABLEROS con estilo Informe (la misma regla
+        // de la migración 0144), con sus widgets re-mapeados como los de un
+        // tablero. `reportMap`: id del informe viejo → id del tablero nuevo.
         const reportMap = new Map<number, number>();
-        counts.reports = await this.insertMapped(tx, await this.readAll(rows('reports')), reports, reportMap, (r) => ({
+        counts.reports_as_dashboards = await this.insertMapped(tx, await this.readAll(rows('reports')), dashboards, reportMap, (r) => ({
             tenantId,
+            userId: mapId(maps.user, r.createdBy) ?? null,
             name: String(r.name),
             description: (r.description as string | null) ?? null,
-            blocks: remapJson(remapIdConditions(r.blocks ?? [], fieldTypeByOldId, maps, conditionReport), maps) as unknown[],
-            settings: remapJson(remapIdConditions((r.settings as Row | null) ?? {}, fieldTypeByOldId, maps, conditionReport), maps) as Row,
+            widgets: remapJson(
+                remapIdConditions(reportBlocksToWidgets(`r${String(r.id)}`, r.blocks ?? []), fieldTypeByOldId, maps, conditionReport),
+                maps,
+            ) as unknown[],
+            settings: reportDashboardSettings(r.settings, Number(r.id)),
             visibility: String(r.visibility ?? 'workspace'),
             allowedRoles: r.allowedRoles ?? [],
             position: Number(r.position ?? 0),
@@ -1906,16 +1911,19 @@ export class TenantTransferService {
 
         // Los envíos programados llegan PAUSADOS: si no, el servidor de origen y
         // éste mandarían el mismo resumen mientras dura la mudanza. Cada uno
-        // manda un tablero o (v0.1.464) un informe.
+        // manda un tablero (el de un informe de una copia vieja: su tablero nuevo).
         counts.dashboard_subscriptions = await this.insertPlain(tx, rows('dashboard_subscriptions'), dashboardSubscriptions, (s) => {
-            const dashboardId = s.dashboardId === null || s.dashboardId === undefined ? null : mapId(dashboardMap, s.dashboardId);
-            const reportId = s.reportId === null || s.reportId === undefined ? null : mapId(reportMap, s.reportId);
+            const dashboardId =
+                s.dashboardId !== null && s.dashboardId !== undefined
+                    ? mapId(dashboardMap, s.dashboardId)
+                    : s.reportId !== null && s.reportId !== undefined
+                      ? mapId(reportMap, s.reportId)
+                      : null;
             const ownerId = mapId(maps.user, s.ownerId);
-            if ((dashboardId === null) === (reportId === null) || ownerId === null) return null;
+            if (dashboardId === null || ownerId === null) return null;
             return {
                 tenantId,
                 dashboardId,
-                reportId,
                 ownerId,
                 enabled: false,
                 frequency: String(s.frequency ?? 'weekly'),
@@ -2380,7 +2388,7 @@ export class TenantTransferService {
         }
         if ((counts.dashboard_subscriptions ?? 0) > 0) {
             warnings.push(
-                `${counts.dashboard_subscriptions} envío(s) programado(s) de tableros e informes llegaron PAUSADOS (para no duplicar correos con el servidor anterior): actívalos en cada tablero o informe → Envío por correo.`,
+                `${counts.dashboard_subscriptions} envío(s) programado(s) de tableros llegaron PAUSADOS (para no duplicar correos con el servidor anterior): actívalos en cada tablero → Compartir → Envío por correo.`,
             );
         }
         if ((counts.data_consents ?? 0) > 0) {

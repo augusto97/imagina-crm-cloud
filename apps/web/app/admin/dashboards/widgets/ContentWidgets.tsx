@@ -2,6 +2,8 @@ import { adminImageSrc } from '@/admin/template-editor-core/ImageBlockForm';
 import { __ } from '@/lib/i18n';
 import type { WidgetSpec } from '@/types/dashboard';
 
+import { SimpleText } from './SimpleText';
+
 /**
  * Widgets de CONTENIDO del dashboard (v0.1.98) — no consumen datos: el
  * dashboard se estructura como una página (títulos de sección, texto,
@@ -38,8 +40,8 @@ export function TextWidget({ widget }: { widget: WidgetSpec }): JSX.Element {
                     {widget.title}
                 </h3>
             )}
-            <div className="imcrm-whitespace-pre-wrap imcrm-text-[13px] imcrm-leading-relaxed">
-                {text || <span className="imcrm-text-muted-foreground">{__('Escribe el texto en la configuración del bloque.')}</span>}
+            <div className="imcrm-text-[13px] imcrm-leading-relaxed">
+                {text.trim() !== '' ? <SimpleText text={text} /> : <span className="imcrm-text-muted-foreground">{__('Escribe el texto en la configuración del bloque.')}</span>}
             </div>
         </div>
     );

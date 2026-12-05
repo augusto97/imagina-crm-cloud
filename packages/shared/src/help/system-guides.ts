@@ -1080,9 +1080,9 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         minutes: 2,
         body: [
             '1. Un informe se arma con un **tablero**: en **Tableros** toca **Nuevo tablero** (o usa la plantilla **Informe mensual de ventas**).',
-            '2. Toca **Editar** y suma widgets de CUALQUIERA de tus listas; con **Contenido · Título de sección** y **Contenido · Texto** lo ordenas como un documento.',
-            '3. En **Estilo** elige **Informe** y, arriba, el período que quieras (por ejemplo, «Este mes» comparado con el anterior).',
-            '4. En **«…»** lo descargas en **PDF** o en **Excel** (una hoja por gráfico); en **Compartir → Envío por correo** lo programas para que llegue solo.',
+            '2. Toca **Editar** y suma widgets de CUALQUIERA de tus listas; con **Contenido · Título de sección** y **Contenido · Texto** lo ordenas como un documento. El texto acepta formato sencillo: subtítulos (el renglón empieza con ##), viñetas (con un guion), negritas (entre dos asteriscos) y enlaces (el texto entre corchetes y la dirección entre paréntesis).',
+            '3. En **Estilo** elige **Informe** y, arriba, el período que quieras (por ejemplo, «Este mes» comparado con el anterior). Para que lo usen el PDF, el enlace público y los correos, toca **Fijar en el tablero** al pie de ese mismo selector.',
+            '4. En **«…»** lo descargas en **PDF** (con sus títulos de sección y textos) o en **Excel** (una hoja por gráfico); en **«…» → Programar envío por correo** lo programas para que llegue solo cada día, semana o mes.',
         ].join('\n'),
         tip: 'Los informes que existían antes se convirtieron en tableros con estilo Informe, con sus envíos programados.',
         screens: ['dashboards'],

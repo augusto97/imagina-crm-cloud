@@ -75,8 +75,10 @@ export interface PublicDashboardBundle {
     branding: { primary_color: string | null; app_name: string | null; logo_url: string | null };
     format: Record<string, unknown>;
     allow_period: boolean;
-    /** Período aplicado (`''` = el de cada widget). */
+    /** Período aplicado (`''` = el de cada widget): el elegido o, si no, el fijado en el tablero. */
     period: string;
+    /** v0.1.493 — el período fijado en el tablero (`''` = ninguno). */
+    default_period?: string;
     generated_at: string;
 }
 
@@ -132,10 +134,8 @@ export type DashboardSubscriptionInputRaw = z.input<typeof dashboardSubscription
 
 export interface DashboardSubscription extends DashboardSubscriptionInput {
     id: number;
-    /** El tablero que se manda (0 si el envío es de un informe). */
+    /** El tablero que se manda. */
     dashboard_id: number;
-    /** v0.1.464 (J1) — el informe que se manda (null si es de un tablero). */
-    report_id: number | null;
     owner: { id: number; name: string };
     /** Zona en la que corre de verdad (la propia o la de la empresa). */
     effective_time_zone: string;
