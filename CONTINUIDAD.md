@@ -454,7 +454,16 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.490**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.491**
+(**la pantalla de tableros más compacta**). **DECISIÓN PENDIENTE del
+usuario (2026-12-04): ¿retirar «Informes» (ADR-S114)?** Preguntó qué tan útil
+fue ese editor: «no se pueden modificar tamaños, estilos ni nada… ni siquiera
+tiene la ayuda de IA». Nació de la idea J1 del banco (tanda 2026-11-19), no
+de un pedido directo; hoy el tablero ya hace casi todo (secciones, texto,
+modo informe, PDF con estilo, envíos programados, «Lo más importante»). Lo
+propuesto: convertir los informes existentes en tableros (bloques → widgets
+apilados, envíos → del tablero) y quitar la pestaña; lo único propio que
+valdría rescatar es la descarga en Excel (una hoja por widget). Antes **v0.1.490**
 (**gráficos del celular a la medida de su contenido** + `embed.js` sin el error
 de `postMessage` con iframes `loading="lazy"`). Antes **v0.1.489**
 (**tableros en el celular: indicadores y medidores de a dos por fila**). Antes **v0.1.488**
@@ -1774,6 +1783,14 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-04 · v0.1.491 (cambio menor)** — **Pantalla de tableros más
+  compacta** (pedido con captura: «la vista previa desperdicia mucho
+  espacio… sólo 3 columnas»). La grilla pasa a 4 columnas desde `xl` y 5 desde
+  `2xl` (antes siempre 3); la miniatura es 2:1 (antes 16:9) con hasta 9 filas
+  del tablero (antes 11, los dibujos se veían chicos) y un solo marco delgado
+  (antes el relleno de la tarjeta más el de la miniatura); cuerpo de la
+  tarjeta más ajustado. Tarjeta: de ~530 a ~250 px de alto a 1440 px.
 
 - **2026-12-04 · v0.1.490 (cambio menor)** — Dos pedidos. (1) «Los gráficos
   también se ven mal en celular»: bajo 640 px, las tarjetas que van de arriba

@@ -4466,4 +4466,15 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.491-tableros-compactos',
+        version: '0.1.491',
+        date: '2026-12-04',
+        kind: 'improvement',
+        title: 'Ves más tableros de un vistazo',
+        summary:
+            'La pantalla de tableros muestra hasta cinco por fila en pantallas anchas, con miniaturas más compactas en las que cada gráfico se reconoce mejor.',
+        media: { illustration: 'tab-hero' },
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];

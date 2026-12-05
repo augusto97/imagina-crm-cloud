@@ -3,8 +3,12 @@ import type { WidgetSpec } from '@/types/dashboard';
 
 import { CHART_ACCENT, paletteColor, rampColor } from './widgets/useChartColors';
 
-/** Filas que entran en la miniatura (las de más abajo se cortan, como un recorte del tablero). */
-const VISIBLE_ROWS = 11;
+/**
+ * Filas que entran en la miniatura (las de más abajo se cortan, como un
+ * recorte del tablero). v0.1.491 — 9 (antes 11) en una miniatura 2:1: cada
+ * widget se ve más grande en menos alto.
+ */
+const VISIBLE_ROWS = 9;
 
 /**
  * v0.1.481 (ADR-S116, fase 4) — La MINIATURA de un tablero en la pantalla de
@@ -18,14 +22,14 @@ export function DashboardThumbnail({ widgets, className }: { widgets: WidgetSpec
     return (
         <div
             className={cn('imcrm-relative imcrm-overflow-hidden imcrm-rounded-lg imcrm-bg-muted/50', className)}
-            style={{ aspectRatio: '16 / 9' }}
+            style={{ aspectRatio: '2 / 1' }}
             aria-hidden
             data-testid="imcrm-dashboard-thumbnail"
         >
             {widgets.length === 0 ? (
                 <div className="imcrm-absolute imcrm-inset-3 imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border" />
             ) : (
-                <div className="imcrm-absolute imcrm-inset-2">
+                <div className="imcrm-absolute imcrm-inset-1.5">
                     {widgets
                         .filter((w) => w.layout.y < rows)
                         .map((w) => (
