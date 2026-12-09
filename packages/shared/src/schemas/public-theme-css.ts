@@ -373,6 +373,7 @@ export function publicThemeView(theme: PublicTheme): PublicThemeView {
     c.push(`ib-container-${theme.layout.container}`);
     c.push(`ib-input-${theme.inputs.style}`);
     c.push(`ib-labels-${theme.inputs.label_position}`);
+    if (theme.inputs.help_position === 'below') c.push('ib-help-below');
     c.push(`ib-btn-${theme.button.style}`);
     c.push(`ib-btn-align-${theme.button.align}`);
     if (theme.button.full_width) c.push('ib-btn-full');
@@ -656,6 +657,9 @@ body.ib-embedded .ib-header-empty{display:none}
 .ib-label{display:block;font-size:var(--ib-q-fs);font-weight:var(--ib-q-fw);line-height:1.35;margin-bottom:6px}
 .ib-req{color:var(--ib-error);margin-left:3px}
 .ib-help{color:var(--ib-muted);font-size:calc(var(--ib-fs) - 2px);margin:-2px 0 8px;white-space:pre-wrap}
+.ib-help-below:not(.ib-labels-left) .ib-field{display:flex;flex-direction:column}
+.ib-help-below .ib-field>.ib-help{order:2;margin:6px 0 0}
+.ib-help-below .ib-field>.ib-error{order:3}
 @media (min-width:561px){.ib-field:is(.ib-w-half,.ib-w-third,.ib-w-two_thirds){display:flex;flex-direction:column}.ib-field:is(.ib-w-half,.ib-w-third,.ib-w-two_thirds)>.ib-help{order:2;margin:6px 0 0}.ib-field:is(.ib-w-half,.ib-w-third,.ib-w-two_thirds)>.ib-error{order:3}}
 .ib-sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .ib-control{position:relative}

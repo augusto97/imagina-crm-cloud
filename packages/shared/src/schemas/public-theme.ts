@@ -213,6 +213,8 @@ export type PublicCard = z.infer<typeof publicCardSchema>;
 export const PUBLIC_INPUT_STYLES = ['outlined', 'filled', 'underline', 'pill'] as const;
 export const PUBLIC_SIZES = ['sm', 'md', 'lg'] as const;
 export const PUBLIC_LABEL_POSITIONS = ['top', 'left', 'floating'] as const;
+/** v0.1.497 — Dónde va el texto de ayuda de cada pregunta: arriba del campo (bajo la etiqueta) o debajo. */
+export const PUBLIC_HELP_POSITIONS = ['above', 'below'] as const;
 export type PublicInputStyle = (typeof PUBLIC_INPUT_STYLES)[number];
 export type PublicSize = (typeof PUBLIC_SIZES)[number];
 export type PublicLabelPosition = (typeof PUBLIC_LABEL_POSITIONS)[number];
@@ -225,6 +227,8 @@ export const publicInputsSchema = z.object({
     border_width: z.number().min(0).max(3).default(1),
     /** Etiqueta arriba, a la izquierda (en pantallas anchas) o dentro del campo. */
     label_position: z.enum(PUBLIC_LABEL_POSITIONS).default('top'),
+    /** v0.1.497 — El texto de ayuda: arriba del campo (como siempre) o debajo. */
+    help_position: z.enum(PUBLIC_HELP_POSITIONS).catch('above').default('above'),
 });
 export type PublicInputs = z.infer<typeof publicInputsSchema>;
 

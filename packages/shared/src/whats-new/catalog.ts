@@ -4547,4 +4547,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         body: '- En el widget de contacto, ocultar el logo oculta también el nombre.',
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.497-ayuda-abajo',
+        version: '0.1.497',
+        date: '2026-12-09',
+        kind: 'improvement',
+        title: 'El texto de ayuda de tus preguntas, arriba o debajo del campo',
+        summary: 'En el diseño del formulario eliges dónde va el texto de ayuda de cada pregunta: arriba del campo, como hasta ahora, o debajo.',
+        media: { illustration: 'form-design' },
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];
