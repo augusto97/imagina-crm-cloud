@@ -46,7 +46,8 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
         return locks.length > 0 ? new Map(locks.map((l) => [l.field_id, __(l.reason)])) : null;
     }, [listSettings]);
     // v0.1.494 — `?form=<id>` abre ese formulario (y `&g=embed`, en «Medir
-    // conversiones»): el enlace que deja el widget de contacto.
+    // conversiones»; v0.1.495 `&g=general`, en «Cómo se responde»): los
+    // enlaces que deja el widget de contacto.
     const [params, setParams] = useSearchParams();
     const [openGroup, setOpenGroup] = useState<SettingsGroupId | null>(null);
     const formParam = Number(params.get('form'));
@@ -54,7 +55,7 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
     useEffect(() => {
         if (!Number.isInteger(formParam) || formParam <= 0) return;
         setEditingId(formParam);
-        setOpenGroup(groupParam === 'embed' ? 'embed' : null);
+        setOpenGroup(groupParam === 'embed' || groupParam === 'general' ? groupParam : null);
         setParams(
             (prev) => {
                 const next = new URLSearchParams(prev);

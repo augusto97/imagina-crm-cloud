@@ -131,7 +131,7 @@ const LOGO_MEMO_TTL_MS = 60 * 60 * 1000;
 interface Refs {
     forms: Map<
         number,
-        WidgetTargetRef & { token: string; list_id: number; list_name: string; asks_phone: boolean; answer_slugs: Array<{ slug: string; label: string }> }
+        WidgetTargetRef & { token: string; list_id: number; list_name: string; asks_phone: boolean; answer_slugs: Array<{ slug: string; label: string }>; layout: 'classic' | 'conversational' | 'chat' }
     >;
     bookings: Map<number, WidgetTargetRef & { token: string; list_id: number; list_name: string }>;
     /** v0.1.419 — Las tiendas (ADR-S103): una suspendida por la plataforma cuenta como no publicada. */
@@ -291,6 +291,7 @@ export class ContactWidgetsService {
                 asks_phone: f.asks_phone,
                 public_path: `/api/v1/public/f/${f.token}`,
                 answer_slugs: f.answer_slugs,
+                layout: f.layout,
             }));
             const bookingsOut = [...refs.bookings.values()].map((b) => ({
                 id: b.id,
@@ -677,6 +678,7 @@ export class ContactWidgetsService {
                 list_name: f.listName,
                 asks_phone: (asked.get(f.id) ?? []).some((id) => phoneIds.has(id)),
                 answer_slugs: (asked.get(f.id) ?? []).map((id) => fieldInfo.get(id)).filter((x): x is { slug: string; label: string } => !!x),
+                layout: formLayoutOf(f.config),
             });
         }
         for (const b of bookingRows) {
@@ -710,6 +712,12 @@ function newToken(): string {
 }
 
 /** Los ids de los campos que pregunta un formulario (preguntas y filas de matriz). */
+/** v0.1.495 — Cómo se responde el formulario (`settings.layout`): el widget avisa si ya es un chat. */
+function formLayoutOf(config: unknown): 'classic' | 'conversational' | 'chat' {
+    const s = config && typeof config === 'object' ? (config as { settings?: { layout?: unknown } }).settings : undefined;
+    return s?.layout === 'chat' || s?.layout === 'conversational' ? s.layout : 'classic';
+}
+
 function askedFieldIds(config: unknown): number[] {
     const items = (config as { items?: unknown } | null)?.items;
     if (!Array.isArray(items)) return [];

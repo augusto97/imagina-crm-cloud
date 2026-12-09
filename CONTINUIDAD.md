@@ -456,7 +456,8 @@ es el resumen anterior, que se mantiene por compatibilidad:
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
 funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.495**
 (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
-cortada, eliminar desde la lista, «Volver» en el panel). Antes **v0.1.494**
+cortada, eliminar desde la lista, «Volver» en el panel, aviso si el
+formulario ya está armado como chat). Antes **v0.1.494**
 (**widget de contacto: medir los clics de los botones directos** —
 WhatsApp, llamar, correo, enlace— en Tag Manager, Google Ads y Meta, sección
 «Medición» y nota «mide con el formulario X» en los botones del panel —
@@ -1801,7 +1802,13 @@ aquí, en el apéndice de `docs/historial.md`.
   «Eliminar widget» en el «…» del editor. (3) Abierto un formulario, no se
   veía cómo volver: la flecha ahora es un botón visible y en «botones
   apilados» vuelve a la lista (antes no había «Volver»); con un solo botón
-  sigue sólo la X. Probado en un sitio de prueba y la lista.
+  sigue sólo la X. (4) El usuario creyó que «Abrirlo como un chat» apagado
+  no funcionaba: el widget lo respeta (probado publicado y en la vista
+  previa), pero su formulario está armado «Como un chat» (General → Cómo se
+  responde) y así se ve siempre. Ahora las opciones del widget traen el
+  `layout` de cada formulario y, si es chat, el botón lo dice en vez del
+  interruptor, con «Abrir el formulario» (`?form=<id>&g=general`). Probado en
+  un sitio de prueba, la lista y el editor.
 
 - **2026-12-09 · v0.1.494 (función nueva)** — **Widget de contacto: medir
   los clics de los botones directos** (anexo de ADR-S99). El usuario preguntó

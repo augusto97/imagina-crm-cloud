@@ -648,6 +648,12 @@ export interface WidgetFormOption extends WidgetTargetRef {
     answer_slugs: Array<{ slug: string; label: string }>;
     /** v0.1.395 — Los campos «Persona» de su lista (donde puede quedar quién atiende). */
     person_fields?: Array<{ id: number; label: string }>;
+    /**
+     * v0.1.495 — Cómo se responde el formulario («Todo a la vista», «Una
+     * pregunta por pantalla» o «Como un chat»). Armado como chat, se ve como
+     * chat aunque el botón no lo pida.
+     */
+    layout?: 'classic' | 'conversational' | 'chat';
 }
 
 export interface WidgetBookingOption extends WidgetTargetRef {

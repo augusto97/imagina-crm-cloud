@@ -227,13 +227,7 @@ function TypeFields({
                             <Row label={__('Formulario')}>
                                 <FormSelect options={options} value={button.capture_form_id} onChange={(id) => onChange({ capture_form_id: id, assign_field_id: null })} testId="widget-capture-form" />
                             </Row>
-                            <SwitchRow
-                                icon={MessagesSquare}
-                                label={__('Abrirlo como un chat')}
-                                hint={__('Una pregunta por burbuja, como una conversación. Apágalo para verlo como lo armaste.')}
-                                checked={button.as_chat}
-                                onChange={(v) => onChange({ as_chat: v })}
-                            />
+                            <ChatToggle formId={button.capture_form_id} options={options} checked={button.as_chat} onChange={(v) => onChange({ as_chat: v })} />
                             {many && capture && (
                                 <Row
                                     label={__('Asignar el registro a quien atiende')}
@@ -303,13 +297,7 @@ function TypeFields({
                     <Row label={__('Formulario que se abre')} hint={__('Se abre dentro del panel. Lo que llenen queda como registro en su lista.')}>
                         <FormSelect options={options} value={button.form_id} onChange={(id) => onChange({ form_id: id })} testId="widget-form" />
                     </Row>
-                    <SwitchRow
-                        icon={MessagesSquare}
-                        label={__('Abrirlo como un chat')}
-                        hint={__('Una pregunta por burbuja, como una conversación. Apágalo para verlo como lo armaste.')}
-                        checked={button.as_chat}
-                        onChange={(v) => onChange({ as_chat: v })}
-                    />
+                    <ChatToggle formId={button.form_id} options={options} checked={button.as_chat} onChange={(v) => onChange({ as_chat: v })} />
                 </>
             );
         case 'booking':
@@ -379,6 +367,60 @@ function TypeFields({
             );
         }
     }
+}
+
+/**
+ * v0.1.495 — «Abrirlo como un chat». Si el formulario YA está armado como chat
+ * («Cómo se responde: Como un chat», en su General), se ve así siempre: en vez
+ * del interruptor (que no cambiaría nada) se dice eso, con el enlace para
+ * cambiarlo en el formulario.
+ */
+function ChatToggle({
+    formId,
+    options,
+    checked,
+    onChange,
+}: {
+    formId: number | null;
+    options: ContactWidgetOptions;
+    checked: boolean;
+    onChange: (v: boolean) => void;
+}): JSX.Element {
+    const form = formId !== null ? options.forms.find((f) => f.id === formId) : undefined;
+    if (form?.layout === 'chat') {
+        return (
+            <div className="imcrm-flex imcrm-items-start imcrm-gap-2.5 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-p-2.5" data-testid="widget-chat-by-form">
+                <MessagesSquare className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" />
+                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
+                    <p className="imcrm-text-[12.5px] imcrm-leading-snug">
+                        {__('Este formulario está armado como chat, así que siempre se ve como chat. Para verlo completo, en el formulario cambia «Cómo se responde» a «Todo a la vista».')}
+                    </p>
+                    <a
+                        href={`/#/lists/${form.list_id}/edit?s=formularios&form=${form.id}&g=general`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="imcrm-self-start imcrm-text-xs imcrm-font-medium imcrm-text-primary hover:imcrm-underline"
+                        data-testid="widget-chat-by-form-link"
+                    >
+                        {__('Abrir el formulario')}
+                    </a>
+                </div>
+            </div>
+        );
+    }
+    return (
+        <SwitchRow
+            icon={MessagesSquare}
+            label={__('Abrirlo como un chat')}
+            hint={
+                form?.layout === 'conversational'
+                    ? __('Una pregunta por burbuja, como una conversación. Apagado se ve como lo armaste: una pregunta por pantalla.')
+                    : __('Una pregunta por burbuja, como una conversación. Apágalo para verlo como lo armaste.')
+            }
+            checked={checked}
+            onChange={onChange}
+        />
+    );
 }
 
 function sprintfPeople(n: number): string {
