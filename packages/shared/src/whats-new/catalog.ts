@@ -4542,8 +4542,9 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'improvement',
         title: 'La vista previa de tus formularios, igual a como se ve en tu sitio',
         summary:
-            'Las esquinas del botón se ven como las elegiste, lo que tocas para editar se marca con un color propio del editor (ya no se confunde con un borde) y «Borde del botón» dice «Sin borde» cuando el estilo no lleva borde. Y en el widget de contacto, ocultar el logo oculta también el nombre.',
+            'Las esquinas del botón se ven como las elegiste, lo que tocas para editar se marca con un color propio del editor (ya no se confunde con un borde) y «Borde del botón» dice «Sin borde» cuando el estilo no lleva borde.',
         media: { illustration: 'form-conversions' },
+        body: '- En el widget de contacto, ocultar el logo oculta también el nombre.',
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
 ];
