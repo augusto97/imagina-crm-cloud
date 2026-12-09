@@ -347,6 +347,24 @@ function closeButton(label: string): HTMLButtonElement {
     return x;
 }
 
+/**
+ * v0.1.495 — El marco mide lo que el widget ocupa, pero el widget se acomoda
+ * al marco: con el marco todavía angosto, el texto del botón redondo se partía
+ * en dos renglones y el marco pedía ese ancho (y ahí se quedaba); y si después
+ * el marco crecía (al abrir y cerrar), el texto volvía a un renglón sin volver
+ * a medir, ocupando el aire de la sombra (cortada). Ahora el texto no se parte
+ * y cualquier cambio de tamaño vuelve a medir.
+ */
+let rootObserver: ResizeObserver | null = null;
+
+/** El ancho máximo del texto del botón redondo: lo que deja la pantalla del sitio (con «…» si no cabe). */
+function labelMax(): number {
+    const w = host?.width;
+    if (!w || !meta) return 320;
+    // El botón: 17 px de cada lado, el ícono (26) y la separación (8); más el aire de la sombra y el borde.
+    return Math.max(90, Math.min(360, w - (17 * 2 + 26 + 8) - PAD - edgeInset(meta.offset_x) - 12));
+}
+
 function build(): void {
     app.textContent = '';
     frames.clear();
@@ -366,6 +384,11 @@ function build(): void {
         // falta para llegar a la separación elegida lo pone el widget adentro del marco.
         root.style.bottom = `${edgeInset(meta.offset_y)}px`;
         root.style[meta.position === 'left' ? 'left' : 'right'] = `${edgeInset(meta.offset_x)}px`;
+    }
+    rootObserver?.disconnect();
+    if (typeof ResizeObserver === 'function') {
+        rootObserver = new ResizeObserver(() => requestAnimationFrame(report));
+        rootObserver.observe(root);
     }
 
     // Panel: el inicio (saludo + botones) y la vista de un formulario/agenda.
@@ -417,7 +440,7 @@ function build(): void {
     viewBox = el('div');
     viewBox.style.cssText = 'display:none;flex-direction:column;height:100%;min-height:0';
     const vh = el('div', 'w-view-head');
-    viewBack = el('button', 'w-x');
+    viewBack = el('button', 'w-x w-back');
     viewBack.type = 'button';
     viewBack.setAttribute('aria-label', 'Volver');
     viewBack.setAttribute('data-testid', 'widget-back');
@@ -750,14 +773,19 @@ function openView(b: PublicWidgetButton): void {
     window.setTimeout(() => viewBack?.focus(), 30);
 }
 
-/** ¿Hay un «inicio» al que volver? (no en el menú de botones ni con un solo botón). */
+/**
+ * ¿Hay un «inicio» al que volver? Con un solo botón, no (volver cierra).
+ * v0.1.495 — en los botones apilados, el inicio es la lista de botones
+ * (antes no había cómo volver a elegir otra opción).
+ */
 function hasHome(): boolean {
-    if (!meta || meta.layout === 'menu') return false;
+    if (!meta) return false;
+    if (meta.layout === 'menu') return shownButtons().length > 1;
     return shownButtons().length > 1 || openNow === false;
 }
 
 function showHome(): void {
-    // En el menú de botones (o con un solo botón) no hay «inicio»: volver cierra.
+    // Con un solo botón no hay «inicio»: volver cierra.
     if (!hasHome()) {
         setOpen(false);
         return;
@@ -774,6 +802,7 @@ function paint(): void {
     const full = fullScreen();
     document.body.classList.toggle('w-full', full);
     root.classList.toggle('w-open', open);
+    root.style.setProperty('--w-label-max', `${labelMax()}px`);
     launcher.setAttribute('aria-expanded', open ? 'true' : 'false');
     launcher.setAttribute('aria-label', open ? 'Cerrar' : meta.launcher_label || 'Contáctanos');
     launcher.classList.toggle('w-hidden', barMode);

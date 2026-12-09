@@ -59,6 +59,7 @@ a{color:inherit}
 .w-launcher svg{width:26px;height:26px;flex:none}
 .w-launcher.w-icon-only{padding:0;width:58px}
 .w-launcher .w-l-close{display:none}
+.w-l-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:var(--w-label-max,320px)}
 .w-open .w-launcher .w-l-icon{display:none}
 .w-open .w-launcher .w-l-close{display:block}
 .w-open .w-launcher .w-l-text{display:none}
@@ -104,6 +105,9 @@ a{color:inherit}
 .w-view-head{display:flex;align-items:center;gap:6px;padding:10px 10px 10px 8px;background:var(--w-accent);color:var(--w-ink);flex:none}
 .w-view-head .w-x{position:static;background:transparent}
 .w-view-head .w-x:hover{background:rgba(255,255,255,.18)}
+.w-view-head .w-back{background:color-mix(in srgb,var(--w-ink) 16%,transparent)}
+.w-view-head .w-back:hover{background:color-mix(in srgb,var(--w-ink) 26%,transparent)}
+.w-back svg{width:22px;height:22px;stroke-width:2.6}
 .w-view-title{flex:1;min-width:0;font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .w-frame-wrap{flex:1;min-height:0;position:relative;background:#fff}
 .w-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#fff}

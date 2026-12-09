@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { AlertTriangle, ChevronRight, MessageCircle, Plus } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Loader2, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { widgetButtonIcon, widgetButtonLabel, type ContactWidgetDto } from '@imagina-base/shared';
 
-import { useContactWidgets, useCreateContactWidget, useWidgetOptions } from '@/admin/widgets/useContactWidgets';
+import { useContactWidgets, useCreateContactWidget, useDeleteContactWidget, useWidgetOptions } from '@/admin/widgets/useContactWidgets';
 import { WidgetIconView } from '@/admin/widgets/WidgetIconView';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useToast } from '@/components/ui/toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -72,11 +74,28 @@ export function ContactWidgetsPanel(): JSX.Element {
 }
 
 function WidgetRow({ widget }: { widget: ContactWidgetDto }): JSX.Element {
+    // v0.1.495 — eliminar desde la lista (antes sólo al final de «Instalar», dentro del editor).
+    const remove = useDeleteContactWidget();
+    const confirm = useConfirm();
+    const toast = useToast();
+    const onDelete = async (): Promise<void> => {
+        const ok = await confirm({
+            title: sprintf(__('¿Eliminar «%s»?'), widget.name),
+            description: __('El botón desaparece de tu sitio. Los registros que llegaron por él se quedan en sus listas.'),
+            confirmLabel: __('Eliminar'),
+            destructive: true,
+        });
+        if (!ok) return;
+        remove.mutate(widget.id, {
+            onSuccess: () => toast.success(__('Widget eliminado')),
+            onError: (err) => toast.error(__('No se pudo eliminar'), err instanceof Error ? err.message : undefined),
+        });
+    };
     return (
-        <li>
+        <li className="imcrm-flex imcrm-items-center imcrm-gap-2">
             <Link
                 to={`/settings/widgets/${widget.id}`}
-                className="imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3 hover:imcrm-border-primary/40 hover:imcrm-bg-accent/40"
+                className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-3 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3 hover:imcrm-border-primary/40 hover:imcrm-bg-accent/40"
                 data-testid="widgets-row"
             >
                 <div className="imcrm-flex imcrm--space-x-1.5">
@@ -112,6 +131,19 @@ function WidgetRow({ widget }: { widget: ContactWidgetDto }): JSX.Element {
                 </Badge>
                 <ChevronRight className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
             </Link>
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="imcrm-h-9 imcrm-w-9 imcrm-shrink-0 imcrm-text-muted-foreground hover:imcrm-text-destructive"
+                onClick={() => void onDelete()}
+                disabled={remove.isPending}
+                aria-label={sprintf(__('Eliminar «%s»'), widget.name)}
+                title={__('Eliminar')}
+                data-testid="widgets-row-delete"
+            >
+                {remove.isPending ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <Trash2 className="imcrm-h-4 imcrm-w-4" />}
+            </Button>
         </li>
     );
 }
