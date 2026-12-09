@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contactWidgetConfigSchema, type ContactWidgetOptions } from '@imagina-base/shared';
 
-import { addAdvisor, addButton, canAddButton, editorProblems, moveButton, newButton, parseDomains, previewMeta, removeButton, sameConfig, startAdvisors, stopAdvisors, updateAdvisor, updateButton, whatsappVars } from './widgetEditor';
+import { addAdvisor, addButton, canAddButton, editorProblems, moveButton, newButton, parseDomains, previewMeta, removeButton, sameConfig, startAdvisors, stopAdvisors, updateAdvisor, updateButton, whatsappVars, widgetMeasureTarget } from './widgetEditor';
 
 const options: ContactWidgetOptions = {
     forms: [
@@ -102,5 +102,24 @@ describe('editor del widget (v0.1.394)', () => {
         expect(meta.hours).toMatchObject({ tz: 'America/Bogota', closed_dates: [] });
         expect(meta.buttons[0]!.when).toBe('open');
         expect(previewMeta({ ...cfg, hours: { ...cfg.hours, enabled: false } }, options).hours).toBeNull();
+    });
+});
+
+describe('editor del widget — dónde mide cada botón (v0.1.494)', () => {
+    const btn = (raw: Record<string, unknown>) => contactWidgetConfigSchema.parse({ buttons: [{ id: 'a', ...raw }] }).buttons[0]!;
+    const withShop = { ...options, shops: [{ id: 7, name: 'Tienda Aurora', enabled: true, list_name: 'Pedidos', public_path: '/api/v1/public/s/tk' }] };
+
+    it('el formulario (también el de «datos primero»), la agenda y la tienda, con el enlace a su medición', () => {
+        expect(widgetMeasureTarget(btn({ type: 'form', form_id: 5 }), options)).toEqual({ kind: 'form', name: 'Contacto', href: '/lists/1/edit?s=formularios&form=5&g=embed' });
+        expect(widgetMeasureTarget(btn({ type: 'whatsapp', phone: '+573001112233', capture_form_id: 5 }), options)).toMatchObject({ kind: 'form', name: 'Contacto' });
+        expect(widgetMeasureTarget(btn({ type: 'booking', booking_page_id: 3 }), options)).toEqual({ kind: 'booking', name: 'Citas', href: '/lists/2/edit?s=agenda&page=3&g=measure' });
+        expect(widgetMeasureTarget(btn({ type: 'shop', shop_id: 7 }), withShop)).toEqual({ kind: 'shop', name: 'Tienda Aurora', href: '/shops/7?t=measure' });
+    });
+
+    it('los directos y los que no eligieron nada: sin enlace', () => {
+        expect(widgetMeasureTarget(btn({ type: 'whatsapp', phone: '+573001112233' }), options)).toBeNull();
+        expect(widgetMeasureTarget(btn({ type: 'call', phone: '+573001112233' }), options)).toBeNull();
+        expect(widgetMeasureTarget(btn({ type: 'form' }), options)).toBeNull();
+        expect(widgetMeasureTarget(btn({ type: 'form', form_id: 99 }), options)).toBeNull();
     });
 });

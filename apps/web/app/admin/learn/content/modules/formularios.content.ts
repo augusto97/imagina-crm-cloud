@@ -1533,6 +1533,11 @@ export const articles: LearnArticle[] = [
                 t: 'p',
                 md: '**Estadísticas** (arriba, junto a «Editar») muestra, por día y en los últimos 7, 30 o 90 días, en cuántas **visitas** apareció el widget (una por visita, aunque la persona recorra varias páginas), cuántas lo **abrieron**, los **toques** de cada botón y los **contactos**: quienes dejaron sus datos en el formulario o agendaron desde ese botón. También en cuántas visitas se vio el saludo y cuántas lo tocaron, y si vienen del celular o del computador. Son conteos: no se guarda nada de cada persona.',
             },
+            { t: 'h', text: 'Medir conversiones en Google Ads y Meta' },
+            {
+                t: 'p',
+                md: 'Los botones que abren un **formulario**, la **agenda** o la **tienda** miden con lo suyo: la etiqueta de Google Ads, el píxel de Meta y de dónde llegó cada registro se configuran en ese formulario, esa agenda o esa tienda (el botón trae el enlace **Abrir su medición**), y funcionan igual dentro del widget. Los botones **directos** (WhatsApp, llamar, correo y enlace) se miden en la sección **Medición** del widget: cada clic le avisa a tu sitio con un evento para Tag Manager (su nombre se copia ahí mismo), y ahí sumas tu acción de Google Ads, el evento «Contact» del píxel de Meta, una etiqueta distinta por página y un valor fijo. En cada botón eliges si su clic cuenta (los enlaces no cuentan hasta que lo enciendas).',
+            },
             {
                 t: 'callout',
                 tone: 'tip',
@@ -1546,7 +1551,7 @@ export const articles: LearnArticle[] = [
                     { q: '¿Puedo tener varios widgets?', a: 'Sí, por ejemplo uno para tu sitio y otro para tu tienda, con botones distintos. Cada uno tiene su propio código.' },
                     { q: '¿Y si lo despublico?', a: 'El código pegado deja de mostrar el botón (no sale ningún cartel en tu sitio). Lo vuelves a publicar cuando quieras, sin cambiar el código.' },
                     { q: '¿Puedo limitarlo a mi sitio?', a: 'Sí: en **Instalar → Sitios donde puede aparecer** escribe tus dominios. Fuera de ellos, el widget no se muestra.' },
-                    { q: '¿Cuenta un contacto de WhatsApp directo?', a: 'Se cuenta el toque en el botón; la conversación sigue en WhatsApp. Si quieres que quede como contacto, enciende **Pedir sus datos antes de abrir WhatsApp**.' },
+                    { q: '¿Cuenta un contacto de WhatsApp directo?', a: 'Se cuenta el toque en el botón (y, si lo mides, llega a Google Ads y Meta como conversión); la conversación sigue en WhatsApp. Si quieres que quede como contacto en tu lista, enciende **Pedir sus datos antes de abrir WhatsApp**.' },
                     { q: '¿Qué pasa si una persona sale del equipo?', a: 'Su número sigue atendiendo hasta que la quites del botón, pero los registros dejan de asignársele.' },
                 ],
             },

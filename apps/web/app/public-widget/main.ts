@@ -31,6 +31,7 @@
 import type { PublicWidgetButton, PublicWidgetMeta, WidgetIcon } from '@imagina-base/shared';
 import { widgetButtonShown, widgetClosesAt, widgetIsOpen, widgetNextOpening, widgetNextOpeningText } from '@imagina-base/shared/src/schemas/widget-hours';
 import { widgetGreetingFor, widgetRevealState, type WidgetHostView, type WidgetStatEvent } from '@imagina-base/shared/src/schemas/widget-display';
+import { widgetClickEvent } from '@imagina-base/shared/src/schemas/widget-conversion';
 
 interface Boot {
     preview: boolean;
@@ -204,6 +205,45 @@ function hrefOf(b: PublicWidgetButton): string {
     return b.href;
 }
 
+// ─────────────────── Medir los botones directos (v0.1.494) ───────────────────
+
+/** Enlaces en la misma pestaña esperando a que el sitio dispare sus etiquetas (ref → respaldo). */
+const pendingNav = new Map<string, number>();
+
+function clickId(): string {
+    return `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * El clic de un botón directo medido (WhatsApp, llamar, correo, enlace): se lo
+ * avisamos al sitio y embed.js dispara Tag Manager, Google Ads y Meta en la
+ * página donde aterrizó el anuncio. Un enlace en la MISMA pestaña lo abre el
+ * sitio cuando sus etiquetas terminaron; si el sitio no contesta, lo abrimos
+ * nosotros. Devuelve si el sitio se ocupa de abrirlo.
+ */
+function measureClick(b: PublicWidgetButton): boolean {
+    if (!meta || !b.measure || PREVIEW || !embedded) return false;
+    const ev = widgetClickEvent(meta, b, host?.url ?? null, clickId());
+    const sameTab = b.type === 'link' && b.target === '_top' && !!b.href && /^https:\/\//i.test(b.href);
+    const msg: Record<string, unknown> = { type: 'imb-conversion', event: ev, ref: ev.submission_id };
+    if (sameTab) msg.redirect = b.href;
+    try {
+        parent.postMessage(msg, hostOrigin ?? '*');
+    } catch {
+        return false;
+    }
+    if (!sameTab) return false;
+    const href = b.href!;
+    pendingNav.set(
+        ev.submission_id,
+        window.setTimeout(() => {
+            pendingNav.delete(ev.submission_id);
+            window.open(href, '_top');
+        }, 800),
+    );
+    return true;
+}
+
 // ─────────────────────────── DOM ───────────────────────────
 
 const app = document.getElementById('app')!;
@@ -239,6 +279,8 @@ function onPick(b: PublicWidgetButton, ev: Event): void {
         openView(b);
         return;
     }
+    // v0.1.494 — un botón directo medido le avisa al sitio (y el enlace en la misma pestaña lo abre el sitio).
+    if (measureClick(b)) ev.preventDefault();
     if (PREVIEW) {
         ev.preventDefault();
         previewNote(
@@ -644,6 +686,7 @@ function onLauncher(e: Event): void {
     if (!open && only && !only.frame) {
         if (PREVIEW) return onPick(only, e);
         stat({ kind: 'click', button: only.id });
+        if (measureClick(only)) return;
         window.open(hrefOf(only), only.target === '_top' ? '_top' : '_blank', only.target === '_blank' ? 'noopener' : undefined);
         return;
     }
@@ -881,6 +924,13 @@ window.addEventListener('message', (e: MessageEvent) => {
             if (current && hasHome()) showHome();
             else setOpen(false);
         } else if (d.type === 'imb-conversion-ack') {
+            // v0.1.494 — el sitio abre el enlace (en la misma pestaña) cuando sus etiquetas terminaron.
+            const t = typeof d.ref === 'string' ? pendingNav.get(d.ref) : undefined;
+            if (t !== undefined) {
+                window.clearTimeout(t);
+                pendingNav.delete(d.ref as string);
+                return;
+            }
             // El sitio recibió la conversión: se lo decimos al formulario.
             for (const f of frames.values()) f.contentWindow?.postMessage(d, location.origin);
         } else if (d.type === 'imb-w-preview' && PREVIEW && e.origin === location.origin) {

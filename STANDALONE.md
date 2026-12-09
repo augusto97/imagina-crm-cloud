@@ -8870,7 +8870,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.168.0 (Lo que se rescata del informe y limpieza de la tabla — anexo ADR-S118)
+**Versión del documento:** 1.169.0 (Widget de contacto: medir los clics de los botones directos — anexo ADR-S99)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -9075,6 +9075,35 @@ para que los tres se manejen igual:
 
 Sin cambios de modelo ni de API; las piezas comunes (`CodeBlock`,
 `DomainChips`) se exportan desde Compartir y se reusan en Instalar.
+
+**Addendum v0.1.494 — medir los clics de los botones directos.** Pedido del
+usuario: el widget «no tiene opciones como los formularios para las
+conversiones, atribuciones y estadísticas». Los botones que abren algo en el
+panel ya medían con lo suyo (el widget le pasa al formulario de dónde vino la
+persona y le reenvía al sitio su `imb-conversion`), pero WhatsApp directo,
+llamar, correo y enlace sólo sumaban un clic en las estadísticas internas.
+1. **`config.conversion`** del widget: el MISMO `conversionSettingsSchema` de
+   formularios y agendas (Google Ads, píxel de Meta, reglas por página,
+   valor); lo que no aplica (cobro, cálculo, precio, conversiones mejoradas,
+   etiquetas del enlace directo) no se usa. Por botón, `measure` (null =
+   según el tipo: sí, salvo el enlace). `widgetButtonIsDirect` dice cuáles
+   cuentan (WhatsApp con «datos primero» mide con su formulario).
+2. **Lo público** (`PublicWidgetMeta.conversion`, `PublicWidgetButton.measure`)
+   y el evento del clic (`widgetClickEvent`, en `widget-conversion.ts`, SIN Zod
+   porque lo carga la página del widget en todo el sitio) resuelven la regla
+   por página con `conversionTargetFor` y la dirección del sitio.
+3. **Disparo en el sitio**: el widget le manda `imb-conversion` con
+   `kind: 'widget'` a embed.js, que lo vuelve `imagina_widget_click` en el
+   `dataLayer` (con `button_type`), la conversión de Google Ads, `Contact` del
+   píxel de Meta y el evento `imagina:widget-click`. Un enlace en la MISMA
+   pestaña lo abre el sitio cuando sus etiquetas terminaron (como la página de
+   gracias, `redirect`); si el sitio no contesta en 800 ms, lo abre el widget.
+   Las estadísticas internas no cambian (el clic ya contaba).
+4. **Editor**: sección **Medición** (qué clics cuentan, el editor de
+   conversiones de los formularios con `kind: 'widget'` y la lista de los
+   botones que miden con lo suyo) y, en cada botón, el interruptor o la nota
+   «mide con el formulario X» con el enlace a su medición
+   (`?form=<id>&g=embed`, `?page=<id>&g=measure`, `/shops/<id>?t=measure`).
 
 ### ADR-S100 — Auditoría de seguridad III: referencias a archivos, credenciales atadas a su origen y sesiones atadas a su dominio (v0.1.404)
 

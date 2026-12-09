@@ -54,6 +54,7 @@ import { WidgetDisplayEditor, WidgetGreetingEditor } from './WidgetDisplayEditor
 import { WidgetHoursEditor } from './WidgetHoursEditor';
 import { WidgetInstallPanel } from './WidgetInstallPanel';
 import { WidgetLookEditor } from './WidgetLookEditor';
+import { WidgetMeasureEditor } from './WidgetMeasureEditor';
 import { WidgetPreview } from './WidgetPreview';
 import { useEmbedOrigin } from '@/admin/forms/useEmbedOrigin';
 import { WidgetStatsPanel } from './WidgetStatsPanel';
@@ -82,6 +83,7 @@ const SECTION_ICON: Record<WidgetSection, LucideIcon> = {
     hours: Clock,
     show: Globe,
     greeting: MessageCircle,
+    measure: BarChart3,
     publish: Code2,
 };
 
@@ -259,7 +261,18 @@ function Editor({ widget, options }: { widget: ContactWidgetDto; options: Contac
     const sectionBody = (s: WidgetSection): JSX.Element => {
         switch (s) {
             case 'buttons':
-                return <WidgetButtonsPanel config={config} options={options} problems={problems} openId={openId} onOpen={setOpenId} onConfig={(fn) => setConfig(fn)} onAdd={onAdd} />;
+                return (
+                    <WidgetButtonsPanel
+                        config={config}
+                        options={options}
+                        problems={problems}
+                        openId={openId}
+                        onOpen={setOpenId}
+                        onConfig={(fn) => setConfig(fn)}
+                        onAdd={onAdd}
+                        onOpenMeasure={() => openSection('measure')}
+                    />
+                );
             case 'look':
                 return <WidgetLookEditor config={config} options={options} onChange={patchConfig} />;
             case 'hours':
@@ -268,6 +281,8 @@ function Editor({ widget, options }: { widget: ContactWidgetDto; options: Contac
                 return <WidgetDisplayEditor config={config} onDisplay={(display) => patchConfig({ display })} />;
             case 'greeting':
                 return <WidgetGreetingEditor config={config} onGreeting={(greeting) => patchConfig({ greeting })} />;
+            case 'measure':
+                return <WidgetMeasureEditor config={config} options={options} onConfig={(fn) => setConfig(fn)} />;
             case 'publish':
                 return (
                     <WidgetInstallPanel

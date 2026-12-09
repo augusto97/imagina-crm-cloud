@@ -181,6 +181,8 @@ export interface BookingBuilderProps {
     listId: number;
     page: BookingPageDto;
     fields: FieldEntity[];
+    /** v0.1.494 — Abrir directo en un grupo de Ajustes (el enlace del widget de contacto a la medición). */
+    initialGroup?: BookingSettingsGroup | null;
 }
 
 
@@ -203,7 +205,7 @@ export default function BookingBuilder(props: BookingBuilderProps): JSX.Element 
     );
 }
 
-function Builder({ onOpenChange, listId, page, fields }: BookingBuilderProps): JSX.Element {
+function Builder({ onOpenChange, listId, page, fields, initialGroup = null }: BookingBuilderProps): JSX.Element {
     const toast = useToast();
     const confirm = useConfirm();
     const update = useUpdateBookingPage(listId);
@@ -224,12 +226,12 @@ function Builder({ onOpenChange, listId, page, fields }: BookingBuilderProps): J
     // v0.1.378 — Como el constructor de formularios: Contenido · Diseño · Ajustes
     // a la izquierda, la página real al centro y, a la derecha, lo que se toca.
     // v0.1.406 — el modo del editor (arriba, al centro): Contenido · Diseño · Ajustes.
-    const [mode, setMode] = useState<Mode>('content');
+    const [mode, setMode] = useState<Mode>(initialGroup ? 'settings' : 'content');
     const [designTab, setDesignTab] = useState<'templates' | 'customize'>('templates');
     const [selected, setSelected] = useState<BookingElementId | null>(null);
-    const [group, setGroup] = useState<BookingSettingsGroup | null>(null);
+    const [group, setGroup] = useState<BookingSettingsGroup | null>(initialGroup);
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
-    const [mobileTab, setMobileTab] = useState<MobileView | 'edit'>('preview');
+    const [mobileTab, setMobileTab] = useState<MobileView | 'edit'>(initialGroup ? 'settings' : 'preview');
     const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
     const [shareOpen, setShareOpen] = useState(false);
     // v0.1.381 — «Compartir» es una ventana con pestañas (el único lugar para compartir).

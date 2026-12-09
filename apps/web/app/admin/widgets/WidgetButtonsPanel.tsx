@@ -40,6 +40,7 @@ export function WidgetButtonsPanel({
     onOpen,
     onConfig,
     onAdd,
+    onOpenMeasure,
 }: {
     config: ContactWidgetConfig;
     options: ContactWidgetOptions;
@@ -48,6 +49,8 @@ export function WidgetButtonsPanel({
     onOpen: (id: string | null) => void;
     onConfig: (updater: (c: ContactWidgetConfig) => ContactWidgetConfig) => void;
     onAdd: (type: WidgetButtonType) => void;
+    /** v0.1.494 — abre la sección «Medición». */
+    onOpenMeasure?: () => void;
 }): JSX.Element {
     const canAdd = canAddButton(config);
     return (
@@ -73,6 +76,7 @@ export function WidgetButtonsPanel({
                             onMove={(delta) => onConfig((c) => moveButton(c, b.id, delta))}
                             onRemove={() => onConfig((c) => removeButton(c, b.id))}
                             hoursEnabled={config.hours.enabled}
+                            onOpenMeasure={onOpenMeasure}
                         />
                     ))}
                 </div>

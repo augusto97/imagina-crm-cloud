@@ -433,11 +433,15 @@ export const FORM_EMBED_JS = String.raw`(function () {
   function fire(ev, done) {
     if (ev.kind === 'shop') { fireShop(ev, done); return; }
     var booking = ev.kind === 'booking';
+    // v0.1.494 — el clic de un botón directo del widget (WhatsApp, llamar, correo, enlace).
+    var widget = ev.kind === 'widget';
     var sub = clean(ev.submission_id) || '';
     var value = typeof ev.value === 'number' && isFinite(ev.value) ? ev.value : null;
     var currency = value !== null && /^[A-Z]{3}$/.test(ev.currency || '') ? ev.currency : null;
-    var detail = { type: booking ? 'booking' : 'form', id: clean(ev.id), name: clean(ev.name), submission_id: sub, value: value, currency: currency, rule: clean(ev.rule) };
-    if (booking) {
+    var detail = { type: widget ? 'widget' : booking ? 'booking' : 'form', id: clean(ev.id), name: clean(ev.name), submission_id: sub, value: value, currency: currency, rule: clean(ev.rule) };
+    if (widget) {
+      detail.button = clean(ev.button); detail.button_type = clean(ev.button_type);
+    } else if (booking) {
       detail.service = clean(ev.service); detail.staff = clean(ev.staff); detail.start = clean(ev.start); detail.status = ev.status === 'pending' ? 'pending' : 'confirmed';
     } else {
       detail.ending = clean(ev.ending); detail.pending_confirmation = ev.pending_confirmation === true;
@@ -449,14 +453,16 @@ export const FORM_EMBED_JS = String.raw`(function () {
     function one() { waiting--; if (waiting <= 0) end(); }
 
     var push = {
-      event: booking ? 'imagina_booking' : 'imagina_form_submit',
+      event: widget ? 'imagina_widget_click' : booking ? 'imagina_booking' : 'imagina_form_submit',
       imagina: detail,
       value: value,
       currency: currency,
       transaction_id: sub,
       conversion_rule: detail.rule
     };
-    if (booking) {
+    if (widget) {
+      push.widget_id = detail.id; push.button_id = detail.button; push.button_type = detail.button_type; push.button_label = detail.name;
+    } else if (booking) {
       push.booking_id = detail.id; push.booking_name = detail.name; push.booking_service = detail.service;
       push.booking_staff = detail.staff; push.booking_start = detail.start; push.booking_status = detail.status;
     } else {
@@ -479,10 +485,10 @@ export const FORM_EMBED_JS = String.raw`(function () {
         window.gtag('event', 'conversion', params);
       } catch (e) {}
     }
-    if ((ev.meta_event === 'Lead' || ev.meta_event === 'Schedule') && typeof window.fbq === 'function') {
+    if ((ev.meta_event === 'Lead' || ev.meta_event === 'Schedule' || (widget && ev.meta_event === 'Contact')) && typeof window.fbq === 'function') {
       try { window.fbq('track', ev.meta_event, value !== null ? { value: value, currency: currency } : {}, { eventID: sub }); } catch (e) {}
     }
-    try { window.dispatchEvent(new CustomEvent(booking ? 'imagina:booking' : 'imagina:form-submit', { detail: detail })); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent(widget ? 'imagina:widget-click' : booking ? 'imagina:booking' : 'imagina:form-submit', { detail: detail })); } catch (e) {}
     if (waiting <= 0) end();
     else setTimeout(end, 1600);
   }

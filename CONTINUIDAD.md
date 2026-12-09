@@ -454,8 +454,11 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.493**
-(**lo que se rescata del informe**: el PDF del tablero lleva títulos de
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.494**
+(**widget de contacto: medir los clics de los botones directos** —
+WhatsApp, llamar, correo, enlace— en Tag Manager, Google Ads y Meta, sección
+«Medición» y nota «mide con el formulario X» en los botones del panel —
+anexo ADR-S99). Antes **v0.1.493** (**lo que se rescata del informe**: el PDF del tablero lleva títulos de
 sección y textos, el texto acepta formato sencillo, se fija el período del
 tablero para PDF/enlace/correos, «…» → Programar envío por correo; y se
 borra la tabla `reports` — migración 0145, anexo de ADR-S118). Antes
@@ -1783,6 +1786,31 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-09 · v0.1.494 (función nueva)** — **Widget de contacto: medir
+  los clics de los botones directos** (anexo de ADR-S99). El usuario preguntó
+  si el widget tenía conversiones, atribución y estadísticas como los
+  formularios. Respuesta: los botones que abren algo en el panel ya medían con
+  lo suyo (el widget le pasa la atribución al formulario y reenvía su
+  conversión al sitio); los directos sólo sumaban un clic interno. Pidió «haz
+  las dos» (medir los directos + nota en el botón). Hecho: `config.conversion`
+  (el mismo `conversionSettingsSchema`) y `measure` por botón (null = sí salvo
+  el enlace); `PublicWidgetMeta.conversion` + `PublicWidgetButton.measure`;
+  `widgetClickEvent` en `widget-conversion.ts` (SIN Zod: lo carga la página del
+  widget) con la regla por página de `conversionTargetFor`; el widget manda
+  `imb-conversion` `kind: 'widget'` y embed.js lo vuelve `imagina_widget_click`
+  (dataLayer, con `button_type`), Google Ads, `Contact` de Meta y
+  `imagina:widget-click`; un enlace en la misma pestaña lo abre el sitio tras
+  las etiquetas (`redirect`) o el widget a los 800 ms si nadie contesta.
+  Editor: sección **Medición** (qué clics cuentan + `ConversionSettings` con
+  `kind: 'widget'` + lista de los que miden con lo suyo) y, en cada botón, el
+  interruptor o la nota con **Abrir su medición** (nuevos deep links:
+  `?s=formularios&form=<id>&g=embed`, `?s=agenda&page=<id>&g=measure`,
+  `/shops/<id>?t=measure`; el constructor de formularios y el de agenda abren
+  en ese grupo). Pruebas: shared (directos, público, evento con regla),
+  web (secciones, destinos), API `contact-widgets` (se guarda y viaja; embed.js
+  lo dispara); navegador: clic real en un sitio de prueba con `dataLayer`,
+  `gtag` y `fbq` falsos.
 
 - **2026-12-05 · v0.1.493 (función nueva)** — **Lo que se rescata del
   informe + se borra su tabla** (anexo de ADR-S118; migración **0145**). El

@@ -170,6 +170,8 @@ export interface FormBuilderProps {
     fields: FieldEntity[];
     /** v0.1.383 — Columnas que escribe una sincronización (id → motivo): no se preguntan. */
     lockedFields?: ReadonlyMap<number, string> | null;
+    /** v0.1.494 — Abrir directo en un grupo de Ajustes (el enlace del widget de contacto a «Medir conversiones»). */
+    initialSettingsGroup?: SettingsGroupId | null;
 }
 
 export default function FormBuilder(props: FormBuilderProps): JSX.Element {
@@ -191,7 +193,7 @@ export default function FormBuilder(props: FormBuilderProps): JSX.Element {
     );
 }
 
-function Builder({ onOpenChange, listId, form, fields, lockedFields }: FormBuilderProps): JSX.Element {
+function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSettingsGroup = null }: FormBuilderProps): JSX.Element {
     const toast = useToast();
     const confirm = useConfirm();
     const update = useUpdateForm(listId);
@@ -212,15 +214,15 @@ function Builder({ onOpenChange, listId, form, fields, lockedFields }: FormBuild
     const [history, setHistory] = useState<History>({ past: [], future: [] });
     const [selected, setSelected] = useState<string | null>(null);
     // v0.1.406 — el modo del editor (arriba, al centro): Contenido · Diseño · Lógica · Ajustes.
-    const [mode, setMode] = useState<Mode>('content');
+    const [mode, setMode] = useState<Mode>(initialSettingsGroup ? 'settings' : 'content');
     // v0.1.406 — Diseño: plantillas o personalizar (un solo panel a la derecha).
     const [designTab, setDesignTab] = useState<'templates' | 'customize'>('templates');
     // En el celular: lo que se ve (con la vista previa como una pantalla más) y
     // `edit` = el panel de lo elegido, a pantalla completa con «Volver».
-    const [mobileView, setMobileView] = useState<MobileView | 'edit'>('preview');
+    const [mobileView, setMobileView] = useState<MobileView | 'edit'>(initialSettingsGroup ? 'settings' : 'preview');
     const [mobileBack, setMobileBack] = useState<MobileView>('preview');
     // v0.1.377 — el grupo de Ajustes abierto (en el celular, null = el índice).
-    const [settingsGroup, setSettingsGroup] = useState<SettingsGroupId | null>(null);
+    const [settingsGroup, setSettingsGroup] = useState<SettingsGroupId | null>(initialSettingsGroup);
     // v0.1.377 — Contenido / Estilo del panel de lo elegido (se recuerda al cambiar de elemento).
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>('content');
     // v0.1.369 — `site`: el formulario dentro de una página de ejemplo, como queda insertado.

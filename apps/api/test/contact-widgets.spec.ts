@@ -397,6 +397,51 @@ describe('v0.1.394 — widget de contacto (Postgres + Redis reales)', () => {
         await pg.db.update(tenants).set({ settings: { branding: { primary_color: '#7c3aed', app_name: 'Acme Store' } } }).where(eq(tenants.id, tenantId));
     });
 
+    it('v0.1.494 — la medición de los botones directos se guarda y viaja a la página (los del panel miden con lo suyo)', async () => {
+        const lead = await leadForm();
+        const w = await widgets.create(tenantId, 0, { name: 'Con medición' });
+        await widgets.update(tenantId, w.id, {
+            enabled: true,
+            config: cfg({
+                buttons: [
+                    { id: 'wa', type: 'whatsapp', phone: '+573001112233' },
+                    { id: 'tel', type: 'call', phone: '+573004445566', measure: false },
+                    { id: 'web', type: 'link', url: 'https://acme.co/catalogo', new_tab: false, measure: true },
+                    { id: 'fm', type: 'form', form_id: lead.id },
+                ],
+                conversion: {
+                    google_ads: 'AW-123456789/General1',
+                    meta_event: true,
+                    page_rules: [{ id: 'r1', name: 'Promo', page_contains: 'promo', google_ads: 'AW-123456789/Promo01', meta_event: false }],
+                    value: 'fixed',
+                    amount: 15000,
+                    currency: 'COP',
+                    share_contact: true,
+                },
+            }),
+        });
+        const dto = await widgets.get(tenantId, w.id);
+        expect(dto.config.conversion).toMatchObject({ google_ads: 'AW-123456789/General1', meta_event: true, value: 'fixed', amount: 15000 });
+        expect(dto.config.buttons.map((b) => b.measure)).toEqual([null, false, true, null]);
+        const token = await widgetToken(tenantId, w.id);
+        const meta = (await widgets.cachedPageInfo(token))!.meta;
+        expect(meta.conversion).toEqual({
+            google_ads: 'AW-123456789/General1',
+            meta_event: true,
+            page_rules: [{ name: 'Promo', page_contains: 'promo', google_ads: 'AW-123456789/Promo01', meta_event: false }],
+            value: 15000,
+            currency: 'COP',
+        });
+        // Lo de los formularios que no aplica (conversiones mejoradas) no viaja.
+        expect(JSON.stringify(meta.conversion)).not.toContain('share_contact');
+        expect(Object.fromEntries(meta.buttons.map((b) => [b.id, b.measure]))).toEqual({ wa: true, tel: false, web: true, fm: false });
+        expect(meta.buttons.find((b) => b.id === 'web')).toMatchObject({ target: '_top' });
+        // El sitio sabe dispararlo: el evento para Tag Manager, «Contact» de Meta y el evento del navegador.
+        expect(FORM_EMBED_JS).toContain("'imagina_widget_click'");
+        expect(FORM_EMBED_JS).toContain("ev.meta_event === 'Contact'");
+        expect(FORM_EMBED_JS).toContain("'imagina:widget-click'");
+    });
+
     it('v0.1.396 — dónde aparece y saludo van a la página; las estadísticas se suman y se vuelcan sin pisarse', async () => {
         const lead = await leadForm();
         const w = await widgets.create(tenantId, 0, { name: 'Con estadísticas' });
