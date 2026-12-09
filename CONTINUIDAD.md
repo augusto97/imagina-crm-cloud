@@ -454,8 +454,9 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.495**
-(arreglos del widget de contacto: botón redondo en un renglón y sin sombra
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.496**
+(la vista previa de los formularios fiel al sitio: esquinas del botón, marca
+de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
 cortada, eliminar desde la lista, «Volver» en el panel, aviso si el
 formulario ya está armado como chat). Antes **v0.1.494**
 (**widget de contacto: medir los clics de los botones directos** —
@@ -1789,6 +1790,25 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-09 · v0.1.496 (cambio menor)** — Vista previa de formularios. El
+  usuario: «los ajustes de vista previa en los bordes no se están
+  actualizando… revisa qué más fallas de estilos». Medido (no se adivinó): el
+  borde SÍ se actualizaba; confundía (1) el contorno de selección, del color
+  principal del formulario (en su caso el mismo turquesa del borde por
+  defecto) y (2) «Borde del botón» mostraba el color principal aunque en
+  Relleno/Suave/Texto el borde es transparente. Auditoría automática (3
+  temas: 14 colores por elemento, botón, campos, tarjeta, letra, disposición;
+  publicado vs. vista previa): una falla real — `.ib-pv-item{border-radius:8px}`
+  le ganaba a las esquinas propias (el botón con radio 0 se veía redondeado en
+  la vista previa) → `:where(.ib-pv-item)`. Arreglos: eso; la selección y sus
+  asas en un color propio del editor (`--ib-pv`, índigo); «Sin borde» como
+  valor por defecto salvo en Contorno; la franja de color con su alto real
+  (área de clic con `::before`). La página publicada se guarda 30 s (+2 min
+  mientras se renueva): un cambio tarda eso en verse en el sitio, a propósito.
+  Widget (mismo release): con «Mostrar el logo» apagado salía el nombre de la
+  marca (en su cuenta, «Imagina Base») en su lugar; ahora apagado no va ni logo
+  ni nombre (`buildPublicWidgetMeta`), y la pista del interruptor lo dice.
 
 - **2026-12-09 · v0.1.495 (cambio menor)** — Widget de contacto, pedidos del
   usuario con capturas: (1) el texto del botón redondo salía en dos renglones
