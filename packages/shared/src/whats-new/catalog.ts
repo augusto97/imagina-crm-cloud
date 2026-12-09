@@ -4524,4 +4524,15 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Editar mi widget', href: '/settings?s=widgets' },
     },
+    {
+        key: 'v0.1.495-widget-arreglos',
+        version: '0.1.495',
+        date: '2026-12-09',
+        kind: 'improvement',
+        title: 'Tu widget de contacto, más pulido',
+        summary:
+            'El botón con texto se ve en un solo renglón y con su sombra completa en tu sitio; al abrir un formulario desde el widget, la flecha para volver y elegir otra opción se ve clara; y cada widget se elimina desde la lista.',
+        media: { illustration: 'widget-contacto' },
+        action: { label: 'Ver mis widgets', href: '/settings?s=widgets' },
+    },
 ];

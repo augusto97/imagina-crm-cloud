@@ -16,6 +16,7 @@ import {
     Send,
     SlidersHorizontal,
     Sun,
+    Trash2,
     type LucideIcon,
 } from 'lucide-react';
 import { WIDGET_MAX_BUTTONS, readContactWidgetConfig, widgetEmbedCode, type ContactWidgetConfig, type ContactWidgetDto, type ContactWidgetOptions, type WidgetButtonType, type WidgetProblem } from '@imagina-base/shared';
@@ -258,6 +259,19 @@ function Editor({ widget, options }: { widget: ContactWidgetDto; options: Contac
         problem: problemSections.has(s),
     }));
 
+    // v0.1.495 — también desde el menú «…» (antes sólo al final de Instalar, difícil de encontrar).
+    const deleteWidget = async (): Promise<void> => {
+        const ok = await confirm({
+            title: sprintf(__('¿Eliminar «%s»?'), widget.name),
+            description: __('El botón desaparece de tu sitio. Los registros que llegaron por él se quedan en sus listas.'),
+            confirmLabel: __('Eliminar'),
+            destructive: true,
+        });
+        if (!ok) return;
+        remove.mutate(widget.id, { onSuccess: () => nav('/settings?s=widgets') });
+    };
+    const deleteAction: MenuAction = { label: __('Eliminar widget'), icon: Trash2, onSelect: () => void deleteWidget(), separated: true, testId: 'widget-delete-menu' };
+
     const sectionBody = (s: WidgetSection): JSX.Element => {
         switch (s) {
             case 'buttons':
@@ -304,16 +318,7 @@ function Editor({ widget, options }: { widget: ContactWidgetDto; options: Contac
                             if (ok) regenerate.mutate();
                         }}
                         deleting={remove.isPending}
-                        onDelete={async () => {
-                            const ok = await confirm({
-                                title: sprintf(__('¿Eliminar «%s»?'), widget.name),
-                                description: __('El botón desaparece de tu sitio. Los registros que llegaron por él se quedan en sus listas.'),
-                                confirmLabel: __('Eliminar'),
-                                destructive: true,
-                            });
-                            if (!ok) return;
-                            remove.mutate(widget.id, { onSuccess: () => nav('/settings?s=widgets') });
-                        }}
+                        onDelete={() => void deleteWidget()}
                     />
                 );
         }
@@ -369,6 +374,7 @@ function Editor({ widget, options }: { widget: ContactWidgetDto; options: Contac
                                 { label: enabled ? __('Dejar de mostrarlo') : __('Publicar'), icon: enabled ? EyeOff : Send, onSelect: togglePublish, testId: 'widget-publish-toggle' },
                                 { label: __('Instalar en tu sitio'), icon: Code2, onSelect: () => openSection('publish') },
                                 { ...themeAction, separated: true },
+                                deleteAction,
                             ]}
                         />
                     }
@@ -439,7 +445,8 @@ function Editor({ widget, options }: { widget: ContactWidgetDto; options: Contac
                 modes={<BuilderModeSwitch modes={modes} value={mode} onChange={(m) => go({ mode: m })} />}
                 actions={
                     <>
-                        {wide ? <ThemeToggle compact /> : <MoreMenu testId="widget-more" actions={[themeAction]} />}
+                        {wide && <ThemeToggle compact />}
+                        <MoreMenu testId="widget-more" actions={wide ? [{ ...deleteAction, separated: false }] : [themeAction, deleteAction]} />
                         <PublishSwitch enabled={enabled} busy={update.isPending} onClick={togglePublish} testId="widget-publish-switch" compact={!wide} />
                         <Button
                             variant="outline"

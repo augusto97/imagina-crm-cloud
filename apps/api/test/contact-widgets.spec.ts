@@ -436,6 +436,14 @@ describe('v0.1.394 — widget de contacto (Postgres + Redis reales)', () => {
         expect(JSON.stringify(meta.conversion)).not.toContain('share_contact');
         expect(Object.fromEntries(meta.buttons.map((b) => [b.id, b.measure]))).toEqual({ wa: true, tel: false, web: true, fm: false });
         expect(meta.buttons.find((b) => b.id === 'web')).toMatchObject({ target: '_top' });
+        // v0.1.495 — las opciones dicen cómo se responde cada formulario (armado como chat, se ve como chat).
+        const before = (await widgets.options(tenantId)).forms.find((x) => x.id === lead.id);
+        expect(before?.layout).toBe('classic');
+        const chat = await formsSvc.create(tenantId, 0, 'prospectos', {
+            name: 'Chat',
+            config: formConfigSchema.parse({ items: [{ id: 'qnombre1', type: 'field', field_id: f.nombre!.id }], settings: { layout: 'chat' } }),
+        });
+        expect((await widgets.options(tenantId)).forms.find((x) => x.id === chat.id)?.layout).toBe('chat');
         // El sitio sabe dispararlo: el evento para Tag Manager, «Contact» de Meta y el evento del navegador.
         expect(FORM_EMBED_JS).toContain("'imagina_widget_click'");
         expect(FORM_EMBED_JS).toContain("ev.meta_event === 'Contact'");
