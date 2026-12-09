@@ -454,7 +454,8 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.496**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.497**
+(el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
 cortada, eliminar desde la lista, «Volver» en el panel, aviso si el
@@ -1790,6 +1791,14 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-09 · v0.1.497 (cambio menor)** — Pedido del usuario: el texto de
+  ayuda de los campos «también debería dejarse colocar abajo». Nuevo
+  `theme.inputs.help_position` (`above` por defecto | `below`, con `.catch`),
+  clase `ib-help-below` en `publicThemeView` y CSS con `order` (columna flex;
+  con la etiqueta al costado, la grilla ya ordena). Diseño → Campos → «Texto
+  de ayuda: Arriba del campo / Debajo del campo». Probado arriba, debajo y
+  debajo con la etiqueta al costado.
 
 - **2026-12-09 · v0.1.496 (cambio menor)** — Vista previa de formularios. El
   usuario: «los ajustes de vista previa en los bordes no se están

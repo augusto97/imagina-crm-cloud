@@ -262,3 +262,14 @@ describe('preguntas con el diseño nuevo', () => {
         expect(contrastRatio(sel![1]!, '#7c3aed')).toBeGreaterThanOrEqual(4.5);
     });
 });
+
+describe('texto de ayuda arriba o debajo (v0.1.497)', () => {
+    it('por defecto arriba; «Debajo del campo» suma su clase; un valor raro vuelve a arriba', () => {
+        expect(DEFAULT_PUBLIC_THEME.inputs.help_position).toBe('above');
+        expect(publicThemeView(DEFAULT_PUBLIC_THEME).classes).not.toContain('ib-help-below');
+        const below = readPublicTheme({ inputs: { help_position: 'below' } });
+        expect(publicThemeView(below).classes).toContain('ib-help-below');
+        expect(readPublicTheme({ inputs: { help_position: 'izquierda', radius: 4 } }).inputs).toMatchObject({ help_position: 'above', radius: 4 });
+    });
+});
+

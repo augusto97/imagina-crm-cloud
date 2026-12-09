@@ -838,6 +838,15 @@ export function ThemeInspector<C extends Themed>({
                         />
                         {t.inputs.label_position === 'left' && <Hint>{__('A la izquierda en pantallas anchas; en el celular queda arriba.')}</Hint>}
                         {t.inputs.label_position === 'floating' && <Hint>{__('La etiqueta va dentro del campo y sube al escribir.')}</Hint>}
+                        <Choice
+                            label={__('Texto de ayuda')}
+                            value={t.inputs.help_position}
+                            options={[
+                                { value: 'above', label: __('Arriba del campo') },
+                                { value: 'below', label: __('Debajo del campo') },
+                            ]}
+                            onChange={(v) => set('inputs', { help_position: v })}
+                        />
                     </>
                 )}
             </StyleSection>
