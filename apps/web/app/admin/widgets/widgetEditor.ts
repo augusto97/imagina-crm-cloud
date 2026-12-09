@@ -194,6 +194,31 @@ export function parseDomains(text: string): string[] {
     ].slice(0, 20);
 }
 
+/**
+ * v0.1.494 — Dónde se mide un botón que abre algo en el panel: el
+ * formulario (también el de «WhatsApp con datos primero»), la agenda o la
+ * tienda, con el enlace a su medición. null = botón directo o sin elegir.
+ */
+export function widgetMeasureTarget(
+    b: Pick<WidgetButton, 'type' | 'form_id' | 'capture_form_id' | 'booking_page_id' | 'shop_id'>,
+    options: Pick<ContactWidgetOptions, 'forms' | 'bookings' | 'shops'>,
+): { kind: 'form' | 'booking' | 'shop'; name: string; href: string } | null {
+    const formId = b.type === 'form' ? b.form_id : b.type === 'whatsapp' ? b.capture_form_id : null;
+    if (formId !== null) {
+        const f = options.forms.find((x) => x.id === formId);
+        return f ? { kind: 'form', name: f.name, href: `/lists/${f.list_id}/edit?s=formularios&form=${f.id}&g=embed` } : null;
+    }
+    if (b.type === 'booking' && b.booking_page_id !== null) {
+        const p = options.bookings.find((x) => x.id === b.booking_page_id);
+        return p ? { kind: 'booking', name: p.name, href: `/lists/${p.list_id}/edit?s=agenda&page=${p.id}&g=measure` } : null;
+    }
+    if (b.type === 'shop' && b.shop_id !== null) {
+        const s = (options.shops ?? []).find((x) => x.id === b.shop_id);
+        return s ? { kind: 'shop', name: s.name, href: `/shops/${s.id}?t=measure` } : null;
+    }
+    return null;
+}
+
 export function typeLabel(type: WidgetButtonType): string {
     return WIDGET_TYPE_INFO[type].label;
 }

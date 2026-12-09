@@ -1,4 +1,4 @@
-import { widgetButtonLabel, type ContactWidgetConfig, type WidgetProblem } from '@imagina-base/shared';
+import { widgetButtonIsDirect, widgetButtonLabel, widgetButtonMeasured, type ContactWidgetConfig, type WidgetProblem } from '@imagina-base/shared';
 
 /**
  * v0.1.408 — Las secciones del editor del widget (el menú de la izquierda) y
@@ -6,10 +6,10 @@ import { widgetButtonLabel, type ContactWidgetConfig, type WidgetProblem } from 
  * `widgetSections.test.ts`.
  */
 
-export type WidgetSection = 'buttons' | 'look' | 'hours' | 'show' | 'greeting' | 'publish';
+export type WidgetSection = 'buttons' | 'look' | 'hours' | 'show' | 'greeting' | 'measure' | 'publish';
 export type WidgetEditorMode = 'edit' | 'stats';
 
-export const WIDGET_SECTIONS: readonly WidgetSection[] = ['buttons', 'look', 'hours', 'show', 'greeting', 'publish'];
+export const WIDGET_SECTIONS: readonly WidgetSection[] = ['buttons', 'look', 'hours', 'show', 'greeting', 'measure', 'publish'];
 
 export const WIDGET_SECTION_INFO: Record<WidgetSection, { label: string; title: string; hint: string; group: string }> = {
     buttons: { label: 'Botones', title: 'Botones', hint: 'Lo que puede hacer quien visita tu sitio. Se ven en este orden.', group: 'El widget' },
@@ -17,6 +17,8 @@ export const WIDGET_SECTION_INFO: Record<WidgetSection, { label: string; title: 
     hours: { label: 'Horario', title: 'Horario de atención', hint: 'En qué días y horas atiendes, y qué dice el panel el resto del tiempo.', group: 'Cuándo y dónde' },
     show: { label: 'Dónde aparece', title: 'Dónde aparece', hint: 'Pegas el código una sola vez en todo tu sitio y aquí eliges en qué páginas se ve.', group: 'Cuándo y dónde' },
     greeting: { label: 'Saludo', title: 'Saludo', hint: 'Un mensaje junto al botón para invitar a escribir, antes de que lo abran.', group: 'Cuándo y dónde' },
+    // v0.1.494 — los clics de los botones directos como conversiones del sitio.
+    measure: { label: 'Medición', title: 'Medir los clics', hint: 'Lo que cada clic en WhatsApp, llamar, correo o un enlace le avisa a tu sitio: Tag Manager, Google Ads y Meta.', group: 'Publicar' },
     publish: { label: 'Instalar', title: 'Instalar en tu sitio', hint: 'Publícalo y pega el código una sola vez en tu sitio.', group: 'Publicar' },
 };
 
@@ -68,6 +70,18 @@ export function widgetSectionSummary(section: WidgetSection, config: ContactWidg
             const text = g.text.trim();
             if (text) return `«${text.length > 34 ? `${text.slice(0, 33)}…` : text}»`;
             return g.rules.length > 0 ? 'Un saludo por página' : 'Sin texto todavía';
+        }
+        case 'measure': {
+            const direct = config.buttons.filter((b) => widgetButtonIsDirect(b));
+            if (direct.length === 0) return 'Sin botones directos';
+            const n = direct.filter((b) => widgetButtonMeasured(b)).length;
+            if (n === 0) return 'Sin medir';
+            const c = config.conversion;
+            const tags = [
+                c.google_ads !== null || c.page_rules.some((r) => r.google_ads !== null) ? 'Google Ads' : null,
+                c.meta_event || c.page_rules.some((r) => r.meta_event) ? 'Meta' : null,
+            ].filter((x): x is string => x !== null);
+            return `${n === 1 ? '1 botón' : `${n} botones`} · ${tags.length > 0 ? tags.join(' y ') : 'Tag Manager'}`;
         }
         case 'publish':
             return enabled ? 'Publicado' : 'Sin publicar';

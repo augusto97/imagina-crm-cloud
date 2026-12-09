@@ -32,18 +32,23 @@ export function BookingPanel({ listId, listName, listSettings }: { listId: numbe
     const [editingId, setEditingId] = useState<number | null>(null);
     const [params, setParams] = useSearchParams();
     const pageParam = Number(params.get('page'));
+    // v0.1.494 — `&g=measure` la abre en «Datos y medición» (el enlace del widget de contacto).
+    const groupParam = params.get('g');
+    const [openGroup, setOpenGroup] = useState<'measure' | null>(null);
     useEffect(() => {
         if (!Number.isInteger(pageParam) || pageParam <= 0) return;
         setEditingId(pageParam);
+        setOpenGroup(groupParam === 'measure' ? 'measure' : null);
         setParams(
             (prev) => {
                 const next = new URLSearchParams(prev);
                 next.delete('page');
+                next.delete('g');
                 return next;
             },
             { replace: true },
         );
-    }, [pageParam, setParams]);
+    }, [pageParam, groupParam, setParams]);
 
     // Las listas que llena una tienda no aceptan altas desde la app.
     if (readMirrorListMarker(listSettings)) {
@@ -207,7 +212,18 @@ export function BookingPanel({ listId, listName, listSettings }: { listId: numbe
 
             {editing && (
                 <Suspense fallback={null}>
-                    <BookingBuilder open onOpenChange={(o) => !o && setEditingId(null)} listId={listId} page={editing} fields={fields.data ?? []} />
+                    <BookingBuilder
+                        open
+                        onOpenChange={(o) => {
+                            if (o) return;
+                            setEditingId(null);
+                            setOpenGroup(null);
+                        }}
+                        listId={listId}
+                        page={editing}
+                        fields={fields.data ?? []}
+                        initialGroup={openGroup}
+                    />
                 </Suspense>
             )}
         </Card>

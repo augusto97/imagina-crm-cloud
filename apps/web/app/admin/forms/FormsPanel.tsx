@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { BarChart3, ClipboardList, Copy, ExternalLink, Link2, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { managedFieldLocks, readMirrorListMarker } from '@imagina-base/shared';
 
@@ -10,6 +11,7 @@ import { useFields } from '@/hooks/useFields';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { __ } from '@/lib/i18n';
 
+import type { SettingsGroupId } from './builder/pageElements';
 import { formPublicUrl, useDeleteForm, useDuplicateForm, useForms, useUpdateForm } from './useForms';
 
 const FormBuilder = lazy(() => import('./FormBuilder'));
@@ -43,6 +45,26 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
         const locks = managedFieldLocks(listSettings);
         return locks.length > 0 ? new Map(locks.map((l) => [l.field_id, __(l.reason)])) : null;
     }, [listSettings]);
+    // v0.1.494 — `?form=<id>` abre ese formulario (y `&g=embed`, en «Medir
+    // conversiones»): el enlace que deja el widget de contacto.
+    const [params, setParams] = useSearchParams();
+    const [openGroup, setOpenGroup] = useState<SettingsGroupId | null>(null);
+    const formParam = Number(params.get('form'));
+    const groupParam = params.get('g');
+    useEffect(() => {
+        if (!Number.isInteger(formParam) || formParam <= 0) return;
+        setEditingId(formParam);
+        setOpenGroup(groupParam === 'embed' ? 'embed' : null);
+        setParams(
+            (prev) => {
+                const next = new URLSearchParams(prev);
+                next.delete('form');
+                next.delete('g');
+                return next;
+            },
+            { replace: true },
+        );
+    }, [formParam, groupParam, setParams]);
 
     // Las listas que llenan una tienda no aceptan altas desde la app.
     if (readMirrorListMarker(listSettings)) {
@@ -252,11 +274,16 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
                 <Suspense fallback={null}>
                     <FormBuilder
                         open
-                        onOpenChange={(o) => !o && setEditingId(null)}
+                        onOpenChange={(o) => {
+                            if (o) return;
+                            setEditingId(null);
+                            setOpenGroup(null);
+                        }}
                         listId={listId}
                         form={editing}
                         fields={fields.data ?? []}
                         lockedFields={lockedFields}
+                        initialSettingsGroup={openGroup}
                     />
                 </Suspense>
             )}

@@ -4509,4 +4509,19 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.494-widget-medicion',
+        version: '0.1.494',
+        date: '2026-12-09',
+        kind: 'feature',
+        title: 'Mide en Google Ads y Meta los clics de tu widget de contacto',
+        summary:
+            'Cada clic en WhatsApp, llamar, correo o un enlace de tu widget puede contar como conversión: Tag Manager lo recibe solo y, en la nueva sección «Medición», sumas tu etiqueta de Google Ads y el evento «Contact» del píxel de Meta.',
+        media: { illustration: 'widget-contacto' },
+        body: [
+            '- En cada botón eliges si su clic cuenta como conversión, y puedes usar una etiqueta distinta por página.',
+            '- Los botones que abren un formulario, tu agenda o tu tienda miden con lo suyo: el botón trae el enlace a esa medición.',
+        ].join('\n'),
+        action: { label: 'Editar mi widget', href: '/settings?s=widgets' },
+    },
 ];

@@ -279,16 +279,19 @@ export function parseGoogleAdsSendTo(raw: string): string | null {
 /** El nombre del evento en el `dataLayer` (Google Tag Manager). */
 export const CONVERSION_EVENT_FORM = 'imagina_form_submit';
 export const CONVERSION_EVENT_BOOKING = 'imagina_booking';
+/** v0.1.494 — Un clic en un botón directo del widget de contacto (WhatsApp, llamar, correo, enlace). */
+export const CONVERSION_EVENT_WIDGET = 'imagina_widget_click';
 /** El evento del navegador (`window.addEventListener(...)`) para quien no usa Tag Manager. */
 export const CONVERSION_DOM_EVENT_FORM = 'imagina:form-submit';
 export const CONVERSION_DOM_EVENT_BOOKING = 'imagina:booking';
+export const CONVERSION_DOM_EVENT_WIDGET = 'imagina:widget-click';
 
 /** Lo que el marco le manda al sitio cuando alguien envía o agenda. */
 export interface ImaginaConversionEvent {
-    kind: 'form' | 'booking';
-    /** El identificador público del formulario o la agenda. */
+    kind: 'form' | 'booking' | 'widget';
+    /** El identificador público del formulario, la agenda o el widget. */
     id: string;
-    /** El título público. */
+    /** El título público (en el widget, el nombre del botón). */
     name: string;
     /** Único por envío: Google y Meta lo usan para no contar dos veces. */
     submission_id: string;
@@ -305,8 +308,11 @@ export interface ImaginaConversionEvent {
     status?: 'confirmed' | 'pending';
     /** La acción de conversión de Google Ads a disparar con el `gtag` del sitio. */
     google_ads?: string | null;
-    /** El evento estándar del píxel de Meta del sitio (`Lead` / `Schedule`). */
-    meta_event?: 'Lead' | 'Schedule' | null;
+    /** El evento estándar del píxel de Meta del sitio (`Lead` / `Schedule`; el widget, `Contact`). */
+    meta_event?: 'Lead' | 'Schedule' | 'Contact' | null;
+    /** v0.1.494 — Widget: qué botón se tocó y de qué tipo (whatsapp, call, email, link). */
+    button?: string;
+    button_type?: string;
     /** Conversiones mejoradas (sólo si el formulario lo pide). */
     user_data?: { email?: string; phone_number?: string } | null;
     /** v0.1.388 — La regla por página que coincidió (null = «en las demás páginas»). */

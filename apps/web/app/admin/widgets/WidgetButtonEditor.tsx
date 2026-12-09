@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
+import { WidgetButtonMeasure } from './WidgetButtonMeasure';
 import { WIDGET_ICON_LABEL, WidgetIconView } from './WidgetIconView';
 import { addAdvisor, startAdvisors, stopAdvisors, updateAdvisor, whatsappVars } from './widgetEditor';
 import { SubSection, SwitchRow } from './widgetUi';
@@ -47,6 +48,7 @@ export function WidgetButtonEditor({
     onMove,
     onRemove,
     hoursEnabled = false,
+    onOpenMeasure,
 }: {
     button: WidgetButton;
     options: ContactWidgetOptions;
@@ -60,6 +62,8 @@ export function WidgetButtonEditor({
     onChange: (patch: Partial<WidgetButton>) => void;
     onMove: (delta: -1 | 1) => void;
     onRemove: () => void;
+    /** v0.1.494 — abre la sección «Medición» del widget (Google Ads y Meta de los botones directos). */
+    onOpenMeasure?: () => void;
 }): JSX.Element {
     const info = WIDGET_TYPE_INFO[button.type];
     const color = button.color ?? info.color ?? null;
@@ -168,6 +172,7 @@ export function WidgetButtonEditor({
                             </div>
                         </SubSection>
                     )}
+                    <WidgetButtonMeasure button={button} options={options} onChange={onChange} onOpenMeasure={onOpenMeasure} />
                 </div>
             )}
         </div>

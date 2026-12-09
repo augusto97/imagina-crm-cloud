@@ -34,13 +34,18 @@ export function ConversionPageRules({
     conversion,
     onChange,
 }: {
-    kind: 'form' | 'booking';
+    kind: 'form' | 'booking' | 'widget';
     conversion: ConversionSettings;
     onChange: (rules: ConversionPageRule[]) => void;
 }): JSX.Element {
     const rules = conversion.page_rules;
     const isBooking = kind === 'booking';
-    const metaLabel = isBooking ? __('Registrar «Schedule» en el píxel de Meta en estas páginas') : __('Registrar «Lead» en el píxel de Meta en estas páginas');
+    const isWidget = kind === 'widget';
+    const metaLabel = isWidget
+        ? __('Registrar «Contact» en el píxel de Meta en estas páginas')
+        : isBooking
+          ? __('Registrar «Schedule» en el píxel de Meta en estas páginas')
+          : __('Registrar «Lead» en el píxel de Meta en estas páginas');
     const [probe, setProbe] = useState('');
 
     const setRule = (id: string, patch: Partial<ConversionPageRule>): void => onChange(rules.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -62,11 +67,13 @@ export function ConversionPageRules({
         <div
             className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-3"
             data-testid="conversion-page-rules"
-            data-tour={isBooking ? 'booking-conversion-rules' : 'form-conversion-rules'}
+            data-tour={isWidget ? 'widget-conversion-rules' : isBooking ? 'booking-conversion-rules' : 'form-conversion-rules'}
         >
             <p className="imcrm-text-xs imcrm-font-medium">{__('Una etiqueta distinta por página')}</p>
             <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
-                {isBooking
+                {isWidget
+                    ? __('El widget está en todas las páginas de tu sitio: cada una puede medir con su propia acción de Google Ads. Gana la primera regla cuya página coincide; en las demás páginas vale lo de arriba.')
+                    : isBooking
                     ? __('Si la agenda está en varias páginas de tu sitio, cada una puede medir con su propia acción de Google Ads. Gana la primera regla cuya página coincide; en las demás páginas (y en el enlace directo) vale lo de arriba.')
                     : __('Si el formulario está en varias páginas de tu sitio, cada una puede medir con su propia acción de Google Ads. Gana la primera regla cuya página coincide; en las demás páginas (y en el enlace directo) vale lo de arriba.')}
             </p>

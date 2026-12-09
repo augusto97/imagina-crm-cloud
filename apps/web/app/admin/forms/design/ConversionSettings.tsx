@@ -5,6 +5,7 @@ import {
     COLLECTION_CURRENCY_OPTIONS,
     CONVERSION_EVENT_BOOKING,
     CONVERSION_EVENT_FORM,
+    CONVERSION_EVENT_WIDGET,
     googleAdsIdFromSendTo,
     parseGoogleAdsSendTo,
     parseGoogleTagId,
@@ -52,7 +53,8 @@ export function ConversionSettings({
     calcs = [],
     canCharge = false,
 }: {
-    kind: 'form' | 'booking';
+    /** v0.1.494 — `widget`: los clics de los botones directos del widget de contacto. */
+    kind: 'form' | 'booking' | 'widget';
     conversion: ConversionSettings;
     onChange: (patch: { conversion?: ConversionSettings }) => void;
     calcs?: ReadonlyArray<{ key: string; name: string }>;
@@ -61,7 +63,8 @@ export function ConversionSettings({
 }): JSX.Element {
     const setConv = (patch: Partial<ConversionSettings>): void => onChange({ conversion: { ...conversion, ...patch } });
     const isBooking = kind === 'booking';
-    const eventName = isBooking ? CONVERSION_EVENT_BOOKING : CONVERSION_EVENT_FORM;
+    const isWidget = kind === 'widget';
+    const eventName = isWidget ? CONVERSION_EVENT_WIDGET : isBooking ? CONVERSION_EVENT_BOOKING : CONVERSION_EVENT_FORM;
     const [adsRaw, setAdsRaw] = useState(conversion.google_ads ?? '');
     const [copied, setCopied] = useState(false);
     const [gaRaw, setGaRaw] = useState(conversion.google_tag_id ?? '');
@@ -95,13 +98,15 @@ export function ConversionSettings({
 
     return (
         <Section title={__('Medir conversiones')}>
-            <div data-tour={isBooking ? 'booking-conversions' : 'form-conversions'} className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="conversion-settings">
+            <div data-tour={isWidget ? 'widget-conversions' : isBooking ? 'booking-conversions' : 'form-conversions'} className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="conversion-settings">
                 <p className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
                     <BarChart3 className="imcrm-mt-0.5 imcrm-h-3 imcrm-w-3 imcrm-shrink-0" />
                     <span>
-                        {kind === 'booking'
-                            ? __('Insertada en tu sitio, cada cita le avisa al sitio con el evento')
-                            : __('Insertado en tu sitio, cada envío le avisa al sitio con el evento')}{' '}
+                        {isWidget
+                            ? __('En tu sitio, cada clic en un botón directo (WhatsApp, llamar, correo o enlace) le avisa al sitio con el evento')
+                            : kind === 'booking'
+                              ? __('Insertada en tu sitio, cada cita le avisa al sitio con el evento')
+                              : __('Insertado en tu sitio, cada envío le avisa al sitio con el evento')}{' '}
                         <button
                             type="button"
                             onClick={copyEvent}
@@ -112,8 +117,10 @@ export function ConversionSettings({
                             {eventName}
                             {copied ? <CheckIcon className="imcrm-h-3 imcrm-w-3" /> : <Copy className="imcrm-h-3 imcrm-w-3" />}
                         </button>{' '}
-                        {__('para Google Tag Manager, sin configurar nada. Aquí puedes sumar tu etiqueta de Google Ads, el píxel de Meta y guardar de dónde vino cada registro.')}{' '}
-                        <a href="/#/aprende/formularios/formularios-medir-conversiones" target="_blank" rel="noreferrer" className="imcrm-inline-flex imcrm-items-center imcrm-gap-0.5 imcrm-text-primary hover:imcrm-underline">
+                        {isWidget
+                            ? __('para Google Tag Manager (con el tipo de botón), sin configurar nada. Aquí puedes sumar tu etiqueta de Google Ads y el píxel de Meta.')
+                            : __('para Google Tag Manager, sin configurar nada. Aquí puedes sumar tu etiqueta de Google Ads, el píxel de Meta y guardar de dónde vino cada registro.')}{' '}
+                        <a href={isWidget ? '/#/aprende/formularios/formularios-widget-contacto' : '/#/aprende/formularios/formularios-medir-conversiones'} target="_blank" rel="noreferrer" className="imcrm-inline-flex imcrm-items-center imcrm-gap-0.5 imcrm-text-primary hover:imcrm-underline">
                             {__('Cómo se usa')}
                             <ExternalLink className="imcrm-h-3 imcrm-w-3" />
                         </a>
@@ -126,7 +133,9 @@ export function ConversionSettings({
                         adsBad
                             ? __('No reconocemos ese código. Pega el fragmento del evento que te da Google Ads o el «AW-123456789/AbC…».')
                             : hasRules
-                              ? __('La que se dispara donde ninguna regla de abajo coincide (y en el enlace directo). Déjala vacía para no medir con Google Ads en esas páginas.')
+                              ? isWidget
+                                ? __('La que se dispara donde ninguna regla de abajo coincide. Déjala vacía para no medir con Google Ads en esas páginas.')
+                                : __('La que se dispara donde ninguna regla de abajo coincide (y en el enlace directo). Déjala vacía para no medir con Google Ads en esas páginas.')
                               : adsParsed
                               ? __('Se dispara con la etiqueta de Google que ya tiene tu sitio. Si usas Tag Manager, mejor arma la etiqueta allá con el evento de arriba (con las dos, la misma conversión no se cuenta dos veces).')
                               : __('Opcional. En Google Ads: Objetivos → Conversiones → tu acción → Configurar la etiqueta. Pega el fragmento del evento (el que tiene «send_to»).')
@@ -157,7 +166,11 @@ export function ConversionSettings({
 
                 <Check
                     label={
-                        hasRules
+                        isWidget
+                            ? hasRules
+                                ? __('Registrar «Contact» en el píxel de Meta en las demás páginas')
+                                : __('Registrar «Contact» en el píxel de Meta del sitio')
+                            : hasRules
                             ? kind === 'booking'
                                 ? __('Registrar «Schedule» en el píxel de Meta en las demás páginas')
                                 : __('Registrar «Lead» en el píxel de Meta en las demás páginas')
@@ -235,18 +248,21 @@ export function ConversionSettings({
                     </select>
                 )}
 
+                {!isWidget && (
                 <Check
                     label={__('Conversiones mejoradas: enviar el correo y el teléfono a las etiquetas del sitio')}
                     checked={conversion.share_contact}
                     onChange={(v) => setConv({ share_contact: v })}
                     testId="conversion-share-contact"
                 />
-                {conversion.share_contact && (
+                )}
+                {!isWidget && conversion.share_contact && (
                     <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
                         {__('Google los cifra antes de usarlos y así atribuye mejor las conversiones. Son datos personales: actívalo sólo si tu política de datos lo contempla y en Google Ads activaste las conversiones mejoradas.')}
                     </p>
                 )}
 
+                {!isWidget && (
                 <div
                     className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-3"
                     data-testid="direct-tags-settings"
@@ -338,9 +354,12 @@ export function ConversionSettings({
                         </>
                     )}
                 </div>
+                )}
 
                 <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground" data-testid="conversion-origin-note">
-                    {kind === 'booking'
+                    {isWidget
+                        ? __('Los botones que abren un formulario, una agenda o la tienda miden con la medición de cada uno, y ahí también se guarda de dónde llegó cada registro.')
+                        : kind === 'booking'
                         ? __('De dónde llegó cada cita (la página, el sitio anterior y la campaña) se guarda en las columnas de abajo.')
                         : __('De dónde llegó cada registro (la página desde donde se envió, el sitio anterior y la campaña) se guarda en Ajustes → Origen y etiquetas.')}
                 </p>

@@ -20,8 +20,12 @@ import {
     widgetText,
     widgetWhatsappDigits,
     widgetWhatsappReady,
+    widgetButtonIsDirect,
+    widgetButtonMeasured,
+    buildPublicWidgetConversion,
     type WidgetTargetRef,
 } from './contact-widget';
+import { widgetClickEvent } from './widget-conversion';
 import { widgetButtonShown, widgetClock, widgetClosesAt, widgetIsOpen, widgetNextOpening, widgetNextOpeningText } from './widget-hours';
 
 const refs = (forms: WidgetTargetRef[] = [], bookings: WidgetTargetRef[] = []) => ({
@@ -255,5 +259,67 @@ describe('widget de contacto — botón «Ver la tienda» (v0.1.419)', () => {
         expect(buildPublicWidgetButton(b, { ...ctx, shopPath: () => null })).toBeNull();
         // Sin `shopPath` (un servidor viejo): no se muestra.
         expect(buildPublicWidgetButton(b, ctx)).toBeNull();
+    });
+});
+
+describe('widget de contacto — medir los botones directos (v0.1.494)', () => {
+    const ctx = { accent: '#0e7490', goPath: (id: string) => `/go/${id}`, formPath: () => '/api/v1/public/f/f5', bookingPath: () => null };
+    const cfg = readContactWidgetConfig({
+        buttons: [
+            { id: 'wa', type: 'whatsapp', phone: '+573001112233' },
+            { id: 'cap', type: 'whatsapp', phone: '+573001112233', capture_form_id: 5 },
+            { id: 'tel', type: 'call', phone: '+573001112233' },
+            { id: 'mail', type: 'email', email: 'hola@aurora.co' },
+            { id: 'web', type: 'link', url: 'https://aurora.co/catalogo' },
+            { id: 'web2', type: 'link', url: 'https://aurora.co/promo', measure: true },
+            { id: 'tel2', type: 'call', phone: '+573001112233', measure: false },
+            { id: 'fm', type: 'form', form_id: 5 },
+        ],
+    });
+
+    it('directos: WhatsApp sin «datos primero», llamar, correo y enlace; los del panel miden con lo suyo', () => {
+        expect(cfg.buttons.map((b) => widgetButtonIsDirect(b))).toEqual([true, false, true, true, true, true, true, false]);
+        // Sin elegir: todos cuentan menos el enlace.
+        expect(cfg.buttons.map((b) => widgetButtonMeasured(b))).toEqual([true, true, true, true, false, true, false, true]);
+        const pub = cfg.buttons.map((b) => buildPublicWidgetButton(b, ctx)!);
+        expect(pub.map((b) => b.measure)).toEqual([true, false, true, true, false, true, false, false]);
+    });
+
+    it('lo público: sin nada configurado, null (sale sólo el evento de Tag Manager); el valor sólo si es fijo', () => {
+        expect(cfg.conversion.google_ads).toBeNull();
+        expect(buildPublicWidgetMeta('tok', cfg, { accent: '#0e7490', company: 'Aurora', logoUrl: null }, []).conversion).toBeNull();
+        const conv = { ...cfg.conversion, google_ads: 'AW-123456789/AbCdEf', meta_event: true, value: 'fixed' as const, amount: 20000, currency: 'COP' };
+        expect(buildPublicWidgetConversion(conv)).toEqual({ google_ads: 'AW-123456789/AbCdEf', meta_event: true, page_rules: [], value: 20000, currency: 'COP' });
+        // Un modo de valor de formulario (cobro, cálculo, precio) no aplica: sin valor.
+        expect(buildPublicWidgetConversion({ ...conv, value: 'payment' })).toMatchObject({ value: null, currency: null });
+        // Uno guardado roto no tumba el widget.
+        expect(readContactWidgetConfig({ conversion: 'x' }).conversion.page_rules).toEqual([]);
+    });
+
+    it('el evento del clic: la regla de la página donde está, «Contact» en Meta y un id por clic', () => {
+        const conversion = buildPublicWidgetConversion({
+            ...cfg.conversion,
+            google_ads: 'AW-123456789/General1',
+            meta_event: false,
+            page_rules: [{ id: 'r1', name: 'Promo', page_contains: 'promo, black-friday', google_ads: 'AW-123456789/Promo01', meta_event: true }],
+        });
+        const meta = { token: 'tok', conversion };
+        const wa = { id: 'wa', type: 'whatsapp' as const, label: 'WhatsApp' };
+        expect(widgetClickEvent(meta, wa, 'https://aurora.co/Promo?utm_source=x', 'c1')).toEqual({
+            kind: 'widget',
+            id: 'tok',
+            name: 'WhatsApp',
+            submission_id: 'c1',
+            value: null,
+            currency: null,
+            button: 'wa',
+            button_type: 'whatsapp',
+            google_ads: 'AW-123456789/Promo01',
+            meta_event: 'Contact',
+            rule: 'Promo',
+        });
+        expect(widgetClickEvent(meta, wa, 'https://aurora.co/contacto', 'c2')).toMatchObject({ google_ads: 'AW-123456789/General1', meta_event: null, rule: null });
+        // Sin medición configurada: el evento igual sale (para Tag Manager), sin Google Ads ni Meta.
+        expect(widgetClickEvent({ token: 'tok', conversion: null }, wa, null, 'c3')).toMatchObject({ kind: 'widget', google_ads: null, meta_event: null, rule: null });
     });
 });

@@ -40,6 +40,13 @@ describe('widgetSections (v0.1.408)', () => {
         expect(widgetSectionSummary('greeting', base, false)).toBe('Apagado');
         expect(widgetSectionSummary('greeting', { ...base, greeting: { ...base.greeting, enabled: true, text: '¿Te ayudamos?' } }, false)).toBe('«¿Te ayudamos?»');
         expect(widgetSectionSummary('publish', base, true)).toBe('Publicado');
+        // v0.1.494 — los clics de los botones directos (el formulario mide con lo suyo; un enlace, sólo si se pide).
+        expect(widgetSectionSummary('measure', base, false)).toBe('Sin botones directos');
+        expect(widgetSectionSummary('measure', three, false)).toBe('2 botones · Tag Manager');
+        const ads = { ...three, conversion: { ...three.conversion, google_ads: 'AW-123456789/AbCdEf', meta_event: true } };
+        expect(widgetSectionSummary('measure', ads, false)).toBe('2 botones · Google Ads y Meta');
+        const off = { ...three, buttons: three.buttons.map((b) => ({ ...b, measure: false })) };
+        expect(widgetSectionSummary('measure', off, false)).toBe('Sin medir');
     });
 
     it('lleva cada problema a la sección donde se arregla', () => {

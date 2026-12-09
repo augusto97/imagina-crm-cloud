@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { CONVERSION_SETTINGS_DEFAULT, conversionSettingsSchema, type ConversionSettings } from './conversion';
+import type { PublicWidgetConversion } from './widget-conversion';
 import type { PublicWidgetHours } from './widget-hours';
 import {
     WIDGET_DEVICES,
@@ -144,8 +146,28 @@ export const widgetButtonSchema = z.object({
     as_chat: z.boolean().catch(true).default(true),
     /** v0.1.395 — Con horario: siempre, sólo en horario o sólo fuera de horario. */
     when: z.enum(WIDGET_WHEN).catch('always').default('always'),
+    /**
+     * v0.1.494 — Botón directo (WhatsApp sin «datos primero», llamar, correo,
+     * enlace): su clic le avisa al sitio como una conversión. null = según el
+     * tipo (sí, salvo el enlace). Los que abren algo en el panel miden con lo
+     * suyo (el formulario, la agenda o la tienda).
+     */
+    measure: z.boolean().nullable().catch(null).default(null),
 });
 export type WidgetButton = z.infer<typeof widgetButtonSchema>;
+
+/**
+ * v0.1.494 — ¿Se abre FUERA del panel? Entonces el clic es lo que se mide.
+ * WhatsApp con «datos primero» abre un formulario: mide con ese formulario.
+ */
+export function widgetButtonIsDirect(b: Pick<WidgetButton, 'type' | 'capture_form_id'>): boolean {
+    return b.type === 'call' || b.type === 'email' || b.type === 'link' || (b.type === 'whatsapp' && !b.capture_form_id);
+}
+
+/** v0.1.494 — ¿Su clic cuenta como conversión? (sin elegir: sí, salvo un enlace). */
+export function widgetButtonMeasured(b: Pick<WidgetButton, 'type' | 'measure'>): boolean {
+    return b.measure ?? b.type !== 'link';
+}
 
 // ─────────────────────── Horario de atención (v0.1.395) ───────────────────────
 
@@ -340,6 +362,14 @@ export const contactWidgetConfigSchema = z.object({
     display: widgetDisplaySchema.catch(defaultWidgetDisplay).prefault(defaultWidgetDisplay),
     /** v0.1.396 — El saludo que se adelanta junto al botón. */
     greeting: widgetGreetingSchema.catch(defaultWidgetGreeting).prefault(defaultWidgetGreeting),
+    /**
+     * v0.1.494 — Medir los clics de los botones directos: la acción de Google
+     * Ads, el evento «Contact» del píxel de Meta, las reglas por página y el
+     * valor (el mismo esquema que formularios y agendas; lo que no aplica —el
+     * cobro, el cálculo, las etiquetas del enlace directo— no se usa). El
+     * evento para Tag Manager sale siempre.
+     */
+    conversion: conversionSettingsSchema.catch(CONVERSION_SETTINGS_DEFAULT).prefault(CONVERSION_SETTINGS_DEFAULT),
 });
 export type ContactWidgetConfig = z.infer<typeof contactWidgetConfigSchema>;
 
@@ -680,7 +710,10 @@ export interface PublicWidgetButton {
     capture: boolean;
     /** v0.1.395 — Con horario: cuándo se ve. */
     when: WidgetWhen;
+    /** v0.1.494 — Botón directo cuyo clic le avisa al sitio (conversión). */
+    measure: boolean;
 }
+
 
 export interface PublicWidgetMeta {
     token: string;
@@ -704,6 +737,8 @@ export interface PublicWidgetMeta {
     display: PublicWidgetDisplay;
     /** v0.1.396 — El saludo que se adelanta (null = no saluda). */
     greeting: PublicWidgetGreeting | null;
+    /** v0.1.494 — Google Ads, Meta y valor de los clics medidos (null = sólo el evento de Tag Manager). */
+    conversion: PublicWidgetConversion | null;
 }
 
 /**
@@ -739,14 +774,16 @@ export function buildPublicWidgetButton(
         frame: null,
         capture: false,
         when: b.when,
+        measure: false,
     };
+    const measure = widgetButtonMeasured(b);
     const empty = ctx.lenient ? base : null;
     switch (b.type) {
         case 'whatsapp': {
             if (!widgetWhatsappReady(b)) return empty;
             const capture = b.capture_form_id !== null ? ctx.formPath(b.capture_form_id) : null;
             if (capture) return { ...base, frame: b.as_chat ? widgetChatPath(capture) : capture, capture: true };
-            return { ...base, href: ctx.goPath(b.id), target: '_blank' };
+            return { ...base, href: ctx.goPath(b.id), target: '_blank', measure };
         }
         case 'form': {
             const path = b.form_id !== null ? ctx.formPath(b.form_id) : null;
@@ -758,15 +795,15 @@ export function buildPublicWidgetButton(
         }
         case 'call': {
             const href = widgetTel(b.phone);
-            return href ? { ...base, href, target: '_top' } : empty;
+            return href ? { ...base, href, target: '_top', measure } : empty;
         }
         case 'email': {
             const href = widgetMailto(b.email, b.subject);
-            return href ? { ...base, href, target: '_top' } : empty;
+            return href ? { ...base, href, target: '_top', measure } : empty;
         }
         case 'link': {
             const href = widgetLinkUrl(b.url);
-            return href ? { ...base, href, target: b.new_tab ? '_blank' : '_top' } : empty;
+            return href ? { ...base, href, target: b.new_tab ? '_blank' : '_top', measure } : empty;
         }
         case 'shop': {
             const path = b.shop_id !== null ? (ctx.shopPath?.(b.shop_id) ?? null) : null;
@@ -826,8 +863,22 @@ export function buildPublicWidgetMeta(
         hours,
         display: buildPublicWidgetDisplay(config.display),
         greeting: buildPublicWidgetGreeting(config.greeting),
+        conversion: buildPublicWidgetConversion(config.conversion),
     };
 }
+
+/**
+ * v0.1.494 — Lo público de la medición del widget: la acción de Google Ads,
+ * Meta, las reglas por página y el valor fijo. Sin nada de eso, null (igual
+ * sale el evento para Tag Manager).
+ */
+export function buildPublicWidgetConversion(c: ConversionSettings): PublicWidgetConversion | null {
+    const page_rules = c.page_rules.map((r) => ({ name: r.name, page_contains: r.page_contains, google_ads: r.google_ads, meta_event: r.meta_event }));
+    const value = c.value === 'fixed' && c.amount !== null ? c.amount : null;
+    if (c.google_ads === null && !c.meta_event && page_rules.length === 0 && value === null) return null;
+    return { google_ads: c.google_ads, meta_event: c.meta_event, page_rules, value, currency: value !== null ? c.currency : null };
+}
+
 
 /** El código que se pega en el sitio. */
 export function widgetEmbedCode(origin: string, publicPath: string): string {
