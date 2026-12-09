@@ -80,7 +80,9 @@ export function elementFallbacks(theme: PublicTheme, accent: string): Record<Pub
         choice_selected_text: p.accent_ink,
         button_bg: p.accent,
         button_text: p.accent_ink,
-        button_border: p.accent,
+        // v0.1.496 — sólo el estilo «Contorno» trae borde: en los demás es transparente (antes
+        // se mostraba el color principal, como si el botón ya tuviera ese borde).
+        button_border: theme.button.style === 'outline' ? p.accent : __('Sin borde'),
         progress: p.accent,
         progress_track: p.border,
         band: p.accent,

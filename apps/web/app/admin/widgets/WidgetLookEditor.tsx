@@ -3,7 +3,7 @@ import type { ContactWidgetConfig, ContactWidgetOptions } from '@imagina-base/sh
 
 import { NumberInput, Row } from '@/admin/records/layout/editor/inspectorUi';
 import { Input } from '@/components/ui/input';
-import { __ } from '@/lib/i18n';
+import { __, sprintf } from '@/lib/i18n';
 
 import { ColorChoice, IconSelect } from './WidgetButtonEditor';
 import { ChoiceCard, PanelBody, SubSection, SwitchRow, WidgetArt } from './widgetUi';
@@ -56,7 +56,11 @@ export function WidgetLookEditor({
                     <SwitchRow
                         icon={Building2}
                         label={__('Mostrar el logo de la empresa')}
-                        hint={options.logo_url ? undefined : __('Todavía no hay logo: súbelo en Ajustes → Marca.')}
+                        hint={
+                            options.logo_url
+                                ? __('Apagado, el panel no muestra ni el logo ni el nombre.')
+                                : sprintf(__('Todavía no hay logo: se muestra el nombre «%s». Súbelo en Ajustes → Marca.'), options.company)
+                        }
                         checked={config.show_logo}
                         onChange={(v) => onChange({ show_logo: v })}
                     />

@@ -862,7 +862,9 @@ export function buildPublicWidgetMeta(
         launcher_label: config.launcher_label,
         title: config.title,
         subtitle: config.subtitle,
-        company: brand.company,
+        // v0.1.496 — sin «Mostrar el logo» no va ni el logo ni el nombre (antes el
+        // nombre ocupaba su lugar: salía el de la app aunque se quisiera ocultar).
+        company: config.show_logo ? brand.company : '',
         logo_url: config.show_logo ? brand.logoUrl : null,
         mobile_bar: config.mobile_bar,
         buttons,

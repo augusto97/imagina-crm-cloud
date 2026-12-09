@@ -264,6 +264,7 @@ futuro, se agrega aquí en UNA línea.
 - Números: se leen con el formato de la empresa (`parseLooseAmount` y el lector de la empresa): «1.500.000» es un millón y medio (v0.1.205, 451).
 - Zod 4 en el navegador: `z.config({ jitless: true })` es el PRIMER import de cada entrada (la CSP prohíbe `new Function`) (v0.1.465).
 - Bundle con presupuesto (`check-bundle-size.mjs`); diálogos pesados con `lazyDialog` (v0.1.405, 470).
+- Las reglas propias de la vista previa de formularios (`.ib-pv-*`) no pueden pisar el estilo del elemento: con `:where()` (v0.1.496).
 - En la tabla un click ELIGE y el segundo edita: en un E2E se usa el teclado (v0.1.294).
 
 **Seguridad y páginas públicas**

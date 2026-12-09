@@ -120,7 +120,10 @@ describe('widget de contacto (v0.1.394)', () => {
     it('la meta pública y el código para el sitio', () => {
         const cfg = contactWidgetConfigSchema.parse({ show_logo: false, color: '#ffeb3b' });
         const meta = buildPublicWidgetMeta('tok', cfg, { accent: '#0e7490', company: 'Acme', logoUrl: '/logo.png' }, []);
-        expect(meta).toMatchObject({ accent: '#ffeb3b', logo_url: null, company: 'Acme' });
+        // v0.1.496 — sin «Mostrar el logo» tampoco va el nombre (antes lo reemplazaba).
+        expect(meta).toMatchObject({ accent: '#ffeb3b', logo_url: null, company: '' });
+        const shown = buildPublicWidgetMeta('tok', { ...cfg, show_logo: true }, { accent: '#0e7490', company: 'Acme', logoUrl: null }, []);
+        expect(shown).toMatchObject({ logo_url: null, company: 'Acme' });
         expect(meta.ink).not.toBe('#ffffff');
         expect(widgetEmbedCode('https://app.test/', '/api/v1/public/w/abc')).toBe(
             '<script src="https://app.test/api/v1/public/f/embed.js" data-imagina-widget="https://app.test/api/v1/public/w/abc" async></script>',
