@@ -16,6 +16,9 @@ import { noteMostUsedVisit } from '@/lib/mostUsed';
 import { CAP, useCan } from '@/lib/permissions';
 import { pushRecent } from '@/lib/recents';
 import { titleFieldOf } from '@/lib/recordTitle';
+import { whenIdle } from '@/lib/whenIdle';
+import { usesDesignedLayout } from '@/admin/records/layout/recordModalMode';
+import { warmDescriptionEditor, warmDesignedRecord } from '@/admin/records/layout/warmRecordChunks';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
 
@@ -44,6 +47,22 @@ export function RouteTracker(): null {
     const impersonating = useSession((s) => s.impersonating !== undefined);
     const mostUsed = useMostUsedState();
     useMostUsedSync();
+
+    // v0.1.501 — si alguna lista usa la ficha diseñada, su código se baja en
+    // un rato libre tras entrar, desde CUALQUIER pantalla (antes, sólo con la
+    // tabla de esa lista abierta): abrirla desde la búsqueda, un aviso o Mi
+    // trabajo ya no espera la descarga.
+    const hasDesigned = (lists.data ?? []).some((l) => usesDesignedLayout(l.settings));
+    useEffect(() => {
+        if (!hasDesigned) return;
+        return whenIdle(
+            () => {
+                warmDesignedRecord();
+                warmDescriptionEditor();
+            },
+            { delay: 4000, timeout: 10000 },
+        );
+    }, [hasDesigned]);
 
     // v0.1.347 — cada pantalla nueva arranca ARRIBA. El área de trabajo es un
     // `<main>` con su propio scroll (no la ventana), así que el navegador no

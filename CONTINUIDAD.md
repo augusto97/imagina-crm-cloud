@@ -454,7 +454,7 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -1798,6 +1798,19 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-14 · v0.1.501 (cambio menor)** — El usuario: «cuando abro un
+  registro con ficha personalizada la página se recarga la primera vez que se
+  abre en la sesión, y carga lento». Causa de la recarga: tras cada
+  actualización los archivos de la versión anterior desaparecían; una pestaña
+  abierta, al pedir por primera vez un pedazo que no había cargado (la ficha
+  diseñada es el más común), recibía 404 y `vite:preloadError` recargaba la
+  página. Ahora `deploy.sh` copia a la versión nueva los assets de la anterior
+  de hasta 14 días (`cp -np`, sin pisar). Lentitud: el código de la ficha se
+  adelanta desde cualquier pantalla si alguna lista la usa (`RouteTracker`,
+  en un rato libre) y el motor de gráficos baja sólo si la ficha tiene uno
+  (858 KB → 0 KB al abrir tras el adelanto; 744 KB sin él). Medido con el
+  build de producción (`serve-prod.mjs`).
 
 - **2026-12-14 · v0.1.500 (cambio menor)** — El usuario, tras v0.1.499: «quiero
   que salgan como se ve en el dashboard diseñado con las columnas y todo lo que

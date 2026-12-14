@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import {
     Activity,
     AlignLeft,
@@ -42,7 +42,8 @@ import {
     type LayoutDataSource,
 } from '@imagina-base/shared';
 
-import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
+// v0.1.501 — el motor de gráficos (~120 KB) baja sólo si la ficha tiene un gráfico.
+const WidgetRenderer = lazy(() => import('@/admin/dashboards/widgets/WidgetRenderer').then((m) => ({ default: m.WidgetRenderer })));
 import { CompactFieldRow } from '@/admin/records/crm/CompactFieldRow';
 import { FieldHistoryButton } from '@/admin/records/history/FieldHistory';
 import { PortalAccessButton } from '@/admin/records/crm/PortalAccessButton';
@@ -826,7 +827,9 @@ function ChartBlock({ block }: { block: LayoutBlock }): JSX.Element {
     };
     return (
         <div className="imcrm-flex imcrm-flex-col" style={{ height: CHART_HEIGHT[kind] ?? 260 }}>
-            <WidgetRenderer dashboardId={0} widget={spec} />
+            <Suspense fallback={<div className="imcrm-h-full imcrm-w-full imcrm-animate-pulse imcrm-rounded-md imcrm-bg-muted/50" />}>
+                <WidgetRenderer dashboardId={0} widget={spec} />
+            </Suspense>
         </div>
     );
 }

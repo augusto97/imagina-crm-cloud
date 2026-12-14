@@ -72,6 +72,19 @@ echo "→ descubrimiento OAuth del MCP (archivos estáticos en web/.well-known)"
 WEB_DIR="${RELEASE_DIR}/web" APP_BASE_URL="${APP_BASE_URL:-}" \
     bash "$(dirname "$0")/oauth-discovery-static.sh" || echo "  (aviso: no se pudieron generar los archivos de descubrimiento OAuth)"
 
+echo "→ conservar los archivos de la versión anterior (pestañas abiertas)"
+# v0.1.501 — Una pestaña abierta antes de actualizar sigue siendo la app VIEJA:
+# la primera vez que pide un pedazo que aún no había cargado (la ficha
+# diseñada, un diálogo) pide su nombre viejo. Sin él → 404 → la app se
+# recargaba sola. Los nombres llevan hash (nunca chocan): se copian los de la
+# versión anterior de hasta 14 días (`-p` conserva la fecha, así los que se
+# arrastran de antes se van solos). Best-effort: si falla, el deploy sigue.
+PREV_WEB="$(readlink -f "${CURRENT}" 2>/dev/null || true)/web/assets"
+if [ -d "${PREV_WEB}" ] && [ -d "${RELEASE_DIR}/web/assets" ] && [ "$(readlink -f "${PREV_WEB}")" != "$(readlink -f "${RELEASE_DIR}/web/assets")" ]; then
+    find "${PREV_WEB}" -maxdepth 1 -type f -mtime -14 -exec cp -np {} "${RELEASE_DIR}/web/assets/" \; 2>/dev/null \
+        || echo "  (aviso: no se pudieron copiar los archivos anteriores)"
+fi
+
 echo "→ FLIP atómico: current → ${RELEASE_DIR}"
 ln -sfn "${RELEASE_DIR}" "${CURRENT}"
 
