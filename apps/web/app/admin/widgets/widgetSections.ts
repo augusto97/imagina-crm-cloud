@@ -80,8 +80,14 @@ export function widgetSectionSummary(section: WidgetSection, config: ContactWidg
             const tags = [
                 c.google_ads !== null || c.page_rules.some((r) => r.google_ads !== null) ? 'Google Ads' : null,
                 c.meta_event || c.page_rules.some((r) => r.meta_event) ? 'Meta' : null,
+                // v0.1.498 — las otras plataformas.
+                c.openai_event ? 'ChatGPT Ads' : null,
+                c.tiktok_event ? 'TikTok' : null,
+                c.microsoft_event ? 'Microsoft Ads' : null,
+                c.linkedin_conversion_id !== null ? 'LinkedIn' : null,
             ].filter((x): x is string => x !== null);
-            return `${n === 1 ? '1 botón' : `${n} botones`} · ${tags.length > 0 ? tags.join(' y ') : 'Tag Manager'}`;
+            const list = tags.length <= 2 ? tags.join(' y ') : `${tags.slice(0, -1).join(', ')} y ${tags[tags.length - 1]}`;
+            return `${n === 1 ? '1 botón' : `${n} botones`} · ${tags.length > 0 ? list : 'Tag Manager'}`;
         }
         case 'publish':
             return enabled ? 'Publicado' : 'Sin publicar';

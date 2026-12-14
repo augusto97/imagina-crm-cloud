@@ -3012,6 +3012,7 @@ function conversionEvent(
         meta_event: (c.meta_event !== undefined ? c.meta_event : meta.conversion?.meta_event) ? 'Lead' : null,
         rule: c.rule ?? null,
         user_data: c.user_data ?? null,
+        platforms: c.platforms !== undefined ? c.platforms : (meta.conversion?.platforms ?? null),
     };
 }
 

@@ -9,6 +9,7 @@ import {
     googleAdsIdFromSendTo,
     parseGoogleAdsSendTo,
     parseGoogleTagId,
+    parseLinkedinConversionId,
     parseMetaPixelId,
     REDIRECT_MAX_DELAY_S,
     REDIRECT_URL_RE,
@@ -184,6 +185,8 @@ export function ConversionSettings({
                 />
 
                 <ConversionPageRules kind={kind} conversion={conversion} onChange={(page_rules) => setConv({ page_rules })} />
+
+                <OtherPlatforms kind={kind} conversion={conversion} onChange={setConv} />
 
                 <Field label={__('Valor de la conversión')} hint={__('Google y Meta lo usan para medir cuánto vale cada campaña.')}>
                     <select
@@ -365,6 +368,75 @@ export function ConversionSettings({
                 </p>
             </div>
         </Section>
+    );
+}
+
+/**
+ * v0.1.498 — ChatGPT Ads (OpenAI), TikTok, Microsoft Ads y LinkedIn: se
+ * disparan con la etiqueta de cada plataforma que el sitio ya tiene. Los
+ * nombres de los eventos son los estándar de cada una (se muestran para
+ * armar la conversión del otro lado).
+ */
+function OtherPlatforms({
+    kind,
+    conversion,
+    onChange,
+}: {
+    kind: 'form' | 'booking' | 'widget';
+    conversion: ConversionSettings;
+    onChange: (patch: Partial<ConversionSettings>) => void;
+}): JSX.Element {
+    const [liRaw, setLiRaw] = useState(conversion.linkedin_conversion_id !== null ? String(conversion.linkedin_conversion_id) : '');
+    const liParsed = liRaw.trim() === '' ? null : parseLinkedinConversionId(liRaw);
+    const liBad = liRaw.trim() !== '' && liParsed === null;
+    const ev = {
+        openai: kind === 'booking' ? 'appointment_scheduled' : 'lead_created',
+        tiktok: kind === 'booking' ? 'Schedule' : kind === 'widget' ? 'Contact' : 'SubmitForm',
+        microsoft: kind === 'booking' ? 'book_appointment' : kind === 'widget' ? 'contact' : 'submit_lead_form',
+    };
+    const code = (t: string): JSX.Element => <code className="imcrm-rounded imcrm-bg-muted imcrm-px-1 imcrm-font-mono imcrm-text-foreground">{t}</code>;
+    return (
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-3" data-testid="conversion-platforms" data-tour="conversion-platforms">
+            <p className="imcrm-text-xs imcrm-font-medium">{__('Otras plataformas de anuncios')}</p>
+            <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
+                {__('Se registran con la etiqueta de cada plataforma que ya tiene tu sitio (insertado en tu sitio; el enlace directo no las carga). Llevan el valor y un número único para no contarse dos veces.')}
+            </p>
+            <Check label={__('ChatGPT Ads (OpenAI)')} checked={conversion.openai_event} onChange={(v) => onChange({ openai_event: v })} testId="conversion-openai" />
+            {conversion.openai_event && <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Evento')} {code(ev.openai)} {__('con el píxel de ChatGPT Ads.')}</p>}
+            <Check label={__('TikTok')} checked={conversion.tiktok_event} onChange={(v) => onChange({ tiktok_event: v })} testId="conversion-tiktok" />
+            {conversion.tiktok_event && <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Evento estándar')} {code(ev.tiktok)} {__('con el píxel de TikTok.')}</p>}
+            <Check label={__('Microsoft Ads (Bing)')} checked={conversion.microsoft_event} onChange={(v) => onChange({ microsoft_event: v })} testId="conversion-microsoft" />
+            {conversion.microsoft_event && (
+                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                    {__('Acción')} {code(ev.microsoft)} {__('con la etiqueta UET. En Microsoft Ads crea una conversión de «evento personalizado» con esa acción.')}
+                </p>
+            )}
+            <Field
+                label={__('LinkedIn: número de la conversión')}
+                hint={
+                    liBad
+                        ? __('No reconocemos ese número. En Campaign Manager: Conversiones → tu conversión → el número que va en «conversion_id».')
+                        : __('Opcional. Con la etiqueta Insight de LinkedIn en tu sitio. En Campaign Manager crea la conversión y pega su número.')
+                }
+            >
+                <Input
+                    value={liRaw}
+                    inputMode="numeric"
+                    placeholder="12345678"
+                    onChange={(e) => {
+                        const raw = e.target.value;
+                        setLiRaw(raw);
+                        const parsed = raw.trim() === '' ? null : parseLinkedinConversionId(raw);
+                        if (raw.trim() === '' || parsed !== null) onChange({ linkedin_conversion_id: parsed });
+                    }}
+                    onBlur={() => {
+                        if (liParsed !== null) setLiRaw(String(liParsed));
+                    }}
+                    aria-invalid={liBad}
+                    data-testid="conversion-linkedin"
+                />
+            </Field>
+        </div>
     );
 }
 

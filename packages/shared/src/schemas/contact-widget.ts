@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CONVERSION_SETTINGS_DEFAULT, conversionSettingsSchema, type ConversionSettings } from './conversion';
+import { conversionPlatformsOf } from './conversion-logic';
 import type { PublicWidgetConversion } from './widget-conversion';
 import type { PublicWidgetHours } from './widget-hours';
 import {
@@ -883,8 +884,9 @@ export function buildPublicWidgetMeta(
 export function buildPublicWidgetConversion(c: ConversionSettings): PublicWidgetConversion | null {
     const page_rules = c.page_rules.map((r) => ({ name: r.name, page_contains: r.page_contains, google_ads: r.google_ads, meta_event: r.meta_event }));
     const value = c.value === 'fixed' && c.amount !== null ? c.amount : null;
-    if (c.google_ads === null && !c.meta_event && page_rules.length === 0 && value === null) return null;
-    return { google_ads: c.google_ads, meta_event: c.meta_event, page_rules, value, currency: value !== null ? c.currency : null };
+    const platforms = conversionPlatformsOf(c);
+    if (c.google_ads === null && !c.meta_event && page_rules.length === 0 && value === null && platforms === null) return null;
+    return { google_ads: c.google_ads, meta_event: c.meta_event, page_rules, value, currency: value !== null ? c.currency : null, platforms };
 }
 
 

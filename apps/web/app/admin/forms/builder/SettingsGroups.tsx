@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import {
     CAPTCHA_PROVIDER_INFO,
+    conversionPlatformsOf,
     formPaymentActive,
     formSubscriptionActive,
     type CaptchaAvailability,
@@ -121,7 +122,7 @@ export function groupSummary(g: SettingsGroupId, config: FormConfig, captcha: Ca
             return [s.captcha && captcha?.provider ? __('Anti-robots') : null, s.data_consent ? __('Autorización de datos') : null].filter(Boolean).join(' · ') || on(false);
         case 'embed':
             return [
-                s.conversion.google_ads || s.conversion.meta_event ? __('Mide conversiones') : null,
+                s.conversion.google_ads || s.conversion.meta_event || conversionPlatformsOf(s.conversion) ? __('Mide conversiones') : null,
                 s.allow_prefill ? __('Respuestas desde la dirección') : null,
             ]
                 .filter(Boolean)
