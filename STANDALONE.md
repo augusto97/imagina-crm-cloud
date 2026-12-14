@@ -8889,7 +8889,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.171.0 (PDF y correo de los tableros sin columnas — anexo ADR-S116)
+**Versión del documento:** 1.172.0 (El PDF del tablero copia su armado — anexo ADR-S116)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11273,6 +11273,20 @@ filete. Las tablas reparten el ancho según el contenido (montos, fechas y
 porcentajes completos; se recortan las de texto). El correo sigue la misma
 línea: filete de la marca, la empresa en versalitas, KPIs en tarjetas iguales y
 cada gráfico en su tarjeta.
+
+**Anexo v0.1.500 — el PDF ES el tablero.** El usuario lo corrigió enseguida:
+quiere el PDF «como se ve en el dashboard diseñado, con las columnas y todo lo
+que le ajusté», no un ancho fijo. Reemplaza el armado de v0.1.499 cuando los
+bloques traen su `layout` (siempre, desde `pdfBlocks`): hoja **A4 horizontal**
+y la grilla del tablero (12 columnas, filas de 64 px, 12 px entre widgets,
+`dashboard-pdf-grid.ts`) reproducida en filas y columnas de pdfmake — cada
+fila junta los widgets que se pisan en vertical; dentro, columnas por `x`/`w`
+(widgets apilados como en la pantalla, huecos vacíos). Cada widget se dibuja
+con su ancho y alto del tablero a 1040 px y se escala a la hoja. Una fila más
+alta que la hoja se achica entera; un título solo en su fila va pegado a la
+siguiente; los KPIs de una fila comparten el tamaño de la cifra. La torta en un
+recuadro angosto sale como en la app (barra repartida y la lista debajo). Sin
+`layout` (llamadas viejas) sigue el armado vertical de v0.1.499.
 
 ### ADR-S117 — Estilos de tablero: Estudio, Nocturno e Informe (v0.1.484 →)
 

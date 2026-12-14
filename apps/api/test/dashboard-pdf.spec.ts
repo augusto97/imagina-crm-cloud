@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dashboardPdfBundle, type TenantFormat, type WidgetReport } from '@imagina-base/shared';
 import { kpiGridRows, pdfSections, renderDashboardPdfLocal, type DashboardPdfBlock } from '../src/dashboard-sharing/dashboard-pdf';
 import { imageKindOf, pdfPeriodText } from '../src/dashboard-sharing/dashboard-pdf.service';
+import { gridRows, gridWidthPx, rowItems, type GridItem } from '../src/dashboard-sharing/dashboard-pdf-grid';
 
 /** PNG de 1×1 (transparente). */
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -110,6 +111,43 @@ describe('v0.1.480 — el PDF del tablero con aspecto de informe (ADR-S116)', ()
         // Sólo títulos y textos (sin gráficos): igual sale, con el aviso.
         const onlyText = await renderDashboardPdfLocal({ title: 'Notas', reports: [], blocks: [{ kind: 'text', text: 'Hola' }] });
         expect(onlyText.subarray(0, 5).toString()).toBe('%PDF-');
+    });
+
+    it('v0.1.500 — el PDF copia el armado del tablero: filas, columnas, huecos y widgets apilados', () => {
+        const it = (name: string, x: number, y: number, w: number, h: number): GridItem<string> => ({ x, y, w, h, item: name });
+        // Fila 1: cuatro KPIs de 3. Fila 2: dos KPIs apilados a la izquierda junto a un gráfico de 8; Fila 3: uno de 6 con hueco a la derecha.
+        const rows = gridRows([
+            it('K1', 0, 0, 3, 2), it('K2', 3, 0, 3, 2), it('K3', 6, 0, 3, 2), it('K4', 9, 0, 3, 2),
+            it('A', 0, 2, 4, 2), it('G', 4, 2, 8, 4), it('B', 0, 4, 4, 2),
+            it('S', 0, 6, 6, 3),
+        ]);
+        expect(rows).toHaveLength(3);
+        expect(rows[0]!.cols.map((c) => [c.x0, c.x1, c.item?.item])).toEqual([[0, 3, 'K1'], [3, 6, 'K2'], [6, 9, 'K3'], [9, 12, 'K4']]);
+        // La columna de la izquierda apila A y B; G al lado.
+        expect(rows[1]!.cols.map((c) => [c.x0, c.x1, c.item?.item ?? c.rows?.map((r) => rowItems(r).map((i) => i.item).join('+')).join('/')])).toEqual([[0, 4, 'A/B'], [4, 12, 'G']]);
+        // El hueco del tablero queda vacío (no se estira el widget).
+        expect(rows[2]!.cols.map((c) => [c.x0, c.x1, c.item?.item ?? null])).toEqual([[0, 6, 'S'], [6, 12, null]]);
+        // Los anchos suman el total con la separación de la grilla.
+        expect(gridWidthPx(6, 1040) * 2 + 12).toBeCloseTo(gridWidthPx(12, 1040));
+    });
+
+    it('v0.1.500 — con la posición de los widgets sale en hoja horizontal; sin ella, vertical', async () => {
+        const kpiAt = (t: string, x: number): DashboardPdfBlock => ({ kind: 'report', report: kpi(t), layout: { x, y: 0, w: 4, h: 2 } });
+        const grid = await renderDashboardPdfLocal({
+            title: 'Tablero',
+            reports: [],
+            blocks: [
+                { kind: 'heading', title: 'Resumen', layout: { x: 0, y: 0, w: 12, h: 1 } },
+                { ...kpiAt('A', 0), layout: { x: 0, y: 1, w: 4, h: 2 } },
+                { ...kpiAt('B', 4), layout: { x: 4, y: 1, w: 4, h: 2 } },
+                { kind: 'report', report: cats('Por origen', 'pie'), layout: { x: 8, y: 1, w: 4, h: 4 } },
+                { kind: 'report', report: cats('Embudo', 'funnel'), layout: { x: 0, y: 3, w: 8, h: 4 } },
+            ],
+        });
+        expect(grid.subarray(0, 5).toString()).toBe('%PDF-');
+        expect(grid.toString('latin1')).toMatch(/MediaBox \[0 0 841\.89 595\.28\]/);
+        const portrait = await renderDashboardPdfLocal({ title: 'Tablero', reports: [kpi('A')] });
+        expect(portrait.toString('latin1')).toMatch(/MediaBox \[0 0 595\.28 841\.89\]/);
     });
 
     it('la consulta de «Descargar PDF»: período, comparación y filtros válidos (un JSON roto se ignora)', () => {

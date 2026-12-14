@@ -214,15 +214,15 @@ export class DashboardSnapshotService {
         const out: DashboardPdfBlock[] = [];
         for (const w of [...snap.dashboard.widgets].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x)) {
             if (w.type === 'heading') {
-                if (w.title.trim() !== '') out.push({ kind: 'heading', title: w.title, subtitle: str(w.config.subtitle).trim() || null });
+                if (w.title.trim() !== '') out.push({ kind: 'heading', title: w.title, subtitle: str(w.config.subtitle).trim() || null, layout: w.layout });
             } else if (w.type === 'text') {
                 const text = str(w.config.text);
-                if (text.trim() !== '') out.push({ kind: 'text', title: w.title.trim() || null, text });
+                if (text.trim() !== '') out.push({ kind: 'text', title: w.title.trim() || null, text, layout: w.layout });
             } else if (w.type === 'divider') {
-                out.push({ kind: 'divider' });
+                out.push({ kind: 'divider', layout: w.layout });
             } else if (!CONTENT_WIDGET_TYPES.includes(w.type)) {
                 const report = buildWidgetReport(w, snap.data[w.id], ctx);
-                if (report) out.push({ kind: 'report', report });
+                if (report) out.push({ kind: 'report', report, layout: w.layout });
             }
         }
         return out;

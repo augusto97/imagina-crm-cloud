@@ -1,6 +1,7 @@
 import { kpiCardHeight, kpiValueSize, parseSimpleText, reportThemeForStyle, suggestedReportHeight, widgetReportSvg, type DesignFont, type SimplePart, type WidgetReport } from '@imagina-base/shared';
 import { pdfFontFamily, renderPdfDefinition } from '../documents/document-render';
 import { renderViaPool } from '../documents/pdf-pool';
+import { gridHeightPx, gridRows, gridWidthPx, rowItems, type GridBox, type GridCol, type GridItem, type GridRow } from './dashboard-pdf-grid';
 
 /** A4 menos los márgenes (puntos). */
 const PAGE_W = 515;
@@ -60,11 +61,21 @@ export interface DashboardPdfInput {
 }
 
 /** v0.1.493 — Un bloque del PDF: un gráfico, un título de sección, un texto o un separador. */
-export type DashboardPdfBlock =
+export type DashboardPdfBlock = (
     | { kind: 'report'; report: WidgetReport }
     | { kind: 'heading'; title: string; subtitle?: string | null }
     | { kind: 'text'; title?: string | null; text: string }
-    | { kind: 'divider' };
+    | { kind: 'divider' }
+) & {
+    /** v0.1.500 — dónde está en la grilla del tablero: con él, el PDF copia el armado. */
+    layout?: GridBox;
+};
+
+/** v0.1.500 — Ancho (px) del tablero que el PDF reproduce en la hoja horizontal. */
+const APP_W = 1040;
+/** A4 horizontal menos los márgenes (puntos). */
+const LAND_W = 762;
+const LAND_MAX_H = 500;
 
 export function renderDashboardPdf(input: DashboardPdfInput): Promise<Buffer> {
     // v0.1.439 — al hilo de PDF van los datos; el armado y la maquetación, allá.
@@ -198,13 +209,28 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
         r.kind === 'insights'
             ? insightsNode(r, width, theme.accent, titleFont, tint)
             : { svg: widgetReportSvg(r, { width, height, theme, font, titleFont, card: true, ...(valueSize ? { valueSize } : {}) }), width };
+    const headingNodes = (b: { title: string; subtitle?: string | null }): Array<Record<string, unknown>> => [
+        {
+            columns: [
+                { width: 4, canvas: [{ type: 'rect', x: 0, y: 2, w: 4, h: 16, r: 2, color: theme.accent }] },
+                { width: '*', text: pdfSafe(b.title), font: titleFont, fontSize: 15, bold: true, color: TEXT },
+            ],
+            columnGap: 8,
+            margin: [0, 8, 0, b.subtitle ? 2 : 10],
+        },
+        ...(b.subtitle ? [{ text: pdfSafe(b.subtitle), fontSize: 10, color: MUTED, margin: [12, 0, 0, 10] }] : []),
+    ];
     const all = input.blocks ?? input.reports.map((report): DashboardPdfBlock => ({ kind: 'report', report }));
     // v0.1.499 — un separador al final no suma nada (y podía abrir una hoja en blanco).
     let end = all.length;
     while (end > 0 && all[end - 1]!.kind === 'divider') end--;
     const source = all.slice(0, end);
     const hasCharts = source.some((b) => b.kind === 'report');
-    const blocks: Array<Record<string, unknown>> = [];
+    // v0.1.500 — con la posición de cada widget, el PDF es el tablero tal cual
+    // (columnas, anchos y altos), en hoja horizontal como la pantalla.
+    const grid = source.length > 0 && source.every((b) => b.layout !== undefined);
+    const pageW = grid ? LAND_W : PAGE_W;
+    const blocks: Array<Record<string, unknown>> = grid ? gridBlocks() : [];
     // Un título de sección nunca queda solo al pie de una hoja: va en el mismo
     // bloque irrompible que lo primero que presenta, si los dos caben en una hoja.
     let heading: Array<Record<string, unknown>> | null = null;
@@ -223,7 +249,7 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
             blocks.push(node);
         }
     };
-    for (const section of pdfSections(source)) {
+    for (const section of grid ? [] : pdfSections(source)) {
         if (section.kind === 'kpis') {
             for (const { cols, rows } of kpiGridRows(section.reports)) {
                 const w = (PAGE_W - GAP * (cols - 1)) / cols;
@@ -240,17 +266,7 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
         const b = section.block;
         if (b.kind === 'heading') {
             flushHeading();
-            heading = [
-                {
-                    columns: [
-                        { width: 4, canvas: [{ type: 'rect', x: 0, y: 2, w: 4, h: 16, r: 2, color: theme.accent }] },
-                        { width: '*', text: pdfSafe(b.title), font: titleFont, fontSize: 15, bold: true, color: TEXT },
-                    ],
-                    columnGap: 8,
-                    margin: [0, 8, 0, b.subtitle ? 2 : 10],
-                },
-                ...(b.subtitle ? [{ text: pdfSafe(b.subtitle), fontSize: 10, color: MUTED, margin: [12, 0, 0, 10] }] : []),
-            ];
+            heading = headingNodes(b);
             headingRoom = HEADING_H;
             continue;
         }
@@ -267,6 +283,84 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
         push({ ...card(b.report, PAGE_W, h), margin: [0, 0, 0, GAP], unbreakable: true }, h);
     }
     flushHeading();
+
+    function gridBlocks(): Array<Record<string, unknown>> {
+        const scale = LAND_W / APP_W;
+        const gap = 12 * scale;
+        const items: GridItem<DashboardPdfBlock>[] = source.map((b) => ({ ...b.layout!, item: b }));
+        const out: Array<Record<string, unknown>> = [];
+        let pendingHeading: Array<Record<string, unknown>> | null = null;
+        for (const row of gridRows(items)) {
+            const all = rowItems(row);
+            // Un título solo en su fila va pegado a la fila que presenta.
+            if (all.length === 1 && all[0]!.item.kind === 'heading' && row.cols.filter((c) => c.item || c.rows).length === 1) {
+                if (pendingHeading) out.push(...pendingHeading);
+                pendingHeading = headingNodes(all[0]!.item);
+                continue;
+            }
+            // Una fila más alta que la hoja se achica entera (los gráficos muestran «y N más…»).
+            const rowPx = gridHeightPx(row.bottom - row.top);
+            const fit = Math.min(1, (LAND_MAX_H - (pendingHeading ? HEADING_H : 0)) / (rowPx * scale));
+            // Las cifras de los indicadores de una fila, del mismo tamaño.
+            const sizes = all.flatMap((it) => {
+                if (it.item.kind !== 'report' || it.item.report.kind !== 'kpi' || (it.item.report.gauge && it.item.report.goal)) return [];
+                const r = it.item.report;
+                const hpx = gridHeightPx(it.h) * fit;
+                return [kpiValueSize(r.valueText, gridWidthPx(it.w, APP_W), Math.max(22, Math.min(40, (hpx - 16 - (r.subtitle ? 66 : 50) - (r.delta || r.compare ? 22 : 0)) * 0.9)))];
+            });
+            const valueSize = sizes.length > 0 ? Math.min(...sizes) : undefined;
+            const node = { ...rowNode(row, fit, valueSize, scale, gap), unbreakable: true };
+            if (pendingHeading) {
+                out.push({ stack: [...pendingHeading, node], unbreakable: true });
+                pendingHeading = null;
+            } else {
+                out.push(node);
+            }
+        }
+        if (pendingHeading) out.push(...pendingHeading);
+        return out;
+    }
+
+    function rowNode(row: GridRow<DashboardPdfBlock>, fit: number, valueSize: number | undefined, scale: number, gap: number): Record<string, unknown> {
+        return { columns: row.cols.map((c) => colNode(c, fit, valueSize, scale, gap)), columnGap: gap, margin: [0, 0, 0, gap] };
+    }
+
+    function colNode(c: GridCol<DashboardPdfBlock>, fit: number, valueSize: number | undefined, scale: number, gap: number): Record<string, unknown> {
+        const wpx = gridWidthPx(c.x1 - c.x0, APP_W);
+        const width = wpx * scale;
+        if (c.rows) {
+            const rows = c.rows.map((r) => rowNode(r, fit, valueSize, scale, gap));
+            // La última fila apilada no deja aire de más debajo (lo pone la fila de afuera).
+            const last = rows[rows.length - 1];
+            if (last) last.margin = [0, 0, 0, 0];
+            return { width, stack: rows };
+        }
+        if (!c.item) return { width, text: '' };
+        const b = c.item.item;
+        const hpx = gridHeightPx(c.item.h) * fit;
+        switch (b.kind) {
+            case 'report':
+                if (b.report.kind === 'insights') return insightsNode(b.report, width, theme.accent, titleFont, tint);
+                return {
+                    width,
+                    svg: widgetReportSvg(b.report, {
+                        width: wpx,
+                        height: hpx,
+                        theme,
+                        font,
+                        titleFont,
+                        card: true,
+                        ...(valueSize && b.report.kind === 'kpi' ? { valueSize } : {}),
+                    }),
+                };
+            case 'heading':
+                return { width, stack: headingNodes(b) };
+            case 'text':
+                return { width, stack: [textNode(b, theme.accent, titleFont)] };
+            case 'divider':
+                return { width, canvas: [{ type: 'line', x1: 0, y1: 6, x2: width, y2: 6, lineWidth: 0.6, lineColor: RULE }] };
+        }
+    }
 
     const company = (input.companyName ?? '').trim() || (input.subtitle ?? '').split(' · ')[0]?.trim() || '';
     const logo = input.logo && /^data:image\/(png|jpeg);base64,/.test(input.logo) ? input.logo : null;
@@ -306,7 +400,7 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
                                 fontSize: input.style === 'informe' ? 26 : 24,
                                 bold: true,
                                 color: TEXT,
-                                margin: [0, 22, 0, input.description ? 4 : 0],
+                                margin: [0, grid ? 12 : 22, 0, input.description ? 4 : 0],
                             },
                             ...(input.description ? [{ text: input.description, fontSize: 10.5, color: MUTED, lineHeight: 1.3 }] : []),
                         ],
@@ -319,27 +413,28 @@ export async function renderDashboardPdfLocal(input: DashboardPdfInput): Promise
             vLineWidth: () => 0,
             paddingLeft: () => 40,
             paddingRight: () => 40,
-            paddingTop: () => 34,
-            paddingBottom: () => 26,
+            paddingTop: () => (grid ? 22 : 34),
+            paddingBottom: () => (grid ? 16 : 26),
         },
         margin: [-40, -40, -40, 0],
     };
 
     const def = {
         pageSize: 'A4',
+        pageOrientation: grid ? 'landscape' : 'portrait',
         pageMargins: [40, 40, 40, 48],
         info: { title: input.title, ...(company ? { author: company } : {}) },
         defaultStyle: { font, fontSize: 10, color: TEXT },
         content: [
             band,
             // Informe: el filete grueso y oscuro; los demás, el del acento.
-            { canvas: [{ type: 'rect', x: -40, y: 0, w: PAGE_W + 80, h: 3, color: input.style === 'informe' ? TEXT : theme.accent }], margin: [0, 0, 0, 22] },
+            { canvas: [{ type: 'rect', x: -40, y: 0, w: pageW + 80, h: 3, color: input.style === 'informe' ? TEXT : theme.accent }], margin: [0, 0, 0, grid ? 14 : 22] },
             ...blocks,
             ...(hasCharts ? [] : [{ text: 'Este tablero no tiene gráficos con datos.', color: MUTED }]),
         ],
         footer: (current: number, total: number) => ({
             stack: [
-                { canvas: [{ type: 'line', x1: 0, y1: 0, x2: PAGE_W, y2: 0, lineWidth: 0.5, lineColor: RULE }], margin: [0, 0, 0, 6] },
+                { canvas: [{ type: 'line', x1: 0, y1: 0, x2: pageW, y2: 0, lineWidth: 0.5, lineColor: RULE }], margin: [0, 0, 0, 6] },
                 {
                     columns: [
                         { text: [company, input.title].filter((t) => t !== '').join(' · '), fontSize: 8, color: FAINT },

@@ -328,10 +328,43 @@ function drawBars(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): voi
     if (rest > 0) text(c, c.pad, c.top + rows.length * rowH + 15, `y ${rest} más…`, { size: 11, fill: c.t.muted });
 }
 
+/** v0.1.500 — La torta angosta: barra repartida con los porcentajes y la lista debajo. */
+function drawSplitList(c: Ctx, rows: Extract<WidgetReport, { kind: 'categories' }>['rows']): void {
+    const total = rows.reduce((s, x) => s + x.value, 0) || 1;
+    const w = c.W - c.pad * 2;
+    const barY = c.top + 2;
+    let x = c.pad;
+    rows.forEach((row) => {
+        const seg = (row.value / total) * w;
+        const pct = `${Math.round((row.value / total) * 100)} %`;
+        rect(c, x, barY, Math.max(0, seg - 2), 20, row.color, { rx: 4 });
+        if (seg > pct.length * 6.2 + 8) text(c, x + (seg - 2) / 2, barY + 14, pct, { size: 10, weight: 700, fill: '#ffffff', anchor: 'middle' });
+        x += seg;
+    });
+    const rowH = 22;
+    const y0 = barY + 20 + 10;
+    const fit = Math.max(1, Math.floor((c.bottom - y0) / rowH));
+    const shown = rows.length > fit ? rows.slice(0, fit - 1) : rows;
+    shown.forEach((row, i) => {
+        const y = y0 + i * rowH + 15;
+        const pct = `${Math.round((row.value / total) * 100)} %`;
+        rect(c, c.pad, y - 9, 9, 9, row.color, { rx: 2 });
+        text(c, c.W - c.pad, y, pct, { size: 10, fill: c.t.muted, anchor: 'end' });
+        const vx = c.W - c.pad - 34;
+        text(c, vx, y, row.text, { size: 11, weight: 700, anchor: 'end' });
+        text(c, c.pad + 16, y, row.label, { size: 11, maxWidth: Math.max(30, vx - row.text.length * 6.6 - 10 - c.pad - 16) });
+        if (i < shown.length - 1) line(c, c.pad, y + 7, c.W - c.pad, y + 7, c.t.border, { opacity: 0.6 });
+    });
+    if (shown.length < rows.length) text(c, c.pad, y0 + shown.length * rowH + 15, `y ${rows.length - shown.length} más…`, { size: 11, fill: c.t.muted });
+}
+
 function drawDonut(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): void {
     const rows = r.rows.filter((x) => x.value > 0);
     if (rows.length === 0) return emptyNote(c);
     const bodyH = c.bottom - c.top;
+    // v0.1.500 — angosto (la leyenda no entra al lado): como en la app, la
+    // barra repartida arriba y la lista con cifra y porcentaje debajo.
+    if (c.W - c.pad * 2 - Math.max(30, Math.min(bodyH / 2 - 4, (c.W - c.pad * 2) * 0.24)) * 2 - 24 < 170) return drawSplitList(c, rows);
     const R = Math.max(30, Math.min(bodyH / 2 - 4, (c.W - c.pad * 2) * 0.24));
     const ri = R * 0.62;
     const cx = c.pad + R;
