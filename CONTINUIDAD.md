@@ -454,10 +454,13 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.498**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.499**
+(PDF y correo de los tableros rediseñados: sin columnas, KPIs en tarjetas
+iguales, portada con la marca — anexo ADR-S116). Antes **v0.1.498**
 («Medir conversiones» suma ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn — anexo
-ADR-S97). Hilo abierto: el usuario pidió rediseñar el PDF y el correo de los
-tableros («se ven horribles, como en 2 columnas»), es lo siguiente (v0.1.499).
+ADR-S97). Hilo sin retomar: el usuario mencionó que un enlace del chat para
+agregar productos al carrito llevó al inicio y no al carrito (lo interrumpió
+antes de que se revisara).
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
@@ -1794,6 +1797,17 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-14 · v0.1.499 (cambio menor)** — Pedido del usuario: «los pdf de
+  los dashboards… se ven horribles y como en 2 columnas, no se ve profesional
+  ni bonito lo que se envía al correo». PDF rediseñado (anexo ADR-S116): KPIs en
+  grilla de tarjetas iguales, todo lo demás a lo ancho en tarjetas, portada con
+  franja de la marca, recuadro de «Lo más importante», tablas con ancho según
+  el contenido y sin hoja en blanco por un separador final. Correo: encabezado
+  con el filete de la marca, KPIs en tarjetas iguales y gráficos en tarjetas.
+  Revisado con datos reales (tableros 1, 12 y 13). Pruebas: `dashboard-pdf`,
+  shared `dashboard-report`. En la v0.1.498 el CI falló por 4 specs que
+  esperaban la conversión sin `platforms` (se corrigieron antes de fusionar).
 
 - **2026-12-14 · v0.1.498 (función nueva)** — **Más plataformas de anuncios**
   (anexo ADR-S97). El usuario preguntó cómo medir en otras plataformas

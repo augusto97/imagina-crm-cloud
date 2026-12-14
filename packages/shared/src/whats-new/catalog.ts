@@ -4571,4 +4571,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.499-pdf-tableros',
+        version: '0.1.499',
+        date: '2026-12-14',
+        kind: 'improvement',
+        title: 'El PDF y el correo de tus tableros, con aspecto de informe',
+        summary: 'El PDF de un tablero y el resumen que llega por correo se ven más profesionales: portada con el color de tu marca, indicadores en tarjetas iguales y cada gráfico a lo ancho, sin nombres cortados.',
+        media: { illustration: 'tab-hero' },
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];
