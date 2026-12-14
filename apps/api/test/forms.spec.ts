@@ -382,7 +382,7 @@ describe('v0.1.275 — formularios (Postgres + Redis reales)', () => {
             redirect_url: null,
             ending_id: null,
             // v0.1.388 — y lo que se dispara según la página (sin etiqueta ni reglas: nada).
-            conversion: { submission_id: expect.any(String), value: null, currency: null, google_ads: null, meta_event: false, rule: null },
+            conversion: { submission_id: expect.any(String), value: null, currency: null, google_ads: null, meta_event: false, rule: null, platforms: null },
         });
         const [rec] = await withTenant(pg.db, tenantId, (tx) => tx.select().from(records).where(eq(records.listId, listId)));
         expect(rec!.data).toEqual({

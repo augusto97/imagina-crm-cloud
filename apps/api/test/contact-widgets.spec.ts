@@ -431,6 +431,7 @@ describe('v0.1.394 — widget de contacto (Postgres + Redis reales)', () => {
             page_rules: [{ name: 'Promo', page_contains: 'promo', google_ads: 'AW-123456789/Promo01', meta_event: false }],
             value: 15000,
             currency: 'COP',
+            platforms: null,
         });
         // Lo de los formularios que no aplica (conversiones mejoradas) no viaja.
         expect(JSON.stringify(meta.conversion)).not.toContain('share_contact');
