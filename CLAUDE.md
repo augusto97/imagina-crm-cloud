@@ -289,4 +289,5 @@ futuro, se agrega aquí en UNA línea.
 **Operación**
 - El `.env` se lee con `load_env_file`, nunca `source` (v0.1.180).
 - La auto-actualización no toca nginx/Caddy/systemd/`.env`: las correcciones viajan dentro de la app (v0.1.186, 227).
+- Una pestaña abierta pide chunks de la versión anterior: `deploy.sh` copia sus assets (14 días); sin eso, 404 → recarga sola (v0.1.501).
 - La poda de versiones viejas la hace la versión nueva al arrancar (el `restart` mata a `finalize.sh`) (v0.1.278). La carpeta del WAL de Postgres necesita dueño postgres (v0.1.337).

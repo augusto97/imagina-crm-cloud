@@ -4591,4 +4591,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'tab-hero' },
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.501-ficha-sin-recarga',
+        version: '0.1.501',
+        date: '2026-12-14',
+        kind: 'improvement',
+        title: 'La ficha de tus registros abre más rápido',
+        summary: 'La ficha diseñada abre sin esperar y la página ya no se recarga sola la primera vez que abres un registro después de una actualización.',
+        media: { illustration: 'ficha-descripcion' },
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];
