@@ -292,7 +292,11 @@ describe('widget de contacto — medir los botones directos (v0.1.494)', () => {
         expect(cfg.conversion.google_ads).toBeNull();
         expect(buildPublicWidgetMeta('tok', cfg, { accent: '#0e7490', company: 'Aurora', logoUrl: null }, []).conversion).toBeNull();
         const conv = { ...cfg.conversion, google_ads: 'AW-123456789/AbCdEf', meta_event: true, value: 'fixed' as const, amount: 20000, currency: 'COP' };
-        expect(buildPublicWidgetConversion(conv)).toEqual({ google_ads: 'AW-123456789/AbCdEf', meta_event: true, page_rules: [], value: 20000, currency: 'COP' });
+        expect(buildPublicWidgetConversion(conv)).toEqual({ google_ads: 'AW-123456789/AbCdEf', meta_event: true, page_rules: [], value: 20000, currency: 'COP', platforms: null });
+        // v0.1.498 — sólo una de las otras plataformas ya alcanza para medir, y viaja con el clic.
+        const tk = buildPublicWidgetConversion({ ...cfg.conversion, tiktok_event: true });
+        expect(tk).toMatchObject({ google_ads: null, platforms: { tiktok: true, openai: false, microsoft: false, linkedin: null } });
+        expect(widgetClickEvent({ token: 'tok', conversion: tk }, { id: 'wa', type: 'whatsapp', label: 'WhatsApp' }, null, 'c9').platforms).toEqual(tk!.platforms);
         // Un modo de valor de formulario (cobro, cálculo, precio) no aplica: sin valor.
         expect(buildPublicWidgetConversion({ ...conv, value: 'payment' })).toMatchObject({ value: null, currency: null });
         // Uno guardado roto no tumba el widget.
@@ -320,6 +324,7 @@ describe('widget de contacto — medir los botones directos (v0.1.494)', () => {
             google_ads: 'AW-123456789/Promo01',
             meta_event: 'Contact',
             rule: 'Promo',
+            platforms: null,
         });
         expect(widgetClickEvent(meta, wa, 'https://aurora.co/contacto', 'c2')).toMatchObject({ google_ads: 'AW-123456789/General1', meta_event: null, rule: null });
         // Sin medición configurada: el evento igual sale (para Tag Manager), sin Google Ads ni Meta.

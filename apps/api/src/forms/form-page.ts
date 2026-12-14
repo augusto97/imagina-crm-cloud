@@ -358,6 +358,12 @@ export const FORM_EMBED_JS = String.raw`(function () {
   // página de gracias, se va a ella cuando las etiquetas terminaron (o a los
   // 1,6 s como mucho).
   var fired = {};
+  // ChatGPT Ads pide el valor en la unidad menor de la moneda (centavos; sin decimales en las que no tienen).
+  var ZERO_DEC = { BIF: 1, CLP: 1, DJF: 1, GNF: 1, ISK: 1, JPY: 1, KMF: 1, KRW: 1, PYG: 1, RWF: 1, UGX: 1, VND: 1, VUV: 1, XAF: 1, XOF: 1, XPF: 1 };
+  function minorAmount(v, cur) {
+    if (v === null || !cur) return null;
+    return Math.round(v * (ZERO_DEC[cur] ? 1 : 100));
+  }
   function clean(v) { return typeof v === 'string' ? v.slice(0, 300) : null; }
   function amount(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null; }
 
@@ -487,6 +493,34 @@ export const FORM_EMBED_JS = String.raw`(function () {
     }
     if ((ev.meta_event === 'Lead' || ev.meta_event === 'Schedule' || (widget && ev.meta_event === 'Contact')) && typeof window.fbq === 'function') {
       try { window.fbq('track', ev.meta_event, value !== null ? { value: value, currency: currency } : {}, { eventID: sub }); } catch (e) {}
+    }
+    // v0.1.498 — Otras plataformas, con la etiqueta que el sitio ya tiene instalada:
+    // ChatGPT Ads (oaiq), TikTok (ttq), Microsoft Ads (uetq) y LinkedIn (lintrk).
+    var pf = ev.platforms && typeof ev.platforms === 'object' ? ev.platforms : null;
+    if (pf) {
+      if (pf.openai === true && typeof window.oaiq === 'function') {
+        try {
+          var od = { type: 'customer_action' };
+          var minor = minorAmount(value, currency);
+          if (minor !== null) { od.amount = minor; od.currency = currency; }
+          window.oaiq('measure', booking ? 'appointment_scheduled' : 'lead_created', od, sub ? { event_id: sub } : {});
+        } catch (e) {}
+      }
+      if (pf.tiktok === true && window.ttq && typeof window.ttq.track === 'function') {
+        try {
+          var td = value !== null ? { value: value, currency: currency } : {};
+          window.ttq.track(widget ? 'Contact' : booking ? 'Schedule' : 'SubmitForm', td, sub ? { event_id: sub } : {});
+        } catch (e) {}
+      }
+      if (pf.microsoft === true) {
+        try {
+          window.uetq = window.uetq || [];
+          window.uetq.push('event', widget ? 'contact' : booking ? 'book_appointment' : 'submit_lead_form', value !== null ? { revenue_value: value, currency: currency } : {});
+        } catch (e) {}
+      }
+      if (typeof pf.linkedin === 'number' && pf.linkedin > 0 && typeof window.lintrk === 'function') {
+        try { window.lintrk('track', sub ? { conversion_id: pf.linkedin, event_id: sub } : { conversion_id: pf.linkedin }); } catch (e) {}
+      }
     }
     try { window.dispatchEvent(new CustomEvent(widget ? 'imagina:widget-click' : booking ? 'imagina:booking' : 'imagina:form-submit', { detail: detail })); } catch (e) {}
     if (waiting <= 0) end();

@@ -10,6 +10,7 @@ import {
     attributionFieldFor,
     attributionFieldKey,
     cleanAttribution,
+    conversionPlatformsOf,
     conversionTargetFor,
     conversionValue,
     directTagsNotice,
@@ -88,7 +89,7 @@ export function attributionRecordData(a: AttributionSettings, fields: ReadonlyAr
 
 /** Lo que la página necesita para avisarle al sitio (el evento sale siempre; esto suma Google Ads, Meta y el origen). */
 export function publicConversion(c: ConversionSettings, a: AttributionSettings): PublicConversion {
-    return { google_ads: c.google_ads, meta_event: c.meta_event, attribution: attributionActive(a), direct: directTags(c) };
+    return { google_ads: c.google_ads, meta_event: c.meta_event, attribution: attributionActive(a), direct: directTags(c), platforms: conversionPlatformsOf(c) };
 }
 
 /**
@@ -145,6 +146,8 @@ export function conversionResult(
         google_ads: target.google_ads,
         meta_event: target.meta_event,
         rule: target.rule,
+        // v0.1.498 — ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn (no van por regla de página).
+        platforms: conversionPlatformsOf(c),
     };
     if (c.share_contact) {
         const email = typeof opts.email === 'string' ? opts.email.trim().toLowerCase() : '';

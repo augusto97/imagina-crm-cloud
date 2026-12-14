@@ -3,7 +3,9 @@ import {
     attributionFromSearch,
     cleanAttribution,
     CONVERSION_MAX_PAGE_RULES,
+    conversionPlatformsOf,
     conversionTargetFor,
+    parseLinkedinConversionId,
     isOwnPublicPage,
     conversionValue,
     directTagsNotice,
@@ -210,3 +212,21 @@ describe('v0.1.388 — duplicar un formulario', () => {
         expect(duplicateFormName(long, [long]).endsWith(' (copia)')).toBe(true);
     });
 });
+
+describe('v0.1.498 — otras plataformas de anuncios', () => {
+    it('ChatGPT Ads, TikTok, Microsoft y LinkedIn: nada marcado = null; un dato roto no tira el resto', () => {
+        expect(conversionPlatformsOf(conversionSettingsSchema.parse({}))).toBeNull();
+        const c = conversionSettingsSchema.parse({ openai_event: true, microsoft_event: true, linkedin_conversion_id: 'x', google_ads: 'AW-123456789/AbCdEf' });
+        expect(c.linkedin_conversion_id).toBeNull();
+        expect(c.google_ads).toBe('AW-123456789/AbCdEf');
+        expect(conversionPlatformsOf(c)).toEqual({ openai: true, tiktok: false, microsoft: true, linkedin: null });
+        expect(conversionPlatformsOf({ linkedin_conversion_id: 12345678 })).toEqual({ openai: false, tiktok: false, microsoft: false, linkedin: 12345678 });
+    });
+    it('el número de conversión de LinkedIn: se reconoce dentro de lo que se pegue', () => {
+        expect(parseLinkedinConversionId('12345678')).toBe(12345678);
+        expect(parseLinkedinConversionId("window.lintrk('track', { conversion_id: 9876543 });")).toBe(9876543);
+        expect(parseLinkedinConversionId('abc')).toBeNull();
+        expect(parseLinkedinConversionId('12')).toBeNull();
+    });
+});
+

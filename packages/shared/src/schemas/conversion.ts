@@ -7,6 +7,7 @@ import {
     REDIRECT_MAX_DELAY_S,
     REDIRECT_URL_RE,
     type AttributionKey,
+    type ConversionPlatforms,
     type PublicDirectTags,
 } from './conversion-logic';
 
@@ -92,6 +93,15 @@ export const conversionSettingsSchema = z.object({
     meta_pixel_id: z.string().regex(META_PIXEL_ID_RE).nullable().catch(null).default(null),
     /** Mostrar «Esta página usa cookies de Google y Meta para medir las campañas». */
     cookie_notice: z.boolean().catch(true).default(true),
+    /**
+     * v0.1.498 — Otras plataformas, con la etiqueta que el sitio ya tiene:
+     * ChatGPT Ads (OpenAI), TikTok, Microsoft Ads y LinkedIn (su número de
+     * conversión). Sólo insertado en un sitio: el enlace directo no las carga.
+     */
+    openai_event: z.boolean().catch(false).default(false),
+    tiktok_event: z.boolean().catch(false).default(false),
+    microsoft_event: z.boolean().catch(false).default(false),
+    linkedin_conversion_id: z.number().int().positive().max(999_999_999_999).nullable().catch(null).default(null),
 });
 export type ConversionSettings = z.infer<typeof conversionSettingsSchema>;
 export const CONVERSION_SETTINGS_DEFAULT: ConversionSettings = {
@@ -107,6 +117,10 @@ export const CONVERSION_SETTINGS_DEFAULT: ConversionSettings = {
     google_tag_id: null,
     meta_pixel_id: null,
     cookie_notice: true,
+    openai_event: false,
+    tiktok_event: false,
+    microsoft_event: false,
+    linkedin_conversion_id: null,
 };
 
 const fieldRef = z.number().int().positive().nullable().catch(null).default(null);
@@ -160,6 +174,8 @@ export interface PublicConversion {
     attribution: boolean;
     /** v0.1.375 — Las etiquetas del enlace directo (null = no carga ninguna). */
     direct?: PublicDirectTags | null;
+    /** v0.1.498 — ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn (null = ninguna). */
+    platforms?: ConversionPlatforms | null;
 }
 
 /** Lo que vuelve con un envío o una reserva para el evento del sitio. */
@@ -177,4 +193,6 @@ export interface ConversionResult {
     meta_event?: boolean;
     /** El nombre de la regla que coincidió (null = «en las demás páginas»). */
     rule?: string | null;
+    /** v0.1.498 — Las otras plataformas de este envío (ausente = las de la página pública). */
+    platforms?: ConversionPlatforms | null;
 }

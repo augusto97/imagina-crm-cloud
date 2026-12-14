@@ -4557,4 +4557,18 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'form-design' },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.498-mas-plataformas',
+        version: '0.1.498',
+        date: '2026-12-14',
+        kind: 'feature',
+        title: 'Mide tus formularios en ChatGPT Ads, TikTok, Microsoft y LinkedIn',
+        summary: 'Además de Google Ads y Meta, «Medir conversiones» registra cada envío, cita o clic del widget en ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn, con la etiqueta de cada una que ya tiene tu sitio.',
+        media: { illustration: 'form-conversions' },
+        body: [
+            '- En **Medir conversiones → Otras plataformas de anuncios** marca las que uses (LinkedIn pide el número de tu conversión).',
+            '- Llevan el valor y un número único por envío para no contarse dos veces.',
+        ].join('\n'),
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

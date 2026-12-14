@@ -8704,6 +8704,25 @@ páginas). Ahora:
    2)»…, sin apilar sufijos). Botón en la lista de formularios; la copia se
    abre en el constructor.
 
+**Addendum v0.1.498 — más plataformas de anuncios.** Pregunta del usuario
+(¿cómo se mide en otras plataformas? «OpenAI sacó su propio píxel»). Ya
+servía cualquier plataforma por Tag Manager (el evento del `dataLayer`) o el
+evento del navegador; se suman como casillas directas, con la etiqueta que el
+sitio ya tiene: **ChatGPT Ads** (`oaiq('measure', 'lead_created' |
+'appointment_scheduled', {type:'customer_action', amount, currency},
+{event_id})`, el valor en la unidad menor de la moneda), **TikTok**
+(`ttq.track('SubmitForm' | 'Schedule' | 'Contact', {value, currency},
+{event_id})`), **Microsoft Ads** (`uetq.push('event', 'submit_lead_form' |
+'book_appointment' | 'contact', {revenue_value, currency})`, para una
+conversión de «evento personalizado») y **LinkedIn**
+(`lintrk('track', {conversion_id, event_id})`, con el número de la
+conversión de Campaign Manager). Nombres tomados de la documentación de cada
+plataforma. `conversionSettingsSchema` suma `openai_event`, `tiktok_event`,
+`microsoft_event` y `linkedin_conversion_id`; `conversionPlatformsOf` arma lo
+que viaja en `PublicConversion`, `ConversionResult`, el evento del sitio y
+el widget (sus clics usan los eventos de contacto). No van por regla de
+página ni en el enlace directo (ahí no está la etiqueta del sitio).
+
 
 ### ADR-S98 — Automatizaciones a escala: turnos por empresa, la red fuera de la transacción y menos trabajo por cambio (v0.1.392)
 
@@ -8870,7 +8889,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.169.0 (Widget de contacto: medir los clics de los botones directos — anexo ADR-S99)
+**Versión del documento:** 1.170.0 (Más plataformas de anuncios en «Medir conversiones» — anexo ADR-S97)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con

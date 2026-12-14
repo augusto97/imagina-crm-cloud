@@ -1582,6 +1582,7 @@ export const articles: LearnArticle[] = [
                     { icon: 'BarChart3', title: 'Google Tag Manager', md: 'Sin configurar nada: cada envío deja el evento **imagina_form_submit** (o **imagina_booking** en la agenda) en el `dataLayer`, con el valor, la moneda y un id único.', tone: 'blue' },
                     { icon: 'MousePointerClick', title: 'Google Ads', md: 'Si pegas tu etiqueta de conversión, se dispara con la etiqueta de Google que ya tiene tu sitio (`gtag`), con el valor y el id del envío para no contarla dos veces.', tone: 'mint' },
                     { icon: 'Megaphone', title: 'Píxel de Meta', md: 'Registra **Lead** (formulario) o **Schedule** (cita) con el píxel que ya tiene tu sitio.', tone: 'violet' },
+                    { icon: 'Megaphone', title: 'ChatGPT Ads, TikTok, Microsoft y LinkedIn', md: 'Con la etiqueta de cada una que ya tiene tu sitio: el evento estándar de formulario o de cita, con el valor y el id del envío.', tone: 'amber' },
                     { icon: 'Code', title: 'Cualquier otra herramienta', md: 'Un evento del navegador (`imagina:form-submit` o `imagina:booking`) para quien programa su propio seguimiento.', tone: 'slate' },
                 ],
             },
@@ -1594,6 +1595,7 @@ export const articles: LearnArticle[] = [
                     'Si usas **Google Tag Manager**, no tienes que hacer nada más aquí: arma allá un activador de **evento personalizado** con el nombre del evento que te muestra la app.',
                     'Si **no** usas Tag Manager, pega el fragmento del evento de tu conversión de Google Ads (el que tiene «send_to»). La app reconoce el código aunque pegues el bloque completo.',
                     'Si tienes el píxel de Meta, activa **Registrar «Lead» en el píxel de Meta del sitio**.',
+                    'Si anuncias en **ChatGPT**, **TikTok**, **Microsoft (Bing)** o **LinkedIn**, actívalos en **Otras plataformas de anuncios** (LinkedIn pide el número de tu conversión).',
                     'Elige el **valor** de la conversión y toca **Guardar**.',
                 ],
             },
@@ -1603,6 +1605,11 @@ export const articles: LearnArticle[] = [
                 rows: [
                     { name: 'Etiqueta de conversión de Google Ads', what: 'El «AW-123456789/AbC…» de tu acción de conversión. En Google Ads: Objetivos → Conversiones → tu acción → Configurar la etiqueta.', tip: 'Si ya armaste la etiqueta en Tag Manager con el evento, déjalo vacío: con las dos, la misma conversión no se cuenta dos veces gracias al id del envío, pero es más simple tener una sola.' },
                     { name: 'Registrar «Lead» / «Schedule» en Meta', what: 'Manda el evento estándar al píxel de Meta que ya tiene tu sitio, con el mismo id del envío.' },
+                    {
+                        name: 'Otras plataformas de anuncios',
+                        what: 'ChatGPT Ads (lead_created o appointment_scheduled), TikTok (SubmitForm o Schedule), Microsoft Ads (la acción submit_lead_form o book_appointment, para una conversión de «evento personalizado») y LinkedIn (el número de tu conversión de Campaign Manager).',
+                        tip: 'Funcionan con la etiqueta de cada plataforma ya instalada en tu sitio; en el enlace directo no se cargan. No van por regla de página.',
+                    },
                     { name: 'Valor de la conversión', what: 'Sin valor, un valor fijo (por ejemplo, lo que vale para ti un cliente nuevo), lo que se cobra al enviar, el resultado de un cálculo del formulario o, en la agenda, el precio del servicio.', tip: 'Con un valor, Google Ads te muestra cuánto vale cada campaña y no sólo cuántos llegaron.' },
                     { name: 'Conversiones mejoradas', what: 'Además manda el correo y el teléfono de quien respondió a las etiquetas de tu sitio. Google los cifra antes de usarlos y atribuye mejor.', tip: 'Es un dato personal: actívalo sólo si tu política de datos lo contempla y si en Google Ads activaste las conversiones mejoradas.' },
                 ],

@@ -313,10 +313,49 @@ export interface ImaginaConversionEvent {
     /** v0.1.494 — Widget: qué botón se tocó y de qué tipo (whatsapp, call, email, link). */
     button?: string;
     button_type?: string;
+    /** v0.1.498 — Las otras plataformas a avisar con la etiqueta que ya tiene el sitio. */
+    platforms?: ConversionPlatforms | null;
     /** Conversiones mejoradas (sólo si el formulario lo pide). */
     user_data?: { email?: string; phone_number?: string } | null;
     /** v0.1.388 — La regla por página que coincidió (null = «en las demás páginas»). */
     rule?: string | null;
+}
+
+// ─────────── Otras plataformas de anuncios (v0.1.498) ───────────
+
+/**
+ * Además de Google Ads y Meta: ChatGPT Ads (OpenAI), TikTok, Microsoft Ads
+ * (UET) y LinkedIn. Se disparan con la etiqueta de cada plataforma que el
+ * sitio ya tiene instalada (`oaiq`, `ttq`, `uetq`, `lintrk`); LinkedIn pide el
+ * número de la conversión que se crea en su Campaign Manager.
+ */
+export interface ConversionPlatforms {
+    openai: boolean;
+    tiktok: boolean;
+    microsoft: boolean;
+    linkedin: number | null;
+}
+
+export function conversionPlatformsOf(c: {
+    openai_event?: boolean;
+    tiktok_event?: boolean;
+    microsoft_event?: boolean;
+    linkedin_conversion_id?: number | null;
+}): ConversionPlatforms | null {
+    const out: ConversionPlatforms = {
+        openai: c.openai_event === true,
+        tiktok: c.tiktok_event === true,
+        microsoft: c.microsoft_event === true,
+        linkedin: typeof c.linkedin_conversion_id === 'number' && c.linkedin_conversion_id > 0 ? c.linkedin_conversion_id : null,
+    };
+    return out.openai || out.tiktok || out.microsoft || out.linkedin !== null ? out : null;
+}
+
+/** El número de conversión de LinkedIn que se pega (sólo dígitos; null = ninguno o no se reconoce). */
+export function parseLinkedinConversionId(raw: string): number | null {
+    const m = /\d{4,12}/.exec(raw ?? '');
+    const n = m ? Number(m[0]) : NaN;
+    return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
 /** Redondea un valor de conversión (null si no es un número usable). */

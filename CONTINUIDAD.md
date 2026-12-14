@@ -454,8 +454,11 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.497**
-(el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.498**
+(«Medir conversiones» suma ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn — anexo
+ADR-S97). Hilo abierto: el usuario pidió rediseñar el PDF y el correo de los
+tableros («se ven horribles, como en 2 columnas»), es lo siguiente (v0.1.499).
+Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
 cortada, eliminar desde la lista, «Volver» en el panel, aviso si el
@@ -1791,6 +1794,21 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-14 · v0.1.498 (función nueva)** — **Más plataformas de anuncios**
+  (anexo ADR-S97). El usuario preguntó cómo medir en otras plataformas
+  («OpenAI sacó su propio píxel»). Se le explicó que ya servía cualquiera por
+  Tag Manager o el evento del navegador, y con «Entonces?» se hizo el paquete:
+  casillas para **ChatGPT Ads**, **TikTok** y **Microsoft Ads** y el número de
+  conversión de **LinkedIn**, en formularios, agendas y el widget. Nombres y
+  llamadas verificados en la documentación oficial (OpenAI completa; TikTok
+  eventos estándar y `event_id`; Microsoft `submit_lead_form` +
+  `revenue_value`; LinkedIn `conversion_id` + `event_id`). Viajan con
+  `conversionPlatformsOf` en `PublicConversion`/`ConversionResult`/evento;
+  embed.js las dispara sólo si la etiqueta existe (`oaiq`, `ttq.track`,
+  `uetq`, `lintrk`); ChatGPT Ads en unidad menor (`ZERO_DEC`). No por regla de
+  página ni en el enlace directo. Pruebas: shared (esquema, LinkedIn, widget),
+  API `direct-tags` (público, envío y embed.js), web.
 
 - **2026-12-09 · v0.1.497 (cambio menor)** — Pedido del usuario: el texto de
   ayuda de los campos «también debería dejarse colocar abajo». Nuevo

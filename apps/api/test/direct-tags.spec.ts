@@ -4,8 +4,8 @@ import { conversionSettingsSchema, type PublicFormMeta } from '@imagina-base/sha
 import { describe, expect, it } from 'vitest';
 import { bookingClientHash, renderBookingPage } from '../src/booking/booking-page';
 import { DIRECT_TAGS_JS, directTagsCsp, directTagsHash, pageOrigin } from '../src/forms/direct-tags';
-import { directTags } from '../src/forms/form-conversion';
-import { cacheablePageCsp, renderFormPage } from '../src/forms/form-page';
+import { conversionResult, directTags, publicConversion } from '../src/forms/form-conversion';
+import { cacheablePageCsp, FORM_EMBED_JS, renderFormPage } from '../src/forms/form-page';
 
 /**
  * v0.1.375 (ADR-S97, addendum) — Las etiquetas de Google y Meta en el enlace
@@ -234,3 +234,24 @@ describe('v0.1.375 — etiquetas en el enlace directo', () => {
         expect(done).toBe(1);
     });
 });
+
+describe('v0.1.498 — ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn', () => {
+    it('viajan en lo público y en cada envío (no por regla de página)', () => {
+        const c = conversionSettingsSchema.parse({ openai_event: true, tiktok_event: true, linkedin_conversion_id: 1234567, value: 'fixed', amount: 50000, currency: 'COP' });
+        const a = { enabled: false } as Parameters<typeof publicConversion>[1];
+        expect(publicConversion(c, a).platforms).toEqual({ openai: true, tiktok: true, microsoft: false, linkedin: 1234567 });
+        const r = conversionResult(c, { page: 'https://acme.co/promo' });
+        expect(r?.platforms).toEqual({ openai: true, tiktok: true, microsoft: false, linkedin: 1234567 });
+        expect(publicConversion(conversionSettingsSchema.parse({}), a).platforms).toBeNull();
+    });
+
+    it('el sitio las dispara con su etiqueta, con el evento estándar de cada una y el número único', () => {
+        expect(FORM_EMBED_JS).toContain("window.oaiq('measure', booking ? 'appointment_scheduled' : 'lead_created'");
+        expect(FORM_EMBED_JS).toContain("window.ttq.track(widget ? 'Contact' : booking ? 'Schedule' : 'SubmitForm'");
+        expect(FORM_EMBED_JS).toContain("window.uetq.push('event', widget ? 'contact' : booking ? 'book_appointment' : 'submit_lead_form'");
+        expect(FORM_EMBED_JS).toContain("window.lintrk('track', sub ? { conversion_id: pf.linkedin, event_id: sub }");
+        // ChatGPT Ads pide el valor en la unidad menor (centavos), salvo en monedas sin decimales.
+        expect(FORM_EMBED_JS).toContain('Math.round(v * (ZERO_DEC[cur] ? 1 : 100))');
+    });
+});
+

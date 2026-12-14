@@ -1,4 +1,4 @@
-import { conversionTargetFor, type ConversionPageRuleLike, type ImaginaConversionEvent } from './conversion-logic';
+import { conversionTargetFor, type ConversionPageRuleLike, type ConversionPlatforms, type ImaginaConversionEvent } from './conversion-logic';
 
 /**
  * v0.1.494 (ADR-S99) — Medir los clics de los botones DIRECTOS del widget de
@@ -15,6 +15,8 @@ export interface PublicWidgetConversion {
     page_rules: ConversionPageRuleLike[];
     value: number | null;
     currency: string | null;
+    /** v0.1.498 — ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn (null = ninguna). */
+    platforms?: ConversionPlatforms | null;
 }
 
 /**
@@ -43,5 +45,6 @@ export function widgetClickEvent(
         google_ads: t.google_ads,
         meta_event: t.meta_event ? 'Contact' : null,
         rule: t.rule,
+        platforms: c?.platforms ?? null,
     };
 }

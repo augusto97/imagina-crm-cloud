@@ -897,7 +897,7 @@ function bookingGroupSummary(g: BookingSettingsGroup, config: BookingConfig, pub
         case 'record':
             return __('En qué campos queda cada dato');
         case 'measure':
-            return __('Google Ads, Meta y de dónde vino');
+            return __('Google Ads, Meta, otras plataformas y de dónde vino');
         case 'publish':
             return published ? __('Publicada') : __('Sin publicar');
     }

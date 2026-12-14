@@ -328,7 +328,8 @@ const CLIENT_JS = String.raw`
       google_ads: c.google_ads !== undefined ? c.google_ads : meta.conversion ? meta.conversion.google_ads : null,
       meta_event: (c.meta_event !== undefined ? c.meta_event : meta.conversion && meta.conversion.meta_event) ? 'Schedule' : null,
       rule: c.rule || null,
-      user_data: c.user_data || null
+      user_data: c.user_data || null,
+      platforms: c.platforms !== undefined ? c.platforms : meta.conversion ? meta.conversion.platforms || null : null
     };
   }
   // La página de gracias: insertada, la hace el script del sitio cuando sus
