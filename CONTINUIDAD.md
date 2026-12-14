@@ -454,9 +454,10 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ## 10. Estado actual e hilos abiertos
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.499**
-(PDF y correo de los tableros rediseñados: sin columnas, KPIs en tarjetas
-iguales, portada con la marca — anexo ADR-S116). Antes **v0.1.498**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.500**
+(el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
+horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
+rediseñados, portada con la marca). Antes **v0.1.498**
 («Medir conversiones» suma ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn — anexo
 ADR-S97). Hilo sin retomar: el usuario mencionó que un enlace del chat para
 agregar productos al carrito llevó al inicio y no al carrito (lo interrumpió
@@ -1797,6 +1798,15 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-14 · v0.1.500 (cambio menor)** — El usuario, tras v0.1.499: «quiero
+  que salgan como se ve en el dashboard diseñado con las columnas y todo lo que
+  le ajusté, no un ancho feo por defecto». El PDF ahora copia la grilla del
+  tablero (anexo ADR-S116): hoja horizontal, mismas columnas, anchos, altos y
+  widgets apilados (`dashboard-pdf-grid.ts`, `pdfBlocks` manda el `layout`). La
+  torta angosta sale como en la app (barra repartida + lista). El correo queda
+  como en v0.1.499. Revisado contra la captura del tablero en la app (tableros
+  1, 12 y 13). Pruebas: `dashboard-pdf` (grilla y hoja horizontal).
 
 - **2026-12-14 · v0.1.499 (cambio menor)** — Pedido del usuario: «los pdf de
   los dashboards… se ven horribles y como en 2 columnas, no se ve profesional

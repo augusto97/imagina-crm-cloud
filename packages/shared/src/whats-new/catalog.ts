@@ -4581,4 +4581,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'tab-hero' },
         action: { label: 'Ir a tableros', href: '/dashboards' },
     },
+    {
+        key: 'v0.1.500-pdf-como-tablero',
+        version: '0.1.500',
+        date: '2026-12-14',
+        kind: 'improvement',
+        title: 'El PDF de tu tablero, igual a como lo armaste',
+        summary: 'El PDF respeta las columnas, los anchos y los altos que le diste a cada gráfico en el tablero, en hoja horizontal, como lo ves en la pantalla.',
+        media: { illustration: 'tab-hero' },
+        action: { label: 'Ir a tableros', href: '/dashboards' },
+    },
 ];
