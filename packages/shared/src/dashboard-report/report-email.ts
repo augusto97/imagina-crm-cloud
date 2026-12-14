@@ -39,6 +39,8 @@ const TEXT = '#1f2937';
 const MUTED = '#6b7280';
 const TRACK = '#eef0f3';
 const LINE = '#e5e7eb';
+/** Fondo de las tarjetas de KPI. */
+const CARD = '#f8fafc';
 const FONT = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 /** Filas por gráfico en el correo (el resto: «y N más» + el tablero). */
 const MAX_ROWS = 10;
@@ -130,31 +132,49 @@ function legend(items: Array<{ label: string; color: string }>): string {
 }
 
 /** Grilla de KPIs (de a tres por fila). */
+/**
+ * Grilla de KPIs. v0.1.499 — tarjetas iguales (fondo suave, esquinas
+ * redondeadas, separadas entre sí): de a tres, o de a dos si son cuatro con
+ * cifras largas, y la última fila con sus huecos para que todas midan igual.
+ */
 function kpiGrid(reports: Array<Extract<WidgetReport, { kind: 'kpi' }>>, accent: string): string {
+    const longest = Math.max(...reports.map((r) => r.valueText.length));
+    const cols = reports.length <= 3 ? reports.length : reports.length === 4 ? (longest <= 7 ? 4 : 2) : 3;
+    const perCol = 600 / cols;
+    const valueSize = Math.max(18, Math.min(28, Math.floor((perCol - 40) / Math.max(4, longest * 0.6))));
     const rows: string[] = [];
-    for (let i = 0; i < reports.length; i += 3) {
-        const group = reports.slice(i, i + 3);
+    for (let i = 0; i < reports.length; i += cols) {
+        const group = reports.slice(i, i + cols);
+        // Las tarjetas de una fila miden igual: la que no trae variación lleva su renglón vacío.
+        const anyExtra = group.some((r) => r.goal || r.compare || r.delta);
         const cells = group.map((r) => {
             let extra = '';
             if (r.goal) {
                 const pct = Math.round(r.goal.pct);
-                extra = `<p style="margin:6px 0 4px;font-family:${FONT};font-size:12px;color:${MUTED};">${pct} % de la meta (${esc(r.goal.text)})</p>${barCells([{ frac: r.goal.pct / 100, color: r.goal.pct >= 100 ? '#10b77f' : accent }])}`;
+                extra = `<p style="margin:8px 0 4px;font-family:${FONT};font-size:12px;color:${MUTED};">${pct} % de la meta (${esc(r.goal.text)})</p>${barCells([{ frac: r.goal.pct / 100, color: r.goal.pct >= 100 ? '#10b77f' : accent }])}`;
             } else if (r.compare) {
                 const color = toneColor(r.compare.tone);
-                extra = `<p style="margin:6px 0 0;font-family:${FONT};font-size:12px;color:${MUTED};"><span style="color:${color};font-weight:700;">${esc(r.compare.deltaText)}</span> ${esc(r.compare.short)} (${esc(r.compare.previousText)})</p>`;
+                extra = `<p style="margin:8px 0 0;font-family:${FONT};font-size:12px;line-height:16px;color:${MUTED};"><span style="color:${color};font-weight:700;">${esc(r.compare.deltaText)}</span> ${esc(r.compare.short)} (${esc(r.compare.previousText)})</p>`;
             } else if (r.delta) {
                 const p = r.delta.pct;
                 const color = p === null || p === 0 ? MUTED : p > 0 ? '#0f9d63' : '#d9304f';
                 const sign = p === null ? '—' : `${p > 0 ? '▲' : p < 0 ? '▼' : '•'} ${Math.abs(Math.round(p * 10) / 10)} %`;
-                extra = `<p style="margin:6px 0 0;font-family:${FONT};font-size:12px;color:${MUTED};"><span style="color:${color};font-weight:700;">${esc(sign)}</span> vs. ${esc(r.delta.previousText)}</p>`;
+                extra = `<p style="margin:8px 0 0;font-family:${FONT};font-size:12px;line-height:16px;color:${MUTED};"><span style="color:${color};font-weight:700;">${esc(sign)}</span> vs. ${esc(r.delta.previousText)}</p>`;
             }
-            return `<td width="${Math.floor(100 / group.length)}%" valign="top" style="padding:12px 14px;border:1px solid ${LINE};">
-<p style="margin:0;font-family:${FONT};font-size:12px;line-height:16px;color:${MUTED};">${esc(r.title)}</p>
-<p style="margin:4px 0 0;font-family:${FONT};font-size:24px;line-height:30px;font-weight:700;color:${TEXT};">${esc(r.valueText)}</p>${extra}</td>`;
+            if (!extra && anyExtra) extra = `<p style="margin:8px 0 0;font-family:${FONT};font-size:12px;line-height:16px;">&nbsp;</p>`;
+            return `<td width="${Math.floor(100 / cols)}%" valign="top" height="100%" style="padding:0 5px 10px;height:100%;"><table ${TABLE.replace('border-collapse:collapse;', `border-collapse:separate;background:${CARD};border:1px solid ${LINE};border-radius:10px;height:100%;`)} bgcolor="${CARD}" height="100%"><tr><td valign="top" style="padding:14px 16px;">
+<p style="margin:0;font-family:${FONT};font-size:12px;line-height:16px;font-weight:600;color:${MUTED};">${esc(r.title)}</p>
+<p style="margin:6px 0 0;font-family:${FONT};font-size:${valueSize}px;line-height:${valueSize + 6}px;font-weight:700;color:${TEXT};white-space:nowrap;">${esc(r.valueText)}</p>${extra}</td></tr></table></td>`;
         });
+        for (let k = group.length; k < cols; k++) cells.push(`<td width="${Math.floor(100 / cols)}%" style="padding:0 5px 10px;"></td>`);
         rows.push(`<tr>${cells.join('')}</tr>`);
     }
     return `<table ${TABLE.replace('border-collapse:collapse;', 'border-collapse:collapse;table-layout:fixed;')}>${rows.join('')}</table>`;
+}
+
+/** v0.1.499 — Cada gráfico en su tarjeta con borde, como en el PDF. */
+function card(html: string): string {
+    return `<table ${TABLE.replace('border-collapse:collapse;', `border-collapse:separate;border:1px solid ${LINE};border-radius:10px;`)}><tr><td style="padding:16px 18px;">${html}</td></tr></table>`;
 }
 
 /** v0.1.462 — Color de una variación (verde bueno, rojo malo). */
@@ -334,12 +354,15 @@ export function dashboardEmailDesign(input: DashboardEmailInput): EmailDesign {
     const isReport = input.kind === 'report';
     const where = isReport ? 'el informe' : 'el tablero';
     const blocks: EmailBlock[] = [];
-    blocks.push({ id: bid(), type: 'heading', text: input.dashboardName, level: 2, align: 'left', padding: 'sm' } as EmailBlock);
+    // v0.1.499 — el encabezado: el filete de la marca, la empresa, el nombre y la fecha.
     blocks.push({
         id: bid(),
         type: 'html',
-        html: paragraph(`Resumen del ${input.dateText} · ${input.companyName}`, { size: 13, color: MUTED }),
-        padding: 'none',
+        html: `<table ${TABLE}><tr><td height="4" bgcolor="${accent}" style="background:${accent};height:4px;font-size:0;line-height:0;border-radius:2px;">&nbsp;</td></tr></table>
+<p style="margin:18px 0 0;font-family:${FONT};font-size:11px;line-height:16px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:${MUTED};">${esc(input.companyName)}</p>
+<p style="margin:4px 0 0;font-family:${FONT};font-size:24px;line-height:30px;font-weight:700;color:${TEXT};">${esc(input.dashboardName)}</p>
+<p style="margin:4px 0 0;font-family:${FONT};font-size:13px;line-height:18px;color:${MUTED};">Resumen del ${esc(input.dateText)}</p>`,
+        padding: 'sm',
     } as EmailBlock);
     if (input.message && input.message.trim() !== '') {
         blocks.push({ id: bid(), type: 'html', html: paragraph(input.message.trim(), { margin: '12px 0 0' }), padding: 'none' } as EmailBlock);
@@ -357,7 +380,7 @@ export function dashboardEmailDesign(input: DashboardEmailInput): EmailDesign {
             blocks.push({ id: bid(), type: 'html', html: kpiGrid(run, accent), padding: 'sm' } as EmailBlock);
             continue;
         }
-        blocks.push({ id: bid(), type: 'html', html: reportEmailHtml(r, accent, where), padding: 'md' } as EmailBlock);
+        blocks.push({ id: bid(), type: 'html', html: card(reportEmailHtml(r, accent, where)), padding: 'sm' } as EmailBlock);
         i++;
     }
     if (reports.length === 0) {

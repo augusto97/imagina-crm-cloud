@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dashboardPdfBundle, type TenantFormat, type WidgetReport } from '@imagina-base/shared';
-import { isHalfWidthReport, pdfBlockRows, pdfRows, renderDashboardPdfLocal, type DashboardPdfBlock } from '../src/dashboard-sharing/dashboard-pdf';
+import { kpiGridRows, pdfSections, renderDashboardPdfLocal, type DashboardPdfBlock } from '../src/dashboard-sharing/dashboard-pdf';
 import { imageKindOf, pdfPeriodText } from '../src/dashboard-sharing/dashboard-pdf.service';
 
 /** PNG de 1×1 (transparente). */
@@ -28,17 +28,22 @@ const cats = (title: string, chart: 'bar' | 'pie' | 'funnel' | 'line'): WidgetRe
 const format = { date_format: 'dmy', number_format: 'dot_comma', time_format: 'h24' } as unknown as TenantFormat;
 
 describe('v0.1.480 — el PDF del tablero con aspecto de informe (ADR-S116)', () => {
-    it('indicadores y gráficos de categorías de a dos por fila; tendencias y tablas a lo ancho', () => {
-        const a = kpi('A');
-        const b = kpi('B');
-        const c = cats('C', 'bar');
-        const line = cats('L', 'line');
-        const d = cats('D', 'pie');
-        expect(isHalfWidthReport(a)).toBe(true);
-        expect(isHalfWidthReport(line)).toBe(false);
-        // A+B juntos, C solo (le sigue una tendencia), la tendencia, D solo al final.
-        expect(pdfRows([a, b, c, line, d]).map((r) => r.map((x) => x.title))).toEqual([['A', 'B'], ['C'], ['L'], ['D']]);
-        expect(pdfRows([])).toEqual([]);
+    it('v0.1.499 — los indicadores seguidos van en una grilla; los gráficos, a lo ancho', () => {
+        const r = (report: WidgetReport): DashboardPdfBlock => ({ kind: 'report', report });
+        const label = (x: ReturnType<typeof pdfSections>[number]): string => (x.kind === 'kpis' ? x.reports.map((k) => k.title).join('+') : x.block.kind === 'report' ? x.block.report.title : x.block.kind);
+        expect(pdfSections([r(kpi('A')), r(kpi('B')), r(cats('C', 'bar')), r(cats('L', 'line')), r(kpi('D'))]).map(label)).toEqual(['A+B', 'C', 'L', 'D']);
+        expect(pdfSections([])).toEqual([]);
+        const titles = (g: ReturnType<typeof kpiGridRows>): string[][][] => g.map((x) => x.rows.map((row) => row.map((k) => k.title)));
+        // Tres por fila; cuatro cortos van en una fila; cinco: tres y dos.
+        expect(kpiGridRows([kpi('A'), kpi('B'), kpi('C')]).map((g) => g.cols)).toEqual([3]);
+        expect(kpiGridRows([kpi('A'), kpi('B'), kpi('C'), kpi('D')]).map((g) => g.cols)).toEqual([4]);
+        expect(titles(kpiGridRows(['A', 'B', 'C', 'D', 'E'].map(kpi)))).toEqual([[['A', 'B', 'C'], ['D', 'E']]]);
+        // Cuatro cifras largas: dos y dos (no se encogen hasta no leerse).
+        const long = (t: string): WidgetReport => ({ ...(kpi(t) as object), valueText: '$123.456.789' }) as unknown as WidgetReport;
+        expect(kpiGridRows(['A', 'B', 'C', 'D'].map(long)).map((g) => g.cols)).toEqual([2]);
+        // Los medidores con meta (más altos) van en su propia fila.
+        const gauge = (t: string): WidgetReport => ({ ...(kpi(t) as object), gauge: true, goal: { value: 20, text: '20', pct: 80 } }) as unknown as WidgetReport;
+        expect(kpiGridRows([kpi('A'), gauge('G'), kpi('B')]).map((g) => g.rows.flat().map((k) => k.title))).toEqual([['A'], ['G'], ['B']]);
     });
 
     it('el período en palabras, con las fechas de la empresa y la comparación', () => {
@@ -73,9 +78,9 @@ describe('v0.1.480 — el PDF del tablero con aspecto de informe (ADR-S116)', ()
         expect(noLogo.subarray(0, 5).toString()).toBe('%PDF-');
     });
 
-    it('v0.1.493 — los títulos, textos y separadores van a lo ancho y cortan la pareja pendiente', () => {
+    it('v0.1.493 — los títulos, textos y separadores van a lo ancho y cortan la grilla de indicadores', () => {
         const r = (report: WidgetReport): DashboardPdfBlock => ({ kind: 'report', report });
-        const rows = pdfBlockRows([
+        const sections = pdfSections([
             { kind: 'heading', title: 'Resumen', subtitle: 'Lo del mes' },
             r(kpi('A')),
             r(kpi('B')),
@@ -84,8 +89,8 @@ describe('v0.1.480 — el PDF del tablero con aspecto de informe (ADR-S116)', ()
             r(kpi('D')),
             { kind: 'divider' },
         ]);
-        const label = (b: DashboardPdfBlock): string => (b.kind === 'report' ? b.report.title : b.kind);
-        expect(rows.map((row) => row.map(label))).toEqual([['heading'], ['A', 'B'], ['C'], ['text'], ['D'], ['divider']]);
+        const label = (x: (typeof sections)[number]): string => (x.kind === 'kpis' ? x.reports.map((k) => k.title).join('+') : x.block.kind);
+        expect(sections.map(label)).toEqual(['heading', 'A+B+C', 'text', 'D', 'divider']);
     });
 
     it('v0.1.493 — el PDF lleva los títulos de sección y el texto con formato (con el enlace que se puede pulsar)', async () => {

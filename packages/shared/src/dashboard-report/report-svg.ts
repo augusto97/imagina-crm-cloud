@@ -53,6 +53,27 @@ export interface ReportSvgOptions {
     bare?: boolean;
     /** v0.1.487 — fuente del título del widget (el Informe lo pone con serifa). */
     titleFont?: string;
+    /** v0.1.499 — tarjeta con borde y esquinas redondeadas (el PDF). */
+    card?: boolean;
+    /** v0.1.499 — tamaño fijo de la cifra de un KPI: los de una misma fila del PDF miden igual. */
+    valueSize?: number;
+}
+
+/** v0.1.499 — El tamaño con el que una cifra de KPI entra a lo ancho (sin pasar de `max`). */
+export function kpiValueSize(valueText: string, width: number, max = 30): number {
+    return Math.round(Math.max(16, Math.min(max, (width - 40) / Math.max(4, valueText.length * 0.62))));
+}
+
+/**
+ * v0.1.499 — El alto justo de la tarjeta de un KPI con la cifra a `valueSize`
+ * (sin el aire de `suggestedReportHeight`, que piensa en la app). Los medidores
+ * con meta siguen con el suyo.
+ */
+export function kpiCardHeight(r: WidgetReport, valueSize: number): number {
+    if (r.kind !== 'kpi' || (r.gauge && r.goal)) return suggestedReportHeight(r);
+    const top = r.subtitle ? 66 : 50;
+    const lines = (r.compare ? 1 : 0) + (r.delta ? 1 : 0);
+    return Math.round(top + valueSize + 4 + (lines > 0 ? 22 + (lines - 1) * 20 : 0) + (r.goal ? 34 : 0) + 22);
 }
 
 const DEFAULT_FONT = "Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -78,6 +99,7 @@ interface Ctx {
     top: number;
     bottom: number;
     out: string[];
+    valueSize?: number;
 }
 
 function text(c: Ctx, x: number, y: number, s: string, o: { size?: number; weight?: number; fill?: string; anchor?: 'start' | 'middle' | 'end'; maxWidth?: number; font?: string } = {}): void {
@@ -136,8 +158,9 @@ export function widgetReportSvg(report: WidgetReport, opts: ReportSvgOptions): s
     const W = Math.max(200, Math.round(opts.width));
     const H = Math.max(120, Math.round(opts.height));
     const t = opts.theme ?? REPORT_LIGHT_THEME;
-    const c: Ctx = { W, H, t, font: opts.font ?? DEFAULT_FONT, pad: 20, top: 0, bottom: H - 16, out: [] };
-    rect(c, 0, 0, W, H, t.background);
+    const c: Ctx = { W, H, t, font: opts.font ?? DEFAULT_FONT, pad: 20, top: 0, bottom: H - 16, out: [], ...(opts.valueSize ? { valueSize: opts.valueSize } : {}) };
+    if (opts.card) rect(c, 0.5, 0.5, W - 1, H - 1, t.background, { rx: 10, stroke: t.border });
+    else rect(c, 0, 0, W, H, t.background);
     if (opts.bare) {
         c.top = 12;
     } else {
@@ -215,7 +238,7 @@ function drawKpi(c: Ctx, r: Extract<WidgetReport, { kind: 'kpi' }>): void {
         text(c, cx, cy + 18, `${r.valueText} / ${r.goal.text}`, { size: 12, fill: c.t.muted, anchor: 'middle', maxWidth: c.W - 2 * c.pad });
         return;
     }
-    const size = Math.round(Math.max(22, Math.min(44, bodyH * 0.38, (c.W - 2 * c.pad) / Math.max(4, r.valueText.length * 0.62))));
+    const size = c.valueSize ?? Math.round(Math.max(22, Math.min(44, bodyH * 0.38, (c.W - 2 * c.pad) / Math.max(4, r.valueText.length * 0.62))));
     const y = c.top + size + 4;
     text(c, c.pad, y, r.valueText, { size, weight: 700 });
     let y2 = y + 22;
@@ -338,7 +361,8 @@ function drawDonut(c: Ctx, r: Extract<WidgetReport, { kind: 'categories' }>): vo
         rect(c, lx, y - 9, 10, 10, row.color, { rx: 2 });
         const pct = `${Math.round((row.value / total) * 100)}%`;
         const valueText = row.deltaText !== undefined ? `${row.text} · ${row.deltaText}` : `${row.text} · ${pct}`;
-        text(c, lx + 16, y, row.label, { size: 11, fill: c.t.text, maxWidth: Math.max(30, lw - 16 - valueText.length * 6.2) });
+        // v0.1.499 — con aire entre el nombre y la cifra (antes se montaban: «Web07 · 25%»).
+        text(c, lx + 16, y, row.label, { size: 11, fill: c.t.text, maxWidth: Math.max(30, lw - 16 - valueText.length * 6.6 - 14) });
         text(c, c.W - c.pad, y, valueText, { size: 11, fill: c.t.muted, anchor: 'end' });
     });
     if (shown.length < rows.length) text(c, lx, y0 + shown.length * rowH, `y ${rows.length - shown.length} más…`, { size: 11, fill: c.t.muted });
@@ -573,13 +597,29 @@ function drawTable(c: Ctx, columns: string[], rows: string[][]): void {
     const rowH = 22;
     const fit = Math.max(1, Math.floor((c.bottom - c.top) / rowH) - 1);
     const shown = rows.length > fit ? rows.slice(0, fit - 1) : rows;
-    const cols = columns.length;
-    const colW = (c.W - c.pad * 2) / Math.max(1, cols);
-    columns.forEach((col, i) => text(c, c.pad + i * colW, c.top + 14, col, { size: 10, weight: 700, fill: c.t.muted, maxWidth: colW - 6 }));
+    // v0.1.499 — cada columna con el ancho que pide su contenido (antes, todas
+    // iguales: «1 %» ocupaba lo mismo que el nombre del cliente y todo se cortaba).
+    const avail = c.W - c.pad * 2;
+    const size = columns.length >= 7 ? 10 : 11;
+    // Montos, fechas y porcentajes se leen completos: llevan su ancho primero;
+    // las columnas de texto se reparten lo que queda (y se recortan ellas).
+    const charW = size * 0.56;
+    const numeric = columns.map((_, i) => shown.length > 0 && shown.every((r) => /^[^A-Za-zÁÉÍÓÚáéíóúñÑ]*(USD|COP|EUR|MXN)?[^A-Za-zÁÉÍÓÚáéíóúñÑ]*$/.test(r[i] ?? '')));
+    const need = columns.map((col, i) => Math.min(numeric[i] ? 18 : 30, Math.max(4, col.length * (numeric[i] ? 0.5 : 0.85), ...shown.map((r) => (r[i] ?? '').length))));
+    const fixed = need.reduce((a, n, i) => a + (numeric[i] ? n * charW + 8 : 0), 0);
+    const textSum = need.reduce((a, n, i) => a + (numeric[i] ? 0 : n), 0);
+    const widths =
+        fixed <= avail * 0.7 && textSum > 0
+            ? need.map((n, i) => (numeric[i] ? n * charW + 8 : ((avail - fixed) * n) / textSum))
+            : need.map((n) => (avail * n) / (need.reduce((a, b) => a + b, 0) || 1));
+    const xs = widths.map((_, i) => c.pad + widths.slice(0, i).reduce((a, b) => a + b, 0));
+    columns.forEach((col, i) => text(c, xs[i]!, c.top + 14, col, { size: 10, weight: 700, fill: c.t.muted, maxWidth: widths[i]! - 6 }));
     line(c, c.pad, c.top + 20, c.W - c.pad, c.top + 20, c.t.border);
     shown.forEach((row, ri) => {
         const y = c.top + 20 + (ri + 1) * rowH;
-        row.forEach((cell, i) => text(c, c.pad + i * colW, y - 6, cell, { size: 11, maxWidth: colW - 6 }));
+        row.forEach((cell, i) => {
+            if (xs[i] !== undefined) text(c, xs[i]!, y - 6, cell, { size, maxWidth: widths[i]! - 6 });
+        });
         line(c, c.pad, y, c.W - c.pad, y, c.t.border, { opacity: 0.6 });
     });
     if (shown.length < rows.length) text(c, c.pad, c.top + 20 + (shown.length + 1) * rowH - 6, `y ${rows.length - shown.length} más…`, { size: 11, fill: c.t.muted });

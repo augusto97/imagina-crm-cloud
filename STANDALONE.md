@@ -8889,7 +8889,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.170.0 (Más plataformas de anuncios en «Medir conversiones» — anexo ADR-S97)
+**Versión del documento:** 1.171.0 (PDF y correo de los tableros sin columnas — anexo ADR-S116)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11256,6 +11256,23 @@ como tono suelto en un widget.
   se lee mejor. Los demás tableros de plantillas siguen igual de armados y
   ganan la base visual. Los tableros que ya existen no cambian.
 - Las pruebas del catálogo aceptan widgets sin lista sólo si son títulos.
+
+**Anexo v0.1.499 — PDF y correo sin columnas.** El usuario vio el PDF «horrible
+y como en 2 columnas»: los gráficos emparejados de a dos quedaban angostos
+(rótulos cortados, la leyenda de la dona montada sobre las cifras) y los KPIs
+con cifras de tamaños distintos. Decisión: **sólo los indicadores van en
+grilla** (`pdfSections` + `kpiGridRows`: de a tres, cuatro si las cifras son
+cortas, dos y dos si son cuatro largas; los medidores con meta en su fila; la
+misma letra para todas las cifras del grupo con `kpiValueSize` y el alto justo
+con `kpiCardHeight`); **todo lo demás va a lo ancho**, cada gráfico en una
+tarjeta con borde y esquinas redondeadas (`widgetReportSvg({ card: true })`).
+Portada: franja suave del color de la marca a todo el ancho (cualquier logo se
+lee) con empresa, período, título y el filete del acento; «Lo más importante»
+como recuadro destacado; títulos de sección con su marca de color; pie con
+filete. Las tablas reparten el ancho según el contenido (montos, fechas y
+porcentajes completos; se recortan las de texto). El correo sigue la misma
+línea: filete de la marca, la empresa en versalitas, KPIs en tarjetas iguales y
+cada gráfico en su tarjeta.
 
 ### ADR-S117 — Estilos de tablero: Estudio, Nocturno e Informe (v0.1.484 →)
 
