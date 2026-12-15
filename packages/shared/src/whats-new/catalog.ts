@@ -4651,4 +4651,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'tab-hero' },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.506-tiempo-en-estado',
+        version: '0.1.506',
+        date: '2026-12-15',
+        kind: 'improvement',
+        title: 'Cuánto tiempo lleva cada cosa en su estado',
+        summary: 'En el tablero, cada tarjeta muestra cuánto lleva en su columna y cada columna su promedio: ves de un vistazo dónde se atasca el trabajo. En la ficha, al lado del estado, desde hace cuánto está así y el tiempo que pasó en cada estado.',
+        media: { illustration: 'tab-hero' },
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

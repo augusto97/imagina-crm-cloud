@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { kanbanCellKey } from '@imagina-base/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ActivityRepository } from '../src/activity/activity.repository';
 import { ActivityService } from '../src/activity/activity.service';
@@ -122,6 +122,29 @@ describe('Kanban para ventas — bundle del tablero (B5)', () => {
             for (const [slug, v] of Object.entries(row)) data[key(slug)] = v;
             ids[String(row.nombre)] = (await recs.create(tenantId, actor, 'oportunidades', { data })).id;
         }
+    });
+
+    it('v0.1.506 (A18) — cada tarjeta trae desde cuándo está en su columna (el último cambio de la etapa)', async () => {
+        const before = Date.now();
+        await recs.update(tenantId, admin, 'oportunidades', ids.D!, { data: { [key('etapa')]: 'ganado' } });
+        // El paso a «ganado» fue hace 3 días.
+        const k = key('etapa');
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx.execute(sql`update activity set created_at = now() - interval '3 days' where record_id = ${ids.D!} and diff -> ${k} ->> 'to' = 'ganado'`),
+        );
+        const b = await bundle(admin, { perCell: 10 });
+        const ganado = b.cells[kanbanCellKey(undefined, 'ganado')]!.records!;
+        const since = (name: string): number => new Date(String(ganado.find((r) => r.id === ids[name])!.in_column_since)).getTime();
+        const days = (Date.now() - since('D')) / 86_400_000;
+        expect(days).toBeGreaterThan(2.99);
+        expect(days).toBeLessThan(3.01);
+        // E nunca cambió de etapa: desde que se creó.
+        expect(since('E')).toBeGreaterThan(before - 120_000);
+        // Agrupado por un campo que no es de opciones (vendedor): no se calcula.
+        const porVendedor = await bundle(admin, { groupBy: f.vendedor, perCell: 10 });
+        const algunas = Object.values(porVendedor.cells).flatMap((c) => c.records ?? []);
+        expect(algunas.length).toBeGreaterThan(0);
+        expect(algunas.every((r) => r.in_column_since === undefined)).toBe(true);
     });
 
     it('sin carriles: columnas en el orden del embudo con cantidad y suma calculadas sobre TODO', async () => {

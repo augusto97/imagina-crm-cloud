@@ -777,6 +777,7 @@ export function RecordDetailDrawer({
                                     disabled={!canEditRecords || Boolean(lockedReasons[statusField.slug])}
                                     compact={phoneBar}
                                     onChange={changeStatus}
+                                    statusTime={view.data?.status_time ?? null}
                                 />
                             )}
                             <span className="imcrm-hidden imcrm-shrink-0 imcrm-text-xs imcrm-text-muted-foreground xl:imcrm-inline">

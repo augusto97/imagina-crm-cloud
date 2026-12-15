@@ -13,6 +13,7 @@ import { fieldSchema } from './field';
 import { listSchema } from './list';
 import type { FollowStateDto, ReminderDto } from './notifications';
 import { recordSchema } from './record';
+import { recordStatusTimeSchema } from './status-time';
 import { richDocSchema } from './rich-text';
 import { recordTimeSchema } from './time-tracking';
 
@@ -117,5 +118,7 @@ export const recordViewBundleSchema = z.object({
     checklists: recordChecklistsSchema.nullable().default(null),
     /** E6 — propuestas pendientes de agentes de IA sobre el registro (la tarjeta no sale a pedirlas). */
     agent_proposals: z.array(z.custom<AiAgentProposalDto>()).nullable().default(null),
+    /** v0.1.506 (A18) — cuánto estuvo en cada valor del campo de estado (de la actividad). */
+    status_time: recordStatusTimeSchema.nullable().default(null),
 });
 export type RecordViewBundle = z.infer<typeof recordViewBundleSchema>;

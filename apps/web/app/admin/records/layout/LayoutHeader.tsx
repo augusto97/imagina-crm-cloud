@@ -1,4 +1,4 @@
-import { isDataField, type LayoutHeader as HeaderSpec } from '@imagina-base/shared';
+import { formatElapsed, isDataField, pickStatusField, statusOptionsOf, type LayoutHeader as HeaderSpec, type RecordStatusTime } from '@imagina-base/shared';
 
 import { CompactFieldRow } from '@/admin/records/crm/CompactFieldRow';
 import { FieldHistoryButton } from '@/admin/records/history/FieldHistory';
@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
 import { fieldEditable, useLayoutCtx } from './LayoutContext';
+import { useRecordView } from '@/hooks/useRecordView';
 import { StagesBlock } from './LayoutBlocks';
 import { tint } from './layoutTheme';
 
@@ -31,6 +32,10 @@ export function LayoutHeader({ header }: { header: HeaderSpec }): JSX.Element {
     const titleText = typeof titleValue === 'string' && titleValue !== '' ? titleValue : sprintf(__('Registro #%d'), ctx.record.id);
     const subtitle = header.subtitle_field_ids.map((id) => ctx.fieldsById.get(id)).filter((f): f is FieldEntity => f !== undefined);
     const chips = header.chip_field_ids.map((id) => ctx.fieldsById.get(id)).filter((f): f is FieldEntity => f !== undefined);
+    // v0.1.506 (A18) — desde cuándo está en el estado actual (y lo que pasó en
+    // cada uno, al pasar el puntero). Sale del bundle de la ficha (ya cargado).
+    const view = useRecordView(ctx.list.id, ctx.record.id, ctx.mode !== 'portal' && !ctx.preview);
+    const statusSince = statusSinceOf(view.data?.status_time ?? null, ctx.fields, ctx.values);
     const cover = header.cover ?? { kind: 'gradient' as const };
     const accent = cover.color ?? ctx.theme.accent;
     const coverStyle =
@@ -107,6 +112,14 @@ export function LayoutHeader({ header }: { header: HeaderSpec }): JSX.Element {
                             {__('Creado')} {formatDateTimeStr(ctx.record.created_at)}
                             <br />
                             {__('Actualizado')} {formatDateTimeStr(ctx.record.updated_at)}
+                            {statusSince && (
+                                <>
+                                    <br />
+                                    <span title={statusSince.title} data-testid="imcrm-layout-status-since">
+                                        {statusSince.text}
+                                    </span>
+                                </>
+                            )}
                         </p>
                     )}
                 </div>
@@ -219,4 +232,21 @@ function avatarImage(ctx: ReturnType<typeof useLayoutCtx>, avatar: NonNullable<H
     const f = ctx.fieldsById.get(avatar.field_id);
     const v = f ? ctx.values[f.slug] : undefined;
     return typeof v === 'string' && /^https?:\/\//.test(v) ? v : undefined;
+}
+
+/** «En «Revisión» hace 1 d» y, de título, el tiempo en cada estado. null si no aplica o quedó viejo. */
+function statusSinceOf(
+    st: RecordStatusTime | null,
+    fields: FieldEntity[],
+    values: Record<string, unknown>,
+): { text: string; title: string } | null {
+    const field = pickStatusField(fields);
+    if (!st || !field || st.field_id !== field.id || !st.since) return null;
+    const cur = st.spans.find((x) => x.current);
+    if (!cur || cur.value !== values[field.slug]) return null;
+    const options = statusOptionsOf(field);
+    const label = (v: string): string => options.find((o) => o.value === v)?.label ?? v;
+    const text = sprintf(__('En «%1$s» hace %2$s'), label(cur.value), formatElapsed(Date.now() - new Date(st.since).getTime()));
+    const title = st.spans.map((x) => `${label(x.value)}: ${formatElapsed(x.current ? Math.max(x.ms, Date.now() - new Date(st.since!).getTime()) : x.ms, true)}`).join(' · ');
+    return { text, title: `${__('Tiempo en cada estado')} — ${title}` };
 }

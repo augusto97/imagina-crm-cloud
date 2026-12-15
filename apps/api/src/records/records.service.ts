@@ -1778,6 +1778,14 @@ export class RecordsService {
     }
 
     /**
+     * v0.1.506 (A18) — Cuándo cambió por última vez un campo en cada registro
+     * (de la actividad). Sin ACL: quien llama ya trae registros visibles.
+     */
+    lastFieldChange(tenantId: number, recordIds: readonly number[], fieldId: number): Promise<Map<number, Date>> {
+        return this.tenantDb.withTenant(tenantId, (tx) => this.activity.lastChangeInTx(tx, tenantId, recordIds, fieldId));
+    }
+
+    /**
      * Descripción rica del registro (v0.1.133). Va por su propio endpoint —
      * no viaja en el listado — así que la lectura repite el chequeo de ACL:
      * si el scope del rol no alcanza la fila, 404 (mismo criterio que `get`).

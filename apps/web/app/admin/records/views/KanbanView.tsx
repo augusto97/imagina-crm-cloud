@@ -3,6 +3,7 @@ import {
     ChevronDown,
     ChevronRight,
     ChevronsLeftRight,
+    Clock,
     EyeOff,
     Eye,
     Gauge,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
     KANBAN_PAGE_SIZE,
+    formatElapsed,
     parseTeamGroupKey,
     readKanbanSettings,
     withKanbanSettings,
@@ -271,6 +273,24 @@ export function KanbanView({
         // v0.1.426 — achicada en el servidor (las tarjetas miden ~270 px).
         return a?.thumbUrl !== undefined ? withThumbWidth(a.thumbUrl, 640) : null;
     };
+
+    // v0.1.506 (A18) — cuánto llevan en promedio las tarjetas cargadas de cada
+    // columna en ella: muestra dónde se atasca el trabajo.
+    const avgAge = useMemo(() => {
+        const now = Date.now();
+        const acc = new Map<string, { sum: number; n: number }>();
+        for (const cell of board.cells.values()) {
+            for (const r of cell.records ?? []) {
+                const t = r.in_column_since ? new Date(r.in_column_since).getTime() : Number.NaN;
+                if (!Number.isFinite(t)) continue;
+                const a = acc.get(cell.columnKey) ?? { sum: 0, n: 0 };
+                a.sum += Math.max(0, now - t);
+                a.n += 1;
+                acc.set(cell.columnKey, a);
+            }
+        }
+        return new Map([...acc].map(([k, a]) => [k, a.sum / a.n]));
+    }, [board]);
 
     // Dónde está cada tarjeta (para el arrastre y el «Mover a…»).
     const location = useMemo(() => {
@@ -679,6 +699,7 @@ export function KanbanView({
                                         metric={settings.valueMetric}
                                         lanesOn={lanesOn}
                                         canEditView={canEditView}
+                                        avgAgeMs={avgAge.get(col.key) ?? null}
                                         onToggleCollapse={() => toggleColumnCollapsed(col.key)}
                                         onHide={() => hideColumn(col.key)}
                                         onSettings={() => setColumnSettings(col)}
@@ -843,9 +864,11 @@ interface ColumnHeaderProps {
     onHide: () => void;
     onSettings: () => void;
     onAdd?: () => void;
+    /** v0.1.506 (A18) — promedio de lo que llevan sus tarjetas en la columna. */
+    avgAgeMs?: number | null;
 }
 
-function ColumnHeader({ column, field, valueField, metric, lanesOn, canEditView, onToggleCollapse, onHide, onSettings, onAdd }: ColumnHeaderProps): JSX.Element {
+function ColumnHeader({ column, field, valueField, metric, lanesOn, canEditView, onToggleCollapse, onHide, onSettings, onAdd, avgAgeMs = null }: ColumnHeaderProps): JSX.Element {
     // v0.1.461 — «Agregar tarjeta» y «Límite…» abren un diálogo: se abre cuando
     // el menú ya soltó el foco y el foco no vuelve al «…» (le robaba el cursor
     // al título del alta, como en «Nuevo registro ▾»).
@@ -964,6 +987,16 @@ function ColumnHeader({ column, field, valueField, metric, lanesOn, canEditView,
                     <span className="imcrm-ml-1 imcrm-text-[10px] imcrm-font-medium imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
                         {metric === 'avg' ? __('prom.') : __('total')}
                     </span>
+                </span>
+            )}
+            {avgAgeMs !== null && (
+                <span
+                    className="imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-[11px] imcrm-text-muted-foreground"
+                    title={__('Cuánto llevan en promedio en esta columna las tarjetas que se ven')}
+                    data-testid="imcrm-kanban-column-age"
+                >
+                    <Clock className="imcrm-h-3 imcrm-w-3" aria-hidden />
+                    {sprintf(__('%s en promedio'), formatElapsed(avgAgeMs))}
                 </span>
             )}
             {over && (

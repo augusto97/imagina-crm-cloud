@@ -91,6 +91,7 @@ export * from './schemas/agency-billing';
 export * from './schemas/agency-platform';
 export * from './schemas/payment';
 export * from './schemas/plan-upgrade';
+export * from './schemas/status-time';
 export * from './schemas/update';
 export * from './schemas/backups';
 export * from './schemas/recovery';

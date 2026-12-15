@@ -6,6 +6,8 @@ import {
     layoutDataBlocks,
     layoutDataSig,
     listRecordsQuerySchema,
+    pickStatusField,
+    statusTimeSpans,
     readRecordLayoutV3,
     RECORD_VIEW_ACTIVITY_LIMIT,
     RECORD_VIEW_COMMENTS_LIMIT,
@@ -261,7 +263,21 @@ export class RecordViewService {
                 })),
             )
         );
-        const [backlinkRows, layoutData] = await Promise.all([backlinksTask, integratedLayout]);
+        // v0.1.506 (A18) — cuánto estuvo en cada estado: los cambios del campo
+        // de estado en la actividad (si ese campo se le muestra a quien mira).
+        const statusField = fields ? pickStatusField(fields) : null;
+        const statusKey = statusField ? `f${statusField.id}` : null;
+        const statusTask =
+            statusField && statusKey && statusKey in (record.data as Record<string, unknown>)
+                ? soft('tiempo en cada estado', async () => {
+                      const transitions = await this.tenantDb.withTenant(tenantId, (tx) =>
+                          this.activity.fieldTransitionsInTx(tx, tenantId, recordId, statusField.id),
+                      );
+                      const r = statusTimeSpans(transitions, { createdAt: record.created_at, current: (record.data as Record<string, unknown>)[statusKey] });
+                      return { field_id: statusField.id, spans: r.spans, since: r.since };
+                  })
+                : Promise.resolve(null);
+        const [backlinkRows, layoutData, statusTime] = await Promise.all([backlinksTask, integratedLayout, statusTask]);
         const backlinks = backlinkRows.filter((x): x is NonNullable<typeof x> => x !== null);
 
         return {
@@ -291,6 +307,7 @@ export class RecordViewService {
             approvals,
             checklists,
             agent_proposals: agentProposals,
+            status_time: statusTime,
         };
     }
 
@@ -364,6 +381,7 @@ export class RecordViewService {
             approvals: null,
             checklists: null,
             agent_proposals: null,
+            status_time: null,
         };
     }
 

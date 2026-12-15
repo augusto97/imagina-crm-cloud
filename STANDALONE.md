@@ -8903,7 +8903,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.174.0 (Mejorar de plan en el momento — addendum de ADR-S87)
+**Versión del documento:** 1.175.0 (Tiempo en cada estado — addendum de ADR-S119)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11466,3 +11466,15 @@ A19). «Terminado» se adivinaba por la ETIQUETA de la opción del estado
 **Consecuencias.** Sin migración: el grupo vive en la config del campo
 (JSONB). Las listas existentes no cambian hasta que alguien marca los grupos.
 
+**Addendum v0.1.506 (A18) — tiempo en cada estado.** Sin tabla nueva: se suma
+desde la actividad (`diff.f{id} = {from, to}`). `statusTimeSpans` (shared)
+arma los tramos por valor; sin cambios registrados (importado, o actividad
+depurada por la retención) el valor actual corre desde la creación del
+registro. La ficha lo recibe en el bundle (`status_time`, del campo de estado,
+sólo si quien mira lo ve): el reloj junto al estado y el tiempo de cada uno en
+su menú; la ficha diseñada lo dice en la cabecera. El kanban agrupado por un
+campo de opciones trae `in_column_since` por tarjeta (una consulta
+`DISTINCT ON` por el índice `(tenant_id, record_id, id desc)` sobre las
+tarjetas cargadas) y cada columna muestra el promedio de las que se ven.
+Queda para después el widget de tablero «tiempo promedio por estado» y una
+columna en la tabla.

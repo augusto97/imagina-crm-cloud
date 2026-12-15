@@ -105,7 +105,7 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | A13 · Moneda múltiple con conversión y tasa del día | medio · M | |
 | A15 · Etiquetas compartidas entre listas | medio · S-M | |
 | A16 · Punto de restauración de una lista («volver a como estaba ayer») | medio · M | Hoy hay copias del servidor y de una empresa, y deshacer de ediciones masivas. |
-| A18 · Tiempo en cada estado (bloque en la ficha, columna y widget de tablero) | alto · M | De ClickUp. Los cambios de estado ya están en la actividad. |
+| A18b · Tiempo en cada estado en tableros y tabla: widget «tiempo promedio por estado» y columna «días en el estado» | medio-alto · M | La ficha y el kanban ya lo muestran (v0.1.506, `statusTimeSpans` y `in_column_since`). |
 | A20 · Enlaces con vista previa (comentarios, descripción y campo URL) | medio · M | De ClickUp. Con los guardias anti-SSRF de salida. |
 
 ### B. Vistas

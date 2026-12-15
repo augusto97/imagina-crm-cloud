@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { optionStatusGroup, statusMoves, statusOptionsOf } from '@imagina-base/shared';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
+import { formatElapsed, optionStatusGroup, statusMoves, statusOptionsOf, type RecordStatusTime } from '@imagina-base/shared';
+import { Check, ChevronDown, ChevronRight, Clock } from 'lucide-react';
 
 import { chipSoftStyle } from '@/components/ui/color-picker';
 import {
@@ -26,6 +26,8 @@ interface RecordStatusControlProps {
     compact?: boolean;
     /** Guarda el estado nuevo (la guarda de cierre y el aviso viven en `useUpdateRecord`). */
     onChange: (next: string) => Promise<void> | void;
+    /** v0.1.506 (A18) — cuánto estuvo en cada estado (del bundle de la ficha). */
+    statusTime?: RecordStatusTime | null;
 }
 
 const GROUP_TITLE = { open: 'Abiertos', done: 'Hechos', closed: 'Cerrados' } as const;
@@ -36,7 +38,7 @@ const GROUP_TITLE = { open: 'Abiertos', done: 'Hechos', closed: 'Cerrados' } as 
  * «›» lo pasa al siguiente y ✓ lo da por hecho. Lo que pase al cerrar (aviso
  * por bloqueos, checklist o subtareas) lo decide la guarda de siempre.
  */
-export function RecordStatusControl({ field, value, disabled = false, compact = false, onChange }: RecordStatusControlProps): JSX.Element | null {
+export function RecordStatusControl({ field, value, disabled = false, compact = false, onChange, statusTime = null }: RecordStatusControlProps): JSX.Element | null {
     const options = statusOptionsOf(field);
     const [busy, setBusy] = useState(false);
     if (options.length < 2) return null;
@@ -54,6 +56,17 @@ export function RecordStatusControl({ field, value, disabled = false, compact = 
         } finally {
             setBusy(false);
         }
+    };
+    // v0.1.506 (A18) — el tiempo en cada estado. Si el estado cambió después de
+    // abrir la ficha, el cálculo ya no corresponde: no se muestra hasta recargar.
+    const spans = statusTime && statusTime.field_id === field.id ? statusTime.spans : [];
+    const currentSpan = spans.find((x) => x.current);
+    const fresh = currentSpan !== undefined && currentSpan.value === value;
+    const sinceMs = fresh && statusTime?.since ? Date.now() - new Date(statusTime.since).getTime() : null;
+    const spentIn = (v: string): number | null => {
+        if (!fresh) return null;
+        const sp = spans.find((x) => x.value === v);
+        return sp ? (sp.current ? Math.max(sp.ms, sinceMs ?? 0) : sp.ms) : null;
     };
     const groups = (['open', 'done', 'closed'] as const)
         .map((g) => ({ g, items: options.filter((o) => optionStatusGroup(o) === g) }))
@@ -93,11 +106,25 @@ export function RecordStatusControl({ field, value, disabled = false, compact = 
                                         aria-hidden
                                     />
                                     <span className="imcrm-flex-1 imcrm-truncate">{o.label ?? o.value}</span>
+                                    {spentIn(o.value) !== null && (
+                                        <span
+                                            className="imcrm-shrink-0 imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground"
+                                            title={__('Tiempo total en este estado')}
+                                            data-testid={`record-status-time-${o.value}`}
+                                        >
+                                            {formatElapsed(spentIn(o.value) ?? 0)}
+                                        </span>
+                                    )}
                                     {o.value === value && <Check className="imcrm-h-3.5 imcrm-w-3.5" />}
                                 </DropdownMenuItem>
                             ))}
                         </div>
                     ))}
+                    {spans.length > 0 && fresh && (
+                        <p className="imcrm-border-t imcrm-border-border imcrm-px-2 imcrm-pb-1 imcrm-pt-2 imcrm-text-[11px] imcrm-text-muted-foreground">
+                            {__('A la derecha, el tiempo total que pasó en cada estado.')}
+                        </p>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
             {moves.next && (
@@ -135,6 +162,17 @@ export function RecordStatusControl({ field, value, disabled = false, compact = 
                     >
                         <Check className="imcrm-h-4 imcrm-w-4" />
                     </button>
+                </Tip>
+            )}
+            {sinceMs !== null && !compact && (
+                <Tip label={sprintf(__('En «%1$s» desde hace %2$s'), current?.label ?? '', formatElapsed(sinceMs, true))}>
+                    <span
+                        className="imcrm-ml-2 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-tabular-nums imcrm-text-muted-foreground"
+                        data-testid="record-status-since"
+                    >
+                        <Clock className="imcrm-h-3 imcrm-w-3" aria-hidden />
+                        {formatElapsed(sinceMs)}
+                    </span>
                 </Tip>
             )}
         </div>
