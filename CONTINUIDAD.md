@@ -453,6 +453,16 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Análisis de ClickUp (2026-12-15, sin release)**: se recorrió la cuenta de
+ClickUp del usuario en solo lectura y quedó `docs/analisis-clickup.md`
+(funciones que faltan, detalles visuales, lo que hacemos igual o mejor y un
+top 10). Las ideas nuevas están en `docs/ideas.md` §3: A17-A20, B9-B11,
+C11-C14, D10, E8, F8, I11-I13 y el área nueva K (diseño y experiencia,
+K1-K12); G5 sube de prioridad con el importador de ClickUp. Las capturas
+quedaron sólo en la máquina del usuario (`docs/analisis-clickup-capturas/`,
+fuera de git porque muestran datos de clientes). **Hilo abierto**: no se
+implementa nada hasta que el usuario elija qué hacer.
+
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
 funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
