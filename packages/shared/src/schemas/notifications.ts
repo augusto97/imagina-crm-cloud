@@ -58,6 +58,7 @@ export const NOTIFICATION_KINDS = [
     'shop',
     'signature',
     'automation',
+    'plan',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -78,6 +79,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
     shop: 'Tienda: llega un pedido nuevo',
     signature: 'Firmas: alguien firma o rechaza un documento que mandaste',
     automation: 'Automatizaciones: avisos que manda una automatización («Avisar en la app»)',
+    plan: 'Plan: alguien del equipo pide mejorar el plan (sólo admins)',
 };
 
 export interface NotificationDto {
@@ -194,6 +196,8 @@ export const notificationPrefsSchema = z.object({
              * quien lo quiera también por correo lo enciende.
              */
             automation: z.boolean().default(false),
+            /** v0.1.505 — alguien del equipo pide mejorar el plan: el admin decide, encendido. */
+            plan: z.boolean().default(true),
         })
         .prefault({}),
     /**

@@ -20,26 +20,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { COP, PROVIDER_LABELS, USD, money, priceFor } from './billingFormat';
 
-const PROVIDER_LABELS: Record<PaymentProvider, string> = {
-    paypal: 'PayPal',
-    mercadopago: 'Mercado Pago',
-};
-const COP = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
-const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const DATE = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
 const DAY = 24 * 60 * 60 * 1000;
 
-function money(amount: number, currency: string): string {
-    return currency === 'USD' ? USD.format(amount) : COP.format(amount);
-}
 function fmtDate(iso: string | null): string {
     return iso ? DATE.format(new Date(iso)) : '—';
-}
-
-/** Un proveedor sólo aplica si el plan tiene precio en su moneda. */
-function priceFor(p: PlanPrice, provider: PaymentProvider): number | null {
-    return provider === 'paypal' ? p.usd : p.cop;
 }
 
 const SUB_KEY = (tenantId: number | null) => ['billing-subscription', tenantId];

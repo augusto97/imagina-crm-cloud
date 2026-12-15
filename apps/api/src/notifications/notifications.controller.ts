@@ -1,5 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import {
+    upgradeRequestSchema,
+    type UpgradeRequestInput,
+    type UpgradeRequestResult,
     createReminderSchema,
     listNotificationsQuerySchema,
     markNotificationsSchema,
@@ -103,6 +106,18 @@ export class NotificationsController {
     ): Promise<{ data: FollowStateDto }> {
         const a = actor(req);
         return { data: await this.svc.setFollowing(a.tenantId, a, list, recordId, body.following) };
+    }
+
+    /** v0.1.505 (I13) — «Pedírselo al administrador»: avisa a los admins que hace falta mejorar el plan. */
+    @Post('me/upgrade-request')
+    @HttpCode(200)
+    @AllowReadOnly()
+    async requestUpgrade(
+        @Req() req: FastifyRequest,
+        @Body(new ZodValidationPipe(upgradeRequestSchema)) body: UpgradeRequestInput,
+    ): Promise<{ data: UpgradeRequestResult }> {
+        const a = actor(req);
+        return { data: await this.svc.requestUpgrade(a.tenantId, a.userId, body) };
     }
 
     @Get('me/reminders')

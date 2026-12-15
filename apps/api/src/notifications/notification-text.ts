@@ -93,6 +93,10 @@ export function notificationTitle(
             // v0.1.455 — «Avisar en la app»: el título lo arma la automatización.
             out = `Aviso sobre ${rec}`;
             break;
+        case 'plan':
+            // v0.1.505 — el pedido de mejorar el plan arma su propio título.
+            out = `Piden mejorar el plan`;
+            break;
     }
     return out.length > MAX_TITLE ? `${out.slice(0, MAX_TITLE - 1)}…` : out;
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AlarmClock, AtSign, Bell, Bot, CheckCheck, ClipboardCheck, FileSignature, ListChecks, MessageSquare, PenLine, Repeat, Reply, Scale, Settings2, ShoppingBag, Timer, TriangleAlert, UserPlus, Users, Zap, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AtSign, Bell, Bot, CheckCheck, ClipboardCheck, FileSignature, ListChecks, MessageSquare, PenLine, Repeat, Reply, Rocket, Scale, Settings2, ShoppingBag, Timer, TriangleAlert, UserPlus, Users, Zap, type LucideIcon } from 'lucide-react';
 import type { NotificationDto, NotificationKind } from '@imagina-base/shared';
 
 import { relativeTime } from '@/admin/activity/activityText';
@@ -34,12 +34,16 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
     signature: FileSignature,
     // v0.1.455 — «Avisar en la app» de una automatización.
     automation: Zap,
+    // v0.1.505 (I13) — alguien del equipo pide mejorar el plan.
+    plan: Rocket,
 };
 
 /** A dónde lleva cada aviso al abrirlo. */
 export function notificationTarget(n: NotificationDto): string {
     // v0.1.285 — una falla lleva a la página de Problemas (ahí está a dónde ir a arreglarla).
     if (n.kind === 'failure') return '/settings?s=problemas';
+    // v0.1.505 (I13) — un pedido de mejorar el plan lleva a Suscripción.
+    if (n.kind === 'plan') return '/settings?s=suscripcion';
     // Ley 1581 — un retiro sin registro (p. ej. desde el portal) lleva a la evidencia.
     if (n.kind === 'consent' && !(n.list_slug && n.record_id)) return '/settings?s=privacidad';
     if (n.list_slug && n.record_id) return `/lists/${n.list_slug}/records/${n.record_id}`;

@@ -537,4 +537,24 @@ describe('v0.1.276 — avisos (Postgres + Redis reales)', () => {
         expect(digestHourDue(23, 22)).toBe(true);
         expect(digestHourDue(0, 22)).toBe(false);
     });
+
+    it('v0.1.505 (I13) — «Pedírselo al administrador»: avisa a los admins, una vez al día por motivo', async () => {
+        const r = await svc.requestUpgrade(tenantId, caro, { module: 'ai' });
+        expect(r).toEqual({ notified: 1, already: false });
+        const a = await inbox(ana);
+        expect(a).toHaveLength(1);
+        expect(a[0]).toMatchObject({ kind: 'plan', title: 'Caro pide mejorar el plan para usar «Inteligencia artificial»', actorId: caro, recordId: null });
+        // Sólo admins: el manager no se entera.
+        expect(await inbox(beto)).toHaveLength(0);
+        // Correo encendido por defecto, con el botón a Suscripción.
+        expect(sent).toHaveLength(1);
+        expect(sent[0]!.html).toContain('https://app.test/#/settings?s=suscripcion');
+        // El segundo clic el mismo día no vuelve a avisar; otro motivo sí.
+        expect(await svc.requestUpgrade(tenantId, caro, { module: 'ai' })).toEqual({ notified: 0, already: true });
+        expect(await svc.requestUpgrade(tenantId, caro, { limit: 'records' })).toEqual({ notified: 1, already: false });
+        expect((await inbox(ana)).map((n) => n.title)).toEqual([
+            'Caro pide mejorar el plan para usar «Inteligencia artificial»',
+            'Caro pide mejorar el plan para tener más registros',
+        ]);
+    });
 });
