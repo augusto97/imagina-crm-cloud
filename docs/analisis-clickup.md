@@ -376,6 +376,23 @@ punto en pantalla antes de elegirlo.
 - Propuesta: una regla global y la opción en Preferencias.
 - **Impacto bajo · esfuerzo chico · Pantalla**: toda la app.
 
+**K13 · Ícono de color por tipo de vista**
+- ClickUp: cada tipo de vista tiene su color en las pestañas y en «+ Vista»
+  (tablero azul, calendario naranja, Gantt rojo, actividad celeste).
+- Hoy: las pestañas de vistas llevan íconos grises.
+- **Impacto bajo · esfuerzo chico · Pantalla**: pestañas de vistas y «Crear
+  vista nueva».
+
+**K14 · Fijar datos desde la tarjeta del kanban**
+- ClickUp: la tarjeta muestra íconos vacíos de fecha, prioridad y etiqueta;
+  un clic fija el dato sin abrir la ficha.
+- Hoy: la tarjeta muestra los campos elegidos como «etiqueta: valor»; para
+  cambiarlos se abre la ficha.
+- **Impacto medio · esfuerzo chico-mediano · Pantalla**: kanban.
+
+(K13 y K14 salieron de comparar las capturas con Imagina Base en pantalla,
+2026-12-15: tabla, kanban, calendario y ficha.)
+
 **Densidad, colores e íconos: lo que ClickUp hace bien y ya tenemos.** Filas de
 unos 32 px, separadores muy suaves, opciones de selección como píldoras de
 color sólido, columnas del tablero teñidas con el color de su estado (cap 03),

@@ -216,6 +216,8 @@ que la app se vea y se sienta más pulida.
 | K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |
 | K11 · Franja de «esto es público» en listas, tableros y formularios publicados | medio · S | |
 | K12 · Respetar «reducir movimiento» en toda la app | bajo · S | Hoy sólo algunas ilustraciones. |
+| K13 · Ícono de color por tipo de vista (pestañas y «+ Vista») | bajo · S | ClickUp: tablero azul, calendario naranja, Gantt rojo; hoy nuestras pestañas llevan íconos grises. |
+| K14 · Fijar fecha, prioridad y etiqueta desde la tarjeta del kanban | medio · S-M | ClickUp: la tarjeta trae íconos vacíos que se tocan para fijar el dato sin abrir la ficha. |
 
 ---
 
