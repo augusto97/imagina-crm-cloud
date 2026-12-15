@@ -51,6 +51,7 @@ import type { FilterTree, RecordEntity } from '@/types/record';
 import type { SavedViewEntity } from '@/types/view';
 
 import { isCloseCancelled } from '../dependencies/closeGuard';
+import { KanbanSkeleton } from '@/components/ui/view-skeleton';
 import { storeAccessFor, useStoreRules } from '../storeRules';
 import { lazyDialog } from '@/lib/lazyDialog';
 
@@ -636,11 +637,8 @@ export function KanbanView({
                     )}
                 </div>
             ) : loadingFirst ? (
-                <div className="imcrm-flex imcrm-gap-3 imcrm-overflow-hidden">
-                    {[0, 1, 2].map((i) => (
-                        <div key={i} className="imcrm-h-64 imcrm-w-72 imcrm-shrink-0 imcrm-animate-pulse imcrm-rounded-xl imcrm-bg-muted/50" />
-                    ))}
-                </div>
+                // v0.1.503 (K1) — columnas con tarjetas, con la forma del tablero.
+                <KanbanSkeleton />
             ) : board.columns.length === 0 ? (
                 <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-6 imcrm-py-12 imcrm-text-center imcrm-text-sm imcrm-text-muted-foreground">
                     {__('No hay registros para mostrar.')}

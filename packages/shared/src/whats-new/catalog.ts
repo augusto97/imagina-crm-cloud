@@ -4615,4 +4615,19 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.503-calendario-bandejas',
+        version: '0.1.503',
+        date: '2026-12-15',
+        kind: 'improvement',
+        title: 'Calendario con «Sin fecha» y «Vencidos» al costado',
+        summary: 'Al lado del calendario ves lo que no tiene fecha y lo que ya venció: arrástralo a un día para programarlo. La búsqueda (Ctrl K) también ejecuta comandos y en la ficha cambias el estado con Mayús + S.',
+        media: { illustration: 'tab-hero' },
+        body: [
+            '- En la búsqueda escribe «nuevo» para crear un registro en una lista u «oscuro» para cambiar el tema.',
+            '- Al crear una vista, descríbela con tus palabras y el asistente la arma.',
+            '- Las listas y tableros con enlace público lo avisan con una franja arriba.',
+        ].join('\n'),
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

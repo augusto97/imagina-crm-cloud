@@ -4,13 +4,19 @@ import {
     CALENDAR_MAX_PER_DAY,
     CALENDAR_MAX_RANGE_DAYS,
     CALENDAR_MAX_SOURCES,
+    finishedStatusValues,
+    listRecordsQuerySchema,
+    pickStatusField,
     type FilterGroup,
+    type FilterNode,
     type RecordDto,
 } from '@imagina-base/shared';
 import { RecordsService, type Actor } from './records.service';
 
 /** Tope de filas (día, evento) por respuesta: 42 días × 200 sería demasiado. */
 const MAX_ROWS = 4000;
+/** v0.1.503 (B9) — cuántos registros viajan en cada bandeja del costado. */
+const SIDE_LIMIT = 30;
 
 /** B4 — Respuesta del bundle del calendario (ver `RecordsCalendarService.bundle`). */
 export interface CalendarBundle {
@@ -42,6 +48,16 @@ export interface CalendarBundle {
      * cualquier `{data}` de nivel superior y se perdían `meta` y `days`.
      */
     records: Array<Record<string, unknown>>;
+    /**
+     * v0.1.503 (B9) — Las bandejas del costado, como en ClickUp: «Sin fecha»
+     * (la fuente principal sin fecha de inicio) y «Vencidos» (su fecha —el fin
+     * si hay— ya pasó y no están terminados). Total y los primeros 30 de cada
+     * una. Sólo si se pidieron (`side=1`).
+     */
+    side?: {
+        unscheduled: { total: number; records: Array<Record<string, unknown>> };
+        overdue: { total: number; records: Array<Record<string, unknown>> };
+    };
 }
 
 export interface CalendarBundleOpts {
@@ -53,6 +69,8 @@ export interface CalendarBundleOpts {
     perDay: number;
     dayLimits: Record<string, number>;
     clientTimeZone?: string;
+    /** v0.1.503 (B9) — traer las bandejas «Sin fecha» y «Vencidos». */
+    side?: boolean;
 }
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -96,6 +114,7 @@ export class RecordsCalendarService {
             days[p.day] = d;
         }
         const toSlug = new Map(res.fields.map((f) => [`f${f.id}`, f.slug]));
+        const side = opts.side ? await this.sideTrays(tenantId, actor, listKey, opts, res.fields, toSlug) : undefined;
         return {
             meta: {
                 from: opts.from,
@@ -108,6 +127,66 @@ export class RecordsCalendarService {
             },
             days,
             records: res.rows.map((r) => toCalendarRow(r, toSlug)),
+            ...(side ? { side } : {}),
+        };
+    }
+
+    /**
+     * v0.1.503 (B9) — «Sin fecha» y «Vencidos» con el mismo filtro y búsqueda
+     * de la vista, por el listado de siempre (permisos, campos ocultos y RLS
+     * incluidos). Vencido = la fecha de la fuente principal (su fin si tiene)
+     * antes de hoy en la zona de la empresa, y el estado no es hecho ni cerrado.
+     */
+    private async sideTrays(
+        tenantId: number,
+        actor: Actor,
+        listKey: string,
+        opts: CalendarBundleOpts,
+        fields: Array<{ id: number; slug: string; label: string; type: string; config?: unknown }>,
+        toSlug: Map<string, string>,
+    ): Promise<NonNullable<CalendarBundle['side']>> {
+        const src = opts.sources[0]!;
+        const dueId = src.endFieldId ?? src.startFieldId;
+        const and = (...nodes: FilterNode[]): FilterGroup => ({
+            type: 'group',
+            logic: 'and',
+            children: [...(opts.filterTree ? [opts.filterTree] : []), ...nodes],
+        });
+        const status = pickStatusField(fields);
+        const finished = status ? finishedStatusValues(status) : [];
+        const notFinished: FilterNode[] =
+            status && finished.length > 0
+                ? [
+                      {
+                          type: 'group',
+                          logic: 'or',
+                          children: [
+                              { type: 'condition', field_id: status.id, op: 'is_null' },
+                              { type: 'condition', field_id: status.id, op: 'nin', value: finished },
+                          ],
+                      },
+                  ]
+                : [];
+        const page = (filter: FilterGroup, sort?: string) =>
+            this.records.list(
+                tenantId,
+                actor,
+                listKey,
+                listRecordsQuerySchema.parse({
+                    limit: SIDE_LIMIT,
+                    with_total: true,
+                    filter_tree: filter,
+                    ...(opts.search ? { search: opts.search } : {}),
+                    ...(sort ? { sort } : {}),
+                }),
+            );
+        const [unscheduled, overdue] = await Promise.all([
+            page(and({ type: 'condition', field_id: src.startFieldId, op: 'is_null' })),
+            page(and({ type: 'condition', field_id: dueId, op: 'between_relative', value: 'before_today' }, ...notFinished), `field_${dueId}:desc`),
+        ]);
+        return {
+            unscheduled: { total: unscheduled.meta.total ?? unscheduled.data.length, records: unscheduled.data.map((r) => toCalendarRow(r, toSlug)) },
+            overdue: { total: overdue.meta.total ?? overdue.data.length, records: overdue.data.map((r) => toCalendarRow(r, toSlug)) },
         };
     }
 }

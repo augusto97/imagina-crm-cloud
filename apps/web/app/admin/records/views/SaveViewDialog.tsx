@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { Sparkles, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useFields } from '@/hooks/useFields';
+import { useList } from '@/hooks/useLists';
+import { assistantPanel } from '@/admin/assistant/assistantPanelStore';
 import { useCreateSavedView } from '@/hooks/useSavedViews';
 import { ApiError } from '@/lib/api';
 import { __, _n, sprintf } from '@/lib/i18n';
@@ -35,6 +37,20 @@ export function SaveViewDialog({
     onOpenChange,
     onCreated,
 }: SaveViewDialogProps): JSX.Element {
+    const [describe, setDescribe] = useState('');
+    const listForName = useList(listId);
+    const askAssistant = (): void => {
+        const text = describe.trim();
+        if (text === '') return;
+        const name = listForName.data?.name ?? '';
+        assistantPanel.ask(
+            name
+                ? sprintf(__('En la lista «%1$s», crea una vista: %2$s'), name, text)
+                : sprintf(__('Crea una vista en esta lista: %s'), text),
+        );
+        setDescribe('');
+        onOpenChange(false);
+    };
     const create = useCreateSavedView(listId);
     const fields = useFields(listId);
     const [name, setName] = useState('');
@@ -198,6 +214,33 @@ export function SaveViewDialog({
                                 <X className="imcrm-h-4 imcrm-w-4" />
                             </Button>
                         </Dialog.Close>
+                    </div>
+
+                    {/* v0.1.504 (F8) — «Describe la vista y la armo», como en ClickUp: el
+                        asistente la propone (con vista previa) y la persona confirma. */}
+                    <div className="imcrm-mt-4 imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-primary/40 imcrm-bg-primary/5 imcrm-p-3" data-tour="view-create-describe">
+                        <Label htmlFor="view-describe" className="imcrm-flex imcrm-items-center imcrm-gap-1.5">
+                            <Sparkles className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-primary" aria-hidden />
+                            {__('O descríbela y la arma el asistente')}
+                        </Label>
+                        <div className="imcrm-flex imcrm-gap-2">
+                            <Input
+                                id="view-describe"
+                                value={describe}
+                                onChange={(e) => setDescribe(e.target.value)}
+                                placeholder={__('Ej.: lo vencido de esta semana por vendedor, en tablero')}
+                                data-testid="view-describe"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && describe.trim() !== '') {
+                                        e.preventDefault();
+                                        askAssistant();
+                                    }
+                                }}
+                            />
+                            <Button type="button" variant="outline" disabled={describe.trim() === ''} onClick={askAssistant} data-testid="view-describe-ask">
+                                {__('Pedir')}
+                            </Button>
+                        </div>
                     </div>
 
                     <form onSubmit={handleSubmit} className="imcrm-mt-4 imcrm-flex imcrm-flex-col imcrm-gap-4">

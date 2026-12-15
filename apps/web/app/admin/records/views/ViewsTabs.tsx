@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { viewTypeColorClass } from '@/lib/viewTypeIcons';
 import { ArrowLeft, ArrowRight, Calendar, Columns3, Copy, GanttChart, CopyPlus, Download, Gauge, Grid3x3, LayoutGrid, Link2, Lock, MoreHorizontal, Pencil, Pin, PinOff, Plus, Save, Settings2, Share2, ShieldCheck, SlidersHorizontal, Star, Table, Trash2, Undo2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -204,7 +205,7 @@ export function ViewsTabs({
                 label={__('Todos')}
                 active={activeViewId === null}
                 onClick={() => onSelectView(null)}
-                typeIcon={<Table className="imcrm-h-3.5 imcrm-w-3.5" />}
+                typeIcon={<Table className={cn('imcrm-h-3.5 imcrm-w-3.5', viewTypeColorClass('table'))} />}
             />
 
             {sortedViews.map((view) => {
@@ -259,22 +260,22 @@ export function ViewsTabs({
                             Custom ? (
                                 <Custom className="imcrm-h-3.5 imcrm-w-3.5" style={color ? { color } : undefined} />
                             ) : view.type === 'kanban' ? (
-                                <Columns3 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <Columns3 className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('kanban'))} />
                             ) : view.type === 'calendar' ? (
-                                <Calendar className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <Calendar className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('calendar'))} />
                             ) : view.type === 'cards' ? (
-                                <LayoutGrid className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <LayoutGrid className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('cards'))} />
                             ) : view.type === 'gantt' ? (
-                                <GanttChart className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <GanttChart className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('gantt'))} />
                             ) : view.type === 'workload' ? (
-                                <Gauge className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <Gauge className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('workload'))} />
                             ) : view.config.spreadsheet === true ? (
                                 // Hoja de cálculo: es una vista `table` con
                                 // otra presentación, pero para el usuario es
                                 // otro tipo de vista y merece su icono.
-                                <Grid3x3 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <Grid3x3 className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('table', true))} />
                             ) : (
-                                <Table className="imcrm-h-3.5 imcrm-w-3.5" />
+                                <Table className={cn("imcrm-h-3.5 imcrm-w-3.5", viewTypeColorClass('table'))} />
                             )
                         }
                         renderMenu={isGuest ? undefined : (close) => {

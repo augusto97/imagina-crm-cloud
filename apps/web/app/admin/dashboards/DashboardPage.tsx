@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { PublicShareBanner } from '@/components/PublicShareBanner';
+import { usePublicDashboard } from '@/hooks/useDashboardSharing';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ArrowLeft, BarChart3, CalendarRange, Check, Copy, FileDown, Filter, LayoutTemplate, Loader2, Mail, MonitorPlay, MoreHorizontal, Move, Pencil, Plus, Settings, Share2, Sheet, Trash2 } from 'lucide-react';
 
@@ -175,6 +177,8 @@ function DashboardView({ id }: { id: number }): JSX.Element {
         if (emptyDashboard && canEdit) setEditMode(true);
     }, [emptyDashboard, canEdit]);
     const canManage = useCan(CAP.MANAGE_DASHBOARDS);
+    // v0.1.503 (K11) — ¿tiene enlace público? (a la par de la carga del tablero, sólo para quien comparte).
+    const publicDash = usePublicDashboard(id, canManage && id > 0);
     const filterDefs = useMemo(
         () => readDashboardFilterDefs(dashboard.data?.settings),
         [dashboard.data?.settings],
@@ -760,6 +764,16 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                 <DashboardFiltersDialog dashboard={d} open onOpenChange={setFiltersDialogOpen} />
             )}
 
+            {/* v0.1.503 (K11) — que se note que el tablero tiene enlace público. */}
+            {publicDash.data?.enabled && (
+                <div className="imcrm-mb-3">
+                    <PublicShareBanner
+                        text={__('Este tablero se comparte en la web: cualquiera con el enlace lo ve, sin iniciar sesión.')}
+                        url={publicDash.data.url ?? (publicDash.data.path ? `${window.location.origin}${publicDash.data.path}` : null)}
+                        onSettings={() => setShareTab('link')}
+                    />
+                </div>
+            )}
             <div style={canvasStyle}>
             {d.widgets.length === 0 ? (
                 <EmptyState onAdd={canEdit ? handleAddWidget : undefined} />

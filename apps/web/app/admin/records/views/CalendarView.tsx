@@ -14,6 +14,7 @@ import {
 import {
     addDaysYmd,
     timeZoneLabel,
+    zonedInstant,
     zonedNowNaive,
     zonedToday,
     type CalendarMode,
@@ -24,11 +25,14 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { ViewSwitch } from '@/components/ui/view-switch';
 import { useCalendarAgenda, useCalendarBundle, type CalendarBundleResponse } from '@/hooks/useCalendarBundle';
+import { CalendarSideTrays, type TrayKind } from './calendar/CalendarSideTrays';
+import { CalendarMonthSkeleton } from '@/components/ui/view-skeleton';
 import { useEventCallback } from '@/hooks/useEventCallback';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRecurrencesBatch } from '@/hooks/useRecurrences';
 import { useUpdateSavedView } from '@/hooks/useSavedViews';
 import { __, sprintf } from '@/lib/i18n';
+import { formatDateStr } from '@/lib/tenantFormat';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { titleFieldOf, untitledLabel } from '@/lib/recordTitle';
 import { isTypingTarget } from '@/lib/shortcuts';
@@ -218,6 +222,8 @@ export function CalendarView({
         search: searchTerm,
         perDay: PER_DAY[shownMode],
         enabled: shownMode !== 'agenda',
+        // v0.1.503 (B9) — las bandejas «Sin fecha» y «Vencidos», en el escritorio.
+        side: !phone,
     });
     const agenda = useCalendarAgenda({
         listId,
@@ -377,6 +383,46 @@ export function CalendarView({
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, [undo]);
+
+    // ── v0.1.503 (B9): bandejas «Sin fecha» y «Vencidos» ──
+    const trays = bundle.data?.side ?? null;
+    const trayDueOf = useCallback(
+        (r: RecordEntity): string | null => {
+            const src = sources[0];
+            const f = src ? fieldsById.get(src.endFieldId ?? src.startFieldId) : undefined;
+            const v = f ? r.fields[f.slug] : null;
+            return typeof v === 'string' && v !== '' ? sprintf(__('Venció el %s'), formatDateStr(v.slice(0, 10))) : null;
+        },
+        [sources, fieldsById],
+    );
+    const scheduleFromTray = useEventCallback((record: RecordEntity, kind: TrayKind, day: string): void => {
+        const src = sources[0];
+        if (!src) return;
+        if (kind === 'overdue') {
+            // Ya tiene fecha: se mueve igual que arrastrando el evento (con su fin y su hora).
+            const ev = build([record]).find((e) => e.source.id === src.id);
+            const cells = ev ? moveCells(ev, fieldsById, { day }, timeZone) : null;
+            if (ev && cells) commit(ev, cells);
+            return;
+        }
+        const startField = fieldsById.get(src.startFieldId);
+        if (!startField) return;
+        const value = startField.type === 'date' ? day : zonedInstant(day, timeZone, { h: 9, m: 0 }).toISOString();
+        batch.mutate(
+            { cells: [{ recordId: record.id, field: startField, value }] },
+            {
+                onSuccess: (out) => {
+                    const failed = out.failed[0] ?? out.cell_errors[0];
+                    if (failed) {
+                        toast.error(__('No se pudo poner la fecha'), failed.message);
+                        return;
+                    }
+                    toast.success(sprintf(__('«%1$s» quedó para el %2$s'), titleOf(record), formatDateStr(day)));
+                },
+                onError: (err) => toast.error(__('No se pudo poner la fecha'), err.message),
+            },
+        );
+    });
 
     // ── Acciones para las vistas ──
     const [dayOpen, setDayOpen] = useState<string | null>(null);
@@ -591,11 +637,16 @@ export function CalendarView({
                 </p>
             )}
 
+            <div className="imcrm-flex imcrm-items-stretch imcrm-gap-3">
+            <div className="imcrm-min-w-0 imcrm-flex-1">
             {sources.length === 0 ? (
                 <p className="imcrm-flex imcrm-items-center imcrm-justify-center imcrm-gap-2 imcrm-rounded-xl imcrm-border imcrm-border-dashed imcrm-border-border imcrm-py-10 imcrm-text-sm imcrm-text-muted-foreground">
                     <CalendarDays className="imcrm-h-4 imcrm-w-4" aria-hidden />
                     {validSources.length === 0 ? __('Este calendario no tiene un campo de fecha válido. Elígelo en «Configurar calendario».') : __('Todas las fechas están ocultas: activa al menos una arriba.')}
                 </p>
+            ) : shownMode === 'month' && bundle.isLoading && !bundle.data && !phone ? (
+                // v0.1.503 (K1) — la cuadrícula del mes mientras llega la primera carga.
+                <CalendarMonthSkeleton />
             ) : shownMode === 'month' ? (
                 <MonthView
                     weeks={monthWeeks(cursor, settings.weekStart)}
@@ -632,6 +683,17 @@ export function CalendarView({
                 />
             )}
 
+            </div>
+            {trays && shownMode !== 'agenda' && sources.length > 0 && (
+                <CalendarSideTrays
+                    trays={trays}
+                    titleOf={titleOf}
+                    dueOf={trayDueOf}
+                    onOpen={onCardClick}
+                    onDrop={canEdit ? scheduleFromTray : undefined}
+                />
+            )}
+            </div>
             {truncated && (
                 <p className="imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-view-partial-notice">
                     {__('Hay más eventos de los que entran en este rango: usa filtros para acotar la vista.')}

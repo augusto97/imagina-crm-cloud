@@ -72,6 +72,7 @@ import type { FilterTree, RecordEntity } from '@/types/record';
 import type { SavedViewConfig, SavedViewEntity } from '@/types/view';
 
 import { isCloseCancelled } from '../../dependencies/closeGuard';
+import { GanttSkeleton } from '@/components/ui/view-skeleton';
 import { extractFieldOptions } from '../../fieldOptions';
 import { isEmptyTree } from '../../filterTree';
 import { activeColorRules, evaluateRowColors, ROW_COLOR_HEX } from '../../grid/colorRules';
@@ -1296,8 +1297,9 @@ export function GanttView({
                         )}
                     </div>
                     {bundle.isLoading && (
-                        <div className="imcrm-pointer-events-none imcrm-absolute imcrm-inset-0 imcrm-flex imcrm-items-center imcrm-justify-center">
-                            <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
+                        // v0.1.503 (K1) — filas con barras grises donde van a ir las barras.
+                        <div className="imcrm-pointer-events-none imcrm-absolute imcrm-inset-x-0 imcrm-top-12 imcrm-bottom-0 imcrm-overflow-hidden imcrm-bg-card">
+                            <GanttSkeleton />
                         </div>
                     )}
                     {dragTip && (

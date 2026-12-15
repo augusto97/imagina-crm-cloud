@@ -115,7 +115,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | B6 · Árbol y mapa mental | bajo-medio · M | |
 | B7 · Vista de lista compacta tipo gestor de tareas | medio · S-M | |
 | B8 · Interfaces o páginas de app por rol | alto · XL | El editor de la ficha y el de tableros son media base. |
-| B9 · Bandeja «Sin fecha» y «Vencidos» en el calendario (arrastrar al día) | medio-alto · S | De ClickUp. El Gantt ya tiene «Sin programar». |
 | B10 · Vista «Actividad» de la lista (lo que cambió, filtrable) | medio · S-M | De ClickUp. Hoy la actividad está en cada ficha y la auditoría en Ajustes. |
 | B11 · Portada de la carpeta y vista de varias listas (campos comunes) | medio · L | De ClickUp («Panorámica» y «Todas las tareas»). Pide consultas entre listas. |
 
@@ -153,7 +152,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | F4 · Preguntas sobre los datos que arman el widget del tablero | medio · M | |
 | F5 · Notas de voz a texto | medio · M | |
 | F6 · Búsqueda por significado (embeddings, pgvector) | medio · L | |
-| F8 · «Describe la vista y la armo» en Crear vista nueva | medio · S | De ClickUp. El asistente ya crea vistas; E7 hace lo mismo con las automatizaciones. |
 
 ### G. Integraciones y ecosistema
 | Idea | Valor · esfuerzo | Nota |
@@ -202,18 +200,13 @@ que la app se vea y se sienta más pulida.
 
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
-| K1 · Esqueletos de carga con la forma de cada vista | medio · S | Hoy kanban, calendario y Gantt dicen «Cargando…». |
 | K2 · Estados vacíos con acción en toda la app | medio · M | `components/ui/empty-state.tsx` existe pero lo usan 10 archivos; sumar mini ilustraciones del kit de Aprende. |
 | K4 · Ficha más limpia: ocultar campos vacíos, título fijo al bajar, favicon en los enlaces | medio · S | |
 | K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
 | K6 · Menú lateral a tu gusto en el computador (qué módulos se ven, íconos o con etiqueta) | medio · S-M | En el celular ya se arma la barra de abajo. |
 | K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |
-| K8 · Paleta ⌘K con comandos, chips por tipo y acciones por fila | medio · S | |
-| K9 · Atajos de la ficha (⇧S estado, ⇧A persona, ⇧D fecha, ⇧M comentario, ⇧T subtarea) y T para crear un registro | medio · S | Hoy: ⌘K, ?, g + letra, tabla, calendario y J/K. |
 | K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |
-| K11 · Franja de «esto es público» en listas, tableros y formularios publicados | medio · S | |
 | K12 · Respetar «reducir movimiento» en toda la app | bajo · S | Hoy sólo algunas ilustraciones. |
-| K13 · Ícono de color por tipo de vista (pestañas y «+ Vista») | bajo · S | ClickUp: tablero azul, calendario naranja, Gantt rojo; hoy nuestras pestañas llevan íconos grises. |
 | K14 · Fijar fecha, prioridad y etiqueta desde la tarjeta del kanban | medio · S-M | ClickUp: la tarjeta trae íconos vacíos que se tocan para fijar el dato sin abrir la ficha. |
 
 ---

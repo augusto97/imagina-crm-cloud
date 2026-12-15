@@ -4,14 +4,12 @@ import { useNavigate } from 'react-router';
 import { AssistantPanelHost } from '@/admin/assistant/AssistantPanelHost';
 import { AccessBanner } from '@/admin/layout/AccessBanner';
 import { EmailVerifyBanner } from '@/admin/layout/EmailVerifyBanner';
-import { GlobalCommandPalette } from '@/admin/layout/GlobalCommandPalette';
 import { ImpersonationBanner } from '@/admin/layout/ImpersonationBanner';
 import { ListCreateDialog } from '@/admin/lists/ListCreateDialogLazy';
 import { GettingStarted } from '@/admin/onboarding/GettingStarted';
 import { ActivePathSync } from './activePath';
 import { RouteTracker } from './RouteTracker';
 import { SafeOutlet } from './SafeOutlet';
-import { ShortcutsDialog } from './ShortcutsDialog';
 import { registerShellActions } from './shellActions';
 import { MobileTabBar } from '@/admin/layout/MobileTabBar';
 import { Sidebar } from '@/admin/layout/Sidebar';
@@ -22,14 +20,27 @@ import { WhatsNewNoticeBanner } from '@/admin/whats-new/WhatsNewNoticeBanner';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { __ } from '@/lib/i18n';
 import { lazyWithReload } from '@/lib/lazyWithReload';
+import { whenIdle } from '@/lib/whenIdle';
 import { CHORD_TIMEOUT_MS, isTypingTarget, resolveGoChord } from '@/lib/shortcuts';
 
 const GlobalScanDialog = lazyWithReload(() => import('@/admin/scan/GlobalScanDialog'));
+// v0.1.503 — la paleta (⌘K) y los atajos se bajan a pedido: no entran en el
+// arranque de la app (presupuesto del bundle). La paleta se adelanta en un rato
+// libre para que Ctrl+K abra al instante.
+const loadPalette = () => import('@/admin/layout/GlobalCommandPalette').then((m) => ({ default: m.GlobalCommandPalette }));
+const GlobalCommandPalette = lazyWithReload(loadPalette);
+const ShortcutsDialog = lazyWithReload(() => import('./ShortcutsDialog').then((m) => ({ default: m.ShortcutsDialog })));
 // Fase 7 — centro de ayuda y recorridos (chunk propio: no pesa en la carga inicial).
 const HelpCenter = lazyWithReload(() => import('@/admin/help/HelpCenter').then((m) => ({ default: m.HelpCenter })));
 
 export function AdminShell(): JSX.Element {
     const [paletteOpen, setPaletteOpen] = useState(false);
+    // Montada desde la primera vez que se abre (conserva su estado y su animación de cierre).
+    const [paletteMounted, setPaletteMounted] = useState(false);
+    useEffect(() => {
+        if (paletteOpen) setPaletteMounted(true);
+    }, [paletteOpen]);
+    useEffect(() => whenIdle(() => void loadPalette().catch(() => undefined), { delay: 3000, timeout: 8000 }), []);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
     const [createListOpen, setCreateListOpen] = useState(false);
     const [scanOpen, setScanOpen] = useState(false);
@@ -121,17 +132,21 @@ export function AdminShell(): JSX.Element {
                 </main>
                 <MobileTabBar onSearch={openPalette} onScan={openScan} />
             </div>
-            <GlobalCommandPalette
-                open={paletteOpen}
-                onOpenChange={(o) => {
-                    setPaletteOpen(o);
-                    if (!o) setPaletteQuery('');
-                }}
-                onCreateList={openCreateList}
-                onShowShortcuts={openShortcuts}
-                onScan={openScan}
-                initialQuery={paletteQuery}
-            />
+            {(paletteOpen || paletteMounted) && (
+                <Suspense fallback={null}>
+                    <GlobalCommandPalette
+                        open={paletteOpen}
+                        onOpenChange={(o) => {
+                            setPaletteOpen(o);
+                            if (!o) setPaletteQuery('');
+                        }}
+                        onCreateList={openCreateList}
+                        onShowShortcuts={openShortcuts}
+                        onScan={openScan}
+                        initialQuery={paletteQuery}
+                    />
+                </Suspense>
+            )}
             {/* H3 — escáner de la búsqueda global (se carga a pedido). */}
             {scanOpen && (
                 <Suspense fallback={null}>
@@ -146,7 +161,11 @@ export function AdminShell(): JSX.Element {
                     />
                 </Suspense>
             )}
-            {shortcutsOpen && <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />}
+            {shortcutsOpen && (
+                <Suspense fallback={null}>
+                    <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+                </Suspense>
+            )}
             {createListOpen && <ListCreateDialog open={createListOpen} onOpenChange={setCreateListOpen} />}
             {/* v0.1.181 — asistente IA (ADR-S21): drawer a la derecha, se abre desde el Topbar. */}
             <AssistantPanelHost />

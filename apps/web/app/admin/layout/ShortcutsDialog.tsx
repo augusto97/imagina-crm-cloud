@@ -37,6 +37,14 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
         { keys: [mod('Z'), mod('Y')], label: __('Deshacer y rehacer'), sep: '·' },
         { keys: [__('Clic derecho')], label: __('Todas las acciones de la celda') },
     ];
+    // v0.1.504 (K9) — dentro de la ficha de un registro.
+    const recordRows: ShortcutRow[] = [
+        { keys: ['J', 'K'], label: __('Registro siguiente o anterior'), sep: '·' },
+        { keys: [__('Mayús'), 'S'], label: __('Cambiar el estado'), sep: '+' },
+        { keys: [__('Mayús'), 'N'], label: __('Pasar al estado siguiente'), sep: '+' },
+        { keys: [__('Mayús'), 'C'], label: __('Darlo por terminado (✓)'), sep: '+' },
+        { keys: [__('Mayús'), 'M'], label: __('Escribir un comentario'), sep: '+' },
+    ];
     // B4 — el calendario.
     const calendarRows: ShortcutRow[] = [
         { keys: ['M', 'S', 'D', 'A'], label: __('Ver mes, semana, día o agenda'), sep: '·' },
@@ -92,6 +100,10 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
                         {__('En la tabla')}
                     </h3>
                     {renderRows(tableRows)}
+                    <h3 className="imcrm-mb-1 imcrm-mt-4 imcrm-text-xs imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
+                        {__('En la ficha de un registro')}
+                    </h3>
+                    {renderRows(recordRows)}
                     <h3 className="imcrm-mb-1 imcrm-mt-4 imcrm-text-xs imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
                         {__('En el calendario')}
                     </h3>

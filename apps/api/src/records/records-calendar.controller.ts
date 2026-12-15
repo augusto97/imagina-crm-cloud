@@ -30,6 +30,7 @@ export class RecordsCalendarController {
             perDay: Number.isInteger(perDay) && perDay > 0 ? perDay : 4,
             dayLimits: parseDayLimits(q.limits),
             clientTimeZone: typeof q.tz === 'string' && q.tz.length <= 64 && /^[A-Za-z][\w+/-]*$/.test(q.tz) ? q.tz : undefined,
+            side: q.side === '1' || q.side === 'true',
         });
     }
 }
