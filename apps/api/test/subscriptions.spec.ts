@@ -459,7 +459,9 @@ describe('Suscripciones de las empresas — Mercado Pago (v0.1.367)', () => {
         // el reloj se fija antes de que venzan (si no, el 2026-12-15 ya salía «vencida»).
         // Sólo `Date`: los temporizadores siguen reales (la base y los avisos los usan).
         vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T12:00:00Z') });
-        onTestFinished(() => vi.useRealTimers());
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
         const mp = fakeMercadoPago();
         const connId = await connectMp();
         const p = await plan(connId);
