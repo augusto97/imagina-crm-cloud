@@ -34,6 +34,10 @@ import {
     type Role,
     type UpdateNotificationPrefsInput,
     type UpdateReminderInput,
+    type UpgradeRequestInput,
+    type UpgradeRequestResult,
+    PLAN_LIMIT_LABELS,
+    planModuleLabel,
 } from '@imagina-base/shared';
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { memberNames } from '../tenancy/member-names';
@@ -940,6 +944,50 @@ export class NotificationsService implements OnModuleInit {
                 .where(and(eq(recordFollows.tenantId, tenantId), eq(recordFollows.recordId, recordId))),
         );
         return rows.map((r) => r.userId);
+    }
+
+    // ─────────────────────────── Pedir mejorar el plan ───────────────────────────
+
+    /**
+     * v0.1.505 (I13) — Alguien que NO administra choca con un módulo o un
+     * límite del plan y pulsa «Pedírselo al administrador»: un aviso a cada
+     * admin de la empresa. Un pedido por persona y motivo al día (el segundo
+     * clic no vuelve a avisar).
+     */
+    async requestUpgrade(tenantId: number, actorId: number, input: UpgradeRequestInput): Promise<UpgradeRequestResult> {
+        const what = input.module ? `m:${input.module}` : input.limit ? `l:${input.limit}` : 'plan';
+        try {
+            const n = await incrWithTtl(this.redis, `upgradereq:${tenantId}:${actorId}:${what}`, 86_400);
+            if (n > 1) return { notified: 0, already: true };
+        } catch {
+            // Sin Redis no hay tope: mejor un aviso de más que uno perdido.
+        }
+        const admins = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .select({ userId: memberships.userId })
+                .from(memberships)
+                .where(and(eq(memberships.tenantId, tenantId), eq(memberships.role, 'admin'))),
+        );
+        const who = (await this.namesOf([actorId])).get(actorId) ?? 'Alguien del equipo';
+        const subject = input.module
+            ? `usar «${planModuleLabel(input.module)}»`
+            : input.limit
+              ? `tener ${PLAN_LIMIT_LABELS[input.limit]}`
+              : 'mejorar el plan';
+        const notified = await this.deliver(
+            tenantId,
+            'plan',
+            admins.map((a) => a.userId),
+            {
+                listId: null,
+                recordId: null,
+                actorId,
+                title: `${who} pide mejorar el plan para ${subject}`,
+                body: 'El plan actual no lo incluye. Abre Suscripción para ver qué plan lo trae y pagarlo en el momento.',
+                mail: { actions: [{ label: 'Ver planes', path: '/settings?s=suscripcion', tone: 'primary' }] },
+            },
+        );
+        return { notified, already: false };
     }
 
     // ─────────────────────────── Recordatorios ───────────────────────────

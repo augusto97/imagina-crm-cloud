@@ -16,6 +16,7 @@ import { Sidebar } from '@/admin/layout/Sidebar';
 import { SkipLink } from '@/admin/layout/SkipLink';
 import { Topbar } from '@/admin/layout/Topbar';
 import { WhatsNewHost } from '@/admin/whats-new/WhatsNewHost';
+import { UpgradeHost } from '@/components/upgrade/UpgradeHost';
 import { WhatsNewNoticeBanner } from '@/admin/whats-new/WhatsNewNoticeBanner';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { __ } from '@/lib/i18n';
@@ -173,6 +174,8 @@ export function AdminShell(): JSX.Element {
             <GettingStarted onCreateList={openCreateList} />
             {/* Fase 7 — panel de Novedades y diálogo de destacadas. */}
             <WhatsNewHost />
+            {/* v0.1.505 (I13) — «Mejorar plan» en el momento (se carga a pedido). */}
+            <UpgradeHost />
             <Suspense fallback={null}>
                 <HelpCenter onShowShortcuts={openShortcuts} />
             </Suspense>

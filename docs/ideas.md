@@ -186,7 +186,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | I9 · Página de estado pública (la franja de avisos ya existe desde v0.1.319) | bajo-medio · S | |
 | I11 · Hoja de horas semanal por persona, con aprobación | alto · M | De ClickUp. Reusa el registro de tiempo y las aprobaciones; completa el paquete Agencias. |
 | I12 · Datos de la lista: responsable, fechas, avance y descripción fijada arriba de la vista | medio · S-M | De ClickUp. El avance necesita A17. |
-| I13 · Mejorar de plan en el momento (ventana con lo que se desbloquea, precio y pago) | alto · S-M | De ClickUp. Hoy `PlanModuleNotice` dice «Tu plan no incluye» y lleva a «Ver planes». |
 
 ### J. Reportes
 Las cuatro salieron: comparar períodos y el pronóstico de ventas (J2, J3) en

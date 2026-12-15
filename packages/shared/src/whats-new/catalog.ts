@@ -4641,4 +4641,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         body: '- En la ficha, **Ocultar campos vacíos** deja sólo lo que tiene datos.',
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.505-mejorar-plan',
+        version: '0.1.505',
+        date: '2026-12-15',
+        kind: 'improvement',
+        title: 'Mejora tu plan sin salir de donde estás',
+        summary: 'Cuando algo no está en tu plan o llegas a un límite, se abre una ventana con los planes que lo incluyen, su precio y el pago ahí mismo. Si no administras la cuenta, «Pedírselo al administrador» le manda un aviso con un clic.',
+        media: { illustration: 'tab-hero' },
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

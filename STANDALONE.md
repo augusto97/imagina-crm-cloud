@@ -7127,6 +7127,20 @@ descartan y se recuperan con «Verificar». Las empresas con las pruebas de ante
 siguen sin vencer hasta que el operador use la acción en lote.
 
 ---
+**Addendum v0.1.505 (I13) — mejorar de plan en el momento.** Chocar con un
+módulo o un límite ya no manda a otra pantalla: `PlanModuleNotice` («Mejorar
+plan») y cualquier mutación que falla con `plan_limit_reached` (registros,
+usuarios, automatizaciones; se lee de `data.errors.plan` con
+`planLimitFromErrors`, una vez por minuto como mucho) abren la ventana
+`UpgradeDialog` (lazy, montada por `UpgradeHost` en el shell). El admin ve los
+planes que lo desbloquean (`plansUnlocking` en shared: incluyen el módulo o dan
+más que el plan actual; sin el actual ni los que no tienen precio; del más
+barato) y paga ahí con el checkout de siempre (`mode: 'period'`, 1-12 meses);
+la renovación automática sigue en Ajustes → Suscripción. Quien no administra
+ve «Pedírselo al administrador»: `POST /me/upgrade-request` {module | limit}
+deja un aviso de tipo `plan` (correo encendido por defecto, botón «Ver planes»)
+a cada admin, con tope de uno por persona y motivo al día (`incrWithTtl`).
+
 
 ### ADR-S88 — Crear una lista desde un archivo: reglas primero, IA opcional con un resumen protegido (v0.1.339)
 
@@ -8889,7 +8903,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.173.0 (Estados con grupo — ADR-S119)
+**Versión del documento:** 1.174.0 (Mejorar de plan en el momento — addendum de ADR-S87)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con

@@ -1,9 +1,9 @@
-import { Link } from 'react-router';
 import { Lock } from 'lucide-react';
 import { PLAN_MODULE_CATALOG, readDisabledModules, type PlanModule } from '@imagina-base/shared';
 
 import { activeMembership, useSession } from '@/cloud/session';
 import { __ } from '@/lib/i18n';
+import { upgradeDialog } from '@/components/upgrade/upgradeStore';
 
 /**
  * v0.1.338 (ADR-S87) — ¿El plan de la empresa activa NO incluye este módulo?
@@ -25,7 +25,8 @@ export function planModuleOff(module: PlanModule): boolean {
 
 /**
  * El aviso que reemplaza a una sección que el plan no incluye: qué es, que
- * lo configurado no se perdió y cómo conseguirlo (admin → elegir plan).
+ * lo configurado no se perdió y cómo conseguirlo: «Mejorar plan» (admin) o
+ * «Pedírselo al administrador» abren la ventana de mejora (I13).
  */
 export function PlanModuleNotice({ module, compact = false }: { module: PlanModule; compact?: boolean }): JSX.Element {
     const info = PLAN_MODULE_CATALOG.find((m) => m.key === module);
@@ -57,21 +58,17 @@ export function PlanModuleNotice({ module, compact = false }: { module: PlanModu
                     {info?.description}{' '}
                     {__('Si ya lo tenías configurado, no se borró: vuelve tal cual al pasar a un plan que lo incluya.')}
                 </p>
-                {!admin && compact && (
-                    <p className="imcrm-mt-1 imcrm-text-xs imcrm-text-muted-foreground">{__('Pídele a un administrador que elija un plan que lo incluya.')}</p>
-                )}
             </div>
-            {admin ? (
-                <Link
-                    to="/settings?s=suscripcion"
-                    className="imcrm-inline-flex imcrm-shrink-0 imcrm-items-center imcrm-rounded-md imcrm-bg-primary imcrm-px-3 imcrm-py-1.5 imcrm-text-sm imcrm-font-medium imcrm-text-primary-foreground hover:imcrm-bg-primary/90"
-                    data-testid="plan-module-notice-plans"
-                >
-                    {__('Ver planes')}
-                </Link>
-            ) : (
-                !compact && <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('Pídele a un administrador que elija un plan que lo incluya.')}</p>
-            )}
+            {/* v0.1.505 (I13) — mejorar EN EL MOMENTO: el admin ve los planes y paga ahí;
+                los demás se lo piden al administrador con un clic. */}
+            <button
+                type="button"
+                onClick={() => upgradeDialog.open({ module })}
+                className="imcrm-inline-flex imcrm-shrink-0 imcrm-items-center imcrm-rounded-md imcrm-bg-primary imcrm-px-3 imcrm-py-1.5 imcrm-text-sm imcrm-font-medium imcrm-text-primary-foreground hover:imcrm-bg-primary/90"
+                data-testid="plan-module-notice-plans"
+            >
+                {admin ? __('Mejorar plan') : __('Pedírselo al administrador')}
+            </button>
         </div>
     );
 }

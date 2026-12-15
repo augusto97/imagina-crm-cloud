@@ -114,6 +114,8 @@ describe('H1 — manifiesto (puro)', () => {
             signature: true,
             // v0.1.455 — «Avisar en la app» de una automatización: a quien se eligió.
             automation: true,
+            // v0.1.505 — un pedido de mejorar el plan: sólo campana y correo.
+            plan: false,
         });
         expect(readNotificationPrefs({ push: { update: true } }).push).toMatchObject({ update: true, mention: true });
     });
