@@ -19,6 +19,7 @@ import type { RecordEntity } from '@/types/record';
 
 import { blockedTitle, checklistTitle } from '../RecordNameCell';
 import { formatKanbanValue } from './kanbanModel';
+import { KanbanQuickSet } from './KanbanQuickSet';
 
 export interface MoveTarget {
     key: string;
@@ -50,6 +51,10 @@ interface KanbanCardProps {
     currentLane: string | null;
     onMoveColumn: (record: RecordEntity, key: string) => void;
     onMoveLane: (record: RecordEntity, key: string) => void;
+    /** v0.1.504 (K14) — los campos que se fijan desde la tarjeta (fecha, persona, prioridad) y cómo. */
+    listId?: number;
+    quickFields?: FieldEntity[];
+    onQuickSet?: (record: RecordEntity, field: FieldEntity, value: unknown) => void;
 }
 
 /**
@@ -79,6 +84,9 @@ function KanbanCardImpl({
     currentLane,
     onMoveColumn,
     onMoveLane,
+    listId,
+    quickFields,
+    onQuickSet,
 }: KanbanCardProps): JSX.Element {
     // v0.1.502 (A17) — terminado: su fecha vencida no va en rojo.
     const finished = useRecordFinished(record);
@@ -286,6 +294,13 @@ function KanbanCardImpl({
                             ))}
                         </dl>
                     ))}
+
+                {/* v0.1.504 (K14) — fijar lo que falta sin abrir la ficha (al pasar el puntero). */}
+                {onQuickSet && listId !== undefined && quickFields && quickFields.length > 0 && (
+                    <div className="imcrm-hidden group-hover:imcrm-flex focus-within:imcrm-flex">
+                        <KanbanQuickSet listId={listId} record={record} fields={quickFields} onSet={onQuickSet} />
+                    </div>
+                )}
 
                 {valueField && Number.isFinite(amountNum) && (
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-end">

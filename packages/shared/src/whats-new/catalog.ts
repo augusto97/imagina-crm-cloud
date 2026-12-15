@@ -4630,4 +4630,15 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.504-recetas-y-kanban',
+        version: '0.1.504',
+        date: '2026-12-15',
+        kind: 'improvement',
+        title: 'Automatizaciones de un clic y un tablero más rápido',
+        summary: 'En Automatizaciones hay recetas armadas con tus campos: «Avisar un día antes del vencimiento», «Avisar cuando alguien comenta»… tócalas y quedan activas. En el tablero pones fecha, responsable o prioridad desde la tarjeta.',
+        media: { illustration: 'tab-hero' },
+        body: '- En la ficha, **Ocultar campos vacíos** deja sólo lo que tiene datos.',
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

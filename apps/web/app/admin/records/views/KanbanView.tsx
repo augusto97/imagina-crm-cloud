@@ -38,6 +38,7 @@ import { useKanbanBundle } from '@/hooks/useKanbanBundle';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { useUpdateRecord } from '@/hooks/useRecords';
+import { pickDueField } from '@imagina-base/shared';
 import { useUpdateSavedView } from '@/hooks/useSavedViews';
 import { useMemberNames } from '@/hooks/useWpUsers';
 import { useTeamDirectory, useTeams } from '@/hooks/useTeams';
@@ -190,6 +191,23 @@ export function KanbanView({
         return pickMetaFields(fields, [groupByField.id, laneField?.id ?? 0, titleField?.id ?? 0]);
     }, [fields, fieldById, groupByField.id, laneField?.id, titleField?.id, settings.metaFieldIds]);
     const coverField = settings.coverFieldId !== null ? fieldById.get(settings.coverFieldId) ?? null : null;
+    // v0.1.504 (K14) — lo que se fija desde la tarjeta: la fecha de vencimiento,
+    // el responsable y la prioridad (si la lista los tiene y no agrupan el tablero).
+    const quickFields = useMemo(() => {
+        if (!canEdit) return [];
+        const skip = new Set([groupByField.id, laneField?.id ?? 0, titleField?.id ?? 0]);
+        const free = fields.filter((f) => !skip.has(f.id));
+        const due = pickDueField(free);
+        const person = free.find((f) => f.type === 'user' && /(respons|asignad|encargad|due[ñn]o|owner|vendedor|agente)/i.test(`${f.slug} ${f.label}`)) ?? free.find((f) => f.type === 'user');
+        const priority = free.find((f) => f.type === 'select' && /(priorid|urgenc|priority)/i.test(`${f.slug} ${f.label}`));
+        return [due, person, priority].filter((f): f is FieldEntity => f !== undefined && f !== null);
+    }, [canEdit, fields, groupByField.id, laneField?.id, titleField?.id]);
+    const onQuickSet = useEventCallback((record: RecordEntity, field: FieldEntity, value: unknown) => {
+        update.mutate(
+            { id: record.id, values: { [field.slug]: value } },
+            { onError: (err) => !isCloseCancelled(err) && toast.error(__('No se pudo guardar'), err instanceof Error ? err.message : undefined) },
+        );
+    });
 
     // ── Datos ──
     const [limits, setLimits] = useState<Record<string, number>>({});
@@ -492,6 +510,9 @@ export function KanbanView({
                         currentLane={cell.laneKey}
                         onMoveColumn={onMoveColumn}
                         onMoveLane={onMoveLane}
+                        listId={listId}
+                        quickFields={quickFields}
+                        onQuickSet={onQuickSet}
                     />
                 );
             })}

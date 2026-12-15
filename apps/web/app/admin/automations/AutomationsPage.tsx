@@ -65,6 +65,8 @@ import type { AutomationEntity } from '@/types/automation';
 import { AutomationRow, FolderTargets, type AutomationRowSummary } from './AutomationRow';
 import { AutomationRunsDrawer } from './AutomationRunsDrawer';
 import { AutomationTemplateDialog } from './AutomationTemplateDialog';
+import { AutomationRecipes } from './AutomationRecipes';
+import { CAP, useCan } from '@/lib/permissions';
 import { FolderNameDialog } from './FolderNameDialog';
 import { SaveAutomationTemplateDialog } from './SaveAutomationTemplateDialog';
 import {
@@ -203,6 +205,8 @@ export function AutomationsPage(): JSX.Element {
     const confirm = useConfirm();
 
     const all = useMemo(() => automations.data ?? [], [automations.data]);
+    // v0.1.504 (E8) — las recetas crean automatizaciones: sólo para quien las gestiona.
+    const canManageAutos = useCan(CAP.MANAGE_AUTOMATIONS);
     const folders = useMemo(() => foldersQ.data ?? [], [foldersQ.data]);
 
     // El resumen (qué la dispara y qué hace) se arma una vez: lo usan la fila y la búsqueda.
@@ -577,6 +581,7 @@ export function AutomationsPage(): JSX.Element {
             {automations.isLoading ? (
                 <ListSkeleton />
             ) : !hasAny ? (
+                <div className="imcrm-flex imcrm-flex-col imcrm-gap-6">
                 <EmptyState
                     icon={Zap}
                     title={__('Aún no hay automatizaciones')}
@@ -597,6 +602,10 @@ export function AutomationsPage(): JSX.Element {
                         </div>
                     }
                 />
+                {canManageAutos && (
+                    <AutomationRecipes listId={list.data.id} listSlug={list.data.slug} fields={fields.data ?? []} existingNames={[]} />
+                )}
+                </div>
             ) : (
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-4">
                     {/* Barra: buscar, estado, agrupar, ordenar, carpeta nueva. */}
@@ -852,6 +861,16 @@ export function AutomationsPage(): JSX.Element {
                 </div>
             )}
 
+            {/* v0.1.504 (E8) — recetas que todavía no se usan, al pie. */}
+            {!automations.isLoading && hasAny && canManageAutos && (
+                <AutomationRecipes
+                    listId={list.data.id}
+                    listSlug={list.data.slug}
+                    fields={fields.data ?? []}
+                    existingNames={all.map((a) => a.name)}
+                    compact
+                />
+            )}
             {!automations.isLoading && <IdeasForList list={list.data} fields={fields.data ?? []} />}
 
             <FolderNameDialog

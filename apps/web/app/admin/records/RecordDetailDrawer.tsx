@@ -42,7 +42,7 @@ import { forgetRecord, useRecordView } from '@/hooks/useRecordView';
 import { ApiError } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
 import { escapeIntent, FLOATING_MENU_ATTR, isInsideFloatingUi, leaveField, recordNavDirection } from '@/lib/escapeGuard';
-import { __, sprintf } from '@/lib/i18n';
+import { __, _n, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { whenIdle } from '@/lib/whenIdle';
@@ -388,6 +388,22 @@ export function RecordDetailDrawer({
         void prepareLeave().then((ok) => ok && onNavigate(dir));
     };
     const [moreOpen, setMoreOpen] = useState(false);
+    // v0.1.504 (K4) — «Ocultar campos vacíos», como en ClickUp (se recuerda en este navegador).
+    const [hideEmpty, setHideEmptyState] = useState(() => {
+        try {
+            return window.localStorage.getItem('imcrm:hide-empty-fields') === '1';
+        } catch {
+            return false;
+        }
+    });
+    const setHideEmpty = (on: boolean): void => {
+        setHideEmptyState(on);
+        try {
+            window.localStorage.setItem('imcrm:hide-empty-fields', on ? '1' : '0');
+        } catch {
+            /* sin almacenamiento: vale para esta ficha */
+        }
+    };
     useEffect(() => {
         setMoreOpen(false);
     }, [record?.id, open]);
@@ -502,6 +518,11 @@ export function RecordDetailDrawer({
     // «Guardar»); si la guarda de cierre lo frena, queda como estaba.
     // Sin hooks aquí: va después de los `return` tempranos de la ficha.
     const statusField = pickStatusField(fields);
+    // v0.1.504 (K4) — los vacíos según lo GUARDADO (no el borrador: un campo no
+    // desaparece mientras se escribe). Los obligatorios siempre se ven.
+    const emptySlugs = fields
+        .filter((f) => f.slug !== titleField?.slug && !f.is_required && f.type !== 'button' && isEmptyFieldValue(record?.fields[f.slug]))
+        .map((f) => f.slug);
     const doneRule = doneRuleFor(fields);
     const recordFinished = Boolean(doneRule && isDoneValue(doneRule, values[doneRule.slug]));
     const changeStatus = async (next: string): Promise<void> => {
@@ -1017,13 +1038,26 @@ export function RecordDetailDrawer({
                                             density="compact"
                                             showTypeIcon
                                             lockedReasons={lockedReasons}
-                                            hiddenSlugs={titleField ? [titleField.slug] : undefined}
+                                            hiddenSlugs={[...(titleField ? [titleField.slug] : []), ...(hideEmpty ? emptySlugs : [])]}
                                             history={{
                                                 canRestore: canEditRecords,
                                                 // Lo restaurado ya está guardado: el borrador no lo cuenta como cambio.
                                                 onRestored: (slug, v, saved) => draft.markSaved({ [slug]: v }, saved),
                                             }}
                                         />
+                                    )}
+                                    {fieldsOpen && emptySlugs.length > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setHideEmpty(!hideEmpty)}
+                                            className="imcrm-mt-1 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1 imcrm-py-0.5 imcrm-text-xs imcrm-text-muted-foreground hover:imcrm-text-foreground"
+                                            data-testid="record-toggle-empty-fields"
+                                        >
+                                            {hideEmpty ? <ChevronDown className="imcrm-h-3 imcrm-w-3" aria-hidden /> : <ChevronUp className="imcrm-h-3 imcrm-w-3" aria-hidden />}
+                                            {hideEmpty
+                                                ? sprintf(_n('Mostrar %d campo vacío', 'Mostrar %d campos vacíos', emptySlugs.length), emptySlugs.length)
+                                                : sprintf(__('Ocultar campos vacíos (%d)'), emptySlugs.length)}
+                                        </button>
                                     )}
 
                                     {/* Subtareas (registro de primer nivel). */}
@@ -1304,4 +1338,8 @@ function TabButton({ active, onClick, children }: TabButtonProps): JSX.Element {
             {children}
         </button>
     );
+}
+
+function isEmptyFieldValue(v: unknown): boolean {
+    return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 }
