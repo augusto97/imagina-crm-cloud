@@ -105,9 +105,7 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | A13 · Moneda múltiple con conversión y tasa del día | medio · M | |
 | A15 · Etiquetas compartidas entre listas | medio · S-M | |
 | A16 · Punto de restauración de una lista («volver a como estaba ayer») | medio · M | Hoy hay copias del servidor y de una empresa, y deshacer de ediciones masivas. |
-| A17 · Estados con grupo (abierto, hecho o cerrado) en las opciones del campo de estado | alto · M | De ClickUp. Hoy «terminado» se adivina por la etiqueta de la opción (`closeGuard.ts`, Mi trabajo). Base de A18, I12 y K3. |
 | A18 · Tiempo en cada estado (bloque en la ficha, columna y widget de tablero) | alto · M | De ClickUp. Los cambios de estado ya están en la actividad. |
-| A19 · Aviso al cerrar con checklists sin terminar y subtareas abiertas | medio · S | De ClickUp. Hoy `closeGuard.ts` sólo mira las dependencias. |
 | A20 · Enlaces con vista previa (comentarios, descripción y campo URL) | medio · M | De ClickUp. Con los guardias anti-SSRF de salida. |
 
 ### B. Vistas
@@ -206,7 +204,6 @@ que la app se vea y se sienta más pulida.
 |---|---|---|
 | K1 · Esqueletos de carga con la forma de cada vista | medio · S | Hoy kanban, calendario y Gantt dicen «Cargando…». |
 | K2 · Estados vacíos con acción en toda la app | medio · M | `components/ui/empty-state.tsx` existe pero lo usan 10 archivos; sumar mini ilustraciones del kit de Aprende. |
-| K3 · El estado arriba de la ficha: píldora, «siguiente estado» y ✓ | medio · S | El ✓ necesita A17. |
 | K4 · Ficha más limpia: ocultar campos vacíos, título fijo al bajar, favicon en los enlaces | medio · S | |
 | K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
 | K6 · Menú lateral a tu gusto en el computador (qué módulos se ven, íconos o con etiqueta) | medio · S-M | En el celular ya se arma la barra de abajo. |

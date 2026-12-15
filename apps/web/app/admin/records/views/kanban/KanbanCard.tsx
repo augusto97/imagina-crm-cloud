@@ -1,6 +1,7 @@
 import { memo, useRef } from 'react';
 import { ArrowRightLeft, ClipboardCheck, ExternalLink, ListTodo, Lock, MoreHorizontal, Rows3 } from 'lucide-react';
 
+import { useRecordFinished } from '../../doneRuleContext';
 import { renderCellValue } from '@/admin/records/renderCellValue';
 import { colorVar, type OptionColor } from '@/components/ui/color-picker';
 import {
@@ -79,6 +80,8 @@ function KanbanCardImpl({
     onMoveColumn,
     onMoveLane,
 }: KanbanCardProps): JSX.Element {
+    // v0.1.502 (A17) — terminado: su fecha vencida no va en rojo.
+    const finished = useRecordFinished(record);
     const columnTargets = allColumns.filter((t) => t.key !== currentColumn);
     const laneTargets = allLanes ? allLanes.filter((t) => t.key !== currentLane) : null;
     const titleValue = titleField ? record.fields[titleField.slug] : undefined;
@@ -267,7 +270,7 @@ function KanbanCardImpl({
                         <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2 imcrm-gap-y-1 imcrm-text-xs imcrm-text-foreground">
                             {rows.map((field) => (
                                 <span key={field.id} className="imcrm-inline-flex imcrm-min-w-0 imcrm-max-w-full imcrm-items-center" title={field.label}>
-                                    {renderCellValue(field, record.fields[field.slug])}
+                                    {renderCellValue(field, record.fields[field.slug], { finished })}
                                 </span>
                             ))}
                         </div>
@@ -277,7 +280,7 @@ function KanbanCardImpl({
                                 <div key={field.id} className="imcrm-flex imcrm-min-h-[20px] imcrm-items-center imcrm-gap-2 imcrm-text-xs">
                                     <dt className="imcrm-w-[38%] imcrm-shrink-0 imcrm-truncate imcrm-text-muted-foreground">{field.label}</dt>
                                     <dd className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-text-foreground">
-                                        {renderCellValue(field, record.fields[field.slug])}
+                                        {renderCellValue(field, record.fields[field.slug], { finished })}
                                     </dd>
                                 </div>
                             ))}

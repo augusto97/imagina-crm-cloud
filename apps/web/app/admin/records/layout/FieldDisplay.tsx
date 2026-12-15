@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useFinishedHere } from '../doneRuleContext';
 import { Check, Copy, ExternalLink, Mail, Phone } from 'lucide-react';
 import { formatDuration, resolveDisplay } from '@imagina-base/shared';
 
@@ -285,7 +286,17 @@ export function relativeLabel(value: unknown): string | null {
 
 function Countdown({ value }: { value: unknown }): JSX.Element {
     const d = daysFromToday(value);
+    // v0.1.502 (A17) — un registro hecho o cerrado no está «vencido».
+    const finished = useFinishedHere();
     if (d === null) return <span className="imcrm-text-muted-foreground">—</span>;
+    if (finished) {
+        return (
+            <span className="imcrm-inline-flex imcrm-flex-col imcrm-gap-0.5">
+                <span className="imcrm-inline-flex imcrm-w-fit imcrm-rounded-md imcrm-bg-muted imcrm-px-2 imcrm-py-0.5 imcrm-text-sm imcrm-font-semibold imcrm-text-muted-foreground">{__('Terminado')}</span>
+                <span className="imcrm-text-xs imcrm-text-muted-foreground">{formatDateStr(String(value).slice(0, 10))}</span>
+            </span>
+        );
+    }
     const tone = d < 0 ? 'imcrm-bg-rose-500/10 imcrm-text-rose-700 dark:imcrm-text-rose-300' : d <= 3 ? 'imcrm-bg-amber-500/15 imcrm-text-amber-800 dark:imcrm-text-amber-300' : 'imcrm-bg-emerald-500/10 imcrm-text-emerald-800 dark:imcrm-text-emerald-300';
     const text = d < 0 ? `${__('Vencido hace')} ${-d} ${-d === 1 ? __('día') : __('días')}` : d === 0 ? __('Vence hoy') : `${__('Faltan')} ${d} ${d === 1 ? __('día') : __('días')}`;
     return (

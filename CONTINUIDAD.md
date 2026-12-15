@@ -464,7 +464,7 @@ fuera de git porque muestran datos de clientes). **Hilo abierto**: no se
 implementa nada hasta que el usuario elija qué hacer.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -478,7 +478,7 @@ estados con grupo + K3 estado arriba con ✓ + A19 aviso con pendientes; (2)
 pulido B9, K1, K11, K13; (3) K8, K9, F8; (4) E8 recetas; (5) K4 + K14; (6) I13
 mejorar de plan; (7) A18 tiempo en estado; (8) C11 comentarios asignados; (9)
 I11 hoja de horas; (10) K2 estados vacíos. El resto del análisis queda en el
-banco. G5 de ClickUp → «Descartado».
+banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502.
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
@@ -1815,6 +1815,20 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-15 · v0.1.502 (función nueva)** — Primera tanda de las ideas de
+  ClickUp elegidas por el usuario (ADR-S119). **A17 estados con grupo**: cada
+  opción de la selección que hace de estado dice si está abierta, hecha o
+  cerrada («Es el estado de la lista» en el editor de opciones; sin grupos, la
+  etiqueta decide como antes). Terminado = hecho o cerrado: Mi trabajo,
+  dependencias, carga, automatizaciones, y las fechas vencidas de lo terminado
+  ya no van en rojo (tabla, kanban, tarjetas, cuenta regresiva de la ficha).
+  **K3**: el estado arriba de la ficha con «›» y ✓ (en el celular sin ✓).
+  **A19**: el aviso al cerrar suma checklist sin marcar y subtareas abiertas.
+  Bug propio encontrado en el E2E: un `useMemo` después de los `return`
+  tempranos de la ficha («Rendered more hooks…»). Pruebas: shared
+  `status-groups` (6), web `closeGuard` (2) y `cellMemo` (+1); E2E escritorio
+  (editor, píldora, siguiente, ✓ con aviso, tabla) y celular.
 
 - **2026-12-14 · v0.1.501 (cambio menor)** — El usuario: «cuando abro un
   registro con ficha personalizada la página se recarga la primera vez que se

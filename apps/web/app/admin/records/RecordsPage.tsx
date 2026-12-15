@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { DoneRuleProvider } from './doneRuleContext';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ListFolderCrumb } from '@/admin/lists/ListFolderCrumb';
 import { isPaymentSyncList, mirrorGoneFieldId, mirrorSourceName, parseTeamGroupKey, readListFeatures, readMirrorListMarker, SCAN_SEARCH_FIELD_TYPES, type BulkStructureAction } from '@imagina-base/shared';
@@ -1014,6 +1015,7 @@ const applyView = (view: SavedViewEntity | null): void => {
         <StoreRulesContext.Provider value={storeRules}>
         <ManagedFieldsContext.Provider value={managedLocks}>
         <FieldAccessContext.Provider value={readonlyIds}>
+        <DoneRuleProvider fields={fields.data}>
         <PaymentSyncListContext.Provider value={paymentSyncList}>
         <PageStickyTopContext.Provider value={pageStickyTop}>
         <GridHistoryProvider listId={list.data.id}>
@@ -2089,6 +2091,7 @@ const applyView = (view: SavedViewEntity | null): void => {
         </GridHistoryProvider>
         </PageStickyTopContext.Provider>
         </PaymentSyncListContext.Provider>
+        </DoneRuleProvider>
         </FieldAccessContext.Provider>
         </ManagedFieldsContext.Provider>
         </StoreRulesContext.Provider>

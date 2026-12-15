@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema, isoDateTimeSchema } from './common';
-import { isDoneOptionLabel, pickStatusField } from './notifications';
+import { finishedStatusValues, pickStatusField } from './notifications';
 import { readListFeatures } from './list-features';
 
 /**
@@ -164,8 +164,8 @@ export interface DoneRule {
 export function doneRuleFor(fields: readonly FieldLike[]): DoneRule | null {
     const status = pickStatusField(fields);
     if (!status) return null;
-    const options = ((status.config as { options?: Array<{ value: string; label?: string }> } | undefined)?.options ?? []);
-    const values = options.filter((o) => isDoneOptionLabel(o.label || o.value)).map((o) => String(o.value));
+    // v0.1.502 (A17) — el grupo de cada opción (hecho o cerrado); sin grupo, su etiqueta.
+    const values = finishedStatusValues(status);
     return values.length > 0 ? { fieldId: status.id, slug: status.slug, values } : null;
 }
 

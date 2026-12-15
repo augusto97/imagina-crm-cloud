@@ -112,6 +112,8 @@ export const selectOptionSchema = z.object({
     value: z.string().min(1).max(190),
     label: z.string().min(1).max(190),
     color: optionColorSchema.optional(),
+    /** v0.1.502 (A17) — grupo del estado: abierto, hecho o cerrado (sólo cuenta en el campo que hace de estado). */
+    group: z.enum(['open', 'done', 'closed']).optional(),
 });
 export type SelectOption = z.infer<typeof selectOptionSchema>;
 

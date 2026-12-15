@@ -4601,4 +4601,18 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'ficha-descripcion' },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.502-estados-con-grupo',
+        version: '0.1.502',
+        date: '2026-12-15',
+        kind: 'feature',
+        title: 'Tus estados dicen cuándo algo está terminado',
+        summary: 'Marca cada estado como abierto, hecho o cerrado. La ficha muestra el estado arriba con «siguiente» y ✓, y antes de cerrar te avisa si quedan ítems del checklist o subtareas abiertas.',
+        media: { illustration: 'ficha-checklist' },
+        body: [
+            '- En **Modificar el campo** de tu estado marca **Es el estado de la lista** y elige el grupo de cada opción.',
+            '- Las fechas vencidas de lo que ya está terminado dejan de verse en rojo.',
+        ].join('\n'),
+        action: { label: 'Ir a mis listas', href: '/lists' },
+    },
 ];

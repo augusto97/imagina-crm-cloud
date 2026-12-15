@@ -55,4 +55,14 @@ describe('memo de la celda — un cambio en la configuración del campo la vuelv
         expect(editableCellPropsEqual({ ...base, field: f, record: row }, { ...base, field: f, record: row })).toBe(true);
         expect(editableCellPropsEqual({ ...base, field: f, record: row }, { ...base, field: f, record: { id: 1 } })).toBe(false);
     });
+
+    it('v0.1.502 — una fecha se vuelve a dibujar si cambió su fila (el estado decide si va en rojo); otro tipo no', () => {
+        const fecha = field({ type: 'date', slug: 'cierre', config: {} });
+        const fila = { id: 1, fields: { estado: 'nuevo' } } as never;
+        const filaGanada = { id: 1, fields: { estado: 'ganado' } } as never;
+        expect(editableCellPropsEqual({ ...base, field: fecha, record: fila }, { ...base, field: fecha, record: filaGanada })).toBe(false);
+        expect(editableCellPropsEqual({ ...base, field: fecha, record: fila }, { ...base, field: fecha, record: fila })).toBe(true);
+        const monto = field();
+        expect(editableCellPropsEqual({ ...base, field: monto, record: fila }, { ...base, field: monto, record: filaGanada })).toBe(true);
+    });
 });
