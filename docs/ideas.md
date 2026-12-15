@@ -143,7 +143,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 |---|---|---|
 | E3 · Subflujos (una automatización que llama a otra, con sus datos) | medio · M | **Lo demás de E3 salió en v0.1.460**: «Según el valor de…» (varias ramas) y «Si este paso falla» (detener, seguir, reintentar hasta 3 veces u otros pasos). E2 salió completa: «Preguntarle a la IA» también en v0.1.460. |
 | E4 · Scripts en JavaScript aislado | medio-bajo · L | Necesita un sandbox serio. |
-| E8 · Recetas de un clic en la pantalla de automatizaciones, según los campos de la lista | medio · S | De ClickUp. Se activan sin abrir el editor y quedan editables. |
 
 ### F. Inteligencia artificial
 | Idea | Valor · esfuerzo | Nota |
@@ -201,13 +200,11 @@ que la app se vea y se sienta más pulida.
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
 | K2 · Estados vacíos con acción en toda la app | medio · M | `components/ui/empty-state.tsx` existe pero lo usan 10 archivos; sumar mini ilustraciones del kit de Aprende. |
-| K4 · Ficha más limpia: ocultar campos vacíos, título fijo al bajar, favicon en los enlaces | medio · S | |
 | K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
 | K6 · Menú lateral a tu gusto en el computador (qué módulos se ven, íconos o con etiqueta) | medio · S-M | En el celular ya se arma la barra de abajo. |
 | K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |
 | K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |
 | K12 · Respetar «reducir movimiento» en toda la app | bajo · S | Hoy sólo algunas ilustraciones. |
-| K14 · Fijar fecha, prioridad y etiqueta desde la tarjeta del kanban | medio · S-M | ClickUp: la tarjeta trae íconos vacíos que se tocan para fijar el dato sin abrir la ficha. |
 
 ---
 

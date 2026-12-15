@@ -464,7 +464,7 @@ fuera de git porque muestran datos de clientes). **Hilo abierto**: no se
 implementa nada hasta que el usuario elija qué hacer.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -478,7 +478,7 @@ estados con grupo + K3 estado arriba con ✓ + A19 aviso con pendientes; (2)
 pulido B9, K1, K11, K13; (3) K8, K9, F8; (4) E8 recetas; (5) K4 + K14; (6) I13
 mejorar de plan; (7) A18 tiempo en estado; (8) C11 comentarios asignados; (9)
 I11 hoja de horas; (10) K2 estados vacíos. El resto del análisis queda en el
-banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502, (2) y (3) en v0.1.503.
+banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502, (2) y (3) en v0.1.503, (4) y (5) en v0.1.504.
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
@@ -1815,6 +1815,18 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-15 · v0.1.504 (cambio menor)** — Ideas de ClickUp, tanda 4.
+  **E8**: recetas de automatización de un clic (`automationRecipes` en shared,
+  según los campos: avisar al asignar, un día antes del vencimiento salvo lo
+  terminado, al comentar, al terminar; repartir por turno se crea apagada y
+  abre el editor), en el estado vacío y como «Sugerencias» al pie (las ya
+  creadas no se repiten). **K4**: «Ocultar campos vacíos (n)» en la ficha
+  clásica (según lo guardado; se recuerda en el navegador). **K14**: en el
+  kanban, al pasar el puntero, fijar fecha, responsable o prioridad que falten
+  sin abrir la ficha (`KanbanQuickSet`; búsqueda de personas en el mismo globo
+  — un globo dentro de otro se cierra solo). Pruebas: shared
+  `automation-recipes` (4, contra `createAutomationSchema`); E2E escritorio.
 
 - **2026-12-15 · v0.1.503 (cambio menor)** — Pulido de ClickUp (tanda 2).
   **B9**: el calendario trae (`side=1` en `calendar-bundle`, el mismo pedido)
