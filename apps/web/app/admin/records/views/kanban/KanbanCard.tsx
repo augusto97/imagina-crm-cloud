@@ -1,5 +1,6 @@
 import { memo, useRef } from 'react';
-import { ArrowRightLeft, ClipboardCheck, ExternalLink, ListTodo, Lock, MoreHorizontal, Rows3 } from 'lucide-react';
+import { ArrowRightLeft, ClipboardCheck, Clock, ExternalLink, ListTodo, Lock, MoreHorizontal, Rows3 } from 'lucide-react';
+import { formatElapsed } from '@imagina-base/shared';
 
 import { useRecordFinished } from '../../doneRuleContext';
 import { renderCellValue } from '@/admin/records/renderCellValue';
@@ -107,6 +108,8 @@ function KanbanCardImpl({
     const rows = metaFields.filter((f) => !isEmpty(record.fields[f.slug]));
     const amount = valueField && !metaFields.some((f) => f.id === valueField.id) ? record.fields[valueField.slug] : undefined;
     const amountNum = typeof amount === 'number' ? amount : amount !== undefined && amount !== null && amount !== '' ? Number(amount) : NaN;
+    const sinceAt = record.in_column_since ? new Date(record.in_column_since).getTime() : Number.NaN;
+    const ageMs = Number.isFinite(sinceAt) ? Math.max(0, Date.now() - sinceAt) : null;
     const canMove = (columnTargets.length > 0 || (laneTargets?.length ?? 0) > 0) && lockReason === null;
     // «Abrir» abre la ficha y un movimiento puede abrir el diálogo de lo que
     // pide la columna: se abren en el tick siguiente y el menú no devuelve el
@@ -302,11 +305,26 @@ function KanbanCardImpl({
                     </div>
                 )}
 
-                {valueField && Number.isFinite(amountNum) && (
-                    <div className="imcrm-flex imcrm-items-center imcrm-justify-end">
-                        <span className="imcrm-text-sm imcrm-font-semibold imcrm-tabular-nums imcrm-text-foreground" data-testid="imcrm-kanban-card-value">
-                            {formatKanbanValue(valueField, amountNum)}
-                        </span>
+                {(ageMs !== null || (valueField && Number.isFinite(amountNum))) && (
+                    <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
+                        {/* v0.1.506 (A18) — cuánto lleva en esta columna. */}
+                        {ageMs !== null ? (
+                            <span
+                                className="imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground"
+                                title={sprintf(__('En esta columna desde hace %s'), formatElapsed(ageMs, true))}
+                                data-testid="imcrm-kanban-card-age"
+                            >
+                                <Clock className="imcrm-h-3 imcrm-w-3" aria-hidden />
+                                {formatElapsed(ageMs)}
+                            </span>
+                        ) : (
+                            <span />
+                        )}
+                        {valueField && Number.isFinite(amountNum) && (
+                            <span className="imcrm-text-sm imcrm-font-semibold imcrm-tabular-nums imcrm-text-foreground" data-testid="imcrm-kanban-card-value">
+                                {formatKanbanValue(valueField, amountNum)}
+                            </span>
+                        )}
                     </div>
                 )}
             </div>

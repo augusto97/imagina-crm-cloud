@@ -18,6 +18,8 @@ export interface RecordEntity {
     approval_pending?: number;
     /** A9 — progreso de los checklists (el «☑ 3/8» de la fila). Sólo si el registro tiene ítems. */
     checklist?: { done: number; total: number };
+    /** v0.1.506 (A18) — sólo en el kanban: desde cuándo está en su columna (ISO UTC). */
+    in_column_since?: string;
     /** A8 — sólo en la respuesta de una edición: los que se corrieron por la reprogramación en cadena. */
     rescheduled?: number[];
     created_by: number;

@@ -6,6 +6,7 @@ import {
     toLayoutFieldLite,
     type RichDoc,
 } from '@imagina-base/shared';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ActivityRepository } from '../src/activity/activity.repository';
 import { ActivityService } from '../src/activity/activity.service';
@@ -41,6 +42,7 @@ describe('Bundle de la ficha del registro (Postgres real)', () => {
     let recs: RecordsService;
     let comments: CommentsService;
     let listsSvc: ListsService;
+    let fieldsSvc: FieldsService;
     let tenantId: number;
     let admin: Actor;
     let agent: Actor;
@@ -58,6 +60,7 @@ describe('Bundle de la ficha del registro (Postgres real)', () => {
         const lists = new ListsService(tenantDb, new ListsRepository(), rt);
         listsSvc = lists;
         const fields = new FieldsService(tenantDb, new FieldsRepository(), lists, rt);
+        fieldsSvc = fields;
         const activity = new ActivityService(tenantDb, new ActivityRepository(), lists);
         recs = new RecordsService(
             tenantDb,
@@ -235,6 +238,36 @@ describe('Bundle de la ficha del registro (Postgres real)', () => {
         } finally {
             await listsSvc.update(tenantId, 'clientes', { settings: { record_layout: null, crm_template_id: null } });
         }
+    });
+
+    it('v0.1.506 (A18) — trae cuánto estuvo en cada estado, del actual al más viejo', async () => {
+        await listsSvc.create(tenantId, { name: 'Tickets' });
+        const titulo = `f${(await fieldsSvc.create(tenantId, 'tickets', { label: 'Título', type: 'text', slug: 'titulo' })).id}`;
+        const estado = await fieldsSvc.create(tenantId, 'tickets', {
+            label: 'Estado',
+            type: 'select',
+            slug: 'estado',
+            config: { options: [{ value: 'nuevo', label: 'Nuevo' }, { value: 'revision', label: 'Revisión' }, { value: 'hecho', label: 'Hecho' }] },
+        });
+        const ek = `f${estado.id}`;
+        const t = await recs.create(tenantId, admin, 'tickets', { data: { [titulo]: 'Caído', [ek]: 'nuevo' } });
+        await recs.update(tenantId, admin, 'tickets', t.id, { data: { [ek]: 'revision' } });
+        // Creado hace 5 días; pasó a revisión hace 2.
+        await withTenant(pg.db, tenantId, async (tx) => {
+            await tx.execute(sql`update records set created_at = now() - interval '5 days' where id = ${t.id}`);
+            await tx.execute(sql`update activity set created_at = now() - interval '5 days' where record_id = ${t.id} and action = 'record_created'`);
+            await tx.execute(sql`update activity set created_at = now() - interval '2 days' where record_id = ${t.id} and action = 'record_updated'`);
+        });
+        const b = await svc.bundle(tenantId, admin, 'tickets', t.id);
+        expect(b.status_time?.field_id).toBe(estado.id);
+        const spans = b.status_time!.spans.map((x) => ({ ...x, d: Math.round(x.ms / 86_400_000) }));
+        expect(spans.map((x) => [x.value, x.d, x.current])).toEqual([
+            ['revision', 2, true],
+            ['nuevo', 3, false],
+        ]);
+        // Una lista sin campo de estado no trae nada.
+        const cli = await recs.create(tenantId, admin, 'clientes', { data: { [nombreKey]: 'Sin estado' } });
+        expect((await svc.bundle(tenantId, admin, 'clientes', cli.id)).status_time).toBeNull();
     });
 
     it('una subtarea no trae subtareas', async () => {

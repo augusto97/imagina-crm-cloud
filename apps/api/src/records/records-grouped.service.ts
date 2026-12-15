@@ -488,6 +488,17 @@ export class RecordsGroupedService {
             }
         }
 
+        // v0.1.506 (A18) — cuánto lleva cada tarjeta en su columna: el último
+        // cambio del campo por el que se agrupa (o la creación, si no hay).
+        if (groupField.type === 'select') {
+            const loadedRows = Object.values(cells).flatMap((c) => c.records ?? []);
+            const last = await this.records.lastFieldChange(tenantId, loadedRows.map((r) => r.id as number), groupField.id);
+            for (const r of loadedRows) {
+                const at = last.get(r.id as number);
+                r.in_column_since = at ? at.toISOString() : `${String(r.created_at).replace(/Z$/, '')}Z`;
+            }
+        }
+
         return {
             meta: {
                 group_by_field_id: meta.group_by_field_id,

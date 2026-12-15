@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { FieldTransition } from '@imagina-base/shared';
 import {
     jsonbKeyForField,
     type ActivityAction,
@@ -6,7 +7,7 @@ import {
     type FieldHistoryEntry,
     type FieldHistoryPage
     } from '@imagina-base/shared';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { activity, fields as fieldsTable, records } from '../db/schema';
 import { assignmentKeys, listRowInScope, type AclSubject } from '../lists/list-acl';
@@ -53,6 +54,43 @@ export class ActivityService {
         private readonly repo: ActivityRepository,
         private readonly lists: ListsService,
     ) {}
+
+    /**
+     * v0.1.506 (A18) — Los cambios de UN campo de un registro, del más viejo al
+     * más nuevo (los últimos `limit`). Sin ACL: quien llama ya comprobó que el
+     * registro se ve y que el campo no está oculto.
+     */
+    async fieldTransitionsInTx(tx: Tx, tenantId: number, recordId: number, fieldId: number, limit = 500): Promise<FieldTransition[]> {
+        const key = `f${fieldId}`;
+        const rows = await tx
+            .select({ at: activity.createdAt, d: sql<unknown>`${activity.diff} -> ${key}` })
+            .from(activity)
+            .where(and(eq(activity.tenantId, tenantId), eq(activity.recordId, recordId), sql`${activity.diff} -> ${key} is not null`))
+            .orderBy(desc(activity.id))
+            .limit(limit);
+        return rows
+            .reverse()
+            .filter((r): r is { at: Date; d: { from?: unknown; to?: unknown } } => r.d !== null && typeof r.d === 'object' && 'to' in (r.d as object))
+            .map((r) => ({ at: r.at, from: r.d.from ?? null, to: r.d.to ?? null }));
+    }
+
+    /**
+     * v0.1.506 (A18) — Cuándo cambió por última vez un campo en cada registro
+     * (el kanban: «lleva 3 d en esta columna»). Los que no tienen cambios
+     * registrados no vienen (quien llama usa la creación del registro).
+     */
+    async lastChangeInTx(tx: Tx, tenantId: number, recordIds: readonly number[], fieldId: number): Promise<Map<number, Date>> {
+        const out = new Map<number, Date>();
+        if (recordIds.length === 0) return out;
+        const key = `f${fieldId}`;
+        const rows = await tx
+            .selectDistinctOn([activity.recordId], { recordId: activity.recordId, at: activity.createdAt })
+            .from(activity)
+            .where(and(eq(activity.tenantId, tenantId), inArray(activity.recordId, [...recordIds]), sql`${activity.diff} -> ${key} is not null`))
+            .orderBy(activity.recordId, desc(activity.id));
+        for (const r of rows) if (r.recordId !== null) out.set(r.recordId, r.at);
+        return out;
+    }
 
     /** Escribe una entrada DENTRO del tx de la mutación (atómico). */
     logInTx(

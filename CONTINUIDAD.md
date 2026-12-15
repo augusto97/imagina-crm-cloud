@@ -464,7 +464,7 @@ fuera de git porque muestran datos de clientes). **Hilo abierto**: no se
 implementa nada hasta que el usuario elija qué hacer.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -478,7 +478,7 @@ estados con grupo + K3 estado arriba con ✓ + A19 aviso con pendientes; (2)
 pulido B9, K1, K11, K13; (3) K8, K9, F8; (4) E8 recetas; (5) K4 + K14; (6) I13
 mejorar de plan; (7) A18 tiempo en estado; (8) C11 comentarios asignados; (9)
 I11 hoja de horas; (10) K2 estados vacíos. El resto del análisis queda en el
-banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502, (2) y (3) en v0.1.503, (4) y (5) en v0.1.504, (6) en v0.1.505.
+banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502, (2) y (3) en v0.1.503, (4) y (5) en v0.1.504, (6) en v0.1.505, (7) en v0.1.506 (la ficha y el kanban; el widget de tablero y la columna quedan como A18b en el banco).
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
@@ -1816,6 +1816,23 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-15 · v0.1.506 (función nueva)** — Ideas de ClickUp, **A18: tiempo
+  en cada estado** (addendum de ADR-S119). Qué: en la ficha, junto al estado, un
+  reloj dice desde hace cuánto está así y el menú de estados trae el tiempo
+  total en cada uno; la ficha diseñada lo dice en la cabecera («En «Revisión»
+  hace 1 d», con el detalle al pasar el puntero). En el kanban agrupado por un
+  campo de opciones, cada tarjeta muestra cuánto lleva en su columna y cada
+  columna el promedio de las que se ven. Cómo: sin tabla nueva, desde la
+  actividad. shared `status-time.ts` (`statusTimeSpans`, `formatElapsed`,
+  `recordStatusTimeSchema`); API `ActivityService.fieldTransitionsInTx` (ficha,
+  en el bundle `status_time`, en paralelo con los vinculados) y
+  `lastChangeInTx` (`DISTINCT ON` para las tarjetas cargadas del kanban →
+  `in_column_since`); web `RecordStatusControl`, `LayoutHeader`,
+  `KanbanCard` y la cabecera de columna. Si el estado cambia con la ficha
+  abierta, el dato viejo se esconde hasta recargar. Pruebas: shared
+  `status-time` (5), API `record-view.spec` (+1) y `kanban-bundle.spec` (+1);
+  E2E escritorio (kanban, ficha diseñada y clásica). Queda en el banco **A18b**:
+  el widget de tablero «tiempo promedio por estado» y la columna en la tabla.
 - **2026-12-15 · v0.1.505 (función nueva)** — Ideas de ClickUp, **I13: mejorar
   de plan en el momento** (addendum de ADR-S87). Qué: chocar con un módulo que
   el plan no incluye o con un límite abre una ventana en el lugar en vez de
