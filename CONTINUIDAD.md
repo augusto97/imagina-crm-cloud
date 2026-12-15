@@ -459,9 +459,8 @@ funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión pu
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
 («Medir conversiones» suma ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn — anexo
-ADR-S97). Hilo sin retomar: el usuario mencionó que un enlace del chat para
-agregar productos al carrito llevó al inicio y no al carrito (lo interrumpió
-antes de que se revisara).
+ADR-S97). (El enlace del chat al carrito era de OTRO proyecto: el usuario
+pidió no volver a preguntarlo, 2026-12-15.)
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
