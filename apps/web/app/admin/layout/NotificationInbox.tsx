@@ -44,6 +44,8 @@ export function notificationTarget(n: NotificationDto): string {
     if (n.kind === 'failure') return '/settings?s=problemas';
     // v0.1.505 (I13) — un pedido de mejorar el plan lleva a Suscripción.
     if (n.kind === 'plan') return '/settings?s=suscripcion';
+    // v0.1.508 (I11) — una hoja de horas (enviada o decidida) no cuelga de un registro.
+    if (n.kind === 'approval' && !(n.list_slug && n.record_id)) return '/my-work?tab=hours';
     // Ley 1581 — un retiro sin registro (p. ej. desde el portal) lleva a la evidencia.
     if (n.kind === 'consent' && !(n.list_slug && n.record_id)) return '/settings?s=privacidad';
     if (n.list_slug && n.record_id) return `/lists/${n.list_slug}/records/${n.record_id}`;

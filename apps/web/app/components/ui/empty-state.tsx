@@ -1,4 +1,7 @@
-import { type LucideIcon } from 'lucide-react';
+import { Plus, type LucideIcon } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import { __ } from '@/lib/i18n';
 
 import { cn } from '@/lib/utils';
 
@@ -55,3 +58,17 @@ export function EmptyState({
         </div>
     );
 }
+
+/**
+ * v0.1.509 (K2) — La acción de siempre de una vista de registros vacía:
+ * «Nuevo registro» (sólo si quien mira puede crear).
+ */
+export function NewRecordAction({ onClick, label }: { onClick: () => void; label?: string }): JSX.Element {
+    return (
+        <Button type="button" size="sm" onClick={onClick} data-testid="empty-new-record">
+            <Plus className="imcrm-h-4 imcrm-w-4" aria-hidden />
+            {label ?? __('Nuevo registro')}
+        </Button>
+    );
+}
+

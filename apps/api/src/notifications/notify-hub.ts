@@ -70,6 +70,15 @@ export type NotifyEvent =
           listName: string;
       }
     | {
+          /** v0.1.508 (I11) — una hoja de horas enviada (a quienes aprueban) o decidida (a su dueño). */
+          type: 'timesheet';
+          tenantId: number;
+          actorId: number;
+          userIds: number[];
+          title: string;
+          body: string;
+      }
+    | {
           /** v0.1.507 (C11) — le asignaron un comentario a alguien. */
           type: 'comment_assigned';
           tenantId: number;

@@ -6,6 +6,8 @@ import { useAttachments } from '@/hooks/useAttachments';
 import { withThumbWidth } from '@/lib/fileThumbs';
 import { colorFromString, pickPrimaryField } from '@/lib/recordCategorize';
 import { __ } from '@/lib/i18n';
+import { LayoutGrid } from 'lucide-react';
+import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
@@ -39,6 +41,8 @@ interface CardsViewProps {
     /** Densidad del grid. */
     size?: 'compact' | 'comfortable' | 'spacious';
     onCardClick: (record: RecordEntity) => void;
+    /** v0.1.509 (K2) — «Nuevo registro» en la vista vacía (si se puede crear). */
+    onAddRecord?: () => void;
 }
 
 const SIZE_CLASSES: Record<NonNullable<CardsViewProps['size']>, string> = {
@@ -54,6 +58,7 @@ export function CardsView({
     coverField,
     size = 'comfortable',
     onCardClick,
+    onAddRecord,
 }: CardsViewProps): JSX.Element {
     const primary = useMemo(() => pickPrimaryField(fields), [fields]);
 
@@ -71,11 +76,12 @@ export function CardsView({
 
     if (records.length === 0) {
         return (
-            <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-6 imcrm-py-12 imcrm-text-center">
-                <p className="imcrm-text-sm imcrm-text-muted-foreground">
-                    {__('No hay registros para mostrar.')}
-                </p>
-            </div>
+            <EmptyState
+                icon={LayoutGrid}
+                title={__('No hay registros para mostrar')}
+                description={__('Cuando la lista tenga registros (o cambies los filtros), aparecen aquí como tarjetas.')}
+                action={onAddRecord ? <NewRecordAction onClick={onAddRecord} /> : undefined}
+            />
         );
     }
 

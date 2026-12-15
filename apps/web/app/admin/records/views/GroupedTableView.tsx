@@ -2,7 +2,7 @@ import { createContext, forwardRef, memo, useContext, useEffect, useMemo, useRef
 import { formatDuration, parseTeamGroupKey } from '@imagina-base/shared';
 import { ChevronDown, ChevronRight, Inbox, KeyRound, Loader2, Plus } from 'lucide-react';
 
-import { EmptyState } from '@/components/ui/empty-state';
+import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { useAggregates, type AggregatesResponse } from '@/hooks/useAggregates';
 import { useRecords, useRecordsGroupedBundle } from '@/hooks/useRecords';
 import { RecurrencesBatchProvider } from '@/hooks/useRecurrences';
@@ -464,6 +464,7 @@ function GroupedTableViewImpl({
                     title={__('No hay registros')}
                     description={__('Esta lista no tiene registros que coincidan con los filtros actuales.')}
                     variant="bare"
+                    action={onAddRecord ? <NewRecordAction onClick={() => onAddRecord(groupByField, null)} /> : undefined}
                 />
             </div>
         );

@@ -183,7 +183,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | I6 · Copia automática de cada empresa a SU Drive o S3 | medio · S-M | Hoy existen el almacenamiento propio y la exportación de una empresa. |
 | I8 · Métricas de uso para el operador | medio · M | |
 | I9 · Página de estado pública (la franja de avisos ya existe desde v0.1.319) | bajo-medio · S | |
-| I11 · Hoja de horas semanal por persona, con aprobación | alto · M | De ClickUp. Reusa el registro de tiempo y las aprobaciones; completa el paquete Agencias. |
 | I12 · Datos de la lista: responsable, fechas, avance y descripción fijada arriba de la vista | medio · S-M | De ClickUp. El avance necesita A17. |
 
 ### J. Reportes
@@ -197,7 +196,6 @@ que la app se vea y se sienta más pulida.
 
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
-| K2 · Estados vacíos con acción en toda la app | medio · M | `components/ui/empty-state.tsx` existe pero lo usan 10 archivos; sumar mini ilustraciones del kit de Aprende. |
 | K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
 | K6 · Menú lateral a tu gusto en el computador (qué módulos se ven, íconos o con etiqueta) | medio · S-M | En el celular ya se arma la barra de abajo. |
 | K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |

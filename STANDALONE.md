@@ -4615,6 +4615,17 @@ valor que alguien escriba en `data`.
 escribió el primer mensaje). Los comentarios siguen sin adjuntos propios.
 
 
+**Addendum v0.1.508 (I11) — hoja de horas semanal con aprobación.** La semana
+(lunes a domingo, en la zona de la empresa) se arma desde `time_entries`: no se
+guarda la grilla. Lo nuevo es `timesheet_weeks` (migración 0147, RLS): una fila
+por persona y semana enviada, con su estado (`submitted` / `approved` /
+`rejected`), el total al enviarla y la decisión. Aprueban un admin o un manager
+(la propia, sólo un admin); avisa con el tipo `approval` (evento `timesheet` del
+hub; sin registro, lleva a Mi trabajo → Horas). Una semana APROBADA queda
+cerrada: `assertTimesheetOpen` rechaza (409) agregar, cambiar o borrar tiempo de
+esa persona en esos días; rechazarla la reabre. Entra en `deleteTenant` y en la
+migración de empresa (con el mapa de usuarios).
+
 ### ADR-S50 — Tableros hacia afuera: enlace público con el acceso de quien publica y envío programado (v0.1.292)
 
 **Contexto.** Última entrega del «hazlo todo» (carencias de ADR-S45): barras
@@ -8914,7 +8925,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.176.0 (Comentarios asignados — addendum de ADR-S40)
+**Versión del documento:** 1.177.0 (Hoja de horas semanal — addendum de ADR-S49)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con

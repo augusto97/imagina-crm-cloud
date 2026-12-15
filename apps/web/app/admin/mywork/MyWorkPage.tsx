@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { AlarmClock, Bell, Bot, Check, CheckCircle2, ClipboardCheck, Eye, EyeOff, ListChecks, ListTodo, Loader2, MessageSquare, Plus, Trash2, UsersRound, X } from 'lucide-react';
+import { AlarmClock, Bell, Bot, Check, CheckCircle2, ClipboardCheck, Clock, Eye, EyeOff, ListChecks, ListTodo, Loader2, MessageSquare, Plus, Trash2, UsersRound, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MyWorkChecklistItem, MyWorkComment, MyWorkItem, ReminderDto } from '@imagina-base/shared';
 
@@ -23,15 +23,16 @@ import { cn } from '@/lib/utils';
 
 import { DUE_GROUPS, groupChecklistWork, groupWork } from './myWorkGroups';
 import { ReminderForm } from './ReminderForm';
+import { TimesheetTab } from './TimesheetTab';
 import { MyApprovalsTab } from '@/admin/approvals/MyApprovalsTab';
 import { useMyApprovals } from '@/hooks/useApprovals';
 import { MyAgentProposalsTab } from '@/admin/agents/AgentProposals';
 import { useMyAgentProposals } from '@/hooks/useAiAgents';
 import { CAP, useCan } from '@/lib/permissions';
 
-type Tab = 'assigned' | 'teams' | 'approvals' | 'agents' | 'reminders' | 'following';
+type Tab = 'assigned' | 'teams' | 'hours' | 'approvals' | 'agents' | 'reminders' | 'following';
 
-const TABS: readonly Tab[] = ['assigned', 'teams', 'approvals', 'agents', 'reminders', 'following'];
+const TABS: readonly Tab[] = ['assigned', 'teams', 'hours', 'approvals', 'agents', 'reminders', 'following'];
 
 function readTab(raw: string | null): Tab {
     return (TABS as readonly string[]).includes(raw ?? '') ? (raw as Tab) : 'assigned';
@@ -74,6 +75,7 @@ export function MyWorkPage(): JSX.Element {
     const counts = {
         assigned: (work.data?.assigned.length ?? 0) + (work.data?.checklist_items?.length ?? 0) + (work.data?.comments?.length ?? 0),
         teams: work.data?.teams?.length ?? 0,
+        hours: 0,
         approvals: approvals.data?.pending_count ?? 0,
         agents: agentProposals.data?.pending.length ?? 0,
         reminders: work.data?.reminders.length ?? 0,
@@ -103,6 +105,8 @@ export function MyWorkPage(): JSX.Element {
                     [
                         ['assigned', __('Asignado a mí'), ListChecks],
                         ['teams', __('De mis equipos'), UsersRound],
+                        // v0.1.508 (I11) — la hoja de horas de la semana.
+                        ['hours', __('Horas'), Clock],
                         ['approvals', __('Aprobaciones'), ClipboardCheck],
                         ['agents', __('Agentes'), Bot],
                         ['reminders', __('Recordatorios'), AlarmClock],
@@ -126,7 +130,7 @@ export function MyWorkPage(): JSX.Element {
                     >
                         <Icon className="imcrm-h-4 imcrm-w-4" />
                         {label}
-                        {work.data && (
+                        {work.data && key !== 'hours' && (
                             <span
                                 className={cn(
                                     'imcrm-rounded-full imcrm-px-1.5 imcrm-text-[11px]',
@@ -143,7 +147,9 @@ export function MyWorkPage(): JSX.Element {
                 ))}
             </div>
 
-            {tab === 'approvals' ? (
+            {tab === 'hours' ? (
+                <TimesheetTab />
+            ) : tab === 'approvals' ? (
                 <MyApprovalsTab query={approvals} />
             ) : tab === 'agents' ? (
                 <MyAgentProposalsTab query={agentProposals} />
@@ -220,6 +226,7 @@ export function MyWorkPage(): JSX.Element {
                 counts.teams === 0 ? (
                     <Empty
                         icon={UsersRound}
+                        action={myTeamCount === 0 ? 'teams' : 'lists'}
                         title={myTeamCount === 0 ? __('No estás en ningún equipo') : __('Nada asignado a tus equipos')}
                         text={
                             myTeamCount === 0
@@ -276,12 +283,20 @@ export function MyWorkPage(): JSX.Element {
     );
 }
 
-function Empty({ icon: Icon, title, text }: { icon: typeof Bell; title: string; text: string }): JSX.Element {
+function Empty({ icon: Icon, title, text, action = 'lists' }: { icon: typeof Bell; title: string; text: string; action?: 'lists' | 'teams' | null }): JSX.Element {
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-6 imcrm-py-12 imcrm-text-center">
             <Icon className="imcrm-h-7 imcrm-w-7 imcrm-text-muted-foreground" />
             <p className="imcrm-text-sm imcrm-font-medium">{title}</p>
             <p className="imcrm-max-w-md imcrm-text-xs imcrm-text-muted-foreground">{text}</p>
+            {/* v0.1.509 (K2) — un vacío siempre ofrece a dónde ir. */}
+            {action !== null && (
+                <Button asChild size="sm" variant="outline" className="imcrm-mt-1">
+                    <Link to={action === 'teams' ? '/settings?s=equipos' : '/lists'} data-testid="my-work-empty-action">
+                        {action === 'teams' ? __('Ver los equipos') : __('Ir a mis listas')}
+                    </Link>
+                </Button>
+            )}
         </div>
     );
 }

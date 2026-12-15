@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { formatTrackedSeconds, timeDurationInputSchema } from '@imagina-base/shared';
-import { activity, memberships, records as recordsTable, tenants, timeEntries, users } from '../src/db/schema';
+import { activity, memberships, records as recordsTable, tenants, timeEntries, timesheetWeeks, users } from '../src/db/schema';
 import { withTenant } from '../src/db/tenant-tx';
 import { ActivityRepository } from '../src/activity/activity.repository';
 import { ActivityService } from '../src/activity/activity.service';
@@ -19,6 +19,8 @@ import { RecordsService, type Actor } from '../src/records/records.service';
 import { RelationsRepository } from '../src/records/relations.repository';
 import { TenantDb } from '../src/tenancy/tenant-db.service';
 import { TimeTrackingService } from '../src/time-tracking/time-tracking.service';
+import { TimesheetService } from '../src/time-tracking/timesheet.service';
+import type { NotifyEvent } from '../src/notifications/notify-hub';
 import { ViewsRepository } from '../src/views/views.repository';
 import { ViewsService } from '../src/views/views.service';
 import { startPostgres, type TestPg } from './helpers/containers';
@@ -34,6 +36,8 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
     let fields: FieldsService;
     let records: RecordsService;
     let time: TimeTrackingService;
+    let sheets: TimesheetService;
+    const hubEvents: NotifyEvent[] = [];
     let aggregate: AggregateService;
     let exporter: ExportService;
     const timerEvents: Array<[number, number]> = [];
@@ -67,6 +71,7 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
             new RelationsRepository(),
         );
         time = new TimeTrackingService(tenantDb, lists, fields, records, rt);
+        sheets = new TimesheetService(tenantDb, lists, fields, undefined, { emit: (e: NotifyEvent) => void hubEvents.push(e) } as never);
         aggregate = new AggregateService(tenantDb, lists, fields);
         exporter = new ExportService(tenantDb, lists, fields, new ViewsService(tenantDb, new ViewsRepository(), lists, rt), records);
 
@@ -105,6 +110,7 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         timerEvents.length = 0;
         await withTenant(pg.db, tenantA, async (tx) => {
             await tx.delete(timeEntries).where(eq(timeEntries.tenantId, tenantA));
+            await tx.delete(timesheetWeeks).where(eq(timesheetWeeks.tenantId, tenantA));
             await tx.delete(activity).where(eq(activity.tenantId, tenantA));
             await tx.delete(recordsTable).where(eq(recordsTable.tenantId, tenantA));
         });
@@ -292,5 +298,56 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
             tx.select().from(timeEntries).where(and(eq(timeEntries.recordId, r), sql`${timeEntries.endedAt} IS NULL`)),
         );
         expect(open).toHaveLength(0);
+    });
+    it('v0.1.508 (I11) — hoja de horas: la semana por registro y día, enviarla y aprobarla (queda cerrada)', async () => {
+        hubEvents.length = 0;
+        const r = await records.create(tenantA, beto, 'proyectos', { data: { [`f${nombre}`]: 'Sitio web' } });
+        await time.create(tenantA, beto, 'proyectos', r.id, { work_date: '2026-12-14', duration: 90 } as never);
+        await time.create(tenantA, beto, 'proyectos', r.id, { work_date: '2026-12-16', duration: 60 } as never);
+        const w = await sheets.week(tenantA, beto, beto.userId, '2026-12-17');
+        expect(w.week_start).toBe('2026-12-14');
+        expect(w.rows).toEqual([expect.objectContaining({ record_id: r.id, record_title: 'Sitio web', seconds: [5400, 0, 3600, 0, 0, 0, 0], total: 9000 })]);
+        expect(w.day_totals).toEqual([5400, 0, 3600, 0, 0, 0, 0]);
+        // Un agente no ve la semana de otra persona.
+        await expect(sheets.week(tenantA, beto, ana.userId, '2026-12-14')).rejects.toBeInstanceOf(ForbiddenException);
+
+        const sent = await sheets.submit(tenantA, beto, { week_start: '2026-12-14', note: 'Semana normal' });
+        expect(sent.submission).toMatchObject({ status: 'submitted', total_seconds: 9000, note: 'Semana normal' });
+        // Les llega a quienes aprueban (admin y manager), no a quien la envía.
+        expect(hubEvents.at(-1)).toMatchObject({ type: 'timesheet', title: 'Beto envió sus horas de la semana del 14/12' });
+        expect((hubEvents.at(-1) as { userIds: number[] }).userIds.sort()).toEqual([ana.userId, caro.userId].sort());
+
+        const team = await sheets.team(tenantA, caro, '2026-12-14');
+        expect(team.rows[0]).toMatchObject({ user_id: beto.userId, total: 9000, submission: { status: 'submitted' } });
+        await expect(sheets.team(tenantA, beto, '2026-12-14')).rejects.toBeInstanceOf(ForbiddenException);
+
+        const ok = await sheets.decide(tenantA, caro, sent.submission!.id, { decision: 'approve' });
+        expect(ok).toMatchObject({ status: 'approved', decided_by: caro.userId, decided_by_name: 'Caro' });
+        expect(hubEvents.at(-1)).toMatchObject({ type: 'timesheet', userIds: [beto.userId], title: 'Aprobaron tus horas de la semana del 14/12' });
+        // Cerrada: ni tiempo nuevo en esa semana ni volver a enviarla; otra semana sigue abierta.
+        await expect(time.create(tenantA, beto, 'proyectos', r.id, { work_date: '2026-12-15', duration: 30 } as never)).rejects.toMatchObject({ status: 409 });
+        await expect(sheets.submit(tenantA, beto, { week_start: '2026-12-14' })).rejects.toMatchObject({ status: 409 });
+        await expect(sheets.decide(tenantA, ana, sent.submission!.id, { decision: 'reject' })).rejects.toMatchObject({ status: 409 });
+        await time.create(tenantA, beto, 'proyectos', r.id, { work_date: '2026-12-21', duration: 30 } as never);
+    });
+
+    it('v0.1.508 (I11) — rechazar avisa con el motivo y deja volver a enviarla; una semana vacía no se envía; RLS', async () => {
+        hubEvents.length = 0;
+        const r = await records.create(tenantA, beto, 'proyectos', { data: { [`f${nombre}`]: 'Campaña' } });
+        await expect(sheets.submit(tenantA, beto, { week_start: '2026-11-30' })).rejects.toMatchObject({ status: 400 });
+        await time.create(tenantA, beto, 'proyectos', r.id, { work_date: '2026-12-01', duration: 120 } as never);
+        const sent = await sheets.submit(tenantA, beto, { week_start: '2026-11-30' });
+        // Quien no es admin ni manager no decide.
+        await expect(sheets.decide(tenantA, beto, sent.submission!.id, { decision: 'approve' })).rejects.toBeInstanceOf(ForbiddenException);
+        const no = await sheets.decide(tenantA, ana, sent.submission!.id, { decision: 'reject', note: 'Falta el lunes' });
+        expect(no).toMatchObject({ status: 'rejected', decision_note: 'Falta el lunes' });
+        expect(hubEvents.at(-1)).toMatchObject({ body: 'Motivo: Falta el lunes' });
+        // Rechazada no cierra: se agrega tiempo y se vuelve a enviar (queda pendiente otra vez).
+        await time.create(tenantA, beto, 'proyectos', r.id, { work_date: '2026-11-30', duration: 60 } as never);
+        const again = await sheets.submit(tenantA, beto, { week_start: '2026-11-30' });
+        expect(again.submission).toMatchObject({ status: 'submitted', total_seconds: 3 * 3600, decided_by: null, decision_note: '' });
+        // RLS: la otra empresa no ve la hoja.
+        expect(await withTenant(pg.db, tenantB, (tx) => tx.select().from(timesheetWeeks))).toHaveLength(0);
+        expect(await withTenant(pg.db, tenantA, (tx) => tx.select().from(timesheetWeeks))).toHaveLength(1);
     });
 });

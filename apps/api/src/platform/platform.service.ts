@@ -59,6 +59,7 @@ import {
     commentReactions,
     comments,
     timeEntries,
+    timesheetWeeks,
     dashboards,
     dashboardSubscriptions,
     publicDashboards,
@@ -678,6 +679,7 @@ export class PlatformService {
             // v0.1.291 — antes que comentarios y registros (FK).
             await tx.delete(commentReactions).where(eq(commentReactions.tenantId, id));
             await tx.delete(timeEntries).where(eq(timeEntries.tenantId, id));
+            await tx.delete(timesheetWeeks).where(eq(timesheetWeeks.tenantId, id));
             await tx.delete(comments).where(eq(comments.tenantId, id));
             await tx.delete(activity).where(eq(activity.tenantId, id));
             await tx.delete(relations).where(eq(relations.tenantId, id));

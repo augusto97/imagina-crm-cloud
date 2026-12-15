@@ -12,7 +12,7 @@ import {
 } from '@tanstack/react-table';
 import { GripVertical, Inbox, KeyRound, Plus } from 'lucide-react';
 
-import { EmptyState } from '@/components/ui/empty-state';
+import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { useAggregates } from '@/hooks/useAggregates';
 import { RecordRowMenu, type RowMenuTarget } from '../RecordRowMenu';
 import { SubtaskFetcher } from '../SubtaskFetcher';
@@ -976,6 +976,7 @@ export function TableView({
                                     title={__('No hay registros')}
                                     description={__('Esta lista todavía no tiene registros que coincidan con los filtros actuales.')}
                                     variant="bare"
+                                    action={onAddRecord ? <NewRecordAction onClick={onAddRecord} /> : undefined}
                                 />
                             </td>
                         </tr>

@@ -190,6 +190,11 @@ export class NotificationsService implements OnModuleInit {
             await this.deliver(e.tenantId, 'signature', e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body });
             return;
         }
+        if (e.type === 'timesheet') {
+            // v0.1.508 (I11) — una hoja de horas: a quienes aprueban o a su dueño.
+            await this.deliver(e.tenantId, 'approval', e.userIds, { listId: null, recordId: null, actorId: e.actorId > 0 ? e.actorId : null, title: e.title, body: e.body });
+            return;
+        }
         if (e.type === 'subscription') {
             // v0.1.367 — quien creó la suscripción y quienes siguen el registro.
             const followers = await this.followerIds(e.tenantId, e.recordId);

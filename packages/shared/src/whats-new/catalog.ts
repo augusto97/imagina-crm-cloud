@@ -4671,4 +4671,15 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'tab-hero' },
         action: { label: 'Ir a Mi trabajo', href: '/my-work' },
     },
+    {
+        key: 'v0.1.508-hoja-de-horas',
+        version: '0.1.508',
+        date: '2026-12-15',
+        kind: 'feature',
+        title: 'Tu hoja de horas de la semana',
+        summary: 'En Mi trabajo → Horas ves tu semana con el tiempo de cada registro por día, sumas tiempo con un toque y la envías a aprobar. Un admin o un manager revisa las horas del equipo y las aprueba o rechaza; una semana aprobada queda cerrada.',
+        media: { illustration: 'tab-hero' },
+        body: '- Una lista o una vista sin registros ahora ofrece **Nuevo registro** ahí mismo.',
+        action: { label: 'Ver mis horas', href: '/my-work?tab=hours' },
+    },
 ];

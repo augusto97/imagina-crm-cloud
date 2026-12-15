@@ -47,6 +47,7 @@ export * from './notifications';
 export * from './incidents';
 export * from './comment-reactions';
 export * from './time-entries';
+export * from './timesheets';
 export * from './record-dependencies';
 export * from './duplicates';
 export * from './signatures';
