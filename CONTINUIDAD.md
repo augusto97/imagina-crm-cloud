@@ -471,11 +471,9 @@ rediseñados, portada con la marca). Antes **v0.1.498**
 («Medir conversiones» suma ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn — anexo
 ADR-S97). (El enlace del chat al carrito era de OTRO proyecto: el usuario
 pidió no volver a preguntarlo, 2026-12-15.)
-Pedido abierto (2026-12-15): análisis de ClickUp («qué copiar, qué pulir
-visualmente») para Imagina Base. Esta sesión en la nube no tiene Chrome; el
-usuario eligió hacerlo él desde su Chrome en otra conversación (app de
-escritorio + Claude in Chrome). Resultado esperado: `docs/analisis-clickup.md`
-y las ideas nuevas en `docs/ideas.md` §3 (sin repetir las de §8 «Descartado»).
+Análisis de ClickUp hecho (2026-12-15) desde el Chrome del usuario en otra
+conversación: `docs/analisis-clickup.md` (ver la nota «Análisis de ClickUp»
+más abajo). Esperando que el usuario elija qué implementar.
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
