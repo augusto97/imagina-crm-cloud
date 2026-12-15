@@ -471,9 +471,14 @@ rediseñados, portada con la marca). Antes **v0.1.498**
 («Medir conversiones» suma ChatGPT Ads, TikTok, Microsoft Ads y LinkedIn — anexo
 ADR-S97). (El enlace del chat al carrito era de OTRO proyecto: el usuario
 pidió no volver a preguntarlo, 2026-12-15.)
-Análisis de ClickUp hecho (2026-12-15) desde el Chrome del usuario en otra
-conversación: `docs/analisis-clickup.md` (ver la nota «Análisis de ClickUp»
-más abajo). Esperando que el usuario elija qué implementar.
+Análisis de ClickUp hecho (2026-12-15): `docs/analisis-clickup.md`. **El
+usuario eligió (2026-12-15) «haz todo excepto el importador de ClickUp»**: el
+top 10 sin G5 + los arreglos chicos + K13/K14. Orden de trabajo: (1) A17
+estados con grupo + K3 estado arriba con ✓ + A19 aviso con pendientes; (2)
+pulido B9, K1, K11, K13; (3) K8, K9, F8; (4) E8 recetas; (5) K4 + K14; (6) I13
+mejorar de plan; (7) A18 tiempo en estado; (8) C11 comentarios asignados; (9)
+I11 hoja de horas; (10) K2 estados vacíos. El resto del análisis queda en el
+banco. G5 de ClickUp → «Descartado».
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra

@@ -162,7 +162,7 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 |---|---|---|
 | G2, G8 | — | Ver §1 (pospuestos). |
 | G4 · Google Calendar / Outlook sincronizado en los dos sentidos | medio-alto · M | **En parte hecho en v0.1.350**: en la agenda de citas, mover o borrar el evento en el calendario de quien atiende mueve o cancela la cita. Falta para la vista Calendario de cualquier lista. |
-| G5 · Importadores (Notion, ClickUp, Trello, monday) | alto · M c/u | **Airtable salió en v0.1.458**; quedan estos cuatro. Excel con varias hojas ya existe (v0.1.299). El de ClickUp conviene primero: la cuenta del usuario tiene 2.163 tareas en una lista y sirve de prueba (`docs/analisis-clickup.md`). |
+| G5 · Importadores (Notion, Trello, monday) | alto · M c/u | **Airtable salió en v0.1.458**; quedan estos tres. Excel con varias hojas ya existe (v0.1.299). El de ClickUp lo descartó el usuario (ver §8). |
 | G7 · Sincronizar PostgreSQL y MySQL | medio · M | Como la de SQL Server. |
 | G9 · Contabilidad (Siigo, Alegra, World Office, QuickBooks, Xero) | medio-alto · M c/u | |
 | G10 · Más pasarelas (ePayco, PayU, Bold, Stripe fuera de Colombia, Nequi directo) | medio · S-M c/u | Hoy: Mercado Pago, Wompi y PayPal. |
@@ -349,3 +349,5 @@ Se pueden retomar si cambia la necesidad.
 
 - **PSE propio (ACH Colombia)** — 2026-10-06: "ya no lo planeo implementar".
   Los pagos por PSE siguen disponibles vía Mercado Pago y Wompi.
+- **Importador de ClickUp** — 2026-12-15: "excepto lo del importador de
+  clickup ya que no lo necesito".
