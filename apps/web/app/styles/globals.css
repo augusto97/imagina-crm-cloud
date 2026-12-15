@@ -1851,3 +1851,10 @@ body.imcrm-grid-selecting {
         font-size: 11px;
     }
 }
+
+/* v0.1.503 (B9) — el día del calendario sobre el que se suelta un registro de la bandeja. */
+.imcrm-cal-drop-hover {
+    outline: 2px solid hsl(var(--imcrm-primary));
+    outline-offset: -2px;
+    background-color: hsl(var(--imcrm-primary) / 0.06);
+}

@@ -39,6 +39,11 @@ export interface CalendarBundleResponse {
     days: Record<string, { n: number; more: number }>;
     /** Los registros de los eventos que viajaron (`fields` por slug). */
     records: RecordEntity[];
+    /** v0.1.503 (B9) — «Sin fecha» y «Vencidos» (sólo si se pidieron con `side`). */
+    side?: {
+        unscheduled: { total: number; records: RecordEntity[] };
+        overdue: { total: number; records: RecordEntity[] };
+    };
 }
 
 export interface CalendarBundleArgs {
@@ -51,6 +56,8 @@ export interface CalendarBundleArgs {
     perDay: number;
     /** Día → cuántos traer (un día desplegado). */
     limits?: Record<string, number>;
+    /** v0.1.503 (B9) — traer las bandejas del costado. */
+    side?: boolean;
 }
 
 /** La zona del navegador: la usa el servidor sólo si la empresa no eligió una. */
@@ -84,6 +91,7 @@ export function calendarBundleParams(args: Omit<CalendarBundleArgs, 'listId'>): 
         .filter(([, n]) => n > 0)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     if (limits.length > 0) params.limits = JSON.stringify(Object.fromEntries(limits));
+    if (args.side) params.side = 1;
     const tz = browserZone();
     if (tz) params.tz = tz;
     return params;

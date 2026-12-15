@@ -8,6 +8,9 @@ import { useSyncExternalStore } from 'react';
  */
 let open = false;
 const listeners = new Set<() => void>();
+/** v0.1.504 (F8) — un pedido para dejar escrito en el asistente al abrirlo. */
+let pendingDraft: string | null = null;
+let pendingSeq = 0;
 
 function emit(): void {
     for (const l of listeners) l();
@@ -29,6 +32,20 @@ export const assistantPanel = {
         open = !open;
         emit();
     },
+    /** v0.1.504 (F8) — abre el asistente con el pedido ya escrito (quien lo lee lo envía o lo corrige). */
+    ask: (text: string): void => {
+        pendingDraft = text;
+        pendingSeq++;
+        open = true;
+        emit();
+    },
+    /** El pedido pendiente (y lo borra). */
+    takeDraft: (): string | null => {
+        const d = pendingDraft;
+        pendingDraft = null;
+        return d;
+    },
+    draftSeq: (): number => pendingSeq,
     subscribe: (l: () => void): (() => void) => {
         listeners.add(l);
         return () => listeners.delete(l);

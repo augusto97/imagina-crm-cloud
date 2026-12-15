@@ -1,4 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { PublicShareBanner } from '@/components/PublicShareBanner';
+import { publicListUrl } from '@/hooks/usePublicList';
 import { DoneRuleProvider } from './doneRuleContext';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { ListFolderCrumb } from '@/admin/lists/ListFolderCrumb';
@@ -447,6 +449,9 @@ export function RecordsPage(): JSX.Element {
     const mirror = readMirrorListMarker(list.data?.settings);
     // v0.1.475 — «Funciones de la lista»: sin subtareas no se ofrece crearlas ni mover registros como subtareas.
     const listFeatures = useMemo(() => readListFeatures(list.data?.settings), [list.data?.settings]);
+    // v0.1.503 (K11) — la lista publicada en la web (`settings.public`, viene con la lista).
+    const publicCfg = ((list.data?.settings as { public?: { enabled?: unknown; token?: unknown } } | undefined)?.public ?? {}) as { enabled?: unknown; token?: unknown };
+    const publicCfgOn = { enabled: publicCfg.enabled === true, token: typeof publicCfg.token === 'string' ? publicCfg.token : '' };
     const storeMarker = mirror?.source === 'store' ? mirror.marker : null;
     const siteMarker = mirror?.source === 'site' ? mirror.marker : null;
     const storeRules = useMemo<StoreRules | null>(
@@ -1193,6 +1198,15 @@ const applyView = (view: SavedViewEntity | null): void => {
                 )}
                 </div>
             </header>
+
+            {/* v0.1.503 (K11) — que se note que la lista está publicada en la web. */}
+            {publicCfgOn.enabled && publicCfgOn.token !== '' && !guest.isGuest && (
+                <PublicShareBanner
+                    text={__('Esta lista se comparte en la web: cualquiera con el enlace ve sus registros públicos.')}
+                    url={publicListUrl(`/public/l/${publicCfgOn.token}`)}
+                    onSettings={() => setShareOpen(true)}
+                />
+            )}
 
             {fields.data && fields.data.length > 0 && (
                 <>

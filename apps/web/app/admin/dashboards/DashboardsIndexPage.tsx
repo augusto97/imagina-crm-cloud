@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { AlertCircle, BarChart3, Copy, Lock, Plus, Users } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,15 @@ export function DashboardsIndexPage(): JSX.Element {
     // v0.1.286 — crear y duplicar exigen `manage_dashboards` (un viewer o un
     // agente veía los botones y terminaba en 403).
     const canManage = useCan(CAP.MANAGE_DASHBOARDS);
+    // v0.1.504 (K8) — «Crear tablero nuevo» desde la paleta (⌘K): `?new=1` abre el alta.
+    const [searchParams, setSearchParams] = useSearchParams();
+    useEffect(() => {
+        if (searchParams.get('new') !== '1') return;
+        if (canManage) setCreateOpen(true);
+        const next = new URLSearchParams(searchParams);
+        next.delete('new');
+        setSearchParams(next, { replace: true });
+    }, [searchParams, setSearchParams, canManage]);
 
     // v0.1.98 — duplicar dashboard completo (widgets con ids nuevos + settings).
     const handleDuplicate = async (e: React.MouseEvent, id: number): Promise<void> => {

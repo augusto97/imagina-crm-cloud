@@ -3,8 +3,15 @@ import { useNavigate } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
     Clock,
+    Copy,
+    ExternalLink,
     FileText,
     Keyboard,
+    Lightbulb,
+    Monitor,
+    Moon,
+    Sun,
+    UserPlus,
     LayoutDashboard,
     ListChecks,
     Loader2,
@@ -33,6 +40,7 @@ import { paletteMatches, paletteRank } from '@/lib/paletteSearch';
 import { CAP, useCan } from '@/lib/permissions';
 import { pushRecent, useRecents, type RecentItem } from '@/lib/recents';
 import { cn } from '@/lib/utils';
+import { setThemeMode, useTheme } from '@/lib/theme';
 
 interface GlobalCommandPaletteProps {
     open: boolean;
@@ -58,6 +66,8 @@ interface GlobalCommand {
     keywords?: string;
     href?: string;
     action?: () => void;
+    /** v0.1.504 (K8) — un registro: «abrir en pestaña nueva» y «copiar enlace» a la derecha de la fila. */
+    rowActions?: boolean;
     /** Al abrirlo, guardarlo en Recientes. */
     recent?: Omit<RecentItem, 'ts'>;
 }
@@ -103,6 +113,9 @@ export function GlobalCommandPalette({
     const canViewRecords = useCan(CAP.VIEW_RECORDS);
     const canViewOwnRecords = useCan(CAP.VIEW_OWN_RECORDS);
     const canSeeDashboards = canManageDashboards || canAccessAdmin;
+    const canCreateRecords = useCan(CAP.CREATE_RECORDS);
+    const isAdmin = useSession((s) => s.memberships.find((m) => m.tenant_id === s.activeTenantId)?.role === 'admin');
+    const theme = useTheme();
 
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(0);
@@ -156,6 +169,7 @@ export function GlobalCommandPalette({
                     iconColor: listColor(hit.list_color),
                     section: __('Registros'),
                     href: `/lists/${hit.list_slug}/records?record=${hit.record_id}`,
+                    rowActions: true,
                     recent: {
                         kind: 'record',
                         id: hit.record_id,
@@ -209,6 +223,26 @@ export function GlobalCommandPalette({
             }
         }
 
+        // v0.1.504 (K8) — «nuevo …»: un registro nuevo en la lista que se nombre
+        // (o en las primeras), sin pasar por la lista.
+        const create = /^(nuevo|nueva|crear|agregar|new)\b\s*(?:registro\s*)?(?:en\s+)?(.*)$/i.exec(q);
+        if (create && canCreateRecords && lists.data) {
+            const rest = create[2]!.trim();
+            const targets = lists.data
+                .filter((list) => rest === '' || paletteMatches(list.name, rest))
+                .sort((a, b) => paletteRank(a.name, rest) - paletteRank(b.name, rest))
+                .slice(0, 5);
+            for (const list of targets) {
+                out.push({
+                    id: `new-record-${list.id}`,
+                    label: sprintf(__('Nuevo registro en «%s»'), list.name),
+                    icon: Plus,
+                    section: __('Crear'),
+                    href: `/lists/${list.slug}/records?new=1`,
+                });
+            }
+        }
+
         // Fase 7 — guías que coinciden con lo escrito.
         if (typing) out.push(...helpCommands.guides);
 
@@ -231,6 +265,19 @@ export function GlobalCommandPalette({
                 : []),
             ...(onShowShortcuts
                 ? [{ id: 'shortcuts', label: __('Atajos de teclado'), icon: Keyboard, section: __('Acciones'), keywords: 'teclado atajos ayuda', action: onShowShortcuts }]
+                : []),
+            // v0.1.504 (K8) — comandos, no sólo búsqueda (como ClickUp: «tema» → «modo oscuro»).
+            theme.resolved === 'dark'
+                ? { id: 'theme-light', label: __('Cambiar a modo claro'), icon: Sun, section: __('Acciones'), keywords: 'tema claro light apariencia blanco', action: () => setThemeMode('light') }
+                : { id: 'theme-dark', label: __('Cambiar a modo oscuro'), icon: Moon, section: __('Acciones'), keywords: 'tema oscuro dark noche apariencia negro', action: () => setThemeMode('dark') },
+            ...(theme.mode !== 'system'
+                ? [{ id: 'theme-system', label: __('Usar el tema del sistema'), icon: Monitor, section: __('Acciones'), keywords: 'tema automatico sistema apariencia', action: () => setThemeMode('system') }]
+                : []),
+            ...(isAdmin
+                ? [{ id: 'invite', label: __('Invitar a alguien'), description: __('Suma a tu equipo y elige su rol'), icon: UserPlus, section: __('Acciones'), keywords: 'invitar miembro usuario equipo persona agregar', href: '/settings?s=miembros' }]
+                : []),
+            ...(canManageDashboards
+                ? [{ id: 'new-dashboard', label: __('Crear tablero nuevo'), icon: LayoutDashboard, section: __('Acciones'), keywords: 'nuevo tablero dashboard graficos crear', href: '/dashboards?new=1' }]
                 : []),
             ...(onScan && (canViewRecords || canViewOwnRecords)
                 ? [{ id: 'scan', label: __('Escanear un código'), description: __('QR o código de barras, con la cámara'), icon: ScanLine, section: __('Acciones'), keywords: 'escanear qr barras camara codigo sku inventario', action: onScan }]
@@ -258,6 +305,11 @@ export function GlobalCommandPalette({
         onScan,
         canViewRecords,
         canViewOwnRecords,
+        canCreateRecords,
+        isAdmin,
+        canManageDashboards,
+        theme.resolved,
+        theme.mode,
         helpCommands,
     ]);
 
@@ -430,6 +482,9 @@ export function GlobalCommandPalette({
                                                             </span>
                                                         )}
                                                     </span>
+                                                    {cmd.rowActions && cmd.href && isActive && (
+                                                        <RowActions href={cmd.href} />
+                                                    )}
                                                 </button>
                                             );
                                         })}
@@ -454,10 +509,61 @@ export function GlobalCommandPalette({
                                 {__('cerrar')}
                             </span>
                         </span>
-                        <span>{typing && query.trim().length < 2 ? __('Escribe 2 letras para buscar registros') : sprintf(_n('%d resultado', '%d resultados', commands.length), commands.length)}</span>
+                        <span className="imcrm-flex imcrm-items-center imcrm-gap-1">
+                            {!typing && <Lightbulb className="imcrm-h-3 imcrm-w-3" aria-hidden />}
+                            {!typing
+                                ? __('Consejo: escribe «nuevo» para crear un registro o «oscuro» para cambiar el tema.')
+                                : query.trim().length < 2
+                                  ? __('Escribe 2 letras para buscar registros')
+                                  : sprintf(_n('%d resultado', '%d resultados', commands.length), commands.length)}
+                        </span>
                     </footer>
                 </Dialog.Content>
             </Dialog.Portal>
         </Dialog.Root>
+    );
+}
+
+/**
+ * v0.1.504 (K8) — Las acciones de la fila de un registro (como ClickUp): abrir
+ * en una pestaña nueva y copiar el enlace, sin cerrar la paleta.
+ */
+function RowActions({ href }: { href: string }): JSX.Element {
+    const [copied, setCopied] = useState(false);
+    const url = `${window.location.origin}${window.location.pathname}#${href}`;
+    const stop = (e: React.SyntheticEvent): void => {
+        e.preventDefault();
+        e.stopPropagation();
+    };
+    const btn = 'imcrm-inline-flex imcrm-h-6 imcrm-w-6 imcrm-items-center imcrm-justify-center imcrm-rounded imcrm-text-muted-foreground hover:imcrm-bg-background hover:imcrm-text-foreground';
+    return (
+        <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5">
+            <span
+                role="button"
+                tabIndex={-1}
+                title={__('Abrir en una pestaña nueva')}
+                aria-label={__('Abrir en una pestaña nueva')}
+                className={btn}
+                onClick={(e) => {
+                    stop(e);
+                    window.open(url, '_blank', 'noopener');
+                }}
+            >
+                <ExternalLink className="imcrm-h-3.5 imcrm-w-3.5" />
+            </span>
+            <span
+                role="button"
+                tabIndex={-1}
+                title={copied ? __('Copiado') : __('Copiar enlace')}
+                aria-label={__('Copiar enlace')}
+                className={btn}
+                onClick={(e) => {
+                    stop(e);
+                    void navigator.clipboard.writeText(url).then(() => setCopied(true), () => undefined);
+                }}
+            >
+                <Copy className="imcrm-h-3.5 imcrm-w-3.5" />
+            </span>
+        </span>
     );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { aiConversationTitle, type AiChatEvent, type AiConversation, type AiProposal, type AiStatus } from '@imagina-base/shared';
 import {
@@ -103,6 +103,16 @@ export function AssistantPanel(): JSX.Element | null {
     const stickRef = useRef(true);
     const focusEndRef = useRef(false);
     const qc = useQueryClient();
+    // v0.1.504 (F8) — un pedido que llega de otra pantalla («Describe la vista»): queda escrito.
+    const draftSeq = useSyncExternalStore(assistantPanel.subscribe, assistantPanel.draftSeq, () => 0);
+    useEffect(() => {
+        if (!open) return;
+        const pending = assistantPanel.takeDraft();
+        if (!pending) return;
+        setView('chat');
+        setDraft(pending);
+        setTimeout(() => inputRef.current?.focus(), 60);
+    }, [open, draftSeq]);
 
     const load = useCallback(
         (id: string) => {

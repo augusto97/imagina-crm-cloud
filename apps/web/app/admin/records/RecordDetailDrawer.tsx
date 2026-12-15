@@ -76,6 +76,7 @@ import { RecordAgentRuns, RecordAiSummaryCard } from './ai/RecordAi';
 import { RecordChecklists } from './checklists/RecordChecklists';
 import { RecordAction, RecordActionGroup, RecordActionsMenu } from './actions/RecordAction';
 import { RecordStatusControl } from './RecordStatusControl';
+import { isTypingTarget } from '@/lib/shortcuts';
 import { RecordFinishedContext } from './doneRuleContext';
 import { RecordActionItems } from './actions/RecordActionItems';
 import { Tip } from '@/components/ui/tooltip';
@@ -390,6 +391,44 @@ export function RecordDetailDrawer({
     useEffect(() => {
         setMoreOpen(false);
     }, [record?.id, open]);
+
+    // v0.1.504 (K9) — atajos de la ficha, como en ClickUp: ⇧S abre el estado,
+    // ⇧N lo pasa al siguiente, ⇧C lo da por terminado y ⇧M lleva a comentar.
+    // Sólo con la ficha al frente y sin estar escribiendo.
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent): void => {
+            if (e.defaultPrevented || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (isTypingTarget(e.target)) return;
+            const content = contentRef.current;
+            if (!content) return;
+            if (document.querySelector(`[${FLOATING_MENU_ATTR}], [role="menu"], [role="listbox"], [role="alertdialog"]`)) return;
+            const target: Record<string, string> = {
+                S: '[data-testid="record-status-pill"]',
+                N: '[data-testid="record-status-next"]',
+                C: '[data-testid="record-status-done"]',
+                M: '[data-testid="imcrm-activity-composer"], textarea[placeholder^="Escribe un comentario"]',
+            };
+            const sel = target[e.key.toUpperCase()];
+            if (!sel) return;
+            const el = content.querySelector<HTMLElement>(sel);
+            if (!el || (el as HTMLButtonElement).disabled) return;
+            e.preventDefault();
+            if (el.tagName === 'TEXTAREA') {
+                el.focus();
+                return;
+            }
+            // El menú del estado (Radix) se abre con el puntero o el teclado: se le da el foco y Enter.
+            if (e.key.toUpperCase() === 'S') {
+                el.focus();
+                el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                return;
+            }
+            el.click();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [open]);
 
     // J / K (y ↓ / ↑, v0.1.286): registro siguiente / anterior (como en Gmail
     // o Linear), sólo si el foco no está en un campo ni en un control que ya

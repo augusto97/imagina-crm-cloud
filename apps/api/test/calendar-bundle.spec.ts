@@ -191,6 +191,28 @@ describe('Calendario completo — bundle del rango (B4)', () => {
         expect(names(after)).not.toContain('Hija');
     });
 
+    it('v0.1.503 (B9) — bandejas «Sin fecha» y «Vencidos»: sólo si se piden, con el filtro de la vista y sin lo terminado', async () => {
+        const main = [sources()[0]!];
+        expect((await bundle(admin, { sources: main })).side).toBeUndefined();
+        const withSide = await bundle(admin, { sources: main, side: true });
+        const tray = (t: { records: Array<Record<string, unknown>> }): string[] => t.records.map((r) => String((r.fields as Record<string, unknown>).nombre));
+        // Sin inicio en la fuente principal: E y los siete vencimientos (que sólo tienen «vence»).
+        expect(withSide.side!.unscheduled.total).toBe(8);
+        expect(tray(withSide.side!.unscheduled).sort()).toEqual(['E', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7']);
+        // Vencidos: su FIN ya pasó (las fechas son de octubre de 2026) y no están terminados:
+        // B está «Cerrado» (terminado por su etiqueta), A no tiene fin; el más reciente primero.
+        expect(tray(withSide.side!.overdue)).toEqual(['D', 'C']);
+        expect(withSide.side!.overdue.total).toBe(2);
+        // El filtro de la vista también vale en las bandejas.
+        const filtered = await bundle(admin, {
+            sources: main,
+            side: true,
+            filterTree: { type: 'group', logic: 'and', children: [{ type: 'condition', field_id: f.estado!, op: 'eq', value: 'abierto' }] },
+        });
+        expect(filtered.side!.unscheduled.total).toBe(0);
+        expect(tray(filtered.side!.overdue)).toEqual(['D']);
+    });
+
     it('ACL: «sólo lo suyo» acota los eventos; una fuente con un campo oculto se informa y no se pide', async () => {
         await lists_.updatePermissions(tenantId, 'agenda', {
             permissions: { agent: { view: 'own', create: true, edit: 'own', delete: 'none', fields_hidden: ['vence'] } },
