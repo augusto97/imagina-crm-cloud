@@ -70,6 +70,16 @@ export type NotifyEvent =
           listName: string;
       }
     | {
+          /** v0.1.507 (C11) — le asignaron un comentario a alguien. */
+          type: 'comment_assigned';
+          tenantId: number;
+          listId: number;
+          recordId: number;
+          actorId: number;
+          assigneeId: number;
+          body: string;
+      }
+    | {
           /**
            * A9 — le asignaron ítems de un checklist (a una o varias personas):
            * reciben `assigned` con el texto del ítem.

@@ -538,6 +538,30 @@ describe('v0.1.276 — avisos (Postgres + Redis reales)', () => {
         expect(digestHourDue(0, 22)).toBe(false);
     });
 
+    it('v0.1.507 (C11) — un comentario asignado avisa, sale en «Mi trabajo» y se va al resolverlo', async () => {
+        const id = await create({ [`f${f.titulo!.id}`]: 'Revisar contrato' });
+        const c = await comments.create(tenantId, admin(), 'tareas', id, { body: 'Falta la cláusula de pago', kind: 'note' });
+        await settle();
+        const before = (await inbox(beto)).length;
+        const assigned = await comments.assign(tenantId, admin(), 'tareas', id, c.id, beto);
+        await settle();
+        expect(assigned).toMatchObject({ assigned_to: beto, resolved_at: null });
+        const b = await inbox(beto);
+        expect(b.length).toBe(before + 1);
+        expect(b.at(-1)).toMatchObject({ kind: 'assigned', title: 'Ana te asignó un comentario en «Revisar contrato»', recordId: id });
+        const work = await svc.myWork(tenantId, manager());
+        expect(work.comments).toEqual([expect.objectContaining({ comment_id: c.id, excerpt: 'Falta la cláusula de pago', author_name: 'Ana', record_id: id, record_title: 'Revisar contrato' })]);
+        // A un cliente no se le asigna.
+        await expect(comments.assign(tenantId, admin(), 'tareas', id, c.id, cliente)).rejects.toMatchObject({ status: 400 });
+        // Resolver lo saca de «Mi trabajo»; reasignar lo reabre.
+        const resolved = await comments.resolve(tenantId, manager(), 'tareas', id, c.id, true);
+        expect(resolved.resolved_by).toBe(beto);
+        expect(resolved.resolved_at).not.toBeNull();
+        expect((await svc.myWork(tenantId, manager())).comments).toEqual([]);
+        const reopened = await comments.assign(tenantId, admin(), 'tareas', id, c.id, caro);
+        expect(reopened).toMatchObject({ assigned_to: caro, resolved_at: null, resolved_by: null });
+    });
+
     it('v0.1.505 (I13) — «Pedírselo al administrador»: avisa a los admins, una vez al día por motivo', async () => {
         const r = await svc.requestUpgrade(tenantId, caro, { module: 'ai' });
         expect(r).toEqual({ notified: 1, already: false });

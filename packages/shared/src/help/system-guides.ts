@@ -489,10 +489,11 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
             '2. Escribe tu mensaje. Para avisarle a alguien, escribe **@** y elige a la persona (o a un equipo).',
             '3. Toca **Enviar**. La persona mencionada recibe un aviso en la campana.',
             'Puedes responder en hilo y reaccionar con un emoji a cada comentario.',
+            'Para que alguien se encargue de un comentario, toca **Asignar a…** (aparece al pasar el puntero): le llega un aviso y lo ve en **Mi trabajo → Comentarios para ti** hasta que alguien toca **Resolver**.',
         ].join('\n'),
         tip: 'Los comentarios son internos. Si la lista tiene portal, puedes marcar uno como **Visible para el cliente**.',
         screens: ['record'],
-        keywords: 'comentar comentario mencionar arroba avisar conversar hilo responder',
+        keywords: 'comentar comentario mencionar arroba avisar conversar hilo responder asignar comentario resolver pendiente mi trabajo',
         related: ['record', 'notifications'],
     },
     {

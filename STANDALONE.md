@@ -3816,6 +3816,17 @@ que tienen como base ClickUp («Mi trabajo» + Inbox), Monday y Airtable
 bandeja. Quedan fuera: avisos push del navegador/celular, «posponer» un aviso
 y reglas de aviso por lista.
 
+**Addendum v0.1.507 (C11) — comentarios asignados.** Migración 0146: tres
+columnas en `comments` (`assigned_to`, `resolved_at`, `resolved_by`, sin FK como
+`user_id`) y un índice parcial `(tenant_id, assigned_to)` de los pendientes.
+`POST …/comments/:id/assign {user_id|null}` (sólo personas del equipo: ni
+clientes ni invitados; reasignar lo reabre) y `POST …/comments/:id/resolve
+{resolved}`, con los mismos permisos que comentar. El aviso es de tipo
+`assigned` (evento `comment_assigned` del hub, con el ACL del registro en
+`deliver`) y «Mi trabajo» suma `comments` (los asignados sin resolver, con el
+mismo alcance por lista que el resto). Migrar una empresa traduce las dos
+personas con el mapa de usuarios.
+
 ### ADR-S41 — Campos con IA (v0.1.277)
 
 **Contexto.** Tercera idea elegida por el usuario: que la IA trabaje DENTRO
@@ -8903,7 +8914,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.175.0 (Tiempo en cada estado — addendum de ADR-S119)
+**Versión del documento:** 1.176.0 (Comentarios asignados — addendum de ADR-S40)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con

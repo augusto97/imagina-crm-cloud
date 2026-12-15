@@ -12,7 +12,11 @@ import {
     UseGuards,
 } from '@nestjs/common';
 import {
+    assignCommentSchema,
     createCommentSchema,
+    resolveCommentSchema,
+    type AssignCommentInput,
+    type ResolveCommentInput,
     toggleCommentReactionSchema,
     updateCommentSchema,
     type CommentDto,
@@ -92,6 +96,34 @@ export class CommentsController {
         @Body(new ZodValidationPipe(toggleCommentReactionSchema)) input: ToggleCommentReactionInput,
     ): Promise<{ reactions: CommentReactionSummary[] }> {
         return this.comments.toggleReaction(req.tenant!.tenantId, actor(req), list, recordId, id, input.emoji);
+    }
+
+    /** v0.1.507 (C11) — «Asignar a…» (user_id null = quitar). */
+    @Post(':id/assign')
+    @HttpCode(200)
+    @RequireCapability('create_records', 'edit_records', 'edit_own_records')
+    assign(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('recordId', ParseIntPipe) recordId: number,
+        @Param('id', ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(assignCommentSchema)) input: AssignCommentInput,
+    ): Promise<CommentDto> {
+        return this.comments.assign(req.tenant!.tenantId, actor(req), list, recordId, id, input.user_id);
+    }
+
+    /** v0.1.507 (C11) — «Resolver» / «Reabrir». */
+    @Post(':id/resolve')
+    @HttpCode(200)
+    @RequireCapability('create_records', 'edit_records', 'edit_own_records')
+    resolve(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('recordId', ParseIntPipe) recordId: number,
+        @Param('id', ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(resolveCommentSchema)) input: ResolveCommentInput,
+    ): Promise<CommentDto> {
+        return this.comments.resolve(req.tenant!.tenantId, actor(req), list, recordId, id, input.resolved);
     }
 
     @Delete(':id')

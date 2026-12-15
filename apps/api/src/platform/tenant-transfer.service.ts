@@ -1289,6 +1289,11 @@ export class TenantTransferService {
                     createdAt: this.date(c.createdAt) ?? new Date(),
                     updatedAt: this.date(c.updatedAt) ?? new Date(),
                     deletedAt: this.date(c.deletedAt),
+                    // v0.1.507 (C11) — a quién le toca y si se resolvió (con las
+                    // personas de la empresa nueva; sin persona, sin asignar).
+                    assignedTo: c.assignedTo != null ? (mapId(maps.user, c.assignedTo) ?? null) : null,
+                    resolvedAt: this.date(c.resolvedAt),
+                    resolvedBy: c.resolvedBy != null ? (mapId(maps.user, c.resolvedBy) ?? null) : null,
                 })),
             );
             usable.forEach((c, i) => commentMap.set(Number(c.id), ids[i]!));

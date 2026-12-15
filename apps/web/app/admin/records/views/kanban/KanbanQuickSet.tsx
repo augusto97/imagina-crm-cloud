@@ -3,9 +3,7 @@ import { CalendarPlus, Flag, UserPlus } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { chipSoftStyle } from '@/components/ui/color-picker';
-import { Input } from '@/components/ui/input';
-import { useWpUsersSearch } from '@/hooks/useWpUsers';
-import { getBootData } from '@/lib/boot';
+import { InlineUserSearch } from '@/components/ui/inline-user-search';
 import { __, sprintf } from '@/lib/i18n';
 import type { FieldEntity } from '@/types/field';
 import { statusOptionsOf, type OptionColor } from '@imagina-base/shared';
@@ -60,6 +58,7 @@ export function KanbanQuickSet({ listId, record, fields, onSet }: KanbanQuickSet
                             <p className="imcrm-mb-1.5 imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground">{f.label}</p>
                             {f.type === 'user' ? (
                                 <InlineUserSearch
+                                    meTestId="kanban-quickset-me"
                                     onPick={(id) => {
                                         setOpenId(null);
                                         onSet(record, f, id);
@@ -97,27 +96,3 @@ function optionsOf(f: FieldEntity): Array<{ value: string; label?: string; color
     return statusOptionsOf(f);
 }
 
-/**
- * La búsqueda de personas dentro del mismo globo (el `UserPicker` abre su
- * propio globo, y uno dentro de otro se cierra solo).
- */
-function InlineUserSearch({ onPick }: { onPick: (id: number) => void }): JSX.Element {
-    const [q, setQ] = useState('');
-    const results = useWpUsersSearch(q, 6);
-    const meId = getBootData().user.id || null;
-    return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-            <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={__('Busca por nombre…')} className="imcrm-h-8 imcrm-text-xs" />
-            {meId !== null && (
-                <button type="button" onClick={() => onPick(meId)} className="imcrm-rounded imcrm-px-2 imcrm-py-1 imcrm-text-left imcrm-text-xs imcrm-font-medium imcrm-text-primary hover:imcrm-bg-muted" data-testid="kanban-quickset-me">
-                    {__('Asignármelo')}
-                </button>
-            )}
-            {(results.data ?? []).map((u) => (
-                <button key={u.id} type="button" onClick={() => onPick(u.id)} className="imcrm-truncate imcrm-rounded imcrm-px-2 imcrm-py-1 imcrm-text-left imcrm-text-xs hover:imcrm-bg-muted">
-                    {u.display_name || u.login}
-                </button>
-            ))}
-        </div>
-    );
-}

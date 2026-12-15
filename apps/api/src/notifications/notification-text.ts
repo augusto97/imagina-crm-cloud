@@ -355,3 +355,8 @@ export function checklistAssignedBody(items: ReadonlyArray<{ text: string; check
     const shown = items.slice(0, 5).map((i) => `• ${i.text}`);
     return [head, ...shown, ...(items.length > 5 ? [`… y ${items.length - 5} más`] : [])].join('\n');
 }
+
+/** v0.1.507 (C11) — «Ana te asignó un comentario en «Propuesta»». */
+export function commentAssignedTitle(actorName: string | null, recordTitle: string): string {
+    return `${actorName ?? 'Alguien'} te asignó un comentario en ${quote(recordTitle)}`;
+}

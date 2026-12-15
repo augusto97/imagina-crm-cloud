@@ -6,7 +6,6 @@ import { AccessBanner } from '@/admin/layout/AccessBanner';
 import { EmailVerifyBanner } from '@/admin/layout/EmailVerifyBanner';
 import { ImpersonationBanner } from '@/admin/layout/ImpersonationBanner';
 import { ListCreateDialog } from '@/admin/lists/ListCreateDialogLazy';
-import { GettingStarted } from '@/admin/onboarding/GettingStarted';
 import { ActivePathSync } from './activePath';
 import { RouteTracker } from './RouteTracker';
 import { SafeOutlet } from './SafeOutlet';
@@ -32,6 +31,8 @@ const loadPalette = () => import('@/admin/layout/GlobalCommandPalette').then((m)
 const GlobalCommandPalette = lazyWithReload(loadPalette);
 const ShortcutsDialog = lazyWithReload(() => import('./ShortcutsDialog').then((m) => ({ default: m.ShortcutsDialog })));
 // Fase 7 — centro de ayuda y recorridos (chunk propio: no pesa en la carga inicial).
+// v0.1.507 — «Primeros pasos» se carga aparte: libera la carga inicial (presupuesto del bundle).
+const GettingStarted = lazyWithReload(() => import('@/admin/onboarding/GettingStarted').then((m) => ({ default: m.GettingStarted })));
 const HelpCenter = lazyWithReload(() => import('@/admin/help/HelpCenter').then((m) => ({ default: m.HelpCenter })));
 
 export function AdminShell(): JSX.Element {
@@ -171,7 +172,9 @@ export function AdminShell(): JSX.Element {
             {/* v0.1.181 — asistente IA (ADR-S21): drawer a la derecha, se abre desde el Topbar. */}
             <AssistantPanelHost />
             {/* F7 (ADR-S72) — «Primeros pasos»: widget flotante abajo a la derecha. */}
-            <GettingStarted onCreateList={openCreateList} />
+            <Suspense fallback={null}>
+                <GettingStarted onCreateList={openCreateList} />
+            </Suspense>
             {/* Fase 7 — panel de Novedades y diálogo de destacadas. */}
             <WhatsNewHost />
             {/* v0.1.505 (I13) — «Mejorar plan» en el momento (se carga a pedido). */}

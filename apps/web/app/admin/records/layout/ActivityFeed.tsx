@@ -6,6 +6,7 @@ import { RestorePreviousButton } from '@/admin/records/history/FieldHistory';
 import { actionText, actorOf, changeSentence, changesOf, descriptionSentence, type FieldChange } from '@/admin/activity/activityText';
 import { CommentContent } from '@/admin/comments/CommentContent';
 import { CommentThreadFooter, DeletedCommentPlaceholder } from '@/admin/comments/CommentThread';
+import { CommentAssignBar } from '@/admin/comments/CommentAssignBar';
 import { repliesByRoot } from '@/admin/comments/commentThreads';
 import { ClientVisibilityToggle, ClientVisibleBadge, useListPortalEnabled } from '@/admin/comments/clientVisibility';
 import { SuggestReplyButton } from '@/admin/comments/SuggestReplyButton';
@@ -152,6 +153,7 @@ export function ActivityFeed({
                                         authorOf={authorOf}
                                         canEditComment={(c) => isAdmin || c.user_id === currentUserId}
                                         replies={item.kind === 'comment' ? replies.get(item.comment.id) ?? [] : []}
+                                        canAssign={canPost && !isGuest}
                                     />
                                 ))}
                             </ol>
@@ -363,6 +365,7 @@ function FeedRow({
     authorOf,
     canEditComment,
     replies,
+    canAssign,
 }: {
     item: FeedItem;
     fields: FieldEntity[];
@@ -371,6 +374,7 @@ function FeedRow({
     authorOf: (c: CommentEntity) => string;
     canEditComment: (c: CommentEntity) => boolean;
     replies: readonly CommentEntity[];
+    canAssign: boolean;
 }): JSX.Element {
     if (item.kind === 'comment') {
         return (
@@ -383,6 +387,7 @@ function FeedRow({
                 replies={replies}
                 authorOf={authorOf}
                 canEditComment={canEditComment}
+                canAssign={canAssign}
             />
         );
     }
@@ -533,6 +538,7 @@ function CommentRow({
     replies,
     authorOf,
     canEditComment,
+    canAssign,
 }: {
     comment: CommentEntity;
     name: string;
@@ -542,6 +548,8 @@ function CommentRow({
     replies: readonly CommentEntity[];
     authorOf: (c: CommentEntity) => string;
     canEditComment: (c: CommentEntity) => boolean;
+    /** v0.1.507 (C11) — «Asignar a…» y «Resolver». */
+    canAssign: boolean;
 }): JSX.Element {
     const update = useUpdateComment(listId, recordId);
     const remove = useDeleteComment(listId, recordId);
@@ -619,6 +627,7 @@ function CommentRow({
                         <button type="button" onClick={() => void del()} className="hover:imcrm-text-destructive">{__('Eliminar')}</button>
                     </div>
                 )}
+                {!editing && <CommentAssignBar listId={listId} recordId={recordId} comment={comment} canAssign={canAssign} />}
                 {!editing && (
                     <CommentThreadFooter
                         listId={listId}

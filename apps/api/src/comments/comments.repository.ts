@@ -70,6 +70,9 @@ export class CommentsRepository {
                 createdAt: comments.createdAt,
                 updatedAt: comments.updatedAt,
                 deletedAt: comments.deletedAt,
+                assignedTo: comments.assignedTo,
+                resolvedAt: comments.resolvedAt,
+                resolvedBy: comments.resolvedBy,
                 userName: authorName,
             })
             .from(comments)
