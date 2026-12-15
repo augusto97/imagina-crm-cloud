@@ -5,7 +5,7 @@ import {
     addDaysYmd,
     automationCommentAuthor,
     dueBucket,
-    isDoneOptionLabel,
+    finishedStatusValues,
     jsonbKeyForField,
     pickDueField,
     pickStatusField,
@@ -1668,8 +1668,8 @@ function workListView(list: List, fields: Field[], actor: AclSubject): WorkListV
     const status = pickStatusField(fields);
     let notDone: SQL | undefined;
     if (visible(status)) {
-        const options = ((status.config as { options?: Array<{ value: string; label?: string }> } | undefined)?.options ?? []);
-        const doneValues = options.filter((o) => isDoneOptionLabel(o.label || o.value)).map((o) => String(o.value));
+        // v0.1.502 (A17) — el grupo de cada opción (hecho o cerrado); sin grupo, su etiqueta.
+        const doneValues = finishedStatusValues(status);
         if (doneValues.length > 0) {
             const val = sql`(${records.data} ->> ${jsonbKeyForField(status.id)})`;
             notDone = sql`(${val} IS NULL OR ${val} NOT IN (${sql.join(doneValues.map((v) => sql`${v}`), sql`, `)}))`;

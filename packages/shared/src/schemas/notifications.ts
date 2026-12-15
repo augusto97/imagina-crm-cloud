@@ -350,15 +350,85 @@ export function pickDueField<F extends FieldLike>(fields: readonly F[]): F | nul
     return dates.find((f) => DUE_HINT.test(f.slug) || DUE_HINT.test(f.label)) ?? dates[0] ?? null;
 }
 
-/** El select que hace de estado: el que lo dice en el nombre, o el primero. */
+/**
+ * El select que hace de estado: el que tiene opciones con grupo (v0.1.502,
+ * A17: quien armó la lista lo marcó), si no el que lo dice en el nombre, o el
+ * primero.
+ */
 export function pickStatusField<F extends FieldLike>(fields: readonly F[]): F | null {
     const selects = fields.filter((f) => f.type === 'select');
-    return selects.find((f) => STATUS_HINT.test(f.slug) || STATUS_HINT.test(f.label)) ?? selects[0] ?? null;
+    return (
+        selects.find((f) => statusOptionsOf(f).some((o) => isStatusGroup(o.group))) ??
+        selects.find((f) => STATUS_HINT.test(f.slug) || STATUS_HINT.test(f.label)) ??
+        selects[0] ??
+        null
+    );
 }
 
-/** ¿Esta opción de estado significa "ya no hay nada que hacer"? */
+/** ¿Esta opción de estado significa "ya no hay nada que hacer"? (por su etiqueta) */
 export function isDoneOptionLabel(label: string): boolean {
     return DONE_HINT.test(label);
+}
+
+/**
+ * v0.1.502 (A17) — El grupo de una opción de estado, como en ClickUp:
+ * - `open`: falta trabajo (Nuevo, En curso, Revisión…).
+ * - `done`: terminado bien (Hecho, Ganado, Pagado…).
+ * - `closed`: terminado sin más que hacer (Cancelado, Perdido, Descartado…).
+ * Quien arma la lista lo elige en las opciones del campo; si no eligió, se
+ * deduce de la etiqueta como antes (así ninguna lista cambia de golpe).
+ */
+export const STATUS_GROUPS = ['open', 'done', 'closed'] as const;
+export type StatusGroup = (typeof STATUS_GROUPS)[number];
+const CLOSED_HINT = /(cancel|descartad|perdid|archivad|rechazad|anulad|lost\b)/i;
+
+export interface StatusOptionLike {
+    value: string;
+    label?: string;
+    color?: string;
+    group?: unknown;
+}
+
+function isStatusGroup(g: unknown): g is StatusGroup {
+    return g === 'open' || g === 'done' || g === 'closed';
+}
+
+/** Las opciones de un select (tolerante a config vieja o rota). */
+export function statusOptionsOf(field: { config?: unknown } | null | undefined): StatusOptionLike[] {
+    const raw = (field?.config as { options?: unknown } | undefined)?.options;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((o): o is StatusOptionLike => !!o && typeof o === 'object' && typeof (o as { value?: unknown }).value === 'string');
+}
+
+/** El grupo elegido o, si no hay, el que dice la etiqueta. */
+export function optionStatusGroup(o: StatusOptionLike): StatusGroup {
+    if (isStatusGroup(o.group)) return o.group;
+    const label = o.label || o.value;
+    if (!isDoneOptionLabel(label)) return 'open';
+    return CLOSED_HINT.test(label) ? 'closed' : 'done';
+}
+
+/** ¿La opción cuenta como terminada (hecho o cerrado)? */
+export function isFinishedOption(o: StatusOptionLike): boolean {
+    return optionStatusGroup(o) !== 'open';
+}
+
+/** Los valores del estado que cuentan como terminados. */
+export function finishedStatusValues(field: { config?: unknown } | null | undefined): string[] {
+    return statusOptionsOf(field).filter(isFinishedOption).map((o) => String(o.value));
+}
+
+/**
+ * v0.1.502 (K3) — A dónde lleva «siguiente» y el ✓ de la ficha:
+ * - `next`: la opción que sigue en el orden del campo (null en la última).
+ * - `done`: la primera opción del grupo «hecho» (o «cerrado» si no hay ninguna «hecho»).
+ */
+export function statusMoves(field: { config?: unknown } | null | undefined, current: unknown): { next: string | null; done: string | null } {
+    const options = statusOptionsOf(field);
+    const i = options.findIndex((o) => o.value === current);
+    const next = i >= 0 && i < options.length - 1 ? options[i + 1]!.value : i < 0 && options.length > 0 ? options[0]!.value : null;
+    const done = options.find((o) => optionStatusGroup(o) === 'done') ?? options.find((o) => optionStatusGroup(o) === 'closed');
+    return { next, done: done ? done.value : null };
 }
 
 /** Agrupa por vencimiento respecto de HOY (fecha local `YYYY-MM-DD`). */

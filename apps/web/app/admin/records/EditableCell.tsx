@@ -34,6 +34,7 @@ import { useRelationTitlesFor } from './relationTitlesContext';
 import { useWrapText } from './wrapText';
 import { useManagedLock } from '@/admin/records/managedFields';
 import { useReadonlyLock } from '@/admin/records/fieldAccess';
+import { useRecordFinished } from './doneRuleContext';
 
 interface EditableCellProps {
     field: FieldEntity;
@@ -161,6 +162,8 @@ function EditableCellInner({
     // C4 — lo que quien mira ve pero no puede cambiar en esta lista.
     const readonlyLock = useReadonlyLock(field.id);
     const lockedReason = lockedReasonProp ?? managedLock ?? readonlyLock;
+    // v0.1.502 (A17) — un registro terminado no pinta su fecha como vencida.
+    const finished = useRecordFinished(record);
     const canEditByUser = canEditByCaps && lockedReason === null;
     // v0.1.259 — UNA mutación por tabla (contexto), no una por celda: con
     // decenas de filas visibles eran cientos de observers montados por nada.
@@ -486,6 +489,7 @@ function EditableCellInner({
                         field={field}
                         cellValue={value}
                         asDisplay={gridMode}
+                        finished={finished}
                     />
                 </DateCellEditor>
             );
@@ -516,7 +520,7 @@ function EditableCellInner({
                     {lockedReason && readonlyLock === lockedReason && (
                         <Lock className="imcrm-mr-1 imcrm-inline imcrm-h-3 imcrm-w-3 imcrm-align-[-1px] imcrm-text-muted-foreground" aria-label={lockedReason} data-readonly-lock="true" />
                     )}
-                    {renderCellValue(field, value)}
+                    {renderCellValue(field, value, { finished })}
                 </div>
             );
         }
@@ -536,7 +540,7 @@ function EditableCellInner({
                 )}
                 title={lockedReason ?? dimReason ?? (canEdit ? __('Click para editar') : __('No editable inline'))}
             >
-                {renderCellValue(field, value)}
+                {renderCellValue(field, value, { finished })}
             </button>
         );
     }
@@ -1006,9 +1010,11 @@ const DateCellTrigger = forwardRef<
         cellValue: unknown;
         /** v0.1.294 — en la tabla es sólo la vista del valor (el click elige la celda). */
         asDisplay?: boolean;
+        /** v0.1.502 (A17) — el registro ya está terminado: la fecha no va en rojo. */
+        finished?: boolean;
     } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'value'>
 >(function DateCellTrigger(
-    { listId, recordId, field, cellValue, asDisplay = false, ...rest },
+    { listId, recordId, field, cellValue, asDisplay = false, finished = false, ...rest },
     ref,
 ) {
     // Usa el batch context si existe (TableView lo provee con N
@@ -1025,7 +1031,7 @@ const DateCellTrigger = forwardRef<
                 className="imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-1 imcrm-truncate imcrm-text-left imcrm-min-h-[1.5rem]"
                 title={hasRecurrence ? __('Recurrente') : undefined}
             >
-                <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">{renderCellValue(field, cellValue)}</span>
+                <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">{renderCellValue(field, cellValue, { finished })}</span>
                 {hasRecurrence && (
                     <RefreshCw className="imcrm-h-3 imcrm-w-3 imcrm-shrink-0 imcrm-text-success" aria-label={__('Recurrente')} />
                 )}
@@ -1048,7 +1054,7 @@ const DateCellTrigger = forwardRef<
                 : __('Editar fecha y recurrencia')}
         >
             <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">
-                {renderCellValue(field, cellValue)}
+                {renderCellValue(field, cellValue, { finished })}
             </span>
             {hasRecurrence && (
                 <RefreshCw

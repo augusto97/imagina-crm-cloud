@@ -16,7 +16,9 @@
 >   `docs/estudio-funcionalidades-2026-10.md`, junto con el valor, el esfuerzo
 >   y quién la tiene en la competencia.
 >
-> Última revisión: 2026-11-25 (v0.1.467).
+> Última revisión: 2026-12-15 (v0.1.501): se sumaron las ideas del análisis
+> de ClickUp (A17-A20, B9-B11, C11-C14, D10, E8, F8, I11-I13 y el área K de
+> diseño y experiencia); el detalle está en `docs/analisis-clickup.md`.
 
 ---
 
@@ -103,6 +105,8 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | A13 · Moneda múltiple con conversión y tasa del día | medio · M | |
 | A15 · Etiquetas compartidas entre listas | medio · S-M | |
 | A16 · Punto de restauración de una lista («volver a como estaba ayer») | medio · M | Hoy hay copias del servidor y de una empresa, y deshacer de ediciones masivas. |
+| A18 · Tiempo en cada estado (bloque en la ficha, columna y widget de tablero) | alto · M | De ClickUp. Los cambios de estado ya están en la actividad. |
+| A20 · Enlaces con vista previa (comentarios, descripción y campo URL) | medio · M | De ClickUp. Con los guardias anti-SSRF de salida. |
 
 ### B. Vistas
 | Idea | Valor · esfuerzo | Nota |
@@ -111,6 +115,9 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | B6 · Árbol y mapa mental | bajo-medio · M | |
 | B7 · Vista de lista compacta tipo gestor de tareas | medio · S-M | |
 | B8 · Interfaces o páginas de app por rol | alto · XL | El editor de la ficha y el de tableros son media base. |
+| B9 · Bandeja «Sin fecha» y «Vencidos» en el calendario (arrastrar al día) | medio-alto · S | De ClickUp. El Gantt ya tiene «Sin programar». |
+| B10 · Vista «Actividad» de la lista (lo que cambió, filtrable) | medio · S-M | De ClickUp. Hoy la actividad está en cada ficha y la auditoría en Ajustes. |
+| B11 · Portada de la carpeta y vista de varias listas (campos comunes) | medio · L | De ClickUp («Panorámica» y «Todas las tareas»). Pide consultas entre listas. |
 
 ### C. Trabajo en equipo
 | Idea | Valor · esfuerzo | Nota |
@@ -119,6 +126,10 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | C8 · Revisión sobre archivos (comentar un punto de una imagen o un PDF; aprobar desde el portal) | medio (agencias) · M | |
 | C9 · Sprints (puntos, burndown) | bajo-medio · M | Nicho de software. |
 | C10 · Metas con avance automático desde los registros | medio · M | Existe la plantilla OKR. |
+| C11 · Comentarios asignados («Asignar a…» y «Resolver»; quedan en Mi trabajo) | medio-alto · M | De ClickUp. |
+| C12 · Avisos con «Más tarde» (posponer) y «Borrados»; menciones aparte de lo automático | medio · S-M | De ClickUp. Hoy la campana tiene Todos y Sin leer. |
+| C13 · Historial de la descripción (versiones y restaurar) | medio · S-M | De ClickUp. |
+| C14 · Quién está viendo la ficha (avatares en la barra) | medio · S-M | De ClickUp. El tiempo real ya existe. |
 
 ### D. Clientes y canales
 | Idea | Valor · esfuerzo | Nota |
@@ -126,12 +137,14 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | D1 · El correo de cada registro (Gmail/Outlook de cada persona en la ficha) | alto (CRM) · L | Opt-in por persona; sólo hilos con contactos de la lista. |
 | D8 · Encuesta NPS / satisfacción de un clic | medio · S-M | **En parte hecho en v0.1.355**: los formularios tienen la escala NPS (0 a 10) y la matriz para calificar varios aspectos. Queda responder con un clic desde el correo (cada número es un enlace). |
 | D9 · Seguimientos 1 a 1 desde una vista | medio · M | Choca con ADR-S18: sólo con correo propio y con límites. |
+| D10 · Correo hacia una lista o un registro (una dirección propia, sin configurar buzón) | medio-alto · L | De ClickUp. Pide recibir correo en un dominio de la plataforma; hoy la mesa de ayuda lee un buzón por lista. |
 
 ### E. Automatizaciones
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
 | E3 · Subflujos (una automatización que llama a otra, con sus datos) | medio · M | **Lo demás de E3 salió en v0.1.460**: «Según el valor de…» (varias ramas) y «Si este paso falla» (detener, seguir, reintentar hasta 3 veces u otros pasos). E2 salió completa: «Preguntarle a la IA» también en v0.1.460. |
 | E4 · Scripts en JavaScript aislado | medio-bajo · L | Necesita un sandbox serio. |
+| E8 · Recetas de un clic en la pantalla de automatizaciones, según los campos de la lista | medio · S | De ClickUp. Se activan sin abrir el editor y quedan editables. |
 
 ### F. Inteligencia artificial
 | Idea | Valor · esfuerzo | Nota |
@@ -140,13 +153,14 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | F4 · Preguntas sobre los datos que arman el widget del tablero | medio · M | |
 | F5 · Notas de voz a texto | medio · M | |
 | F6 · Búsqueda por significado (embeddings, pgvector) | medio · L | |
+| F8 · «Describe la vista y la armo» en Crear vista nueva | medio · S | De ClickUp. El asistente ya crea vistas; E7 hace lo mismo con las automatizaciones. |
 
 ### G. Integraciones y ecosistema
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
 | G2, G8 | — | Ver §1 (pospuestos). |
 | G4 · Google Calendar / Outlook sincronizado en los dos sentidos | medio-alto · M | **En parte hecho en v0.1.350**: en la agenda de citas, mover o borrar el evento en el calendario de quien atiende mueve o cancela la cita. Falta para la vista Calendario de cualquier lista. |
-| G5 · Importadores (Notion, ClickUp, Trello, monday) | alto · M c/u | **Airtable salió en v0.1.458**; quedan estos cuatro. Excel con varias hojas ya existe (v0.1.299). |
+| G5 · Importadores (Notion, Trello, monday) | alto · M c/u | **Airtable salió en v0.1.458**; quedan estos tres. Excel con varias hojas ya existe (v0.1.299). El de ClickUp lo descartó el usuario (ver §8). |
 | G7 · Sincronizar PostgreSQL y MySQL | medio · M | Como la de SQL Server. |
 | G9 · Contabilidad (Siigo, Alegra, World Office, QuickBooks, Xero) | medio-alto · M c/u | |
 | G10 · Más pasarelas (ePayco, PayU, Bold, Stripe fuera de Colombia, Nequi directo) | medio · S-M c/u | Hoy: Mercado Pago, Wompi y PayPal. |
@@ -173,11 +187,34 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | I6 · Copia automática de cada empresa a SU Drive o S3 | medio · S-M | Hoy existen el almacenamiento propio y la exportación de una empresa. |
 | I8 · Métricas de uso para el operador | medio · M | |
 | I9 · Página de estado pública (la franja de avisos ya existe desde v0.1.319) | bajo-medio · S | |
+| I11 · Hoja de horas semanal por persona, con aprobación | alto · M | De ClickUp. Reusa el registro de tiempo y las aprobaciones; completa el paquete Agencias. |
+| I12 · Datos de la lista: responsable, fechas, avance y descripción fijada arriba de la vista | medio · S-M | De ClickUp. El avance necesita A17. |
+| I13 · Mejorar de plan en el momento (ventana con lo que se desbloquea, precio y pago) | alto · S-M | De ClickUp. Hoy `PlanModuleNotice` dice «Tu plan no incluye» y lleva a «Ver planes». |
 
 ### J. Reportes
 Las cuatro salieron: comparar períodos y el pronóstico de ventas (J2, J3) en
 v0.1.462, los informes con bloques de varias listas (J1) en v0.1.464 y el
 estado de cuenta del cliente con la tabla de ítems filtrada (J4) en v0.1.468.
+
+### K. Diseño y experiencia
+Área nueva (2026-12-15), salida del análisis de ClickUp: detalles que hacen
+que la app se vea y se sienta más pulida.
+
+| Idea | Valor · esfuerzo | Nota |
+|---|---|---|
+| K1 · Esqueletos de carga con la forma de cada vista | medio · S | Hoy kanban, calendario y Gantt dicen «Cargando…». |
+| K2 · Estados vacíos con acción en toda la app | medio · M | `components/ui/empty-state.tsx` existe pero lo usan 10 archivos; sumar mini ilustraciones del kit de Aprende. |
+| K4 · Ficha más limpia: ocultar campos vacíos, título fijo al bajar, favicon en los enlaces | medio · S | |
+| K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
+| K6 · Menú lateral a tu gusto en el computador (qué módulos se ven, íconos o con etiqueta) | medio · S-M | En el celular ya se arma la barra de abajo. |
+| K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |
+| K8 · Paleta ⌘K con comandos, chips por tipo y acciones por fila | medio · S | |
+| K9 · Atajos de la ficha (⇧S estado, ⇧A persona, ⇧D fecha, ⇧M comentario, ⇧T subtarea) y T para crear un registro | medio · S | Hoy: ⌘K, ?, g + letra, tabla, calendario y J/K. |
+| K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |
+| K11 · Franja de «esto es público» en listas, tableros y formularios publicados | medio · S | |
+| K12 · Respetar «reducir movimiento» en toda la app | bajo · S | Hoy sólo algunas ilustraciones. |
+| K13 · Ícono de color por tipo de vista (pestañas y «+ Vista») | bajo · S | ClickUp: tablero azul, calendario naranja, Gantt rojo; hoy nuestras pestañas llevan íconos grises. |
+| K14 · Fijar fecha, prioridad y etiqueta desde la tarjeta del kanban | medio · S-M | ClickUp: la tarjeta trae íconos vacíos que se tocan para fijar el dato sin abrir la ficha. |
 
 ---
 
@@ -192,7 +229,7 @@ Combinaciones que se pueden vender como solución completa, con su plantilla:
 | Facturación y cobranza | G8 + G9 + D6 + lo existente | Servicios y suscripciones |
 | Servicios con citas | D5 + D3 + I10 + portal | Clínicas, consultorios, asesorías |
 | Inventario y activos | H3 + A12 + B3 + H4 | Bodegas, TI, alquiler de equipos |
-| Agencias | C8 + B2 + C6 + portal + registro de tiempo | Marketing, diseño, desarrollo |
+| Agencias | C8 + B2 + C6 + I11 + C11 + portal + registro de tiempo | Marketing, diseño, desarrollo |
 | Talento humano | C5 + C6 + A9 + C3 | Vacaciones, permisos, incorporación |
 | Proyectos | B1 + A8 + B2 + C10 | Constructoras, consultoras, eventos |
 
@@ -309,3 +346,5 @@ Se pueden retomar si cambia la necesidad.
 
 - **PSE propio (ACH Colombia)** — 2026-10-06: "ya no lo planeo implementar".
   Los pagos por PSE siguen disponibles vía Mercado Pago y Wompi.
+- **Importador de ClickUp** — 2026-12-15: "excepto lo del importador de
+  clickup ya que no lo necesito".

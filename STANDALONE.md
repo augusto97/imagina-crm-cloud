@@ -8889,7 +8889,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.172.0 (El PDF del tablero copia su armado — anexo ADR-S116)
+**Versión del documento:** 1.173.0 (Estados con grupo — ADR-S119)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11420,4 +11420,35 @@ informes en shared, a limpiar junto con la tabla.
    marcado por defecto.
 No se rescatan el salto de página ni la portada (el PDF ya abre con logo,
 título y período).
+
+### ADR-S119 — Estados con grupo: abierto, hecho o cerrado (v0.1.502)
+
+**Contexto.** Del análisis de ClickUp (`docs/analisis-clickup.md`, A17, K3 y
+A19). «Terminado» se adivinaba por la ETIQUETA de la opción del estado
+(completado, hecho, cerrado…: `isDoneOptionLabel`). Un estado final llamado
+«Pagado» o «Al día» no contaba, y nada distinguía «hecho» de «cancelado».
+
+**Decisión.**
+- Cada opción de una selección puede llevar `group: 'open' | 'done' |
+  'closed'` (`selectOptionSchema`). En el editor de opciones, **Es el estado de
+  la lista** prende los grupos (los propone según la etiqueta) y cada opción
+  elige el suyo. Sin grupos, todo sigue como antes: la etiqueta decide
+  (`optionStatusGroup`; lo cancelado/perdido/descartado se deduce «cerrado»).
+- `pickStatusField` prefiere la selección que tiene grupos; si no hay, la
+  que se llama estado/etapa, o la primera.
+- Terminado = hecho o cerrado (`finishedStatusValues`): lo usan `doneRuleFor`
+  (dependencias, aviso al cerrar, carga de trabajo, automatizaciones) y la
+  consulta de Mi trabajo. Una fecha con «Resaltar vencidas» de un registro
+  terminado no va en rojo (tabla, kanban, tarjetas: `DoneRuleProvider`; la
+  cuenta regresiva de la ficha diseñada dice «Terminado»).
+- **K3** — la ficha muestra el estado arriba (`RecordStatusControl`): la
+  píldora con su color (menú por grupos), «›» al siguiente en el orden de las
+  opciones y ✓ a la primera «hecho» (o «cerrado» si no hay). Se guarda al
+  instante (no espera a «Guardar»); en el celular, sin el ✓.
+- **A19** — el aviso al cerrar (`guardClose`) suma los ítems del checklist sin
+  marcar y las subtareas abiertas a los bloqueantes: «Todavía tiene
+  pendientes · Quedan 2 ítems del checklist sin marcar. ¿Cerrar igual?».
+
+**Consecuencias.** Sin migración: el grupo vive en la config del campo
+(JSONB). Las listas existentes no cambian hasta que alguien marca los grupos.
 

@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { readListFeatures, type AutoLayoutFlavor, type ListFeatureKey } from '@imagina-base/shared';
+import { doneRuleFor, isDoneValue, pickStatusField, readListFeatures, type AutoLayoutFlavor, type ListFeatureKey } from '@imagina-base/shared';
 import {
     Activity,
     Check,
@@ -75,6 +75,8 @@ import { RecordAgentProposals } from '@/admin/agents/AgentProposals';
 import { RecordAgentRuns, RecordAiSummaryCard } from './ai/RecordAi';
 import { RecordChecklists } from './checklists/RecordChecklists';
 import { RecordAction, RecordActionGroup, RecordActionsMenu } from './actions/RecordAction';
+import { RecordStatusControl } from './RecordStatusControl';
+import { RecordFinishedContext } from './doneRuleContext';
 import { RecordActionItems } from './actions/RecordActionItems';
 import { Tip } from '@/components/ui/tooltip';
 import { TimeTrackingPanel } from './time/TimeTrackingPanel';
@@ -457,6 +459,27 @@ export function RecordDetailDrawer({
         }
     };
 
+    // v0.1.502 (K3) — el estado arriba: se guarda al instante (no espera a
+    // «Guardar»); si la guarda de cierre lo frena, queda como estaba.
+    // Sin hooks aquí: va después de los `return` tempranos de la ficha.
+    const statusField = pickStatusField(fields);
+    const doneRule = doneRuleFor(fields);
+    const recordFinished = Boolean(doneRule && isDoneValue(doneRule, values[doneRule.slug]));
+    const changeStatus = async (next: string): Promise<void> => {
+        if (!statusField || !record) return;
+        const patch = { [statusField.slug]: next };
+        try {
+            const saved = await update.mutateAsync({ id: record.id, values: patch });
+            flushSync(() => {
+                draft.markSaved(patch, saved ?? null);
+                setValues((v) => ({ ...v, [statusField.slug]: next }));
+            });
+        } catch (err) {
+            if (isCloseCancelled(err)) return;
+            toast.error(err instanceof Error ? err.message : __('No se pudo cambiar el estado.'));
+        }
+    };
+
     const handleDelete = async (): Promise<void> => {
         const ok = await confirm(
             goneInSource
@@ -607,6 +630,7 @@ export function RecordDetailDrawer({
     );
 
     return (
+        <RecordFinishedContext.Provider value={recordFinished}>
         <Sheet
             open={open}
             onOpenChange={(next) => {
@@ -686,6 +710,15 @@ export function RecordDetailDrawer({
                                 <span className="imcrm-text-foreground/80">{title}</span>
                                 <span className="imcrm-ml-1.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground/70">#{record.id}</span>
                             </SheetDescription>
+                            {statusField && (
+                                <RecordStatusControl
+                                    field={statusField}
+                                    value={values[statusField.slug]}
+                                    disabled={!canEditRecords || Boolean(lockedReasons[statusField.slug])}
+                                    compact={phoneBar}
+                                    onChange={changeStatus}
+                                />
+                            )}
                             <span className="imcrm-hidden imcrm-shrink-0 imcrm-text-xs imcrm-text-muted-foreground xl:imcrm-inline">
                                 {sprintf(
                                     /* translators: %s: fecha de creación del registro */
@@ -1185,6 +1218,7 @@ export function RecordDetailDrawer({
                 </div>
             </DialogPrimitive.Portal>
         </Sheet>
+        </RecordFinishedContext.Provider>
     );
 }
 

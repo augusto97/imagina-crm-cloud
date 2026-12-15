@@ -41,5 +41,12 @@ export function editableCellPropsEqual(prev: CellMemoProps, next: CellMemoProps)
         // Campo «Botón»: no tiene valor propio; su «deshabilitado si…» mira la
         // FILA — sin esto quedaba con el estado viejo.
         && (next.field.type !== 'button' || prev.record === next.record)
+        // v0.1.502 (A17) — una fecha mira el ESTADO de la fila (terminado no va
+        // en rojo): cambiar el estado en otra columna la vuelve a pintar.
+        && (!isDateType(next.field.type) || prev.record === next.record)
     );
+}
+
+function isDateType(type: string): boolean {
+    return type === 'date' || type === 'datetime';
 }

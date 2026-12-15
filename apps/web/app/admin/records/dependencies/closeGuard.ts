@@ -1,11 +1,15 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { doneRuleFor, isDoneValue, type RecordDependencies } from '@imagina-base/shared';
+import { doneRuleFor, isDoneValue, type RecordChecklists, type RecordDependencies } from '@imagina-base/shared';
 
 import type { ConfirmOptions } from '@/components/ui/confirm-dialog';
 import { dependencyKeys, fetchRecordDependencies } from '@/hooks/dependencyKeys';
+import { checklistKeys } from '@/hooks/useChecklists';
+import { canonicalListId, recordsKeys } from '@/hooks/useRecords';
+import { subtasksQuery } from '@/hooks/useRecordView';
+import { api } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import type { FieldEntity } from '@/types/field';
-import type { RecordEntity } from '@/types/record';
+import type { RecordEntity, RecordListResponse } from '@/types/record';
 
 /**
  * A8 — «Aviso al cerrar»: pasar el estado de un registro a uno TERMINADO
@@ -93,9 +97,51 @@ function cachedRecord(qc: QueryClient, ids: ReadonlySet<string>, id: number): (R
 }
 
 /**
+ * v0.1.502 (A19) — Lo que falta antes de cerrar, en frases: los bloqueantes
+ * abiertos, los ítems del checklist sin marcar y las subtareas abiertas.
+ * Pura (la usan la guarda y los tests).
+ */
+export function pendingLines(blockers: string[], checklistOpen: number, subtasksOpen: number): string[] {
+    const out: string[] = [];
+    if (blockers.length > 0) out.push(sprintf(/* translators: %s: the open blockers */ __('Lo bloquea %s.'), joinNames(blockers)));
+    if (checklistOpen > 0) {
+        out.push(
+            checklistOpen === 1
+                ? __('Queda 1 ítem del checklist sin marcar.')
+                : sprintf(/* translators: %d: number of items */ __('Quedan %d ítems del checklist sin marcar.'), checklistOpen),
+        );
+    }
+    if (subtasksOpen > 0) {
+        out.push(
+            subtasksOpen === 1
+                ? __('Queda 1 subtarea abierta.')
+                : sprintf(/* translators: %d: number of subtasks */ __('Quedan %d subtareas abiertas.'), subtasksOpen),
+        );
+    }
+    return out;
+}
+
+/** Las subtareas abiertas (las hijas cuyo estado no es «hecho» ni «cerrado»). */
+async function openSubtasks(qc: QueryClient, listId: string | number, recordId: number, fields: readonly FieldEntity[]): Promise<number> {
+    const rule = doneRuleFor(fields);
+    const query = subtasksQuery(recordId);
+    const res = await qc.fetchQuery({
+        queryKey: recordsKeys.list(canonicalListId(qc, listId), query),
+        queryFn: async () => {
+            const r = await api.get<RecordEntity[]>(`/lists/${listId}/records`, { query: query as Record<string, unknown> });
+            return { data: r.data, meta: r.meta } as unknown as RecordListResponse;
+        },
+        staleTime: 30_000,
+    });
+    const rows = (res as { data?: RecordEntity[] }).data ?? [];
+    return rows.filter((r) => !(rule && isDoneValue(rule, r.fields[rule.slug]))).length;
+}
+
+/**
  * La guarda. No hace nada (y no pide nada a la red) salvo que la edición
- * cierre el registro; entonces mira si lo bloquean registros abiertos (con el
- * dato del listado si lo hay, si no pregunta al servidor) y pide confirmar.
+ * cierre el registro; entonces junta lo que falta —registros abiertos que lo
+ * bloquean, ítems del checklist sin marcar, subtareas abiertas (A19)— con los
+ * datos del listado si los hay (si no, pregunta al servidor) y pide confirmar.
  */
 export async function guardClose(
     qc: QueryClient,
@@ -110,26 +156,40 @@ export async function guardClose(
     if (!fields) return;
     const current = cachedRecord(qc, ids, recordId);
     if (!closesRecord(fields, values, current?.fields)) return;
-    // El listado ya dice cuántos bloqueantes abiertos tiene: 0 = nada que avisar.
-    if (current && current.blocked_by_open === 0) return;
-    let deps: RecordDependencies;
-    try {
-        deps = await qc.fetchQuery({
-            queryKey: dependencyKeys.forRecord(listId, recordId),
-            queryFn: () => fetchRecordDependencies(listId, recordId),
-            staleTime: 0,
-        });
-    } catch {
-        return; // Sin poder leerlas, no se frena la edición.
-    }
-    const names = openBlockerNames(deps);
-    if (names.length === 0) return;
-    const description = sprintf(
-        /* translators: %s: the open blockers */ __('Todavía está bloqueado por %s. ¿Cerrar igual?'),
-        joinNames(names),
-    );
+    // El avance del checklist: el de la fila si lo trae; si no (la ficha guarda
+    // el registro sin él), el de sus checklists (en cache o se piden una vez).
+    const checklistOpen = current?.checklist
+        ? Math.max(0, current.checklist.total - current.checklist.done)
+        : await qc
+              .fetchQuery({
+                  queryKey: checklistKeys.forRecord(listId, recordId),
+                  queryFn: async () => (await api.get<RecordChecklists>(`/lists/${listId}/records/${recordId}/checklists`)).data,
+                  staleTime: 15_000,
+              })
+              .then((c) => Math.max(0, c.total - c.done))
+              .catch(() => 0);
+    // El listado ya dice cuántos bloqueantes abiertos y cuántas subtareas tiene: 0 = nada que preguntar.
+    const [blockers, subtasksOpen] = await Promise.all([
+        current && current.blocked_by_open === 0
+            ? Promise.resolve<string[]>([])
+            : qc
+                  .fetchQuery({
+                      queryKey: dependencyKeys.forRecord(listId, recordId),
+                      queryFn: () => fetchRecordDependencies(listId, recordId),
+                      staleTime: 0,
+                  })
+                  .then((deps: RecordDependencies) => openBlockerNames(deps))
+                  .catch(() => [] as string[]), // Sin poder leerlas, no se frena la edición.
+        current && !(current.subtask_count > 0)
+            ? Promise.resolve(0)
+            : openSubtasks(qc, listId, recordId, fields).catch(() => 0),
+    ]);
+    const lines = pendingLines(blockers, checklistOpen, subtasksOpen);
+    if (lines.length === 0) return;
+    const description = `${lines.join(' ')} ${__('¿Cerrar igual?')}`;
+    const title = blockers.length > 0 ? __('Todavía está bloqueado') : __('Todavía tiene pendientes');
     const ok = confirm
-        ? await confirm({ title: __('Todavía está bloqueado'), description, confirmLabel: __('Cerrar igual'), cancelLabel: __('Cancelar') })
+        ? await confirm({ title, description, confirmLabel: __('Cerrar igual'), cancelLabel: __('Cancelar') })
         : window.confirm(description);
     if (!ok) throw new CloseCancelledError(doneRuleFor(fields)!.slug);
 }

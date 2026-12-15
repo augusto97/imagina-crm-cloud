@@ -55,7 +55,12 @@ export function OptionChip({ opt, fallback }: { opt?: FieldOption; fallback: str
  * Devuelve el render visual de un valor según el tipo de campo. Compartido
  * entre TableView (modo lectura) y EditableCell (cuando NO está en edit).
  */
-export function renderCellValue(field: FieldEntity, value: unknown): React.ReactNode {
+/** v0.1.502 — `finished`: el registro ya está terminado (su fecha vencida no va en rojo). */
+export interface RenderCellOptions {
+    finished?: boolean;
+}
+
+export function renderCellValue(field: FieldEntity, value: unknown, opts: RenderCellOptions = {}): React.ReactNode {
     // Campo «Botón»: no guarda valor. Donde no se puede presionar (tarjetas,
     // tablas de sólo lectura) no se dibuja nada; el botón vivo lo pone
     // `EditableCell` / la ficha con su registro.
@@ -156,11 +161,11 @@ export function renderCellValue(field: FieldEntity, value: unknown): React.React
 
     if (field.type === 'datetime' && typeof value === 'string') {
         // v0.1.104 — orden de fecha y reloj según el formato del workspace.
-        return withOverdueHighlight(field, value, formatDateTimeStr(value));
+        return withOverdueHighlight(field, value, formatDateTimeStr(value), opts.finished);
     }
 
     if (field.type === 'date' && typeof value === 'string') {
-        return withOverdueHighlight(field, value, formatDateStr(value));
+        return withOverdueHighlight(field, value, formatDateStr(value), opts.finished);
     }
 
     if ((field.type === 'currency' || field.type === 'number') && typeof value === 'number') {
@@ -263,9 +268,11 @@ function withOverdueHighlight(
     field: FieldEntity,
     rawValue: string,
     text: React.ReactNode,
+    finished = false,
 ): React.ReactNode {
     const optIn = (field.config as { highlight_overdue?: unknown }).highlight_overdue === true;
-    if (!optIn || !isOverdueDateValue(field.type, rawValue)) return text;
+    // v0.1.502 (A17) — lo que ya está hecho o cerrado no está «vencido».
+    if (!optIn || finished || !isOverdueDateValue(field.type, rawValue)) return text;
     return (
         <span className="imcrm-text-destructive imcrm-font-medium">
             {text}

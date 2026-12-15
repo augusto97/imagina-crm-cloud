@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { readChargeLogMarker, SUBSCRIPTION_CHARGE_STATUS_OPTIONS, SUBSCRIPTION_STATUS_OPTIONS } from '@imagina-base/shared';
 
 /**
@@ -455,6 +455,13 @@ describe('Suscripciones de las empresas — Mercado Pago (v0.1.367)', () => {
     // ── De punta a punta ────────────────────────────────────────────────
 
     it('suscribir desde la ficha: el pedido, el link en la columna, la autorización y el primer cobro por dos avisos', async () => {
+        // Las fechas de la prueba son fijas (cuota del 5/11, pagada hasta el 5/12):
+        // el reloj se fija antes de que venzan (si no, el 2026-12-15 ya salía «vencida»).
+        // Sólo `Date`: los temporizadores siguen reales (la base y los avisos los usan).
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-10T12:00:00Z') });
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
         const mp = fakeMercadoPago();
         const connId = await connectMp();
         const p = await plan(connId);

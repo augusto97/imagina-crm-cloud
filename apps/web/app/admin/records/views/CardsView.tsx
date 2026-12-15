@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { useRecordFinished } from '../doneRuleContext';
 import { renderCellValue } from '@/admin/records/renderCellValue';
 import { useAttachments } from '@/hooks/useAttachments';
 import { withThumbWidth } from '@/lib/fileThumbs';
@@ -128,6 +129,8 @@ function Card({
     coverUrl: string | null;
     onClick: () => void;
 }): JSX.Element {
+    // v0.1.502 (A17) — terminado: su fecha vencida no va en rojo.
+    const finished = useRecordFinished(record);
     const title = primaryField ? String(record.fields[primaryField.slug] ?? '') : '';
     const displayTitle = title || `#${record.id}`;
     const avatarBg = colorFromString(displayTitle);
@@ -181,7 +184,7 @@ function Card({
                                     {f.label}
                                 </dt>
                                 <dd className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-text-foreground">
-                                    {renderCellValue(f, record.fields[f.slug])}
+                                    {renderCellValue(f, record.fields[f.slug], { finished })}
                                 </dd>
                             </div>
                         ))}

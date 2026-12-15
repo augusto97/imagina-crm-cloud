@@ -4,6 +4,8 @@ import {
     LOOKUP_TARGET_TYPES,
     ROLLUP_MINMAX_TYPES,
     ROLLUP_NUMERIC_TYPES,
+    optionStatusGroup,
+    type StatusGroup,
 } from '@imagina-base/shared';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 
@@ -91,7 +93,7 @@ function TypeConfigEditor({
         return <AutonumberFieldEditor config={config} onChange={onChange} listId={listId} currentFieldId={currentFieldId} />;
     }
     if (type === 'select' || type === 'multi_select') {
-        return <OptionsEditor config={config} onChange={onChange} />;
+        return <OptionsEditor config={config} onChange={onChange} statusGroups={type === 'select'} />;
     }
     // v0.1.300 — el largo máximo de texto vive en "Validaciones" (FieldRulesEditor),
     // con el mínimo y un mensaje propio.
@@ -234,19 +236,23 @@ interface OptionRow {
     value: string;
     label: string;
     color: OptionColor | null;
+    /** v0.1.502 (A17) — abierto, hecho o cerrado (sólo si el campo es el estado). */
+    group: StatusGroup | null;
 }
+
+const GROUP_LABEL: Record<StatusGroup, string> = { open: 'Abierto', done: 'Hecho', closed: 'Cerrado' };
 
 /** Acepta tanto preset names (`'rose'`) como hex (`#rrggbb`). */
 function isAcceptableColor(c: string): boolean {
     return isPresetColor(c) || isHexColor(c);
 }
 
-function OptionsEditor({ config, onChange }: SubProps): JSX.Element {
+function OptionsEditor({ config, onChange, statusGroups = false }: SubProps & { statusGroups?: boolean }): JSX.Element {
     const options = useMemo<OptionRow[]>(() => {
         const raw = config.options;
         if (!Array.isArray(raw)) return [];
         return raw
-            .filter((o): o is { value?: unknown; label?: unknown; color?: unknown } =>
+            .filter((o): o is { value?: unknown; label?: unknown; color?: unknown; group?: unknown } =>
                 typeof o === 'object' && o !== null,
             )
             .map((o) => ({
@@ -258,8 +264,15 @@ function OptionsEditor({ config, onChange }: SubProps): JSX.Element {
                 color: typeof o.color === 'string' && isAcceptableColor(o.color)
                     ? o.color
                     : null,
+                group: o.group === 'open' || o.group === 'done' || o.group === 'closed' ? o.group : null,
             }));
     }, [config.options]);
+    // v0.1.502 (A17) — «Es el estado de la lista»: cada opción dice si está
+    // abierta, hecha o cerrada. Lo usan Mi trabajo, los vencidos, el ✓ de la
+    // ficha y el aviso al cerrar (antes se adivinaba por la etiqueta).
+    const isStatus = statusGroups && options.some((o) => o.group !== null);
+    const setStatus = (on: boolean): void =>
+        setOptions(options.map((o) => ({ ...o, group: on ? optionStatusGroup({ value: o.value, label: o.label }) : null })));
 
     const setOptions = (next: OptionRow[]): void => {
         // Persistimos `color` solo cuando es no-null para no inflar
@@ -270,11 +283,13 @@ function OptionsEditor({ config, onChange }: SubProps): JSX.Element {
                 value: o.value,
                 label: o.label,
                 ...(o.color ? { color: o.color } : {}),
+                ...(o.group ? { group: o.group } : {}),
             })),
         });
     };
 
-    const addRow = (): void => setOptions([...options, { value: '', label: '', color: null }]);
+    const addRow = (): void => setOptions([...options, { value: '', label: '', color: null, group: isStatus ? 'open' : null }]);
+    const cols = isStatus ? 'imcrm-grid-cols-[2.25rem_1fr_1fr_6.5rem_auto]' : 'imcrm-grid-cols-[2.25rem_1fr_1fr_auto]';
 
     return (
         <fieldset className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-4 imcrm-shadow-imcrm-sm">
@@ -284,6 +299,23 @@ function OptionsEditor({ config, onChange }: SubProps): JSX.Element {
             <p className="imcrm-text-[12px] imcrm-leading-relaxed imcrm-text-muted-foreground">
                 {__('Escribe la etiqueta que se ve; el valor interno se completa solo (puedes cambiarlo). El color es opcional.')}
             </p>
+            {statusGroups ? (
+                <label className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-[12px]" data-tour="field-status-groups">
+                    <input
+                        type="checkbox"
+                        className="imcrm-mt-0.5"
+                        checked={isStatus}
+                        onChange={(e) => setStatus(e.target.checked)}
+                        data-testid="field-status-groups"
+                    />
+                    <span>
+                        <span className="imcrm-font-medium">{__('Es el estado de la lista')}</span>
+                        <span className="imcrm-block imcrm-text-muted-foreground">
+                            {__('Cada opción dice si el registro sigue abierto, quedó hecho o se cerró. Así Mi trabajo, los vencidos, el ✓ de la ficha y el aviso al cerrar saben cuándo algo está terminado.')}
+                        </span>
+                    </span>
+                </label>
+            ) : null}
 
             {options.length === 0 ? (
                 <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-warning/40 imcrm-bg-warning/5 imcrm-px-3 imcrm-py-3 imcrm-text-[12px] imcrm-text-warning">
@@ -291,16 +323,17 @@ function OptionsEditor({ config, onChange }: SubProps): JSX.Element {
                 </div>
             ) : (
                 <ul className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                    <li className="imcrm-grid imcrm-grid-cols-[2.25rem_1fr_1fr_auto] imcrm-gap-2 imcrm-text-[10px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground">
+                    <li className={`imcrm-grid ${cols} imcrm-gap-2 imcrm-text-[10px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground`}>
                         <span>{__('Color')}</span>
                         <span>{__('Etiqueta')}</span>
                         <span>{__('Valor interno')}</span>
+                        {isStatus ? <span>{__('Grupo')}</span> : null}
                         <span aria-hidden />
                     </li>
                     {options.map((opt, i) => (
                         <li
                             key={i}
-                            className="imcrm-grid imcrm-grid-cols-[2.25rem_1fr_1fr_auto] imcrm-items-center imcrm-gap-2"
+                            className={`imcrm-grid ${cols} imcrm-items-center imcrm-gap-2`}
                         >
                             <ColorPicker
                                 value={opt.color}
@@ -341,6 +374,25 @@ function OptionsEditor({ config, onChange }: SubProps): JSX.Element {
                                 aria-label={__('Valor interno')}
                                 className="imcrm-font-mono imcrm-text-xs"
                             />
+                            {isStatus ? (
+                                <select
+                                    value={opt.group ?? 'open'}
+                                    onChange={(e) => {
+                                        const next = [...options];
+                                        next[i] = { ...next[i]!, group: e.target.value as StatusGroup };
+                                        setOptions(next);
+                                    }}
+                                    aria-label={__('Grupo')}
+                                    data-testid={`option-group-${i}`}
+                                    className="imcrm-h-9 imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-2 imcrm-text-xs"
+                                >
+                                    {(['open', 'done', 'closed'] as const).map((g) => (
+                                        <option key={g} value={g}>
+                                            {__(GROUP_LABEL[g])}
+                                        </option>
+                                    ))}
+                                </select>
+                            ) : null}
                             <span className="imcrm-flex imcrm-items-center">
                                 {/* v0.1.107 — reordenar opciones: el orden del
                                   * array ES el orden en popovers, chips y kanban. */}
