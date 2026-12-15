@@ -436,7 +436,9 @@ describe('v0.1.387 — cobrar al agendar (Postgres + Redis reales, Mercado Pago 
         expect(after!.paymentUntil).toBeNull();
         expect(await waitLabel(after!.recordId, 'Confirmada')).toBe('Confirmada');
         expect(dispatcher.events.some((e) => e.trigger === 'booking_event' && (e as { booking?: { event?: string } }).booking?.event === 'booked')).toBe(true);
-        await new Promise((r) => setTimeout(r, 300));
+        // El correo sale después de responder: se espera a que llegue (con tope),
+        // no un tiempo fijo (en el CI 300 ms a veces no alcanzaban).
+        for (let i = 0; i < 40 && !mailbox.sent.some((m) => /confirmad/i.test(m.subject)); i++) await new Promise((r) => setTimeout(r, 100));
         expect(mailbox.sent.some((m) => /confirmad/i.test(m.subject))).toBe(true);
         // La página de la cita (al volver del checkout) lo dice.
         const st = await pub.paymentStatus(refOf(res.appointment!.manage_url), nextIp());
