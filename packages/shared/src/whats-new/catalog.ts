@@ -4661,4 +4661,14 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'tab-hero' },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
+    {
+        key: 'v0.1.507-comentarios-asignados',
+        version: '0.1.507',
+        date: '2026-12-15',
+        kind: 'feature',
+        title: 'Asigna un comentario a alguien',
+        summary: 'En la conversación de un registro, «Asignar a…» deja un comentario a cargo de una persona: le llega un aviso y lo ve en Mi trabajo hasta que alguien toca «Resolver». Ideal para revisiones y pedidos chicos sin crear un registro nuevo.',
+        media: { illustration: 'tab-hero' },
+        action: { label: 'Ir a Mi trabajo', href: '/my-work' },
+    },
 ];

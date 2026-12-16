@@ -134,6 +134,33 @@ export function useUpdateComment(
     });
 }
 
+/** v0.1.507 (C11) — «Asignar a…» (null = quitar) y «Resolver» / «Reabrir». */
+export function useAssignComment(listId: string | number, recordId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, userId }: { id: number; userId: number | null }) =>
+            fromApiComment((await api.post<ApiComment>(`/lists/${listId}/records/${recordId}/comments/${id}/assign`, { user_id: userId })).data),
+        onSuccess: () => {
+            void qc.invalidateQueries({ queryKey: commentsKeys.forRecord(listId, recordId) });
+            void qc.invalidateQueries({ queryKey: notificationKeys.work });
+            markLocalRecordsChange(qc, listId);
+        },
+    });
+}
+
+export function useResolveComment(listId: string | number, recordId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, resolved }: { id: number; resolved: boolean }) =>
+            fromApiComment((await api.post<ApiComment>(`/lists/${listId}/records/${recordId}/comments/${id}/resolve`, { resolved })).data),
+        onSuccess: () => {
+            void qc.invalidateQueries({ queryKey: commentsKeys.forRecord(listId, recordId) });
+            void qc.invalidateQueries({ queryKey: notificationKeys.work });
+            markLocalRecordsChange(qc, listId);
+        },
+    });
+}
+
 /**
  * Nombre del autor de cada comentario. El DTO ya trae `user_name`; para los
  * que no (comentarios viejos en cache, el portal) se resuelve en LOTE con

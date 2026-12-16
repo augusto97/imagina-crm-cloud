@@ -125,7 +125,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | C8 · Revisión sobre archivos (comentar un punto de una imagen o un PDF; aprobar desde el portal) | medio (agencias) · M | |
 | C9 · Sprints (puntos, burndown) | bajo-medio · M | Nicho de software. |
 | C10 · Metas con avance automático desde los registros | medio · M | Existe la plantilla OKR. |
-| C11 · Comentarios asignados («Asignar a…» y «Resolver»; quedan en Mi trabajo) | medio-alto · M | De ClickUp. |
 | C12 · Avisos con «Más tarde» (posponer) y «Borrados»; menciones aparte de lo automático | medio · S-M | De ClickUp. Hoy la campana tiene Todos y Sin leer. |
 | C13 · Historial de la descripción (versiones y restaurar) | medio · S-M | De ClickUp. |
 | C14 · Quién está viendo la ficha (avatares en la barra) | medio · S-M | De ClickUp. El tiempo real ya existe. |

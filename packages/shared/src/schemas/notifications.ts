@@ -319,10 +319,31 @@ export interface MyWorkChecklistItem {
     record_title: string;
 }
 
+/**
+ * v0.1.507 (C11) — Un COMENTARIO asignado a la persona y sin resolver, con el
+ * registro donde está. «Mi trabajo» los muestra en su propia sección.
+ */
+export interface MyWorkComment {
+    comment_id: number;
+    /** El texto, recortado. */
+    excerpt: string;
+    author_name: string | null;
+    created_at: string;
+    list_id: number;
+    list_slug: string;
+    list_name: string;
+    list_icon: string | null;
+    list_color: string | null;
+    record_id: number;
+    record_title: string;
+}
+
 export interface MyWorkDto {
     assigned: MyWorkItem[];
     /** A9 — ítems de checklist pendientes asignados a la persona. */
     checklist_items: MyWorkChecklistItem[];
+    /** v0.1.507 (C11) — comentarios asignados a la persona, sin resolver. */
+    comments?: MyWorkComment[];
     /** C1 — lo asignado a uno de MIS equipos (campo «Equipo»), con los mismos grupos por fecha. */
     teams: MyWorkItem[];
     following: MyWorkItem[];

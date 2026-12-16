@@ -3,6 +3,7 @@ import { Loader2, MessageSquare, Pencil, Send, Trash2, Zap } from 'lucide-react'
 
 import { CommentContent } from '@/admin/comments/CommentContent';
 import { CommentThreadFooter, DeletedCommentPlaceholder } from '@/admin/comments/CommentThread';
+import { CommentAssignBar } from '@/admin/comments/CommentAssignBar';
 import { buildThreads } from '@/admin/comments/commentThreads';
 import { ClientVisibilityToggle, ClientVisibleBadge, useListPortalEnabled } from '@/admin/comments/clientVisibility';
 import { MentionAutocomplete } from '@/admin/comments/MentionAutocomplete';
@@ -163,6 +164,7 @@ export function CommentsPanel({
                                     update.mutateAsync({ id: c.id, content })
                                 }
                                 onDelete={() => remove.mutateAsync(c.id)}
+                                assignBar={<CommentAssignBar listId={listId} recordId={recordId} comment={c} canAssign={canPost && !isGuest} />}
                                 footer={
                                     <CommentThreadFooter
                                         listId={listId}
@@ -290,6 +292,8 @@ interface CommentItemProps {
     onUpdate: (content: string) => Promise<unknown>;
     onDelete: () => Promise<unknown>;
     footer: React.ReactNode;
+    /** v0.1.507 (C11) — «Asignar a…» y «Resolver». */
+    assignBar?: React.ReactNode;
 }
 
 function CommentItem({
@@ -301,6 +305,7 @@ function CommentItem({
     onUpdate,
     onDelete,
     footer,
+    assignBar,
 }: CommentItemProps): JSX.Element {
     // Un raíz eliminado (con respuestas vivas) ya no se edita ni se borra.
     // D2 — un correo (recibido o enviado) tampoco se edita: es lo que se mandó.
@@ -352,7 +357,7 @@ function CommentItem({
     const wasEdited = comment.created_at !== comment.updated_at;
 
     return (
-        <li className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3">
+        <li className="imcrm-group imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3">
             <header className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
                 <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xs">
                     <span
@@ -431,6 +436,7 @@ function CommentItem({
                     <CommentContent content={comment.content} />
                 </>
             )}
+            {!editing && assignBar}
             {!editing && <div className="imcrm-mt-2">{footer}</div>}
         </li>
     );

@@ -75,8 +75,24 @@ export const commentSchema = z.object({
      * escribió el primer mensaje.
      */
     deleted: z.boolean().default(false),
+    /**
+     * v0.1.507 (C11) — Comentario ASIGNADO: a quién le toca (una persona del
+     * equipo) y, cuando se resuelve, cuándo y quién. Los pendientes salen en
+     * «Mi trabajo» de esa persona.
+     */
+    assigned_to: idSchema.nullable().default(null),
+    resolved_at: isoDateTimeSchema.nullable().default(null),
+    resolved_by: z.number().int().nonnegative().nullable().default(null),
 });
 export type CommentDto = z.infer<typeof commentSchema>;
+
+/** v0.1.507 (C11) — «Asignar a…» (null = quitar la asignación). */
+export const assignCommentSchema = z.object({ user_id: idSchema.nullable() }).strict();
+export type AssignCommentInput = z.infer<typeof assignCommentSchema>;
+
+/** v0.1.507 (C11) — «Resolver» / «Reabrir». */
+export const resolveCommentSchema = z.object({ resolved: z.boolean() }).strict();
+export type ResolveCommentInput = z.infer<typeof resolveCommentSchema>;
 
 export const createCommentSchema = z.object({
     body: z.string().trim().min(1).max(10000),

@@ -331,6 +331,69 @@ export class CommentsService {
     }
 
     /**
+     * v0.1.507 (C11) — «Asignar a…»: el comentario queda a cargo de una
+     * persona del equipo (no un cliente ni un invitado) hasta que se resuelve;
+     * le llega un aviso y lo ve en «Mi trabajo». `null` quita la asignación.
+     * Reasignar lo reabre. Quien puede comentar el registro puede asignar.
+     */
+    async assign(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number, id: number, userId: number | null): Promise<CommentDto> {
+        const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId, { comment: true });
+        const out = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const current = await this.repo.findById(tx, tenantId, id);
+            if (!current || current.recordId !== recordId || current.deletedAt !== null) throw commentNotFound(id);
+            if (userId !== null) {
+                const [m] = await tx
+                    .select({ role: memberships.role, disabledAt: users.disabledAt })
+                    .from(memberships)
+                    .innerJoin(users, eq(users.id, memberships.userId))
+                    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId)))
+                    .limit(1);
+                if (!m || m.disabledAt !== null || m.role === 'client' || m.role === 'guest') {
+                    throw new BadRequestException({
+                        code: 'invalid_assignee',
+                        message: 'Sólo se le puede asignar a una persona del equipo',
+                        data: { status: 400 },
+                    });
+                }
+            }
+            const changed = (current.assignedTo ?? null) !== userId;
+            const updated = await this.repo.update(tx, tenantId, id, {
+                assignedTo: userId,
+                // Asignar (o reasignar) lo deja pendiente otra vez.
+                ...(changed ? { resolvedAt: null, resolvedBy: null } : {}),
+            });
+            if (!updated) throw commentNotFound(id);
+            const reactions = (await this.repo.reactionsFor(tx, tenantId, [id])).get(id);
+            return { row: updated, name: await this.repo.authorNameOf(tx, updated.userId), reactions, changed };
+        });
+        this.realtime.records(tenantId, listId);
+        if (out.changed && userId !== null && userId !== actor.userId) {
+            this.notify?.emit({ type: 'comment_assigned', tenantId, listId, recordId, actorId: actor.userId, assigneeId: userId, body: out.row.body });
+        }
+        return toComment(out.row, out.name, undefined, out.reactions);
+    }
+
+    /** v0.1.507 (C11) — «Resolver» (o «Reabrir») un comentario. */
+    async resolve(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number, id: number, resolved: boolean): Promise<CommentDto> {
+        const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId, { comment: true });
+        const out = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const current = await this.repo.findById(tx, tenantId, id);
+            if (!current || current.recordId !== recordId || current.deletedAt !== null) throw commentNotFound(id);
+            const updated = await this.repo.update(
+                tx,
+                tenantId,
+                id,
+                resolved ? { resolvedAt: current.resolvedAt ?? new Date(), resolvedBy: current.resolvedBy ?? actor.userId } : { resolvedAt: null, resolvedBy: null },
+            );
+            if (!updated) throw commentNotFound(id);
+            const reactions = (await this.repo.reactionsFor(tx, tenantId, [id])).get(id);
+            return { row: updated, name: await this.repo.authorNameOf(tx, updated.userId), reactions };
+        });
+        this.realtime.records(tenantId, listId);
+        return toComment(out.row, out.name, undefined, out.reactions);
+    }
+
+    /**
      * Borrar es suave (`deleted_at`). v0.1.291 — si el comentario es un RAÍZ
      * con respuestas vivas, el listado lo sigue mostrando como «Comentario
      * eliminado» (sin texto ni reacciones): borrar lo que otros respondieron
@@ -504,6 +567,10 @@ function toComment(
         updated_at: row.updatedAt.toISOString(),
         reactions: deleted ? [] : (reactions ?? []),
         deleted,
+        // v0.1.507 (C11) — a quién le toca y si ya se resolvió.
+        assigned_to: deleted ? null : (row.assignedTo ?? null),
+        resolved_at: row.resolvedAt ? row.resolvedAt.toISOString() : null,
+        resolved_by: row.resolvedBy ?? null,
     };
 }
 

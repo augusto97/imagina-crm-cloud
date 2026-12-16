@@ -22,6 +22,10 @@ export const comments = pgTable('comments', {
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
     // Quién lo ve: 'internal' (sólo el equipo) | 'client' (también el portal).
     visibility: varchar('visibility', { length: 16 }).notNull().default('internal'),
+    /** v0.1.507 (C11) — a quién le toca (una persona del equipo) hasta que se resuelve. */
+    assignedTo: bigint('assigned_to', { mode: 'number' }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: bigint('resolved_by', { mode: 'number' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),

@@ -49,6 +49,10 @@ export interface CommentEntity {
     reactions?: CommentReactionSummary[];
     /** v0.1.291 — raíz borrado que conserva sus respuestas («Comentario eliminado»). */
     deleted?: boolean;
+    /** v0.1.507 (C11) — a quién le toca y si ya se resolvió. */
+    assigned_to?: number | null;
+    resolved_at?: string | null;
+    resolved_by?: number | null;
 }
 
 export interface CreateCommentInput {

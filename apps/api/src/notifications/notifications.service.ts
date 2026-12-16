@@ -24,6 +24,7 @@ import {
     type ListNotificationsQuery,
     type MarkNotificationsInput,
     type MyWorkChecklistItem,
+    type MyWorkComment,
     type MyWorkDto,
     type MyWorkItem,
     type NotificationDto,
@@ -74,6 +75,7 @@ import {
     changeSummary,
     checklistAssignedBody,
     checklistAssignedTitle,
+    commentAssignedTitle,
     digestEmail,
     newlyAssigned,
     newlyAssignedTeams,
@@ -284,6 +286,20 @@ export class NotificationsService implements OnModuleInit {
                     body: snippet,
                 },
             );
+            return;
+        }
+        if (e.type === 'comment_assigned') {
+            // v0.1.507 (C11) — a quien le asignaron el comentario (con el ACL
+            // del registro en `deliver`); queda siguiendo el registro.
+            await this.follow(e.tenantId, e.listId, e.recordId, [e.assigneeId]);
+            await this.deliver(e.tenantId, 'assigned', [e.assigneeId], {
+                listId: e.listId,
+                recordId: e.recordId,
+                actorId: e.actorId > 0 ? e.actorId : null,
+                title: (recordTitle: string) => commentAssignedTitle(actorName, recordTitle),
+                ctx,
+                body: e.body.replace(/\s+/g, ' ').trim().slice(0, 240),
+            });
             return;
         }
         if (e.type === 'checklist_assigned') {
@@ -1272,15 +1288,75 @@ export class NotificationsService implements OnModuleInit {
         const reminderList = await this.listReminders(tenantId, actor, {}, schema);
         const checklistItems = await this.myChecklistItems(tenantId, actor, schema);
         if (checklistItems.length > MAX_ITEMS) truncated = true;
+        const myComments = await this.myAssignedComments(tenantId, actor, schema);
+        if (myComments.length > MAX_ITEMS) truncated = true;
         return {
             assigned,
             checklist_items: checklistItems.slice(0, MAX_ITEMS),
+            comments: myComments.slice(0, MAX_ITEMS),
             teams: teamItems,
             following,
             reminders: reminderList,
             lists_with_assignee: withAssignee,
             truncated,
         };
+    }
+
+    /**
+     * v0.1.507 (C11) — Los comentarios asignados a la persona y sin resolver,
+     * de los registros que puede VER (el mismo alcance por lista que el resto
+     * de «Mi trabajo»), los más viejos primero, en UNA consulta.
+     */
+    private async myAssignedComments(tenantId: number, actor: { userId: number; role: Role }, schema: WorkSchema): Promise<MyWorkComment[]> {
+        const parts: SQL[] = [];
+        for (const view of schema.views.values()) parts.push(view.scope ? and(eq(records.listId, view.list.id), view.scope)! : eq(records.listId, view.list.id));
+        if (parts.length === 0) return [];
+        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .select({
+                    commentId: comments.id,
+                    body: comments.body,
+                    createdAt: comments.createdAt,
+                    authorName: sql<string | null>`coalesce(nullif(trim(${users.name}), ''), ${users.email})`,
+                    recordId: records.id,
+                    listId: records.listId,
+                    data: records.data,
+                })
+                .from(comments)
+                .innerJoin(records, eq(records.id, comments.recordId))
+                .leftJoin(users, eq(users.id, comments.userId))
+                .where(
+                    and(
+                        eq(comments.tenantId, tenantId),
+                        eq(comments.assignedTo, actor.userId),
+                        isNull(comments.resolvedAt),
+                        isNull(comments.deletedAt),
+                        isNull(records.deletedAt),
+                        or(...parts),
+                    ),
+                )
+                .orderBy(asc(comments.id))
+                .limit(MAX_ITEMS + 1),
+        );
+        const out: MyWorkComment[] = [];
+        for (const r of rows) {
+            const view = schema.views.get(r.listId);
+            if (!view) continue;
+            out.push({
+                comment_id: r.commentId,
+                excerpt: r.body.replace(/\s+/g, ' ').trim().slice(0, 200),
+                author_name: r.authorName,
+                created_at: r.createdAt.toISOString(),
+                list_id: view.list.id,
+                list_slug: view.list.slug,
+                list_name: view.list.name,
+                list_icon: view.list.icon ?? null,
+                list_color: view.list.color ?? null,
+                record_id: r.recordId,
+                record_title: this.workItemFor(view, r.recordId, r.data).title,
+            });
+        }
+        return out;
     }
 
     /**

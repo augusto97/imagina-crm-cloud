@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { AlarmClock, Bell, Bot, Check, ClipboardCheck, Eye, EyeOff, ListChecks, ListTodo, Loader2, Plus, Trash2, UsersRound, X } from 'lucide-react';
+import { AlarmClock, Bell, Bot, Check, CheckCircle2, ClipboardCheck, Eye, EyeOff, ListChecks, ListTodo, Loader2, MessageSquare, Plus, Trash2, UsersRound, X } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { MyWorkChecklistItem, MyWorkItem, ReminderDto } from '@imagina-base/shared';
+import type { MyWorkChecklistItem, MyWorkComment, MyWorkItem, ReminderDto } from '@imagina-base/shared';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -13,6 +13,7 @@ import { TeamChips } from '@/components/fields/TeamChip';
 import { useTeamDirectory } from '@/hooks/useTeams';
 import { notificationKeys, useDeleteReminder, useMyWork, useSetFollow, useUpdateReminder } from '@/hooks/useNotifications';
 import { invalidateForList, markLocalRecordsChange, recordsKeys } from '@/hooks/useRecords';
+import { useResolveComment } from '@/hooks/useComments';
 import { api, ApiError } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
 import { __, sprintf } from '@/lib/i18n';
@@ -71,7 +72,7 @@ export function MyWorkPage(): JSX.Element {
     };
 
     const counts = {
-        assigned: (work.data?.assigned.length ?? 0) + (work.data?.checklist_items?.length ?? 0),
+        assigned: (work.data?.assigned.length ?? 0) + (work.data?.checklist_items?.length ?? 0) + (work.data?.comments?.length ?? 0),
         teams: work.data?.teams?.length ?? 0,
         approvals: approvals.data?.pending_count ?? 0,
         agents: agentProposals.data?.pending.length ?? 0,
@@ -166,6 +167,22 @@ export function MyWorkPage(): JSX.Element {
                     />
                 ) : (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-4">
+                        {/* v0.1.507 (C11) — comentarios que te asignaron y siguen sin resolver. */}
+                        {(work.data?.comments?.length ?? 0) > 0 && (
+                            <section data-testid="my-work-comments">
+                                <h2 className="imcrm-mb-1.5 imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xs imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
+                                    {__('Comentarios para ti')}
+                                    <span className="imcrm-font-normal">{work.data?.comments?.length}</span>
+                                </h2>
+                                <Card>
+                                    <ul className="imcrm-divide-y imcrm-divide-border">
+                                        {(work.data?.comments ?? []).map((c) => (
+                                            <CommentWorkRow key={`comment:${c.comment_id}`} item={c} />
+                                        ))}
+                                    </ul>
+                                </Card>
+                            </section>
+                        )}
                         {DUE_GROUPS.map((g) => {
                             const items = groups.get(g.key) ?? [];
                             const checks = itemGroups.get(g.key) ?? [];
@@ -321,6 +338,52 @@ function WorkRow({ item, overdue = false, following = false }: { item: MyWorkIte
  * A9 — Un ítem de checklist asignado a la persona: se marca HECHO desde aquí
  * (y sale de la lista); el título lleva a la ficha del registro.
  */
+/** v0.1.507 (C11) — un comentario asignado: el texto, quién lo escribió, dónde, y «Resolver». */
+function CommentWorkRow({ item }: { item: MyWorkComment }): JSX.Element {
+    const resolve = useResolveComment(item.list_id, item.record_id);
+    const toast = useToast();
+    const [done, setDone] = useState(false);
+    return (
+        <li className="imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-px-3 imcrm-py-2.5" data-work-comment={item.comment_id}>
+            <MessageSquare className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
+            <div className="imcrm-min-w-0 imcrm-flex-1">
+                <p className={cn('imcrm-truncate imcrm-text-sm', done && 'imcrm-text-muted-foreground imcrm-line-through')}>{item.excerpt}</p>
+                <p className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-1 imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground">
+                    {item.author_name && <span className="imcrm-truncate">{item.author_name}</span>}
+                    {item.author_name && <span aria-hidden>·</span>}
+                    <Link to={`/lists/${item.list_slug}/records/${item.record_id}`} className="imcrm-truncate hover:imcrm-underline">
+                        {item.record_title}
+                    </Link>
+                    <span aria-hidden>·</span>
+                    <span className="imcrm-truncate">{item.list_name}</span>
+                </p>
+            </div>
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={done || resolve.isPending}
+                onClick={() => {
+                    setDone(true);
+                    resolve.mutate(
+                        { id: item.comment_id, resolved: true },
+                        {
+                            onError: (err) => {
+                                setDone(false);
+                                toast.error(__('No se pudo resolver el comentario'), err instanceof Error ? err.message : undefined);
+                            },
+                        },
+                    );
+                }}
+                data-testid="my-work-comment-resolve"
+            >
+                <CheckCircle2 className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
+                {__('Resolver')}
+            </Button>
+        </li>
+    );
+}
+
 function ChecklistWorkRow({ item, overdue = false }: { item: MyWorkChecklistItem; overdue?: boolean }): JSX.Element {
     const qc = useQueryClient();
     const toast = useToast();
