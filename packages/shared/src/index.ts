@@ -165,6 +165,7 @@ export * from './templates/document-templates';
 export * from './templates/form-templates';
 export * from './schemas/record-view';
 export * from './schemas/time-tracking';
+export * from './schemas/timesheet';
 export * from './schemas/checklist';
 export * from './schemas/record-template';
 export * from './dashboard-report/report';

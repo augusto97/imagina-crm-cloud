@@ -100,6 +100,7 @@ import {
     plans,
     tenants,
     timeEntries,
+    timesheetWeeks,
     users,
     syncLinks,
     recordDependencies,
@@ -481,6 +482,8 @@ export class TenantTransferService {
                 sql`NOT EXISTS (SELECT 1 FROM comments c JOIN records r ON r.id = c.record_id WHERE c.id = ${commentReactions.commentId} AND r.deleted_at IS NOT NULL)`,
             );
             counts.time_entries = await this.dumpPaged(work, 'time_entries', timeEntries, tenantId, liveRecord(timeEntries.recordId));
+            // v0.1.508 (I11) — las semanas enviadas a aprobar (con su decisión).
+            counts.timesheet_weeks = await this.dumpPaged(work, 'timesheet_weeks', timesheetWeeks, tenantId);
             // D5 — las citas de la agenda (cada una cuelga de su registro).
             counts.booking_appointments = await this.dumpPaged(work, 'booking_appointments', bookingAppointments, tenantId, liveRecord(bookingAppointments.recordId));
             counts.subscription_charges = await this.dumpPaged(work, 'subscription_charges', subscriptionCharges, tenantId);
@@ -1351,6 +1354,26 @@ export class TenantTransferService {
                 note: String(t.note ?? '').slice(0, 500),
                 createdAt: this.date(t.createdAt) ?? exportedAt,
                 updatedAt: this.date(t.updatedAt) ?? exportedAt,
+            };
+        });
+
+        // v0.1.508 (I11) — semanas enviadas a aprobar: con las personas de la
+        // empresa nueva (sin su dueño no se trae).
+        counts.timesheet_weeks = await this.insertPlain(tx, rows('timesheet_weeks'), timesheetWeeks, (w) => {
+            const userId = mapId(maps.user, w.userId);
+            if (userId === null) return null;
+            const status = w.status === 'approved' || w.status === 'rejected' ? w.status : 'submitted';
+            return {
+                tenantId,
+                userId,
+                weekStart: String(w.weekStart ?? '').slice(0, 10),
+                status,
+                totalSeconds: Math.max(0, Number(w.totalSeconds) || 0),
+                note: String(w.note ?? '').slice(0, 500),
+                submittedAt: this.date(w.submittedAt) ?? new Date(),
+                decidedBy: mapId(maps.user, w.decidedBy),
+                decidedAt: this.date(w.decidedAt),
+                decisionNote: String(w.decisionNote ?? '').slice(0, 500),
             };
         });
 

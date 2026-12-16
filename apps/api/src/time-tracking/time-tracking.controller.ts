@@ -8,12 +8,22 @@ import {
     ParseIntPipe,
     Patch,
     Post,
+    Query,
     Req,
     Res,
     UseGuards,
 } from '@nestjs/common';
 import {
     createTimeEntrySchema,
+    decideTimesheetSchema,
+    submitTimesheetSchema,
+    timesheetWeekQuerySchema,
+    type DecideTimesheetInput,
+    type SubmitTimesheetInput,
+    type TeamTimesheetRow,
+    type TimesheetDto,
+    type TimesheetSubmissionDto,
+    type TimesheetWeekQuery,
     startTimerSchema,
     updateTimeEntrySchema,
     type ActiveTimerDto,
@@ -31,6 +41,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import type { Actor } from '../records/records.service';
 import { TenantGuard } from '../tenancy/tenant.guard';
 import { TimeTrackingService } from './time-tracking.service';
+import { TimesheetService } from './timesheet.service';
 import { aclOf } from '../tenancy/acl-of';
 
 function actor(req: FastifyRequest): Actor {
@@ -45,7 +56,57 @@ function actor(req: FastifyRequest): Actor {
 @Controller()
 @UseGuards(SessionGuard, TenantGuard, CapabilitiesGuard)
 export class TimeTrackingController {
-    constructor(private readonly time: TimeTrackingService) {}
+    constructor(
+        private readonly time: TimeTrackingService,
+        private readonly sheets: TimesheetService,
+    ) {}
+
+    // ── v0.1.508 (I11) — Hoja de horas semanal con aprobación ──
+
+    /** Mi semana: registros × días con el tiempo registrado y el estado de la hoja. */
+    @Get('me/timesheet')
+    @RequireCapability('view_records', 'view_own_records')
+    async myTimesheet(@Req() req: FastifyRequest, @Query(new ZodValidationPipe(timesheetWeekQuerySchema)) q: TimesheetWeekQuery): Promise<{ data: TimesheetDto }> {
+        return { data: await this.sheets.week(req.tenant!.tenantId, actor(req), req.authUserId!, q.week) };
+    }
+
+    /** Enviar mi semana a aprobar. */
+    @Post('me/timesheet/submit')
+    @HttpCode(200)
+    @RequireCapability('view_records', 'view_own_records')
+    async submitTimesheet(@Req() req: FastifyRequest, @Body(new ZodValidationPipe(submitTimesheetSchema)) body: SubmitTimesheetInput): Promise<{ data: TimesheetDto }> {
+        return { data: await this.sheets.submit(req.tenant!.tenantId, actor(req), body) };
+    }
+
+    /** Las hojas del equipo de una semana (admin o manager). */
+    @Get('timesheets')
+    async teamTimesheets(
+        @Req() req: FastifyRequest,
+        @Query(new ZodValidationPipe(timesheetWeekQuerySchema)) q: TimesheetWeekQuery,
+    ): Promise<{ data: { week_start: string; rows: TeamTimesheetRow[] } }> {
+        return { data: await this.sheets.team(req.tenant!.tenantId, actor(req), q.week) };
+    }
+
+    /** La semana de una persona del equipo (admin o manager). */
+    @Get('timesheets/users/:userId')
+    async userTimesheet(
+        @Req() req: FastifyRequest,
+        @Param('userId', ParseIntPipe) userId: number,
+        @Query(new ZodValidationPipe(timesheetWeekQuerySchema)) q: TimesheetWeekQuery,
+    ): Promise<{ data: TimesheetDto }> {
+        return { data: await this.sheets.week(req.tenant!.tenantId, actor(req), userId, q.week) };
+    }
+
+    /** Aprobar o rechazar una semana enviada. */
+    @Post('timesheets/:id/decide')
+    @HttpCode(200)
+    async decideTimesheet(
+        @Req() req: FastifyRequest,
+        @Param('id', ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(decideTimesheetSchema)) body: DecideTimesheetInput,
+    ): Promise<{ data: TimesheetSubmissionDto }> {
+        return { data: await this.sheets.decide(req.tenant!.tenantId, actor(req), id, body) };
+    }
 
     /** El cronómetro en curso de quien pide (para la barra superior). */
     @Get('me/timer')

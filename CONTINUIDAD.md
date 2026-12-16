@@ -464,7 +464,7 @@ fuera de git porque muestran datos de clientes). **Hilo abierto**: no se
 implementa nada hasta que el usuario elija qué hacer.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -478,7 +478,7 @@ estados con grupo + K3 estado arriba con ✓ + A19 aviso con pendientes; (2)
 pulido B9, K1, K11, K13; (3) K8, K9, F8; (4) E8 recetas; (5) K4 + K14; (6) I13
 mejorar de plan; (7) A18 tiempo en estado; (8) C11 comentarios asignados; (9)
 I11 hoja de horas; (10) K2 estados vacíos. El resto del análisis queda en el
-banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502, (2) y (3) en v0.1.503, (4) y (5) en v0.1.504, (6) en v0.1.505, (7) en v0.1.506 (la ficha y el kanban; el widget de tablero y la columna quedan como A18b en el banco), (8) en v0.1.507.
+banco. G5 de ClickUp → «Descartado». Hecho: (1) en v0.1.502, (2) y (3) en v0.1.503, (4) y (5) en v0.1.504, (6) en v0.1.505, (7) en v0.1.506 (la ficha y el kanban; el widget de tablero y la columna quedan como A18b en el banco), (8) en v0.1.507, (9) y (10) en v0.1.508. **La tanda de ClickUp quedó completa** (queda en el banco A18b y el resto del análisis).
 Antes **v0.1.497** (el texto de ayuda de las preguntas, arriba o debajo del campo). Antes **v0.1.496**
 (la vista previa de los formularios fiel al sitio: esquinas del botón, marca
 de selección y «Borde del botón»; el widget sin logo ya no muestra el nombre). Antes **v0.1.495** (arreglos del widget de contacto: botón redondo en un renglón y sin sombra
@@ -1816,6 +1816,32 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-15 · v0.1.508 (función nueva)** — Ideas de ClickUp, **I11: hoja
+  de horas semanal con aprobación** (addendum de ADR-S49). Qué: pestaña
+  **Mi trabajo → Horas**: la semana (lunes a domingo, con flechas para moverse)
+  con los registros en filas y el tiempo por día del registro de tiempo de
+  siempre; tocar un día suma tiempo (entrada manual); «Enviar a aprobar» con
+  nota opcional. Un admin o un manager ve **Horas del equipo** (total por
+  persona y estado, «Ver» la grilla de cada uno) y aprueba o rechaza con motivo;
+  avisa con el tipo `approval` (lleva a Mi trabajo → Horas). Una semana
+  aprobada queda cerrada (409 al agregar, cambiar o borrar tiempo de esos
+  días); rechazarla la reabre. Cómo: migración **0147** (`timesheet_weeks`, RLS,
+  único por persona y semana); shared `timesheet.ts` (`weekStartOf`,
+  `buildTimesheetGrid`, `formatHours`, esquemas); API `TimesheetService` (`week`,
+  `submit`, `team`, `decide`, `assertTimesheetOpen` en el registro de tiempo),
+  rutas `GET /me/timesheet`, `POST /me/timesheet/submit`, `GET /timesheets`,
+  `GET /timesheets/users/:id`, `POST /timesheets/:id/decide`; evento
+  `timesheet` del hub; `deleteTenant` y la migración de empresa. Web:
+  `TimesheetTab`, `useTimesheet`. Pruebas: shared `timesheet` (3), API
+  `time-tracking.spec` (+2: grilla, enviar, aprobar y cierre, rechazar con
+  motivo y reenviar, RLS); E2E escritorio (grilla, sumar desde la celda,
+  enviar, aprobar, 409 y sólo lectura) y celular. **K2** (cambio menor, en la
+  misma versión): las vistas de registros vacías (tabla, agrupada, tarjetas,
+  kanban) usan `EmptyState` con «Nuevo registro» (`NewRecordAction`) si se
+  puede crear, y los vacíos de Mi trabajo ofrecen «Ir a mis listas» / «Ver los
+  equipos». El resto de textos «No hay…» son avisos chicos dentro de selectores
+  (no pantallas): se dejaron así. E2E: lista vacía → «Nuevo registro» abre el
+  alta.
 - **2026-12-15 · v0.1.507 (función nueva)** — Ideas de ClickUp, **C11:
   comentarios asignados** (addendum de ADR-S40). Qué: en la conversación de la
   ficha (clásica y diseñada), «Asignar a…» (al pasar el puntero; en el celular
@@ -1834,7 +1860,9 @@ aquí, en el apéndice de `docs/historial.md`.
   `useResolveComment`. Bundle: «Primeros pasos» se carga aparte (830 → 826 KB).
   Pruebas: API `notifications.spec` (+1: aviso, Mi trabajo, cliente
   rechazado, resolver y reabrir); E2E escritorio (asignar, Mi trabajo,
-  resolver, reabrir) y celular.
+  resolver, reabrir) y celular. Asignar y resolver viven en un controlador
+  aparte SIN `@AllowGuest` (`CommentAssignController`): un invitado comenta
+  pero no reparte trabajo (lo vigila `roles-guests.spec`).
 - **2026-12-15 · v0.1.506 (función nueva)** — Ideas de ClickUp, **A18: tiempo
   en cada estado** (addendum de ADR-S119). Qué: en la ficha, junto al estado, un
   reloj dice desde hace cuánto está así y el menú de estados trae el tiempo

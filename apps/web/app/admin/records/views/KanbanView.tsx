@@ -4,6 +4,7 @@ import {
     ChevronRight,
     ChevronsLeftRight,
     Clock,
+    Columns3,
     EyeOff,
     Eye,
     Gauge,
@@ -22,6 +23,7 @@ import {
 
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { chipSoftStyle, colorVar, type OptionColor } from '@/components/ui/color-picker';
 import {
     DropdownMenu,
@@ -681,9 +683,12 @@ export function KanbanView({
                 // v0.1.503 (K1) — columnas con tarjetas, con la forma del tablero.
                 <KanbanSkeleton />
             ) : board.columns.length === 0 ? (
-                <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-6 imcrm-py-12 imcrm-text-center imcrm-text-sm imcrm-text-muted-foreground">
-                    {__('No hay registros para mostrar.')}
-                </div>
+                <EmptyState
+                    icon={Columns3}
+                    title={__('No hay registros para mostrar')}
+                    description={__('Crea el primero y aparece en su columna; después lo mueves arrastrándolo.')}
+                    action={onAddRecord ? <NewRecordAction onClick={() => onAddRecord({})} /> : undefined}
+                />
             ) : (
                 <div className={cn('imcrm-flex imcrm-flex-col', bundle.isFetching && bundle.isPlaceholderData && 'imcrm-opacity-70')}>
                     {/* Cabecera de columnas FIJA al scrollear (sticky nativo, fuera del scroller horizontal). */}

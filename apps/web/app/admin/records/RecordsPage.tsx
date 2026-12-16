@@ -1899,6 +1899,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     coverField={cardsCoverField}
                                     size={activeView?.config.card_size ?? 'comfortable'}
                                     onCardClick={(record) => setDrawerRecordId(record.id)}
+                                    onAddRecord={canCreateRecords ? () => onKanbanAddRecord({}) : undefined}
                                 />
                             ) : isTableGrouped && tableGroupByField ? (
                                 <GroupedTableView

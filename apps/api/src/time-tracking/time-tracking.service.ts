@@ -30,6 +30,7 @@ import { RealtimeService } from '../realtime/realtime.service';
 import { RecordsService, type Actor } from '../records/records.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { TenantTimeZones } from '../tenancy/tenant-time-zone.service';
+import { assertTimesheetOpen } from './timesheet.service';
 
 /** Nombre visible: el nombre, o el email si la cuenta no tiene nombre. */
 const userName = sql<string | null>`coalesce(nullif(${users.name}, ''), ${users.email})`;
@@ -306,6 +307,8 @@ export class TimeTrackingService {
     ): Promise<TimeEntryDto> {
         const record = await this.records.get(tenantId, actor, listIdOrSlug, recordId);
         const out = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            // v0.1.508 (I11) — una semana aprobada no recibe tiempo nuevo.
+            await assertTimesheetOpen(tx, tenantId, actor.userId, input.work_date);
             const [row] = await tx
                 .insert(timeEntries)
                 .values({
@@ -337,6 +340,9 @@ export class TimeTrackingService {
         const record = await this.records.get(tenantId, actor, listIdOrSlug, recordId);
         const out = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.ownedEntry(tx, tenantId, actor, recordId, entryId);
+            // v0.1.508 (I11) — ni la semana de donde sale ni a la que va pueden estar aprobadas.
+            await assertTimesheetOpen(tx, tenantId, current.userId, current.workDate);
+            if (patch.work_date !== undefined) await assertTimesheetOpen(tx, tenantId, current.userId, patch.work_date);
             if (patch.duration !== undefined && isRunning(current)) {
                 throw new BadRequestException({
                     code: 'timer_running',
@@ -366,6 +372,7 @@ export class TimeTrackingService {
         const record = await this.records.get(tenantId, actor, listIdOrSlug, recordId);
         const owner = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.ownedEntry(tx, tenantId, actor, recordId, entryId);
+            await assertTimesheetOpen(tx, tenantId, current.userId, current.workDate);
             await tx.delete(timeEntries).where(eq(timeEntries.id, current.id));
             return isRunning(current) ? current.userId : null;
         });
