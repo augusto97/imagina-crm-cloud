@@ -4622,7 +4622,25 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'improvement',
         title: 'Calendario con «Sin fecha» y «Vencidos» al costado',
         summary: 'Al lado del calendario ves lo que no tiene fecha y lo que ya venció: arrástralo a un día para programarlo. La búsqueda (Ctrl K) también ejecuta comandos y en la ficha cambias el estado con Mayús + S.',
-        media: { illustration: 'tab-hero' },
+        media: {
+            slides: [
+                {
+                    title: '«Sin fecha» y «Vencidos» al costado',
+                    text: 'Arrastra un registro a un día del calendario para programarlo o cambiar la fecha que ya venció.',
+                    illustration: 'vistas-calendario',
+                },
+                {
+                    title: 'Comandos en la búsqueda',
+                    text: 'En Ctrl K escribe «nuevo» para crear un registro en una lista u «oscuro» para cambiar el tema.',
+                    illustration: 'pp-buscar',
+                },
+                {
+                    title: 'Atajos en la ficha',
+                    text: 'Mayús + S cambia el estado, Mayús + N lo pasa al siguiente y Mayús + C lo da por terminado.',
+                    illustration: 'pp-atajos',
+                },
+            ],
+        },
         body: [
             '- En la búsqueda escribe «nuevo» para crear un registro en una lista u «oscuro» para cambiar el tema.',
             '- Al crear una vista, descríbela con tus palabras y el asistente la arma.',
@@ -4637,7 +4655,25 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'improvement',
         title: 'Automatizaciones de un clic y un tablero más rápido',
         summary: 'En Automatizaciones hay recetas armadas con tus campos: «Avisar un día antes del vencimiento», «Avisar cuando alguien comenta»… tócalas y quedan activas. En el tablero pones fecha, responsable o prioridad desde la tarjeta.',
-        media: { illustration: 'tab-hero' },
+        media: {
+            slides: [
+                {
+                    title: 'Automatizaciones de un clic',
+                    text: 'Recetas armadas con tus campos: avisar un día antes del vencimiento, al comentar o al terminar. Tócalas y quedan activas.',
+                    illustration: 'auto-disparadores',
+                },
+                {
+                    title: 'Completa desde la tarjeta',
+                    text: 'En el tablero, al pasar el puntero, pones la fecha, el responsable o la prioridad que falten sin abrir la ficha.',
+                    illustration: 'vistas-kanban',
+                },
+                {
+                    title: 'Una ficha más limpia',
+                    text: '«Ocultar campos vacíos» deja a la vista sólo lo que tiene datos.',
+                    illustration: 'ficha-hero',
+                },
+            ],
+        },
         body: '- En la ficha, **Ocultar campos vacíos** deja sólo lo que tiene datos.',
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
@@ -4648,7 +4684,7 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'improvement',
         title: 'Mejora tu plan sin salir de donde estás',
         summary: 'Cuando algo no está en tu plan o llegas a un límite, se abre una ventana con los planes que lo incluyen, su precio y el pago ahí mismo. Si no administras la cuenta, «Pedírselo al administrador» le manda un aviso con un clic.',
-        media: { illustration: 'tab-hero' },
+        media: { illustration: 'empresa-plan' },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
     {
@@ -4658,7 +4694,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'improvement',
         title: 'Cuánto tiempo lleva cada cosa en su estado',
         summary: 'En el tablero, cada tarjeta muestra cuánto lleva en su columna y cada columna su promedio: ves de un vistazo dónde se atasca el trabajo. En la ficha, al lado del estado, desde hace cuánto está así y el tiempo que pasó en cada estado.',
-        media: { illustration: 'tab-hero' },
+        media: {
+            slides: [
+                {
+                    title: 'Cuánto lleva en la columna',
+                    text: 'Cada tarjeta del tablero muestra su tiempo en la columna y cada columna el promedio: ves dónde se atasca el trabajo.',
+                    illustration: 'kanban-drag',
+                },
+                {
+                    title: 'El tiempo en cada estado',
+                    text: 'En la ficha, junto al estado, ves desde hace cuánto está así y el tiempo que pasó en cada uno.',
+                    illustration: 'ficha-historial',
+                },
+            ],
+        },
         action: { label: 'Ir a mis listas', href: '/lists' },
     },
     {
@@ -4668,7 +4717,20 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'feature',
         title: 'Asigna un comentario a alguien',
         summary: 'En la conversación de un registro, «Asignar a…» deja un comentario a cargo de una persona: le llega un aviso y lo ve en Mi trabajo hasta que alguien toca «Resolver». Ideal para revisiones y pedidos chicos sin crear un registro nuevo.',
-        media: { illustration: 'tab-hero' },
+        media: {
+            slides: [
+                {
+                    title: 'Asigna un comentario',
+                    text: 'En la conversación de un registro toca «Asignar a…» y elige a la persona: le llega un aviso.',
+                    illustration: 'ficha-comentarios',
+                },
+                {
+                    title: 'Comentarios para ti',
+                    text: 'Los pendientes aparecen en Mi trabajo hasta que alguien toca «Resolver».',
+                    illustration: 'dia-mi-trabajo',
+                },
+            ],
+        },
         action: { label: 'Ir a Mi trabajo', href: '/my-work' },
     },
     {
@@ -4678,7 +4740,25 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         kind: 'feature',
         title: 'Tu hoja de horas de la semana',
         summary: 'En Mi trabajo → Horas ves tu semana con el tiempo de cada registro por día, sumas tiempo con un toque y la envías a aprobar. Un admin o un manager revisa las horas del equipo y las aprueba o rechaza; una semana aprobada queda cerrada.',
-        media: { illustration: 'tab-hero' },
+        media: {
+            slides: [
+                {
+                    title: 'Tu semana de horas',
+                    text: 'En Mi trabajo → Horas ves el tiempo de cada registro por día; toca un día para sumar tiempo y envía la semana a aprobar.',
+                    illustration: 'ficha-tiempo',
+                },
+                {
+                    title: 'Aprobar o rechazar',
+                    text: 'Un admin o un manager revisa las horas del equipo y las aprueba o rechaza con un motivo; la semana aprobada queda cerrada.',
+                    illustration: 'aprob-decidir',
+                },
+                {
+                    title: 'Listas vacías con acción',
+                    text: 'Una lista o vista sin registros ofrece «Nuevo registro» ahí mismo.',
+                    illustration: 'vistas-tabla',
+                },
+            ],
+        },
         body: '- Una lista o una vista sin registros ahora ofrece **Nuevo registro** ahí mismo.',
         action: { label: 'Ver mis horas', href: '/my-work?tab=hours' },
     },
