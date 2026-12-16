@@ -21,9 +21,6 @@ import { RecordFollowControls } from '@/admin/mywork/RecordFollowControls';
 import { useIsGuest } from '@/lib/guest';
 import { useGuestAccess } from '@/hooks/useGuests';
 import { IssuedDocumentsSection } from '@/admin/documents/IssuedDocuments';
-import { RecordPaymentsPanel } from '@/cloud/components/payments/RecordPaymentsPanel';
-import { RecordSignaturesPanel } from '@/admin/signatures/RecordSignaturesPanel';
-import { RecordSubscriptionPanel } from '@/cloud/components/subscriptions/RecordSubscriptionPanel';
 import { RecordDataConsentLine } from '@/cloud/components/RecordDataConsentLine';
 import { RecordBacklinks } from '@/admin/records/RecordBacklinks';
 import { RecordDescription, useDescriptionDraft } from '@/admin/records/description/RecordDescription';
@@ -65,6 +62,7 @@ import { CAP, useCanAny } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { ManagedFieldsContext, managedLockedReasons, useManagedFieldLocks } from '@/admin/records/managedFields';
 import { FieldAccessContext, readonlyLockedReasons, useReadonlyFieldIdsOf } from '@/admin/records/fieldAccess';
+import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } from './recordPanelsLazy';
 
 /**
  * Vista "Card" — página completa de un record con:

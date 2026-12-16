@@ -47,8 +47,6 @@ const WidgetRenderer = lazy(() => import('@/admin/dashboards/widgets/WidgetRende
 import { CompactFieldRow } from '@/admin/records/crm/CompactFieldRow';
 import { FieldHistoryButton } from '@/admin/records/history/FieldHistory';
 import { PortalAccessButton } from '@/admin/records/crm/PortalAccessButton';
-import { RecordPaymentsPanel } from '@/cloud/components/payments/RecordPaymentsPanel';
-import { RecordSubscriptionPanel } from '@/cloud/components/subscriptions/RecordSubscriptionPanel';
 import { PortalPaymentsBlockView, PortalPaymentsPreview } from './PortalPaymentsBlock';
 import { renderMarkdown } from '@/admin/records/crm/blocks/SimpleBlockViews';
 import { RecordDescription } from '@/admin/records/description/RecordDescription';
@@ -81,6 +79,7 @@ import { fieldEditable, useConditionHiddenIds, useLayoutCtx, useLayoutFeatures }
 import { surfaceClass, tint } from './layoutTheme';
 import { RecordStatsView } from './RecordStatsView';
 import { RelatedBlockView } from './RelatedBlockView';
+import { RecordPaymentsPanel, RecordSubscriptionPanel } from '../recordPanelsLazy';
 
 /** Bloques que se dibujan SIN tarjeta (son parte del flujo de la página). */
 const BARE: ReadonlySet<string> = new Set(['heading', 'divider', 'spacer', 'button', 'notice', 'stages', 'portal_access', 'payments', 'subtasks']);

@@ -1028,7 +1028,7 @@ export class StructureTools implements AiProposalApplier {
                 features: listFeaturesInputSchema
                     .optional()
                     .describe(
-                        'v0.1.475 — «Funciones de la lista»: encender (true) o apagar (false) description, ai_summary, subtasks, checklists, dependencies, time_tracking, duplicates. Sólo las que cambian. Apagar las esconde de la ficha y la tabla; nunca borra datos.',
+                        'v0.1.475 — «Funciones de la lista»: encender (true) o apagar (false) description, ai_summary, subtasks, checklists, dependencies, time_tracking, duplicates, subscriptions (el bloque «Suscripción» de la ficha). Sólo las que cambian. Apagar las esconde de la ficha y la tabla; nunca borra datos.',
                     ),
             }),
             run: (ctx, input) => this.proposeUpdateList(ctx, input as UpdateListSpec),
@@ -5332,6 +5332,7 @@ const LIST_FEATURE_AI_LABEL: Record<ListFeatureKey, string> = {
     dependencies: 'Dependencias',
     time_tracking: 'Tiempo registrado',
     duplicates: 'Aviso de duplicados',
+    subscriptions: 'Suscripciones',
 };
 
 interface ConfigurePortalSpec {

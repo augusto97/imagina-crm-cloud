@@ -354,7 +354,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         minutes: 1,
         body: [
             '1. En la lista toca **Configurar** y entra a **Funciones**.',
-            '2. Enciende o apaga cada función: **Descripción**, **Resumen con IA**, **Subtareas**, **Checklists**, **Dependencias**, **Tiempo registrado** y **Aviso de duplicados**.',
+            '2. Enciende o apaga cada función: **Descripción**, **Resumen con IA**, **Subtareas**, **Checklists**, **Dependencias**, **Tiempo registrado**, **Aviso de duplicados** y **Suscripciones** (el bloque «Suscripción» de la ficha).',
             '3. El cambio se guarda solo y vale para todos los que usan esa lista.',
             'Lo que apagas se esconde de la ficha, la tabla y los menús de esa lista. **Nunca se borra nada**: al volver a encenderla, todo aparece como estaba.',
             'Una lista nueva en blanco empieza sólo con la descripción y el resumen con IA; una de una plantilla trae lo que esa plantilla necesita (proyectos, por ejemplo, con subtareas y checklists).',

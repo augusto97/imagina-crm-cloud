@@ -33,6 +33,7 @@ import { CopyButton, formatMoney } from '../payments/paymentUi';
 import { SubscriptionChargeLogEditor } from './SubscriptionChargeLogEditor';
 import { SubscriptionFieldsEditor } from './SubscriptionFieldsEditor';
 import { cyclesText, frequencyText, statusOption, statusSentence } from './subscriptionText';
+import { useListFeatures } from '@/hooks/useListFeatures';
 
 /**
  * v0.1.367 (ADR-S96) — La suscripción de un registro: el plan, si está al
@@ -637,5 +638,8 @@ function providerLabel(provider: string): string {
 
 export function RecordSubscriptionPanel(props: Parameters<typeof RecordSubscriptionPanelInner>[0]): JSX.Element | null {
     const off = usePlanModuleOff('integrations');
-    return off ? null : <RecordSubscriptionPanelInner {...props} />;
+    // v0.1.510 — cada lista decide si usa suscripciones (Configurar lista →
+    // Funciones); mientras la lista carga no se dibuja (ni se pide nada).
+    const features = useListFeatures(props.listId);
+    return off || !features?.subscriptions ? null : <RecordSubscriptionPanelInner {...props} />;
 }
