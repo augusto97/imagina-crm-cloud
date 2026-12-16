@@ -98,6 +98,43 @@ export class CommentsController {
         return this.comments.toggleReaction(req.tenant!.tenantId, actor(req), list, recordId, id, input.emoji);
     }
 
+    @Delete(':id')
+    @HttpCode(204)
+    @RequireCapability('create_records', 'edit_records', 'edit_own_records')
+    async remove(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('recordId', ParseIntPipe) recordId: number,
+        @Param('id', ParseIntPipe) id: number,
+    ): Promise<void> {
+        await this.comments.remove(req.tenant!.tenantId, actor(req), list, recordId, id);
+    }
+}
+
+/**
+ * Las marcas que sólo pone el servidor (`metadata.agent` — E6, el motor de
+ * agentes — y `metadata.email` — la mesa de ayuda) no las manda una persona:
+ * no puede firmar como un agente ni fabricar un «correo del cliente».
+ */
+export function withoutAgentMark<T extends { metadata?: Record<string, unknown> }>(input: T): T {
+    if (!input.metadata) return input;
+    return { ...input, metadata: stripReservedCommentMetadata(input.metadata) };
+}
+
+function actor(req: FastifyRequest): Actor {
+    return { userId: req.authUserId!, role: req.tenant!.role, ...aclOf(req) };
+}
+
+/**
+ * v0.1.507 (C11) — «Asignar a…» y «Resolver» un comentario. En un controlador
+ * aparte SIN `@AllowGuest`: un invitado comenta lo que le compartieron, pero no
+ * reparte trabajo al equipo (el guardia lo rechaza, fail-closed).
+ */
+@Controller('lists/:list/records/:recordId/comments')
+@UseGuards(SessionGuard, TenantGuard, CapabilitiesGuard)
+export class CommentAssignController {
+    constructor(private readonly comments: CommentsService) {}
+
     /** v0.1.507 (C11) — «Asignar a…» (user_id null = quitar). */
     @Post(':id/assign')
     @HttpCode(200)
@@ -125,30 +162,4 @@ export class CommentsController {
     ): Promise<CommentDto> {
         return this.comments.resolve(req.tenant!.tenantId, actor(req), list, recordId, id, input.resolved);
     }
-
-    @Delete(':id')
-    @HttpCode(204)
-    @RequireCapability('create_records', 'edit_records', 'edit_own_records')
-    async remove(
-        @Req() req: FastifyRequest,
-        @Param('list') list: string,
-        @Param('recordId', ParseIntPipe) recordId: number,
-        @Param('id', ParseIntPipe) id: number,
-    ): Promise<void> {
-        await this.comments.remove(req.tenant!.tenantId, actor(req), list, recordId, id);
-    }
-}
-
-/**
- * Las marcas que sólo pone el servidor (`metadata.agent` — E6, el motor de
- * agentes — y `metadata.email` — la mesa de ayuda) no las manda una persona:
- * no puede firmar como un agente ni fabricar un «correo del cliente».
- */
-export function withoutAgentMark<T extends { metadata?: Record<string, unknown> }>(input: T): T {
-    if (!input.metadata) return input;
-    return { ...input, metadata: stripReservedCommentMetadata(input.metadata) };
-}
-
-function actor(req: FastifyRequest): Actor {
-    return { userId: req.authUserId!, role: req.tenant!.role, ...aclOf(req) };
 }
