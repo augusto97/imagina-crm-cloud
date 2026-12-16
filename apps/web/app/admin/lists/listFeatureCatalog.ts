@@ -1,4 +1,4 @@
-import { AlignLeft, Copy, Link2, ListChecks, ListTree, Sparkles, Timer, type LucideIcon } from 'lucide-react';
+import { AlignLeft, Copy, Link2, ListChecks, ListTree, Repeat, Sparkles, Timer, type LucideIcon } from 'lucide-react';
 import type { ListFeatureKey } from '@imagina-base/shared';
 
 import { __ } from '@/lib/i18n';
@@ -62,5 +62,12 @@ export const LIST_FEATURE_CATALOG: readonly ListFeatureInfo[] = [
         hint: __('Avisa en la ficha y al crear cuando un registro se parece a otro (mismo correo, teléfono o documento). Las reglas se eligen en Personalizar vista → Buscar duplicados.'),
         offNote: __('Apágalo en listas donde repetir es normal, como pagos, anualidades o pedidos de un mismo cliente.'),
         icon: Copy,
+    },
+    {
+        key: 'subscriptions',
+        label: __('Suscripciones'),
+        hint: __('El bloque «Suscripción» de la ficha: suscribir el registro a un plan con débito automático y ver sus cobros.'),
+        offNote: __('Apágalo en listas que no cobran con suscripción. Las suscripciones que ya existen siguen activas; sólo se deja de ver el bloque.'),
+        icon: Repeat,
     },
 ];

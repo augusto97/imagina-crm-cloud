@@ -393,6 +393,7 @@ const FEATURE_OFF: Record<ListFeatureKey, string> = {
     dependencies: 'Las dependencias están apagadas en esta lista.',
     time_tracking: 'El tiempo registrado está apagado en esta lista.',
     duplicates: 'El aviso de duplicados está apagado en esta lista.',
+    subscriptions: 'Las suscripciones están apagadas en esta lista.',
 };
 
 /** 409 cuando la lista tiene apagada la función que se pide. */

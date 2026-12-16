@@ -28,7 +28,7 @@ import { suggestRecordLayoutTemplate, type SuggestLayoutField } from '../templat
  *  - armadas por la IA: las que sugiere el tipo de lista (`suggestListFeatures`).
  */
 
-export const LIST_FEATURE_KEYS = ['description', 'ai_summary', 'subtasks', 'checklists', 'dependencies', 'time_tracking', 'duplicates'] as const;
+export const LIST_FEATURE_KEYS = ['description', 'ai_summary', 'subtasks', 'checklists', 'dependencies', 'time_tracking', 'duplicates', 'subscriptions'] as const;
 export type ListFeatureKey = (typeof LIST_FEATURE_KEYS)[number];
 export type ListFeatures = Record<ListFeatureKey, boolean>;
 
@@ -41,10 +41,11 @@ export const LIST_FEATURES_BASE: Readonly<ListFeatures> = Object.freeze({
     dependencies: false,
     time_tracking: false,
     duplicates: false,
+    subscriptions: false,
 });
 
 /** Lo que se lee cuando la lista no dice nada (una lista vieja importada): todo como antes. */
-const LEGACY: Readonly<Omit<ListFeatures, 'duplicates'>> = Object.freeze({
+const LEGACY: Readonly<Omit<ListFeatures, 'duplicates' | 'subscriptions'>> = Object.freeze({
     description: true,
     ai_summary: true,
     subtasks: true,
@@ -63,6 +64,7 @@ export const listFeaturesInputSchema = z
         dependencies: z.boolean(),
         time_tracking: z.boolean(),
         duplicates: z.boolean(),
+        subscriptions: z.boolean(),
     })
     .partial()
     .strict();
@@ -84,6 +86,17 @@ function legacyDuplicates(settings: Record<string, unknown>): boolean {
     return Array.isArray(d.rules) && d.enabled !== false;
 }
 
+/**
+ * v0.1.510 — Sin `features.subscriptions`, el bloque «Suscripción» de la ficha
+ * queda encendido sólo si la lista ya configuró sus columnas de suscripción
+ * (`settings.subscriptions.fields`): antes salía en TODAS las listas en cuanto
+ * la empresa tenía un plan, y en las que no cobran era ruido.
+ */
+function legacySubscriptions(settings: Record<string, unknown>): boolean {
+    const s = settings.subscriptions;
+    return isRecord(s) && isRecord(s.fields);
+}
+
 /** Lectura tolerante: una clave que falta o no es booleana toma su valor de siempre. */
 export function readListFeatures(settings: Record<string, unknown> | null | undefined): ListFeatures {
     const src = isRecord(settings) ? settings : {};
@@ -92,7 +105,7 @@ export function readListFeatures(settings: Record<string, unknown> | null | unde
     for (const key of LIST_FEATURE_KEYS) {
         const v = raw[key];
         if (typeof v === 'boolean') out[key] = v;
-        else out[key] = key === 'duplicates' ? legacyDuplicates(src) : LEGACY[key];
+        else out[key] = key === 'duplicates' ? legacyDuplicates(src) : key === 'subscriptions' ? legacySubscriptions(src) : LEGACY[key];
     }
     return out;
 }
@@ -133,7 +146,7 @@ export function suggestListFeatures(input: { name: string; fields: readonly Sugg
     return { ...LIST_FEATURES_BASE };
 }
 
-/** Cuántas están encendidas (el resumen del menú: «4 de 7»). */
+/** Cuántas están encendidas (el resumen del menú: «4 de 8»). */
 export function countListFeatures(features: ListFeatures): number {
     return LIST_FEATURE_KEYS.filter((k) => features[k]).length;
 }

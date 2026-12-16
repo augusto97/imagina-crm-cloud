@@ -21,9 +21,6 @@ import { RecordSubtasks } from '../RecordSubtasks';
 import { RecordApprovals } from '@/admin/approvals/RecordApprovals';
 import { RecordBookingPanel } from '@/admin/booking/RecordBookingPanel';
 import { RecordShopOrderPanel } from '@/admin/shop/RecordShopOrderPanel';
-import { RecordPaymentsPanel } from '@/cloud/components/payments/RecordPaymentsPanel';
-import { RecordSignaturesPanel } from '@/admin/signatures/RecordSignaturesPanel';
-import { RecordSubscriptionPanel } from '@/cloud/components/subscriptions/RecordSubscriptionPanel';
 import { RecordAgentProposals } from '@/admin/agents/AgentProposals';
 import { RecordAgentRuns, RecordAiSummaryCard } from '@/admin/records/ai/RecordAi';
 import { RecordDuplicateBanner } from '../duplicates/DuplicateHints';
@@ -39,6 +36,7 @@ import { useRecordAutosave } from './useRecordAutosave';
 import { useRecordLayout, type LayoutOrigin } from './useRecordLayout';
 import { managedLockedReasons, useManagedFields } from '@/admin/records/managedFields';
 import { readonlyLockedReasons, useReadonlyFieldIdsOf } from '@/admin/records/fieldAccess';
+import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } from '../recordPanelsLazy';
 
 interface Props {
     list: ListSummary;

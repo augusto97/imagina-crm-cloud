@@ -22,7 +22,15 @@ describe('readListFeatures', () => {
             dependencies: true,
             time_tracking: true,
             duplicates: false,
+            subscriptions: false,
         });
+    });
+
+    it('v0.1.510 — sin la clave, el bloque de suscripción sólo sale en las listas que configuraron sus columnas', () => {
+        expect(readListFeatures({}).subscriptions).toBe(false);
+        expect(readListFeatures({ subscriptions: { fields: { status: 12 } } }).subscriptions).toBe(true);
+        expect(readListFeatures({ subscriptions: { fields: { status: 12 } }, features: { subscriptions: false } }).subscriptions).toBe(false);
+        expect(readListFeatures({ features: { subscriptions: true } }).subscriptions).toBe(true);
     });
 
     it('sin la clave, los duplicados quedan encendidos sólo con reglas elegidas a mano', () => {

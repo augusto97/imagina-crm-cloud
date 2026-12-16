@@ -26,39 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.478-tableros-nuevo-aspecto',
-        version: '0.1.478',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Tableros con aspecto de informe: colores, indicadores y gráficos nuevos',
-        summary:
-            'Los tableros se ven más limpios: barras de un solo color, embudo en un tono de claro a oscuro, indicadores con la variación en verde o rojo y su tendencia, y tablas sin columnas vacías. También en el enlace público y en los informes.',
-        media: {
-            slides: [
-                {
-                    title: 'Un color que se lee de un vistazo',
-                    text: 'Las barras y el embudo usan un solo color. Si prefieres el color de cada opción, edita el widget y en «Colores» elige «El color de cada opción».',
-                    illustration: 'tab-explorar',
-                },
-                {
-                    title: 'Indicadores que dicen si vas mejor o peor',
-                    text: 'Con «Comparar con…» el número muestra la variación en una píldora verde o roja, y con una fecha para la tendencia, el minigráfico de los últimos 30 días.',
-                    illustration: 'tab-hero',
-                },
-                {
-                    title: 'Descripciones y barra segmentada',
-                    text: 'Escribe una descripción para quien lee el tablero (reemplaza «Suma · Lista») y muestra una torta como barra segmentada en «Forma».',
-                    illustration: 'tab-configurar',
-                },
-            ],
-        },
-        body: [
-            '- No tienes que hacer nada: tus tableros cambian de aspecto solos.',
-            '- Pronto: un modo para leer separado del de editar y un informe con tu logo para tus clientes.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.479-tableros-leer-editar',
         version: '0.1.479',
         date: '2026-12-03',
@@ -562,5 +529,16 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         },
         body: '- Una lista o una vista sin registros ahora ofrece **Nuevo registro** ahí mismo.',
         action: { label: 'Ver mis horas', href: '/my-work?tab=hours' },
+    },
+    {
+        key: 'v0.1.510-suscripciones-por-lista',
+        version: '0.1.510',
+        date: '2026-12-16',
+        kind: 'improvement',
+        title: 'Cada lista decide si usa suscripciones',
+        summary: 'El bloque «Suscripción» de la ficha ahora es una función de la lista: en Configurar → Funciones lo enciendes donde cobras con débito automático y lo apagas donde no hace falta. Las suscripciones que ya existen siguen activas.',
+        media: { illustration: 'lc-ajustes' },
+        action: { label: 'Ir a mis listas', href: '/lists' },
+        audience: { roles: ['admin', 'manager'] },
     },
 ];

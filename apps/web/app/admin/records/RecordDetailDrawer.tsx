@@ -58,9 +58,6 @@ import { RecordFollowControls } from '@/admin/mywork/RecordFollowControls';
 import { useIsGuest } from '@/lib/guest';
 import { useGuestAccess } from '@/hooks/useGuests';
 import { IssuedDocumentsSection } from '@/admin/documents/IssuedDocuments';
-import { RecordPaymentsPanel } from '@/cloud/components/payments/RecordPaymentsPanel';
-import { RecordSignaturesPanel } from '@/admin/signatures/RecordSignaturesPanel';
-import { RecordSubscriptionPanel } from '@/cloud/components/subscriptions/RecordSubscriptionPanel';
 import { RecordDataConsentLine } from '@/cloud/components/RecordDataConsentLine';
 import { RecordBacklinks } from './RecordBacklinks';
 import { RecordDescription, useDescriptionDraft } from './description/RecordDescription';
@@ -99,6 +96,7 @@ import {
     usesDesignedLayout,
 } from './layout/recordModalMode';
 import { loadDesignedBody, warmDescriptionEditor, warmDesignedRecord } from './layout/warmRecordChunks';
+import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } from './recordPanelsLazy';
 
 // v0.1.470 — La ficha diseñada y la invitación a probarla van en sus propios
 // chunks: la tabla no paga el motor de la ficha hasta que se abre un registro

@@ -460,11 +460,12 @@ top 10). Las ideas nuevas están en `docs/ideas.md` §3: A17-A20, B9-B11,
 C11-C14, D10, E8, F8, I11-I13 y el área nueva K (diseño y experiencia,
 K1-K12); G5 sube de prioridad con el importador de ClickUp. Las capturas
 quedaron sólo en la máquina del usuario (`docs/analisis-clickup-capturas/`,
-fuera de git porque muestran datos de clientes). **Hilo abierto**: no se
-implementa nada hasta que el usuario elija qué hacer.
+fuera de git porque muestran datos de clientes). **Hecho**: el usuario eligió
+todo menos el importador de ClickUp (G5 → descartado); salió entre v0.1.502 y
+v0.1.508 (y A18b en v0.1.511). El resto del análisis queda en el banco.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -568,35 +569,11 @@ Las versiones anteriores están en §11 (bitácora) y, resumidas como estaban
 aquí, en el apéndice de `docs/historial.md`.
 
 **Hilos abiertos (lo último que se habló)**
-- 2026-12-03 — **Rediseño premium de los tableros** (el usuario: «todavía no
-  está al nivel de un dashboard de informes profesional o una página que
-  parezca un informe para mostrarle a un cliente… replantéate y rediseña esa
-  parte… que se vea muy profesional y premium»). Diagnóstico hecho con los
-  tableros de las plantillas y datos de ejemplo (capturas en el scratchpad de
-  la sesión, no en el repo): barra con dos desplegables técnicos y cinco
-  botones iguales (ver y editar mezclados); indicadores sin tendencia ni
-  variación y con media tarjeta vacía; gráficos que flotan en tarjetas altas,
-  colores de arcoíris sin significado, «(sin valor)» y correos como nombres;
-  grilla sin jerarquía ni secciones; tablas con columnas vacías; sin «modo
-  informe» (logo, rango de fechas, actualizado, PDF prolijo); índice sin
-  miniaturas. Informes y enlace público usan el mismo `WidgetRenderer`: lo que
-  mejore la base visual les llega. **Propuesta en 4 fases, ESPERANDO OK**:
-  (1) base visual nueva — paleta coherente, indicadores con variación y
-  minigráfico, gráficos que llenan la tarjeta, tablas sobrias; (2) ver vs.
-  editar y barra nueva — un solo selector de período («Este mes · vs mes
-  anterior»), secciones con título y texto; (3) informe para el cliente —
-  encabezado con logo, rango y fecha, enlace público y PDF A4 con ese diseño;
-  (4) índice con miniaturas y plantillas rediseñadas. Se le hizo la
-  **maqueta** (lienzo «Maqueta: tablero de Ventas rediseñado»,
-  https://claude.ai/artifact/5mdxjFhShdnfdm4HvE7cNm: tablero en la app,
-  informe carta para el cliente y celular) y respondió **«Me gusta la
-  maqueta, has todas las fases»** → ADR-S116. **COMPLETO: v0.1.478 a
-  v0.1.481** (base visual; leer/editar y período único; informe para el
-  cliente en PDF y enlace; miniaturas y plantillas). Queda a criterio del
-  usuario: rehacer con secciones los tableros de plantillas menos usados
-  (Selección, Asistencia, Gastos, Contratos, Incidencias, Compras,
-  Portafolio, OKRs), un modo oscuro del informe/PDF y que los Informes
-  (ADR-S114) usen el mismo encabezado con logo del PDF del tablero.
+- 2026-12-03 — **Rediseño premium de los tableros**: HECHO (v0.1.478-481,
+  ADR-S116; estilos en v0.1.484-488; PDF con el diseño del tablero en
+  v0.1.499-500). Queda a criterio del usuario: rehacer con secciones los
+  tableros de plantillas menos usados (Selección, Asistencia, Gastos,
+  Contratos, Incidencias, Compras, Portafolio, OKRs) y un modo oscuro del PDF.
 - 2026-11-12 — **Tienda desde una lista** (pedido del usuario: «algo tipo
   tienda para una lista… productos simples, variables, de pago único y de
   suscripción; analízalo a fondo antes de desarrollar»). **DECIDIDO**: «Haz
@@ -670,8 +647,6 @@ aquí, en el apéndice de `docs/historial.md`.
   con carga simulada (`pg_stat_database` para transacciones, `/proc/<pid>/stat`
   para CPU, perfil con `SIGUSR1` + inspector), arreglar, y medir lo mismo
   después; los scripts quedaron en el scratchpad de la sesión (no en el repo).
-- 2026-11-10 — **Recordatorio pendiente al usuario**: revocar la clave de
-  prueba de WAS que pegó en el chat (v0.1.389).
 - 2026-11-05 — **«Las columnas de Mercado Pago que no se deberían poder
   editar»** — **HECHO en v0.1.383** (el usuario: «revisa cuáles no se deben
   tocar y bloquéalas… las columnas adicionales que yo cree aquí en la app sólo
@@ -1816,6 +1791,21 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-16 · v0.1.510 (cambio menor)** — Pedidos del usuario tras la tanda
+  de ClickUp. (1) **Suscripciones por lista**: «en algunas listas al abrir un
+  registro sigue saliendo el bloque de suscripciones y no veo dónde quitarlo»
+  — salía en TODAS las listas en cuanto la empresa tenía un plan. Ahora es una
+  función de la lista (`subscriptions` en `LIST_FEATURE_KEYS`, Configurar →
+  Funciones); sin la clave, encendida sólo si la lista configuró sus columnas
+  de suscripción; apagada, el bloque no se dibuja ni se pide (las
+  suscripciones existentes siguen cobrando). (2) **App más liviana**: los
+  paneles de cobros, suscripción y firmas de la ficha (con los logos de las
+  pasarelas) se cargan a pedido (`recordPanelsLazy.tsx`): carga inicial 826 →
+  786 KB. (3) CONTINUIDAD §10: hilos ya hechos marcados como tales (ClickUp,
+  tableros premium) y fuera el recordatorio de la clave de WAS (el usuario la
+  revocó). Novedad nueva (sale la más vieja: quedan 30). Pruebas: shared
+  `list-features` (+1) y suite, API `list-features.spec`, web `lists`, E2E
+  escritorio (interruptor y ficha).
 - **2026-12-16 · v0.1.509 (cambio menor)** — El usuario notó que las novedades
   de v0.1.503 a v0.1.508 mostraban todas la misma ilustración (`tab-hero`, la
   de tableros) y confundían. Cada una tiene ahora la suya, de las que ya
