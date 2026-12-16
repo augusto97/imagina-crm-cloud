@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildWidgetReport, reportFileName, reportRampColor, type ReportContext, type ReportField } from './report';
+import { buildWidgetReport, reportFileName, reportMetricName, reportMetricText, reportRampColor, type ReportContext, type ReportField } from './report';
 import { csvDialect, csvSafeText, widgetReportCsv } from './report-csv';
 import { reportEmailHtml } from './report-email';
 import { reportThemeForStyle, widgetReportSvg } from './report-svg';
@@ -437,5 +437,14 @@ describe('v0.1.462 — la comparación y el pronóstico viajan en el reporte', (
         expect(csv).toContain('Pendiente,40,$600');
         expect(widgetReportSvg(r, { width: 600, height: 360, dateText: '19/11/2026' })).toContain('$550');
         expect(reportEmailHtml(r, '#0f766e')).toContain('Ponderado');
+    });
+});
+
+describe('v0.1.511 (A18b) — días promedio en el estado', () => {
+    it('se nombra y se escribe en días con un decimal', () => {
+        expect(reportMetricName('avg_days_in_status')).toBe('Días promedio en el estado');
+        const status: ReportField = { id: 1, label: 'Estado', type: 'select', config: {} };
+        expect(reportMetricText(6.25, 'avg_days_in_status', status, ctx().format)).toBe('6,3 d');
+        expect(reportMetricText(12, 'avg_days_in_status', status, ctx('comma_dot').format)).toBe('12 d');
     });
 });

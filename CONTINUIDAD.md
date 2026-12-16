@@ -465,7 +465,7 @@ todo menos el importador de ClickUp (G5 → descartado); salió entre v0.1.502 y
 v0.1.508 (y A18b en v0.1.511). El resto del análisis queda en el banco.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -1791,6 +1791,21 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-16 · v0.1.511 (función nueva, A18b)** — Pedido del usuario («2.
+  hazlo»): el tiempo en cada estado, que ya mostraban la ficha y el kanban
+  (v0.1.506), llega a tableros y tabla (ADR-S119, addendum). **Tableros**:
+  métrica `avg_days_in_status` («Días promedio en el estado», sólo sobre un
+  campo de opciones; si no, el widget avisa), promedio de días desde el último
+  cambio del campo en la actividad o la creación; agrupada por el mismo estado
+  da cuánto se demora cada etapa. No entra en el pie de la tabla (`metricsFor`
+  calcula todas: sería una subconsulta por fila en cada carga). **Tabla**:
+  Personalizar vista → «Tiempo en el estado» (sólo tabla sin agrupar y si la
+  lista tiene estado) suma la columna «En el estado» al lado del estado; la
+  vista la guarda como `status_time` y la consulta pide `with_status_since=1`
+  (una consulta por página, sólo con la columna visible). Novedad con 2
+  diapositivas (sale la más vieja). Pruebas: API `aggregate.spec` (+1) y
+  `kanban-bundle.spec` (+1), shared `report.test` (+1), web
+  `savedViewMapping.test` (+2), E2E escritorio y celular 8/8.
 - **2026-12-16 · v0.1.510 (cambio menor)** — Pedidos del usuario tras la tanda
   de ClickUp. (1) **Suscripciones por lista**: «en algunas listas al abrir un
   registro sigue saliendo el bloque de suscripciones y no veo dónde quitarlo»

@@ -322,6 +322,8 @@ export function reportMetricName(metric: string): string {
             return 'Sí';
         case 'count_false':
             return 'No';
+        case 'avg_days_in_status':
+            return 'Días promedio en el estado';
         case 'sum':
             return 'Suma';
         case 'avg':
@@ -397,6 +399,8 @@ export function reportMetricText(
         return value;
     }
     if (!Number.isFinite(value)) return '—';
+    // v0.1.511 (A18b) — días en el estado: un decimal y la «d».
+    if (metric === 'avg_days_in_status') return `${looseNumber(value, 1, format)} d`;
     if (COUNT_METRICS.has(metric) || !f) return looseNumber(value, Number.isInteger(value) ? 0 : 2, format);
     const precision = typeof f.config.precision === 'number' ? f.config.precision : null;
     switch (f.type) {

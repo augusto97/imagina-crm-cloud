@@ -1124,7 +1124,7 @@ export class DashboardsService {
 }
 
 /** Métricas que operan sobre un campo (sin field_id caen a `count`). */
-const FIELD_METRICS = new Set(['count_unique', 'count_empty', 'sum', 'avg', 'min', 'max', 'count_true', 'count_false']);
+const FIELD_METRICS = new Set(['count_unique', 'count_empty', 'sum', 'avg', 'min', 'max', 'count_true', 'count_false', 'avg_days_in_status']);
 
 interface BundleOptions {
     periodOverride?: string;

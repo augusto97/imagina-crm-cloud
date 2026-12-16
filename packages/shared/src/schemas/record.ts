@@ -77,6 +77,11 @@ export const recordSchema = z.object({
      * valor de esas claves en `data` es null.
      */
     formula_errors: z.record(z.string(), z.string()).optional(),
+    /**
+     * v0.1.511 (A18b) — desde cuándo está en su estado actual (instante UTC).
+     * Sólo con `with_status_since=1` y si la lista tiene campo de estado.
+     */
+    status_since: isoDateTimeSchema.optional(),
 });
 export type RecordDto = z.infer<typeof recordSchema>;
 
@@ -170,6 +175,13 @@ export const listRecordsQuerySchema = z.object({
         .regex(/^\d+:\d+$/)
         .refine((v) => allSafeIds(v, ':'), 'Id fuera de rango')
         .optional(),
+    /**
+     * v0.1.511 (A18b) — `with_status_since=1`: cada fila trae `status_since`,
+     * desde cuándo está en su estado actual (el último cambio del campo de
+     * estado, o la creación). Sólo lo pide la tabla con la columna «En el
+     * estado» visible: es una consulta más por página.
+     */
+    with_status_since: z.coerce.boolean().optional(),
 });
 export type ListRecordsQuery = z.infer<typeof listRecordsQuerySchema>;
 

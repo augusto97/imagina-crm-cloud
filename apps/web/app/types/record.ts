@@ -20,6 +20,8 @@ export interface RecordEntity {
     checklist?: { done: number; total: number };
     /** v0.1.506 (A18) — sólo en el kanban: desde cuándo está en su columna (ISO UTC). */
     in_column_since?: string;
+    /** v0.1.511 (A18b) — sólo con la columna «En el estado»: desde cuándo está en su estado (ISO UTC). */
+    status_since?: string;
     /** A8 — sólo en la respuesta de una edición: los que se corrieron por la reprogramación en cadena. */
     rescheduled?: number[];
     created_by: number;
@@ -94,6 +96,8 @@ export interface RecordsQuery {
     related_to?: string;
     /** Registros puntuales por id, separados por coma (v0.1.209). */
     ids?: string;
+    /** v0.1.511 (A18b) — cada fila trae `status_since` (columna «En el estado»). */
+    with_status_since?: 1;
 }
 
 /**

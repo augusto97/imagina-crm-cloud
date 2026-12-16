@@ -350,6 +350,8 @@ export function parseListQuery(raw: Record<string, unknown>): ListRecordsQuery {
         // v0.1.209 — selección y vinculados. Mismo whitelist, misma trampa.
         ids: raw.ids,
         related_to: raw.related_to,
+        // v0.1.511 (A18b) — «En el estado» de la tabla. Mismo whitelist.
+        with_status_since: raw.with_status_since,
     };
     const rawTree = typeof raw.filter_tree === 'string' ? raw.filter_tree : raw.filter;
     if (typeof rawTree === 'string' && rawTree.trim() !== '') {

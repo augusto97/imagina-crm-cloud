@@ -17,6 +17,9 @@ export const AGGREGATE_METRICS = [
     'max',
     'count_true',
     'count_false',
+    // v0.1.511 (A18b) — cuánto llevan los registros en su valor actual de un
+    // campo de opciones (el estado), en días, sacado de la actividad.
+    'avg_days_in_status',
 ] as const;
 export const aggregateMetricSchema = z.enum(AGGREGATE_METRICS);
 export type AggregateMetric = z.infer<typeof aggregateMetricSchema>;
@@ -31,6 +34,7 @@ export const FIELD_METRICS: readonly AggregateMetric[] = [
     'max',
     'count_true',
     'count_false',
+    'avg_days_in_status',
 ];
 
 /**

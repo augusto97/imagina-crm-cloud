@@ -39,6 +39,7 @@ import {
     mirrorFieldMap,
     mirrorValueError,
     readMirrorListMarker,
+    pickStatusField,
     richDocToPlainText,
     sameBulkValue,
     sanitizeRichDoc,
@@ -659,8 +660,10 @@ export class RecordsService {
             // Pedimos limit+1 para detectar página siguiente sin contar todo;
             // la fila de más no se hidrata.
             const pageRows = listed.slice(0, query.limit);
+            const page = await this.hydrate(tx, tenantId, ctx, pageRows);
+            if (query.with_status_since === true) await this.attachStatusSince(tx, tenantId, ctx, page);
             return {
-                page: await this.hydrate(tx, tenantId, ctx, pageRows),
+                page,
                 hasMore: listed.length > query.limit,
                 lastId: pageRows[pageRows.length - 1]?.id,
                 total,
@@ -1161,6 +1164,19 @@ export class RecordsService {
      * subtareas de la tanda ENTERA en batch (regla de oro nº 8); computed
      * evaluados y campos ocultos fuera.
      */
+    /**
+     * v0.1.511 (A18b) — «En el estado» de la tabla: desde cuándo cada fila
+     * está en su estado actual (el último cambio del campo de estado en la
+     * actividad, o la creación). Una consulta por página; nada si la lista no
+     * tiene estado o quien lee no lo ve.
+     */
+    private async attachStatusSince(tx: Tx, tenantId: number, ctx: ReadContext, page: RecordDto[]): Promise<void> {
+        const status = pickStatusField(ctx.fields);
+        if (!status || ctx.hiddenIds.has(status.id) || page.length === 0) return;
+        const last = await this.activity.lastChangeInTx(tx, tenantId, page.map((r) => r.id), status.id);
+        for (const r of page) r.status_since = last.get(r.id)?.toISOString() ?? r.created_at;
+    }
+
     private async hydrate(tx: Tx, tenantId: number, ctx: ReadContext, rows: RecordListRow[]): Promise<RecordDto[]> {
         const result = await this.fields.through.attach(tx, tenantId, ctx.plans, rows, ctx.fields);
         const relFieldIds = ctx.fields.filter((f) => f.type === 'relation').map((f) => f.id);

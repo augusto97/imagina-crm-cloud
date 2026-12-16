@@ -71,6 +71,7 @@ export function metricLabel(metric: string): string {
         case 'count_empty':   return __('Vacíos');
         case 'count_true':    return __('Sí');
         case 'count_false':   return __('No');
+        case 'avg_days_in_status': return __('Días en el estado');
         case 'sum':           return __('Suma');
         case 'avg':           return __('Promedio');
         case 'min':           return __('Mínimo');

@@ -868,6 +868,16 @@ export class AggregateService {
             case 'count_false':
                 // checkbox ausente = false → cuenta todo lo que no es 'true'.
                 return sql`count(*) filter (where ${text} is distinct from 'true')`;
+            case 'avg_days_in_status': {
+                // v0.1.511 (A18b) — cuánto llevan los registros en su valor
+                // ACTUAL del campo: desde su último cambio en la actividad (o
+                // desde que se crearon, si nunca cambió), en días. Subconsulta
+                // por registro por el índice (tenant_id, record_id, id desc);
+                // la tabla y sus columnas, escritas a mano (drizzle puede
+                // perder el calificador en una subconsulta correlacionada).
+                const key = `f${field!.id}`;
+                return sql`avg(extract(epoch from (now() - coalesce((select max(a.created_at) from activity a where a.tenant_id = "records"."tenant_id" and a.record_id = "records"."id" and (a.diff -> ${key}) is not null), "records"."created_at"))) / 86400.0)`;
+            }
         }
     }
 
@@ -885,6 +895,9 @@ export class AggregateService {
         }
         if ((metric === 'min' || metric === 'max') && !minmax) {
             throw badRequest(`${metric} sólo aplica a campos numéricos o de fecha`);
+        }
+        if (metric === 'avg_days_in_status' && field?.type !== 'select') {
+            throw badRequest('Los días en el estado se miden sobre un campo de opciones (el estado)');
         }
         if ((metric === 'count_true' || metric === 'count_false') && field!.type !== 'checkbox' && ff?.formulaKind !== 'boolean') {
             throw badRequest(`${metric} sólo aplica a checkbox`);
@@ -1141,6 +1154,10 @@ function groupKeysWhere(
 }
 
 /** Métricas base aplicables a cada tipo de campo (la UI deriva pct/range). */
+/**
+ * Las métricas del PIE de la tabla por tipo. `avg_days_in_status` (A18b) no va
+ * aquí a propósito: es una subconsulta por registro y el pie calcula todas.
+ */
 function metricsFor(type: FieldType, ff?: FilterableField): AggregateMetric[] {
     if (type === 'rollup') {
         // v0.1.170 — sólo si el motor resolvió la subconsulta; un rollup de

@@ -11498,5 +11498,16 @@ su menú; la ficha diseñada lo dice en la cabecera. El kanban agrupado por un
 campo de opciones trae `in_column_since` por tarjeta (una consulta
 `DISTINCT ON` por el índice `(tenant_id, record_id, id desc)` sobre las
 tarjetas cargadas) y cada columna muestra el promedio de las que se ven.
-Queda para después el widget de tablero «tiempo promedio por estado» y una
-columna en la tabla.
+
+**Addendum v0.1.511 (A18b) — tiempo en el estado en tableros y tabla.**
+Tableros: métrica nueva `avg_days_in_status` (sólo sobre un campo `select`,
+si no `400`), el promedio de días desde el último cambio del campo en la
+actividad (o la creación) con una subconsulta correlacionada por el mismo
+índice; agrupada por el propio estado da «cuánto llevan en cada estado». NO
+entra en `metricsFor` (el pie de la tabla calcula todas sus métricas: sería
+una subconsulta por fila en cada carga). Tabla: `with_status_since=1` (lista
+blanca de `parseListQuery`) suma `status_since` a cada fila con UNA consulta
+`lastChangeInTx` por página; la vista lo pide sólo con la columna «En el
+estado» encendida (`status_time` en la config de la vista: `hidden_columns`
+sólo anota las ocultas). La columna va al lado del estado y es de la tabla
+plana (la agrupada arma sus filas en el bundle).

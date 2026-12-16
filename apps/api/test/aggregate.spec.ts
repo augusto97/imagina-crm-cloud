@@ -1,9 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import type { CreateFieldInput, Field } from '@imagina-base/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AggregateService } from '../src/aggregate/aggregate.service';
-import { fields, lists, records, tenants } from '../src/db/schema';
+import { activity, fields, lists, records, tenants } from '../src/db/schema';
 import { withTenant } from '../src/db/tenant-tx';
 import { FieldsRepository } from '../src/fields/fields.repository';
 import { FieldsService } from '../src/fields/fields.service';
@@ -162,5 +162,21 @@ describe('AggregateService (Postgres real)', () => {
         await expect(
             service.run(tenantId, 'ventas', { metric: 'sum', field_id: f.estado!.id }),
         ).rejects.toBeInstanceOf(BadRequestException);
+    });
+    it('v0.1.511 (A18b) — días promedio en el estado: desde el último cambio (o la creación), por valor', async () => {
+        const listId = f.monto!.list_id;
+        const k = `f${f.estado!.id}`;
+        await withTenant(pg.db, tenantId, async (tx) => {
+            // Todos creados hace 10 días; la primera «ganada» cambió de estado hace 2.
+            await tx.execute(sql`update records set created_at = now() - interval '10 days' where tenant_id = ${tenantId}`);
+            const [first] = await tx.select({ id: records.id }).from(records).where(eq(records.tenantId, tenantId)).orderBy(records.id).limit(1);
+            await tx.insert(activity).values({ tenantId, listId, recordId: first!.id, action: 'record_updated', diff: { [k]: { from: 'perdida', to: 'ganada' } }, createdAt: sql`now() - interval '2 days'` as never });
+        });
+        const r = await service.run(tenantId, 'ventas', { metric: 'avg_days_in_status', field_id: f.estado!.id, group_by_field_id: f.estado!.id });
+        const by = new Map((r.groups ?? []).map((g) => [g.group, Number(g.value)]));
+        expect(by.get('ganada')).toBeCloseTo(6, 1); // (2 + 10) / 2
+        expect(by.get('perdida')).toBeCloseTo(10, 1);
+        // Sólo sobre un campo de opciones.
+        await expect(service.run(tenantId, 'ventas', { metric: 'avg_days_in_status', field_id: f.monto!.id })).rejects.toBeInstanceOf(BadRequestException);
     });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ViewColorRule } from '@imagina-base/shared';
+import { pickStatusField, type ViewColorRule } from '@imagina-base/shared';
 import { Link } from 'react-router';
 import {
     ArchiveRestore,
@@ -17,6 +17,7 @@ import {
     Grid3x3,
     Group,
     History,
+    Hourglass,
     Layers,
     Lightbulb,
     MousePointerClick,
@@ -419,6 +420,21 @@ export function ViewSettingsSheet({
                                     onColumnVisibilityChange({ ...columnVisibility, id: v })
                                 }
                             />
+                            {/* v0.1.511 (A18b) — la tabla agrupada arma sus
+                                filas aparte: la columna es de la tabla plana. */}
+                            {groupByFieldId === null && pickStatusField(fields) !== null && (
+                                <ToggleRow
+                                    icon={Hourglass}
+                                    label={__('Tiempo en el estado')}
+                                    hint={__('Una columna con cuánto lleva cada registro en su estado actual.')}
+                                    checked={columnVisibility.status_since === true}
+                                    onChange={(v) => {
+                                        // Apagada = sin la clave (no cuenta como «columna oculta»).
+                                        const { status_since: _omit, ...rest } = columnVisibility;
+                                        onColumnVisibilityChange(v ? { ...rest, status_since: true } : rest);
+                                    }}
+                                />
+                            )}
                             {onFrozenColumnsChange && (
                                 <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-3 imcrm-px-1 imcrm-py-1.5">
                                     <span className="imcrm-flex imcrm-min-w-0 imcrm-items-start imcrm-gap-2">

@@ -89,6 +89,12 @@ const viewStateCommon = {
      * de filas + separadores verticales, sin agrupar). */
     spreadsheet: z.boolean().optional(),
     /**
+     * v0.1.511 (A18b) — columna «En el estado» de la tabla: cuánto lleva cada
+     * registro en su estado actual. Apagada por defecto (es una consulta más
+     * por página); la columna es `status_since`.
+     */
+    status_time: z.boolean().optional(),
+    /**
      * v0.1.140 — Densidad de las filas, elegida por quien mira la vista.
      * La hoja de cálculo arrancaba fija en "compacta" y para algunos era
      * demasiado apretada: ahora cada vista guarda la suya.

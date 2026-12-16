@@ -59,7 +59,8 @@ export type KpiMetric =
     | 'min'
     | 'max'
     | 'count_true'
-    | 'count_false';
+    | 'count_false'
+    | 'avg_days_in_status';
 
 export interface WidgetLayout {
     x: number;

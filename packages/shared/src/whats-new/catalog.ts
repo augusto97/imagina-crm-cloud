@@ -26,39 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.479-tableros-leer-editar',
-        version: '0.1.479',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Tableros: se abren para leer y se editan con un botón',
-        summary:
-            'El tablero se abre limpio, como un informe. Con «Editar» mueves, agrandas, añades o quitas widgets, y con «Listo» vuelves a leer. Arriba, un solo botón elige el período y con qué compararlo.',
-        media: {
-            slides: [
-                {
-                    title: 'Un tablero para leer',
-                    text: 'Arriba quedan el período, Compartir y Editar. Presentar en pantalla completa, la configuración y los filtros están en «…».',
-                    illustration: 'tab-hero',
-                },
-                {
-                    title: 'Período y comparación en un solo botón',
-                    text: 'Toca el período: elige «Este mes» y, abajo, «El período anterior». Cada cifra muestra si vas mejor o peor.',
-                    illustration: 'tab-explorar',
-                },
-                {
-                    title: 'Editar y Listo',
-                    text: 'Toca «Editar»: aparecen Página, Añadir widget y Listo, y los widgets se mueven por su título. Los cambios se guardan solos.',
-                    illustration: 'tab-configurar',
-                },
-            ],
-        },
-        body: [
-            '- Los bloques de título ahora se ven como encabezados de sección, para ordenar el tablero en partes.',
-        ].join('\n'),
-        audience: { roles: ['admin', 'manager'] },
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.480-tablero-informe-pdf',
         version: '0.1.480',
         date: '2026-12-03',
@@ -540,5 +507,28 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         media: { illustration: 'lc-ajustes' },
         action: { label: 'Ir a mis listas', href: '/lists' },
         audience: { roles: ['admin', 'manager'] },
+    },
+    {
+        key: 'v0.1.511-tiempo-en-el-estado',
+        version: '0.1.511',
+        date: '2026-12-16',
+        kind: 'feature',
+        title: 'Cuánto llevan en cada estado, en la tabla y en los tableros',
+        summary: 'Una columna nueva en la tabla te dice cuánto lleva cada registro en su estado actual, y en los tableros puedes medir los días promedio en el estado para ver dónde se atasca el trabajo.',
+        media: {
+            slides: [
+                {
+                    title: 'La columna «En el estado»',
+                    text: 'En la tabla, toca Personalizar vista → Tiempo en el estado: al lado del estado aparece cuánto lleva cada registro ahí. Guarda la vista para que quede.',
+                    illustration: 'vistas-tabla',
+                },
+                {
+                    title: 'Días promedio en el estado',
+                    text: 'En un widget de tablero, elige tu campo de estado y mide «Días promedio en el estado». Agrupado por el mismo estado, ves cuánto se demoran en cada etapa.',
+                    illustration: 'tab-configurar',
+                },
+            ],
+        },
+        action: { label: 'Ir a mis listas', href: '/lists' },
     },
 ];

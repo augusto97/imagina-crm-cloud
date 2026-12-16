@@ -22,7 +22,7 @@ import { RecordUpdaterProvider } from '../EditableCell';
 import { WrapTextContext } from '../wrapText';
 import { useMainVirtualRows } from './useMainVirtualRows';
 import { SortIndicator } from './SortIndicator';
-import type { ViewColorRule } from '@imagina-base/shared';
+import { formatElapsed, pickStatusField, type ViewColorRule } from '@imagina-base/shared';
 
 import { activeColorRules, cellTintStyle, evaluateRowColors, rowTintStyle, type RowColors } from '../grid/colorRules';
 import { computeFrozen, FROZEN_EDGE_SHADOW } from '../grid/frozen';
@@ -272,6 +272,20 @@ export function TableView({
         [fields],
     );
 
+    // v0.1.511 (A18b) — «En el estado»: sólo si se pidió (Ajustes de la
+    // vista → Mostrar) y la lista tiene un campo de estado. TanStack da por
+    // visible una columna sin entrada en `columnVisibility`, por eso la
+    // columna ni se declara mientras esté apagada.
+    const statusSlug = columnVisibility.status_since === true ? pickStatusField(fields)?.slug ?? null : null;
+    // Va al lado del estado, también con un orden elegido que todavía no la nombra.
+    const effectiveColumnOrder = useMemo<ColumnOrderState>(() => {
+        if (statusSlug === null || columnOrder.length === 0 || columnOrder.includes('status_since')) return columnOrder;
+        const at = columnOrder.indexOf(statusSlug);
+        const next = [...columnOrder];
+        next.splice(at < 0 ? next.length : at + 1, 0, 'status_since');
+        return next;
+    }, [columnOrder, statusSlug]);
+
     const columns = useMemo<ColumnDef<RecordEntity>[]>(() => {
         const dynamic = [...fields]
             .sort((a, b) => a.position - b.position)
@@ -369,6 +383,15 @@ export function TableView({
         ];
     }, [fields, listId, canEditRecords, guestEditable, expandedIds, storeRules, conditionReason]);
 
+    // v0.1.511 (A18b) — «En el estado» justo después de la columna del estado.
+    const tableColumns = useMemo<ColumnDef<RecordEntity>[]>(() => {
+        if (statusSlug === null) return columns;
+        const at = columns.findIndex((c) => c.id === statusSlug);
+        const next = [...columns];
+        next.splice(at < 0 ? next.length : at + 1, 0, statusTimeColumn());
+        return next;
+    }, [columns, statusSlug]);
+
     // Footer aggregations: pedimos sum/avg/count/min/max para todos
     // los fields visibles que son numéricos / fecha / checkbox / etc.
     // Solo si el caller pasó listSlug (caller controla si el footer
@@ -439,7 +462,7 @@ export function TableView({
 
     const table = useReactTable({
         data: dataWithSubRows,
-        columns,
+        columns: tableColumns,
         getCoreRowModel: getCoreRowModel(),
         getExpandedRowModel: getExpandedRowModel(),
         getSubRows: (row) => (row as RecordEntity & { subRows?: RecordEntity[] }).subRows,
@@ -448,7 +471,7 @@ export function TableView({
             columnVisibility,
             columnSizing,
             columnSizingInfo,
-            columnOrder,
+            columnOrder: effectiveColumnOrder,
             // Sólo tienen subfilas los padres abiertos, así que "todo
             // expandido" equivale a "los que el usuario abrió".
             expanded: true,
@@ -468,7 +491,7 @@ export function TableView({
             onColumnSizingChange(next);
         },
         onColumnOrderChange: (updater) => {
-            const next = typeof updater === 'function' ? updater(columnOrder) : updater;
+            const next = typeof updater === 'function' ? updater(effectiveColumnOrder) : updater;
             onColumnOrderChange(next);
         },
     });
@@ -594,8 +617,8 @@ export function TableView({
      */
     const reorderColumns = (dragged: string, target: string): void => {
         if (dragged === target) return;
-        const currentOrder = columnOrder.length > 0
-            ? [...columnOrder]
+        const currentOrder = effectiveColumnOrder.length > 0
+            ? [...effectiveColumnOrder]
             : table.getAllLeafColumns().map((c) => c.id);
         const fromIdx = currentOrder.indexOf(dragged);
         const toIdx   = currentOrder.indexOf(target);
@@ -968,7 +991,7 @@ export function TableView({
                     {rows.length === 0 ? (
                         <tr>
                             <td
-                                colSpan={columns.length + 1}
+                                colSpan={tableColumns.length + 1}
                                 className="imcrm-px-4 imcrm-py-8"
                             >
                                 <EmptyState
@@ -984,7 +1007,7 @@ export function TableView({
                         <>
                             {paddingTop > 0 && (
                                 <tr aria-hidden style={{ height: `${paddingTop}px` }}>
-                                    <td colSpan={columns.length + 1} />
+                                    <td colSpan={tableColumns.length + 1} />
                                 </tr>
                             )}
                             {(virtualActive
@@ -1137,7 +1160,7 @@ export function TableView({
                         })}
                             {paddingBottom > 0 && (
                                 <tr aria-hidden style={{ height: `${paddingBottom}px` }}>
-                                    <td colSpan={columns.length + 1} />
+                                    <td colSpan={tableColumns.length + 1} />
                                 </tr>
                             )}
                         </>
@@ -1325,3 +1348,35 @@ function defaultSizeForType(type: string): number {
 }
 
 export { renderCellValue };
+
+/**
+ * v0.1.511 (A18b) — Columna «En el estado»: cuánto lleva cada registro en su
+ * estado actual (el último cambio del campo de estado, o desde que se creó).
+ * La fecha exacta va en el título.
+ */
+function statusTimeColumn(): ColumnDef<RecordEntity> {
+    return {
+        id: 'status_since',
+        header: __('En el estado'),
+        accessorFn: (row) => row.status_since,
+        cell: (ctx) => {
+            const v = ctx.getValue();
+            if (typeof v !== 'string') return null;
+            const at = new Date(v).getTime();
+            if (Number.isNaN(at)) return null;
+            return (
+                <span
+                    className="imcrm-text-xs imcrm-tabular-nums imcrm-text-muted-foreground"
+                    title={sprintf(__('En este estado desde %s'), formatDateTimeStr(v))}
+                >
+                    {formatElapsed(Date.now() - at)}
+                </span>
+            );
+        },
+        size: 120,
+        minSize: 90,
+        maxSize: 200,
+        enableSorting: false,
+        meta: { fieldId: null },
+    };
+}

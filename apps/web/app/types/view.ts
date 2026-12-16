@@ -44,6 +44,8 @@ export interface SavedViewConfig {
     /** Si `true`, la tabla se muestra como hoja de cálculo: numeración de
      * filas, separadores verticales y sin agrupar. */
     spreadsheet?: boolean;
+    /** v0.1.511 (A18b) — columna «En el estado» (`status_since`) visible. */
+    status_time?: boolean;
     /** Densidad de las filas: 'compact' | 'normal' | 'comfortable'. */
     density?: string;
     /** Tamaño de letra de la tabla: 'sm' | 'md' | 'lg'. */
