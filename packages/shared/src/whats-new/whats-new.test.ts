@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { markdownToRichDoc } from '../schemas/markdown-lite';
 import {
+    WHATS_NEW_KEEP,
     compareVersions,
     createWhatsNewSchema,
     isSafeAppRoute,
@@ -34,6 +35,10 @@ describe('catálogo de novedades', () => {
             expect(media.slides.length === 0 || media.slides.length >= 2, `${e.key}: carrusel de una diapositiva`).toBe(true);
             for (const sl of media.slides) expect(sl.illustration ?? sl.image_url ?? sl.demo, `${e.key}: diapositiva «${sl.title}» sin imagen`).toBeTruthy();
         }
+    });
+
+    it(`sólo las últimas ${WHATS_NEW_KEEP} (v0.1.509): al agregar una novedad, borra la más vieja de arriba`, () => {
+        expect(WHATS_NEW_CATALOG.length).toBeLessThanOrEqual(WHATS_NEW_KEEP);
     });
 
     it('cada entrada es válida y la clave es única', () => {

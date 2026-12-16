@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { WHATS_NEW_CATALOG, readWhatsNewMedia, type WhatsNewAction, type WhatsNewCatalogEntry, type WhatsNewKind } from '@imagina-base/shared';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, notInArray, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/client';
 import { whatsNewEntries } from '../db/schema';
 import { parseCatalog, planCatalogSync, type ExistingRelease, type ReleaseContent } from './catalog-sync';
@@ -8,6 +8,8 @@ import { parseCatalog, planCatalogSync, type ExistingRelease, type ReleaseConten
 export interface CatalogSyncResult {
     inserted: number;
     updated: number;
+    /** v0.1.509 — novedades de versión borradas por haber salido del catálogo. */
+    removed: number;
     /** Claves que quedaron anunciadas como nuevas en esta sincronización. */
     announced: string[];
     invalid: Array<{ key: string; reason: string }>;
@@ -60,8 +62,8 @@ export class WhatsNewSyncService implements OnApplicationBootstrap {
     async onApplicationBootstrap(): Promise<void> {
         try {
             const r = await this.sync();
-            if (r.inserted > 0 || r.updated > 0) {
-                this.logger.log(`Novedades del catálogo: ${r.inserted} nuevas (${r.announced.length} anunciadas), ${r.updated} actualizadas`);
+            if (r.inserted > 0 || r.updated > 0 || r.removed > 0) {
+                this.logger.log(`Novedades del catálogo: ${r.inserted} nuevas (${r.announced.length} anunciadas), ${r.updated} actualizadas, ${r.removed} retiradas`);
             }
             for (const i of r.invalid) this.logger.warn(`Novedad del catálogo inválida (${i.key}): ${i.reason}`);
         } catch (err) {
@@ -136,7 +138,20 @@ export class WhatsNewSyncService implements OnApplicationBootstrap {
                     .returning({ id: whatsNewEntries.id });
                 updated += res.length;
             }
-            return { inserted, updated, announced: plan.announced, invalid };
+            // v0.1.509 — sólo las últimas `WHATS_NEW_KEEP`: las novedades de
+            // versión que ya salieron del catálogo se borran (con lo que cada
+            // persona vio de ellas, por la cascada). Las del operador no se
+            // tocan. Si el catálogo llega vacío (un error), no se borra nada.
+            let removed = 0;
+            const keep = [...entries.map((e) => e.key), ...invalid.map((i) => i.key)];
+            if (entries.length > 0) {
+                const res = await tx
+                    .delete(whatsNewEntries)
+                    .where(and(eq(whatsNewEntries.origin, 'release'), notInArray(whatsNewEntries.key, keep)))
+                    .returning({ id: whatsNewEntries.id });
+                removed = res.length;
+            }
+            return { inserted, updated, removed, announced: plan.announced, invalid };
         });
     }
 }

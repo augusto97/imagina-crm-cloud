@@ -20,6 +20,16 @@ import { startPostgres, type TestPg } from './helpers/containers';
 const DAY = 86_400_000;
 const daysAgo = (n: number): Date => new Date(Date.now() - n * DAY);
 
+// v0.1.509 — el catálogo guarda sólo las últimas `WHATS_NEW_KEEP`: las pruebas
+// eligen sus novedades por su forma, no por una clave que un día sale del catálogo.
+const STAFF_ONLY_KEY = WHATS_NEW_CATALOG.find((e) => (e.audience?.roles ?? []).length > 0 && !(e.audience?.roles ?? []).includes('agent'))!.key;
+const forEveryone = (e: WhatsNewCatalogEntry): boolean => !(e.audience?.roles ?? []).length && !(e.audience?.plans ?? []).length && e.kind !== 'notice';
+const WITH_SLIDES = WHATS_NEW_CATALOG.filter((e) => forEveryone(e) && (e.media?.slides ?? []).length >= 2);
+const SLIDES_KEY = WITH_SLIDES[0]!.key;
+const SLIDES_KEY_2 = WITH_SLIDES[1]!.key;
+const ILLUSTRATED = WHATS_NEW_CATALOG.find((e) => forEveryone(e) && typeof e.media?.illustration === 'string')!;
+const EDIT_KEY = ILLUSTRATED.key;
+
 function extra(version: string, over: Partial<WhatsNewCatalogEntry> = {}): WhatsNewCatalogEntry {
     return {
         key: `v${version}-prueba`,
@@ -210,8 +220,7 @@ describe('Novedades (Postgres real)', () => {
 
         const agentFeed = await fullFeed(viewer(oldAgent, 'agent'));
         // Un agente no ve lo que sólo configura un admin.
-        expect(agentFeed.items.some((i) => i.key === 'v0.1.317-agentes-ia')).toBe(false);
-        expect(agentFeed.items.every((i) => i.key !== 'v0.1.304-formulas-y-botones')).toBe(true);
+        expect(agentFeed.items.some((i) => i.key === STAFF_ONLY_KEY)).toBe(false);
         expect(agentFeed.unseen_count).toBe(firstArrivalUnseenFor('agent'));
         expect(agentFeed.featured?.key ?? null).toBe(firstArrivalFeaturedFor('agent'));
 
@@ -274,7 +283,7 @@ describe('Novedades (Postgres real)', () => {
         await expect(withUser(pg.db, oldAgent, (tx) => tx.update(whatsNewEntries).set({ title: 'x' }))).rejects.toThrow();
 
         // Una novedad que la persona no ve no se puede marcar.
-        const adminOnly = before.items.find((i) => i.key === 'v0.1.317-agentes-ia')!;
+        const adminOnly = before.items.find((i) => i.key === STAFF_ONLY_KEY)!;
         await expect(svc.event(viewer(oldAgent, 'agent'), adminOnly.id, 'clicked')).rejects.toThrow();
 
         const all = await svc.markSeen(viewer(oldAdmin, 'admin'), { all: true });
@@ -401,22 +410,22 @@ describe('Novedades (Postgres real)', () => {
     });
 
     it('editar una novedad de versión: la sincronización la respeta; restaurar vuelve al texto original; ocultar la saca', async () => {
-        const [row] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, 'v0.1.296-papelera'));
+        const [row] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, EDIT_KEY));
         const edited = await admin.update(row!.id, { title: 'Papelera (texto del operador)' }, operator);
         expect(edited).toMatchObject({ edited: true, in_catalog: true, title: 'Papelera (texto del operador)' });
         // Una versión nueva cambia el texto del catálogo: la editada no se toca.
-        const changed = WHATS_NEW_CATALOG.map((e) => (e.key === 'v0.1.296-papelera' ? { ...e, title: 'Otro título de la versión' } : e));
+        const changed = WHATS_NEW_CATALOG.map((e) => (e.key === EDIT_KEY ? { ...e, title: 'Otro título de la versión' } : e));
         await sync.sync(changed, daysAgo(1));
         const [after] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.id, row!.id));
         expect(after!.title).toBe('Papelera (texto del operador)');
         // Las no editadas sí se actualizan.
-        await sync.sync(WHATS_NEW_CATALOG.map((e) => (e.key === 'v0.1.297-kanban-ventas' ? { ...e, summary: 'Resumen corregido.' } : e)), daysAgo(1));
-        const [kanban] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, 'v0.1.297-kanban-ventas'));
+        await sync.sync(WHATS_NEW_CATALOG.map((e) => (e.key === SLIDES_KEY ? { ...e, summary: 'Resumen corregido.' } : e)), daysAgo(1));
+        const [kanban] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, SLIDES_KEY));
         expect(kanban!.summary).toBe('Resumen corregido.');
 
         const restored = await admin.restore(row!.id, operator);
         expect(restored.edited).toBe(false);
-        expect(restored.title).toBe(WHATS_NEW_CATALOG.find((e) => e.key === 'v0.1.296-papelera')!.title);
+        expect(restored.title).toBe(WHATS_NEW_CATALOG.find((e) => e.key === EDIT_KEY)!.title);
 
         // Ocultar no la marca como editada, y la sincronización respeta el estado.
         const hidden = await admin.update(row!.id, { status: 'hidden' }, operator);
@@ -430,13 +439,13 @@ describe('Novedades (Postgres real)', () => {
 
     it('lo visual: viaja en el feed, llega a una editada que nunca lo eligió y respeta lo que quitó el operador', async () => {
         const feed = await fullFeed(viewer(oldAdmin, 'admin'));
-        const kanban = feed.items.find((i) => i.key === 'v0.1.297-kanban-ventas')!;
+        const kanban = feed.items.find((i) => i.key === SLIDES_KEY)!;
         expect(kanban.media.slides.length).toBeGreaterThanOrEqual(2);
-        const trash = feed.items.find((i) => i.key === 'v0.1.296-papelera');
-        if (trash) expect(trash.media.illustration).toBe('empresa-trash');
+        const trash = feed.items.find((i) => i.key === EDIT_KEY);
+        if (trash) expect(trash.media.illustration).toBe(ILLUSTRATED.media!.illustration);
 
         // Un servidor que ya tenía la novedad editada antes de v0.1.325 (media = {}).
-        const [row] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, 'v0.1.316-mesa-de-ayuda'));
+        const [row] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, SLIDES_KEY_2));
         await pg.db.update(whatsNewEntries).set({ edited: true, title: 'Mesa (del operador)', media: {} }).where(eq(whatsNewEntries.id, row!.id));
         await sync.sync(WHATS_NEW_CATALOG, daysAgo(1));
         let [after] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.id, row!.id));
@@ -485,7 +494,7 @@ describe('Novedades (Postgres real)', () => {
     });
 
     it('estadísticas: vistas, abiertas y clics por novedad', async () => {
-        const [row] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, 'v0.1.316-mesa-de-ayuda'));
+        const [row] = await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, SLIDES_KEY_2));
         await svc.event(viewer(oldAgent, 'agent'), row!.id, 'opened');
         await svc.event(viewer(oldAgent, 'agent'), row!.id, 'clicked');
         await svc.event(viewer(oldAgent, 'agent'), row!.id, 'clicked');
@@ -544,5 +553,16 @@ describe('Novedades (Postgres real)', () => {
         expect(after!.n).toBe(0);
         const [othersAfter] = await pg.db.select({ n: sql<number>`count(*)::int` }).from(whatsNewViews).where(sql`${whatsNewViews.userId} <> ${oldAgent}`);
         expect(othersAfter!.n).toBe(others!.n);
+    });
+    it(`v0.1.509 — sólo las últimas ${WHATS_NEW_CATALOG.length}: la que sale del catálogo se borra (con lo visto); las del operador quedan`, async () => {
+        const oldest = WHATS_NEW_CATALOG[0]!.key;
+        const operatorBefore = await pg.db.select({ n: sql<number>`count(*)::int` }).from(whatsNewEntries).where(eq(whatsNewEntries.origin, 'operator'));
+        const res = await sync.sync(WHATS_NEW_CATALOG.slice(1), daysAgo(1));
+        expect(res.removed).toBe(1);
+        expect(await pg.db.select().from(whatsNewEntries).where(eq(whatsNewEntries.key, oldest))).toHaveLength(0);
+        const operatorAfter = await pg.db.select({ n: sql<number>`count(*)::int` }).from(whatsNewEntries).where(eq(whatsNewEntries.origin, 'operator'));
+        expect(operatorAfter[0]!.n).toBe(operatorBefore[0]!.n);
+        // Un catálogo vacío (un error) no borra nada.
+        expect((await sync.sync([], daysAgo(1))).removed).toBe(0);
     });
 });
