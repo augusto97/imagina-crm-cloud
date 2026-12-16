@@ -32,7 +32,11 @@ Al arrancar, el API la copia a la tabla `whats_new_entries` (idempotente:
      nuevas, sólo avisos.
    - `featured: true` sólo para lo más importante: se presenta en un diálogo
      una vez a cada persona.
-2. Corre `pnpm --filter @imagina-base/shared test` (revisa el formato, las
+2. **Sólo las últimas 30** (`WHATS_NEW_KEEP`, pedido del usuario en
+   v0.1.509): al agregar una, borra la de más arriba del catálogo. El servidor
+   borra de la base las que salen del catálogo (con lo que cada persona vio).
+3. La ilustración muestra SU pantalla, nunca una genérica (v0.1.509).
+4. Corre `pnpm --filter @imagina-base/shared test` (revisa el formato, las
    claves repetidas, el idioma y que no aparezca el nombre del producto).
 
 ## Qué ve cada persona como «nuevo»

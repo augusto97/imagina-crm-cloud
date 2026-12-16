@@ -52,6 +52,14 @@ export type WhatsNewOrigin = (typeof WHATS_NEW_ORIGINS)[number];
 export const WHATS_NEW_EVENTS = ['opened', 'clicked', 'dismissed', 'presented'] as const;
 export type WhatsNewEvent = (typeof WHATS_NEW_EVENTS)[number];
 
+/**
+ * v0.1.509 — Cuántas novedades del catálogo se guardan (pedido del usuario: «deja
+ * siempre sólo las últimas 30»). El catálogo no pasa de este número (lo vigila
+ * su test: al agregar una, se borra la más vieja) y la sincronización borra de
+ * la base las que salen del catálogo.
+ */
+export const WHATS_NEW_KEEP = 30;
+
 export const WHATS_NEW_LIMITS = {
     title: 120,
     summary: 280,
