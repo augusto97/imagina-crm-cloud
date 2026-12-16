@@ -182,6 +182,12 @@ export function buildRecordsQuery(state: RecordsState): RecordsQuery {
         query.filter_tree = JSON.stringify(state.filterTree);
     }
 
+    // v0.1.511 (A18b) — la columna «En el estado» pide a la API desde cuándo
+    // está cada fila en su estado (sólo si está visible: es una consulta más).
+    if (state.columnVisibility.status_since === true) {
+        query.with_status_since = 1;
+    }
+
     return query;
 }
 

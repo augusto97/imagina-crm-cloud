@@ -1376,8 +1376,17 @@ function metricsForFieldType(rawType: string): MetricOpt[] {
                 { value: 'count_false', label: __('Cantidad de no') },
                 { value: 'count',       label: __('Contar valores') },
             ];
+        case 'select':
+            // v0.1.511 (A18b) — un campo de opciones (el estado) mide además
+            // cuánto llevan los registros en su valor actual.
+            return [
+                { value: 'count',              label: __('Contar valores') },
+                { value: 'count_unique',       label: __('Valores únicos') },
+                { value: 'count_empty',        label: __('Vacíos') },
+                { value: 'avg_days_in_status', label: __('Días promedio en el estado') },
+            ];
         default:
-            // text / select / multi_select / email / url / user / file
+            // text / multi_select / email / url / user / file
             return [
                 { value: 'count',        label: __('Contar valores') },
                 { value: 'count_unique', label: __('Valores únicos') },

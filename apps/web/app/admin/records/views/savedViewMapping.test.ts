@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RecordsState } from '../recordsState';
+import { buildRecordsQuery, type RecordsState } from '../recordsState';
 import type { SavedViewConfig } from '@/types/view';
 
 import { parseViewConfig, readCalendarSettings } from '@imagina-base/shared';
@@ -144,6 +144,27 @@ describe('ajustar texto', () => {
         expect(viewConfigToState({}, 50).wrapText).toBe(false);
         // Y encenderlo cuenta como cambio pendiente de guardar.
         expect(hasChangesVsView({ ...baseState, wrapText: true }, {})).toBe(true);
+    });
+});
+
+describe('v0.1.511 (A18b) — tiempo en el estado', () => {
+    it('la columna «En el estado» viaja a la vista guardada, se pide a la API y vuelve', () => {
+        const on: RecordsState = { ...baseState, columnVisibility: { status_since: true } };
+        const config = stateToViewConfig(on);
+        expect(config.status_time).toBe(true);
+        // No cuenta como columna oculta.
+        expect(config.hidden_columns).toBeUndefined();
+        expect(viewConfigToState(config, 50).columnVisibility.status_since).toBe(true);
+        expect(buildRecordsQuery(on).with_status_since).toBe(1);
+        // Y sobrevive al esquema compartido (Zod descarta lo que no conoce).
+        expect(parseViewConfig('table', config).status_time).toBe(true);
+    });
+
+    it('apagada: ni en la vista ni en la consulta', () => {
+        expect(stateToViewConfig(baseState).status_time).toBeUndefined();
+        expect(viewConfigToState({}, 50).columnVisibility.status_since).toBeUndefined();
+        expect(buildRecordsQuery(baseState).with_status_since).toBeUndefined();
+        expect(hasChangesVsView({ ...baseState, columnVisibility: { status_since: true } }, {})).toBe(true);
     });
 });
 

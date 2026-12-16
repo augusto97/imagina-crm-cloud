@@ -48,6 +48,8 @@ export function formatMetricValue(
         if (ISO_INSTANT_RE.test(value)) return formatDateTimeStr(value);
         return value;
     }
+    // v0.1.511 (A18b) — días en el estado: un decimal y la «d».
+    if (metric === 'avg_days_in_status') return `${formatNumber(value, { maxFrac: 1 })} d`;
     if (COUNT_METRICS.has(metric) || !f) {
         return Number.isInteger(value) ? formatNumber(value, { maxFrac: 0 }) : formatNumber(value, { maxFrac: 2 });
     }

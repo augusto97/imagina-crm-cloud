@@ -396,7 +396,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
             '3. Completa lo que pide (el campo por el que se agrupa o las fechas), ponle nombre y toca **Guardar vista**.',
             'Cada pestaña es una vista: cambia entre ellas cuando quieras. En un **Kanban** arrastras las tarjetas de una columna a otra (y al pasar el puntero pones la fecha, el responsable o la prioridad que falten), y en **Configurar tablero** le sumas carriles, totales y límites.',
             'En el **Calendario**, al costado están **Sin fecha** y **Vencidos**: arrastra un registro a un día para ponerle fecha o cambiar la que ya venció.',
-            'Cada tarjeta del **Kanban** muestra cuánto lleva en su columna (el reloj) y cada columna, cuánto llevan en promedio: así ves dónde se atasca el trabajo.',
+            'Cada tarjeta del **Kanban** muestra cuánto lleva en su columna (el reloj) y cada columna, cuánto llevan en promedio: así ves dónde se atasca el trabajo. En la tabla, **Personalizar vista → Tiempo en el estado** suma la columna **En el estado** junto al estado.',
         ].join('\n'),
         tip: 'Kanban necesita un campo de selección; Calendario y Gantt, uno de fecha; Carga de trabajo, uno de persona y uno de fecha.',
         screens: ['records'],
@@ -968,7 +968,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         body: [
             '1. Ve a **Tableros** y toca **Nuevo tablero**: desde una plantilla o en blanco.',
             '2. El tablero se abre para leer: toca **Editar** y luego **Añadir widget**. Elige: KPI, Columnas, Barras, Torta (dona o barra segmentada), Línea, Embudo, Tabla, Medidor, **Lo más importante** (frases automáticas: cuánto fue, el mejor mes, quién lidera, qué cayó) o **Mapa de calor** (qué días y a qué horas pasa más)…',
-            '3. Elige la lista, qué se mide (cuántos, la suma de un monto…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción. Con **Forma** cambias cómo se dibuja: las barras como **Lista** o **Antes → ahora** (pendiente, con «Comparar con»), las barras por fecha y desglose como **Seguimiento por día**, la línea como **Cifra principal con gráfico** o el medidor como **Anillo** o **Barra con marcador**. En las líneas, **Notas sobre el gráfico** marca lo que pasó en una fecha («lanzamos la campaña»).',
+            '3. Elige la lista, qué se mide (cuántos, la suma de un monto, los **días promedio en el estado**…) y cómo se agrupa. Escribe una **descripción** para quien lo lea y, en barras y embudos, elige **Colores**: un solo color o el de cada opción. Con **Forma** cambias cómo se dibuja: las barras como **Lista** o **Antes → ahora** (pendiente, con «Comparar con»), las barras por fecha y desglose como **Seguimiento por día**, la línea como **Cifra principal con gráfico** o el medidor como **Anillo** o **Barra con marcador**. En las líneas, **Notas sobre el gráfico** marca lo que pasó en una fecha («lanzamos la campaña»).',
             '4. Mientras editas, acomoda los widgets arrastrándolos por su título y agrándalos desde la esquina; con **Estilo** eliges cómo se ve todo el tablero. Toca **Listo** para volver a leer. Arriba cambias el período de todo el tablero.',
         ].join('\n'),
         tip: 'Haz clic en una barra o un trozo de la dona para ver los registros que la forman.',

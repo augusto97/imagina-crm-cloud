@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { kanbanCellKey } from '@imagina-base/shared';
+import { kanbanCellKey, listRecordsQuerySchema } from '@imagina-base/shared';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ActivityRepository } from '../src/activity/activity.repository';
@@ -145,6 +145,25 @@ describe('Kanban para ventas — bundle del tablero (B5)', () => {
         const algunas = Object.values(porVendedor.cells).flatMap((c) => c.records ?? []);
         expect(algunas.length).toBeGreaterThan(0);
         expect(algunas.every((r) => r.in_column_since === undefined)).toBe(true);
+    });
+
+    it('v0.1.511 (A18b) — la tabla pide «En el estado»: cada fila trae desde cuándo está en su estado', async () => {
+        const before = Date.now();
+        await recs.update(tenantId, admin, 'oportunidades', ids.D!, { data: { [key('etapa')]: 'ganado' } });
+        const k = key('etapa');
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx.execute(sql`update activity set created_at = now() - interval '5 days' where record_id = ${ids.D!} and diff -> ${k} ->> 'to' = 'ganado'`),
+        );
+        const page = await recs.list(tenantId, admin, 'oportunidades', listRecordsQuerySchema.parse({ with_status_since: '1', limit: 50 }));
+        const since = (name: string): number => new Date(String(page.data.find((r) => r.id === ids[name])!.status_since)).getTime();
+        const days = (Date.now() - since('D')) / 86_400_000;
+        expect(days).toBeGreaterThan(4.99);
+        expect(days).toBeLessThan(5.01);
+        // E nunca cambió de estado: desde que se creó.
+        expect(since('E')).toBeGreaterThan(before - 120_000);
+        // Sin pedirlo no se calcula (es una consulta más por página).
+        const plain = await recs.list(tenantId, admin, 'oportunidades', listRecordsQuerySchema.parse({ limit: 50 }));
+        expect(plain.data.every((r) => r.status_since === undefined)).toBe(true);
     });
 
     it('sin carriles: columnas en el orden del embudo con cantidad y suma calculadas sobre TODO', async () => {

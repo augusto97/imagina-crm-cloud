@@ -76,6 +76,11 @@ export function stateToViewConfig(state: RecordsState): SavedViewConfig {
     if (state.groupByFieldId !== null) {
         config.group_by_field_id = state.groupByFieldId;
     }
+    // v0.1.511 (A18b) — «En el estado» es la única columna que arranca
+    // oculta: se guarda aparte porque `hidden_columns` sólo anota las ocultas.
+    if (state.columnVisibility.status_since === true) {
+        config.status_time = true;
+    }
     if (state.wrapText) {
         config.wrap_text = true;
     }
@@ -140,6 +145,7 @@ export function viewConfigToState(config: SavedViewConfig, perPage: number): Rec
     for (const id of config.hidden_columns ?? []) {
         columnVisibility[id] = false;
     }
+    if (config.status_time === true) columnVisibility.status_since = true;
 
     return {
         page: 1,

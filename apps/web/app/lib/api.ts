@@ -345,6 +345,8 @@ export function mapRecord(raw: unknown, map: FieldKeyMap): unknown {
         ...(Array.isArray(r.rescheduled) ? { rescheduled: r.rescheduled } : {}),
         // A9 — progreso de los checklists (sólo si el registro tiene ítems).
         ...(isChecklistProgress(r.checklist) ? { checklist: { done: r.checklist.done, total: r.checklist.total } } : {}),
+        // v0.1.511 (A18b) — desde cuándo está en su estado (ISO UTC con 'Z').
+        ...(typeof r.status_since === 'string' ? { status_since: r.status_since } : {}),
         created_by: r.created_by,
         // El fork asume timestamps naive-UTC (les concatena 'Z' al formatear,
         // herencia del plugin WP). El backend nuevo devuelve ISO con 'Z' → la
