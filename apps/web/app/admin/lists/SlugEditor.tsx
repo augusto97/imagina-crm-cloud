@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { safeNewFieldSlug } from '@imagina-base/shared';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -60,11 +61,14 @@ export function SlugEditor({
         if (sourceText === undefined) return;
         if (sourceText === lastSourceRef.current) return;
         lastSourceRef.current = sourceText;
-        const next = slugify(sourceText);
+        const raw = slugify(sourceText);
+        // Un campo no puede llamarse como una palabra reservada (`order`) ni como
+        // un nombre de JavaScript (`constructor`): se sugiere `campo_…`.
+        const next = type === 'field' && raw !== '' ? safeNewFieldSlug(raw) : raw;
         if (next !== value) {
             onChange(next);
         }
-    }, [sourceText, isDirty, value, onChange]);
+    }, [sourceText, isDirty, value, onChange, type]);
 
     const formatCheck = validateSlugFormat(value);
     const remoteCheck = useSlugCheck({

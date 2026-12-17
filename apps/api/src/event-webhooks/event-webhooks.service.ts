@@ -63,6 +63,29 @@ import { EventWebhookHub, type OutgoingEvent } from './event-hub';
 
 const DUE_BATCH = 50;
 const SEND_CONCURRENCY = 8;
+/**
+ * Seguridad (paquete B) — turnos entre empresas. Antes se tomaban las
+ * entregas vencidas por orden global y se mandaban en tandas de 8 que
+ * esperaban a la más lenta: una empresa con una dirección lenta (que igual
+ * contestaba 200, a los 10 s) atrasaba los avisos de todas las demás.
+ *
+ * Ahora cada empresa con avisos vencidos tiene su parte de los
+ * `SEND_CONCURRENCY` lugares (`webhookFairShare`): con varias esperando,
+ * `PER_TENANT_IN_FLIGHT` saliendo a la vez como mucho; si está sola, puede
+ * usar todos. Cada vuelta toma una más que esa parte por empresa (la más vieja
+ * de cada una primero), así una vuelta dura a lo sumo dos esperas de 10 s
+ * aunque la dirección sea lenta, y la siguiente vuelta ya reparte entre
+ * quienes llegaron.
+ */
+export const PER_TENANT_IN_FLIGHT = 2;
+
+/** Cuántas entregas de una empresa salen a la vez y cuántas se toman por vuelta. */
+export function webhookFairShare(tenantsDue: number): { inFlight: number; claim: number } {
+    const inFlight = Math.max(PER_TENANT_IN_FLIGHT, Math.floor(SEND_CONCURRENCY / Math.max(1, tenantsDue)));
+    return { inFlight, claim: inFlight + 1 };
+}
+/** Con varias empresas esperando: cuántas se toman por vuelta de cada una. */
+export const PER_TENANT_CLAIM = webhookFairShare(SEND_CONCURRENCY).claim;
 const LEASE_MS = 2 * 60_000;
 const SEND_TIMEOUT_MS = 10_000;
 const KEEP_BODY_CHARS = 2000;
@@ -209,36 +232,78 @@ export class EventWebhooksService implements OnModuleInit {
 
     // ─────────────────────────── 2. Entregar ───────────────────────────
 
-    /** El tic: toma lo vencido y lo manda. Devuelve cuántas entregas procesó. */
-    async drain(maxRounds = 10): Promise<number> {
+    /**
+     * El tic: toma lo vencido y lo manda. Devuelve cuántas entregas procesó.
+     * Sigue tomando vueltas mientras haya algo vencido (cada vuelta trae pocas
+     * por empresa: ver `webhookFairShare`), hasta `budgetMs`; lo que quede sale
+     * en el próximo tic o aviso.
+     */
+    async drain(maxRounds = 500, budgetMs = 60_000): Promise<number> {
         let total = 0;
-        for (let round = 0; round < maxRounds; round++) {
-            const due = await this.claimDue();
+        const started = Date.now();
+        for (let round = 0; round < maxRounds && Date.now() - started < budgetMs; round++) {
+            const { rows: due, inFlight } = await this.claimDueFair();
             if (due.length === 0) break;
             total += due.length;
-            for (let i = 0; i < due.length; i += SEND_CONCURRENCY) {
-                await Promise.all(due.slice(i, i + SEND_CONCURRENCY).map((d) => this.deliver(d).catch((err) => this.logger.error(`Webhook (entrega #${d.id}): ${String(err)}`))));
-            }
-            if (due.length < DUE_BATCH) break;
+            // Un lugar libre toma la siguiente al instante (antes, cada tanda
+            // esperaba a su entrega más lenta), con tope por empresa.
+            await runFairPool(due, (d) => d.tenantId, SEND_CONCURRENCY, inFlight, (d) =>
+                this.deliver(d).catch((err) => this.logger.error(`Webhook (entrega #${d.id}): ${String(err)}`)),
+            );
         }
         return total;
     }
 
-    /** Toma las entregas vencidas con un plazo (otro proceso no las toma mientras tanto). */
-    private async claimDue(): Promise<DeliveryRow[]> {
-        const rows = await this.db.execute(sql`
-            UPDATE webhook_deliveries SET next_attempt_at = now() + ${`${LEASE_MS / 1000} seconds`}::interval, attempts = attempts + 1
-            WHERE id IN (
-                SELECT id FROM webhook_deliveries
+    /**
+     * Toma las entregas vencidas con un plazo (otro proceso no las toma
+     * mientras tanto), por TURNOS entre empresas: `webhookFairShare(n).claim`
+     * de cada una (n = empresas con algo vencido), la más vieja de cada empresa
+     * primero. Mira sólo las vencidas (índice `webhook_deliveries_due_ix`); el
+     * candado es sólo sobre la fila (`FOR UPDATE OF d`: la ventana no se puede
+     * bloquear) y vuelve a mirar el estado (otro proceso pudo tomarla).
+     */
+    async claimDue(): Promise<DeliveryRow[]> {
+        return (await this.claimDueFair()).rows;
+    }
+
+    private async claimDueFair(): Promise<{ rows: DeliveryRow[]; inFlight: number }> {
+        const res = await this.db.execute(sql`
+            WITH due AS MATERIALIZED (
+                SELECT id, tenant_id, next_attempt_at FROM webhook_deliveries
                 WHERE status = 'pending' AND next_attempt_at <= now()
-                ORDER BY next_attempt_at
+            ),
+            n AS (SELECT greatest(count(DISTINCT tenant_id), 1)::int AS tenants FROM due),
+            ranked AS (
+                SELECT id, next_attempt_at AS due_at, row_number() OVER (PARTITION BY tenant_id ORDER BY next_attempt_at, id) AS turn FROM due
+            ),
+            picked AS (
+                SELECT d.id, ranked.turn, ranked.due_at, n.tenants
+                FROM webhook_deliveries d
+                JOIN ranked ON ranked.id = d.id
+                CROSS JOIN n
+                WHERE ranked.turn <= greatest(${PER_TENANT_IN_FLIGHT}, ${SEND_CONCURRENCY} / n.tenants) + 1
+                  AND d.status = 'pending' AND d.next_attempt_at <= now()
+                ORDER BY ranked.turn, ranked.due_at, d.id
                 LIMIT ${DUE_BATCH}
-                FOR UPDATE SKIP LOCKED
+                FOR UPDATE OF d SKIP LOCKED
             )
-            RETURNING id`);
-        const ids = (rows.rows as Array<{ id: string | number }>).map((r) => Number(r.id));
-        if (ids.length === 0) return [];
-        return this.db.select().from(webhookDeliveries).where(inArray(webhookDeliveries.id, ids));
+            UPDATE webhook_deliveries w SET next_attempt_at = now() + ${`${LEASE_MS / 1000} seconds`}::interval, attempts = w.attempts + 1
+            FROM picked
+            WHERE w.id = picked.id
+            RETURNING w.id, picked.turn, picked.due_at, picked.tenants`);
+        const picked = (res.rows as Array<{ id: string | number; turn: string | number; due_at: string | Date; tenants: string | number }>).map((r) => ({
+            id: Number(r.id),
+            turn: Number(r.turn),
+            due: new Date(r.due_at).getTime(),
+            tenants: Number(r.tenants),
+        }));
+        if (picked.length === 0) return { rows: [], inFlight: PER_TENANT_IN_FLIGHT };
+        const { inFlight } = webhookFairShare(picked[0]!.tenants);
+        // El orden de los turnos (RETURNING y el SELECT por id no lo conservan).
+        picked.sort((a, b) => a.turn - b.turn || a.due - b.due || a.id - b.id);
+        const order = new Map(picked.map((p, i) => [p.id, i]));
+        const claimed = await this.db.select().from(webhookDeliveries).where(inArray(webhookDeliveries.id, [...order.keys()]));
+        return { rows: claimed.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)), inFlight };
     }
 
     private async deliver(d: DeliveryRow): Promise<void> {
@@ -821,4 +886,47 @@ function toDeliveryDto(d: DeliveryRow): WebhookDeliveryDto {
         delivered_at: iso(d.deliveredAt),
         next_attempt_at: d.status === 'pending' ? iso(d.nextAttemptAt) : null,
     };
+}
+
+/**
+ * Seguridad (paquete B) — corre `work` sobre cada elemento con a lo sumo
+ * `concurrency` a la vez y `perKey` por clave (la empresa). Respeta el orden
+ * de llegada, pero un elemento cuya empresa está en su tope deja pasar a los
+ * de las demás en vez de frenar la fila.
+ */
+export async function runFairPool<T>(
+    items: readonly T[],
+    keyOf: (item: T) => number,
+    concurrency: number,
+    perKey: number,
+    work: (item: T) => Promise<unknown>,
+): Promise<void> {
+    const pending = [...items];
+    const inFlight = new Map<number, number>();
+    let running = 0;
+    await new Promise<void>((resolve) => {
+        const pump = (): void => {
+            if (pending.length === 0 && running === 0) {
+                resolve();
+                return;
+            }
+            while (running < concurrency) {
+                const idx = pending.findIndex((it) => (inFlight.get(keyOf(it)) ?? 0) < perKey);
+                if (idx < 0) break;
+                const [item] = pending.splice(idx, 1);
+                const key = keyOf(item!);
+                inFlight.set(key, (inFlight.get(key) ?? 0) + 1);
+                running++;
+                void Promise.resolve()
+                    .then(() => work(item!))
+                    .catch(() => undefined)
+                    .finally(() => {
+                        running--;
+                        inFlight.set(key, (inFlight.get(key) ?? 1) - 1);
+                        pump();
+                    });
+            }
+        };
+        pump();
+    });
 }

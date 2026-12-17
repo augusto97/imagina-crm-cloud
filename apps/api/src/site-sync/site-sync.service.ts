@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import {
     SITE_SYNC_PROVIDER,
-    fieldSlugSchema,
+    isUsableNewFieldSlug,
     isSitePluginColumn,
     siteColumnKeySchema,
     siteCoreColumns,
@@ -1320,7 +1320,8 @@ function columnSlug(c: Pick<SiteColumn, 'key' | 'label'>): string {
 }
 
 function uniqueSlug(base: string, used: Set<string>): string {
-    let slug = fieldSlugSchema.safeParse(base).success ? base : `wp_${base}`.slice(0, 60);
+    // Paquete B: tampoco `constructor` (ver `JS_RESERVED_SLUGS`).
+    let slug = isUsableNewFieldSlug(base) ? base : `wp_${base}`.slice(0, 60);
     let n = 2;
     const root = slug;
     while (used.has(slug)) slug = `${root.slice(0, 58)}_${n++}`;

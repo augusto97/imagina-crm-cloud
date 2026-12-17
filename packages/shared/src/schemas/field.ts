@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { idSchema, isoDateTimeSchema } from './common';
 import { filterTreeSchema } from './filter';
-import { fieldSlugSchema } from './slug';
+import { fieldSlugSchema, newFieldSlugSchema } from './slug';
 import { autonumberConfigSchema, fieldRulesSchema } from './field-rules';
 import { buttonConfigSchema } from './button';
 import { FORMULA_MAX_LENGTH, FORMULA_RESULT_TYPES } from '../formula/constants';
@@ -515,7 +515,8 @@ export function jsonbKeyForField(fieldId: number): string {
 export const createFieldSchema = z.object({
     label: z.string().trim().min(1).max(190),
     type: fieldTypeSchema,
-    slug: fieldSlugSchema.optional(),
+    // Paquete B: un campo nuevo no puede llamarse `constructor` (ver `JS_RESERVED_SLUGS`).
+    slug: newFieldSlugSchema.optional(),
     config: z.record(z.string(), z.unknown()).optional(),
     is_required: z.boolean().optional(),
     is_unique: z.boolean().optional(),

@@ -101,7 +101,7 @@ y ofrece acciones con nombre. Catálogo: `INTEGRATIONS` en
 | SMS (Twilio, BulkGate, Infobip, LabsMobile, Onurix) | `send_sms` |
 | WooCommerce | `update_product`, `update_order_status`, `add_order_note`, `create_coupon` |
 | Mercado Pago, Wompi, PayPal | `create_payment_link` |
-| Imagina Proposals (beta; en la app se llama «Proposals») | `create_proposal` (busca o crea el contacto por correo y crea la propuesta desde una plantilla, en borrador), `send_proposal` (correo o sólo enlace). Guardan id, número, enlace y estado en el registro y dejan `{{propuesta.*}}`. De vuelta, el disparador `proposal_event` («Cuando pasa algo en Proposals»): la app registra sola el webhook al conectar y busca el registro por el campo «Sin repetidos» con el id de la propuesta |
+| Imagina Proposals (beta; en la app se llama «Proposals») | `create_proposal` (busca o crea el contacto por correo y crea la propuesta desde una plantilla, en borrador), `send_proposal` (correo o sólo enlace). Guardan id, número, enlace y estado en el registro y dejan `{{propuesta.*}}`. De vuelta, el disparador `proposal_event` («Cuando pasa algo en Proposals»): la app registra sola el webhook al conectar y busca el registro por el campo «Sin repetidos» con el id de la propuesta. Cada aviso tiene que traer `event_id` en el cuerpo firmado (sin él → 400): es lo único que evita procesarlo dos veces |
 | **API propia** (conector HTTP genérico) | las acciones que la persona define |
 
 Claves del catálogo (`INTEGRATION_KEYS`, `packages/shared/src/schemas/integration-keys.ts`):
@@ -132,6 +132,21 @@ puede usarlas en automatizaciones pero no crear conexiones.
 
 Las corridas fallidas quedan en el historial de la automatización
 (`list_automation_runs` por MCP).
+
+**Topes (seguridad)** — `packages/shared/src/schemas/automation-limits.ts`:
+
+- Al guardar: hasta **100 pasos** por automatización, contando los de adentro de
+  si/sino, «Según el valor de…», repeticiones y «Si este paso falla» (400 si se
+  pasa; una vieja con más pasos sigue corriendo).
+- En cada corrida (por tramo: una espera empieza uno nuevo): hasta **1.000 pasos
+  ejecutados** (cada vuelta de una repetición y cada reintento cuentan),
+  **250 llamadas** a otros servicios (`call_webhook` + `connector_action`,
+  reintentos incluidos) y **10 minutos**. Al pasarse, la corrida queda fallida con el motivo
+  (ni «Si este paso falla» la salva). Un flujo que necesita más: partirlo, o
+  mover el trabajo pesado a la otra app (un webhook que recibe el lote).
+- Cola: a lo sumo **3 tareas de una misma empresa corriendo a la vez**
+  (`AUTOMATIONS_TENANT_CONCURRENCY`); lo demás espera su turno sin frenar a las
+  otras empresas.
 
 ## 5. ¿Automatización o API / webhooks de eventos?
 

@@ -44,7 +44,22 @@ export interface ConnectionParts {
 }
 
 /** Cabeceras cuyo valor NUNCA se muestra tal cual al usuario. */
-const SENSITIVE_HEADERS = new Set(['authorization', 'x-imagina-signature']);
+/**
+ * Cabeceras que se tapan SIEMPRE al mostrar lo que se envió (por el nombre).
+ * Las demás pasan por `redactValues` con los secretos de la conexión: una
+ * conexión «por cabecera» pone su token en la cabecera que eligió (p. ej.
+ * `x-api-key`) y antes salía en claro en «Probar» y en el historial.
+ */
+const SENSITIVE_HEADERS = new Set([
+    'authorization',
+    'proxy-authorization',
+    'x-imagina-signature',
+    'x-webhook-signature',
+    'cookie',
+    'x-api-key',
+    'api-key',
+    'x-auth-token',
+]);
 
 export function connectionParts(conn: ConnectionInput, secrets: ConnectionSecrets): ConnectionParts {
     const headers: Record<string, string> = {};
@@ -159,11 +174,16 @@ export function joinUrl(base: string, path: string): string {
     return b.replace(/\/+$/, '') + '/' + p.replace(/^\/+/, '');
 }
 
-/** Enmascara los valores sensibles para poder MOSTRAR lo que se envió. */
-export function maskHeaders(headers: Record<string, string>): Record<string, string> {
+/**
+ * Enmascara los valores sensibles para poder MOSTRAR lo que se envió: las
+ * cabeceras sensibles por su nombre y, en todas las demás, los secretos de la
+ * conexión (`hide` = `ConnectionParts.redact` o las credenciales de la app),
+ * dondequiera que hayan quedado.
+ */
+export function maskHeaders(headers: Record<string, string>, hide: readonly string[] = []): Record<string, string> {
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(headers)) {
-        out[key] = SENSITIVE_HEADERS.has(key) ? maskSecret(value) : value;
+        out[key] = SENSITIVE_HEADERS.has(key.toLowerCase()) ? maskSecret(value) : redactValues(value, hide);
     }
     return out;
 }

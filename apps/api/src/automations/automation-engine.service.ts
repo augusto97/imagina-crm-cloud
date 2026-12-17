@@ -116,6 +116,11 @@ import {
     readOnError,
     readSwitchConfig,
     retryDelayMs,
+    // Seguridad (paquete B) — el presupuesto de cada corrida.
+    AUTOMATION_HTTP_ACTIONS,
+    AUTOMATION_RUN_MAX_HTTP_CALLS,
+    AUTOMATION_RUN_MAX_MS,
+    AUTOMATION_RUN_MAX_STEPS,
     switchCaseLabel,
     flowNodeAt,
     flowPathKey,
@@ -439,6 +444,29 @@ interface RunContext {
     asignado?: Record<string, string>;
     /** v0.1.460 — dentro de la rama «Si falla»: qué falló (`{{error.mensaje}}`, `{{error.paso}}`). */
     error?: { mensaje: string; paso: string };
+    /** Seguridad (paquete B) — lo que lleva gastado este tramo de la corrida (ver `RunBudget`). */
+    budget?: RunBudget;
+}
+
+/**
+ * Seguridad (paquete B) — el presupuesto de un tramo de ejecución de una
+ * corrida: pasos ejecutados (cada vuelta de una repetición y cada reintento
+ * cuentan), llamadas a otros servicios y tiempo. No viaja en el contexto de
+ * una espera: al reanudarse, el tramo nuevo empieza con su presupuesto entero.
+ */
+interface RunBudget {
+    steps: number;
+    http: number;
+    startedAt: number;
+    /** El motivo con que se detuvo (null = todavía hay presupuesto). */
+    exceeded: string | null;
+}
+
+/** Los topes que usa el motor (los specs los achican). */
+export interface RunLimits {
+    steps: number;
+    http: number;
+    ms: number;
 }
 
 /** v0.1.288 — una respuesta HTTP guardada para los pasos siguientes. */
@@ -767,6 +795,41 @@ export class AutomationEngine {
      * falla → Reintentar» (los specs lo acortan).
      */
     retryDelay: (attempt: number) => number = retryDelayMs;
+
+    /**
+     * Seguridad (paquete B) — el presupuesto de cada corrida (ver
+     * `automation-limits.ts`); los specs lo achican.
+     */
+    runLimits: RunLimits = { steps: AUTOMATION_RUN_MAX_STEPS, http: AUTOMATION_RUN_MAX_HTTP_CALLS, ms: AUTOMATION_RUN_MAX_MS };
+
+    /**
+     * Cobra un paso al presupuesto de la corrida. Devuelve el motivo si ya no
+     * alcanza (y lo deja anotado: los contenedores y la repetición dejan de
+     * seguir), o null si el paso puede correr.
+     */
+    private chargeBudget(ctx: RunContext, type: string): string | null {
+        const b = (ctx.budget ??= { steps: 0, http: 0, startedAt: Date.now(), exceeded: null });
+        if (b.exceeded) return b.exceeded;
+        const lim = this.runLimits;
+        const fmt = (n: number): string => n.toLocaleString('es-CO');
+        if (Date.now() - b.startedAt > lim.ms) {
+            const secs = Math.max(1, Math.round(lim.ms / 1000));
+            const mins = secs / 60;
+            const span = Number.isInteger(mins) ? (mins === 1 ? '1 minuto' : `${mins} minutos`) : secs === 1 ? '1 segundo' : `${secs} segundos`;
+            b.exceeded = `La corrida se detuvo: llevaba más de ${span} corriendo, el máximo para una corrida. Revisa los pasos que esperan a otros servicios o divide la automatización.`;
+        } else if (b.steps + 1 > lim.steps) {
+            b.exceeded = `La corrida se detuvo: llegó al máximo de ${fmt(lim.steps)} pasos ejecutados en una corrida (cada vuelta de una repetición y cada reintento cuentan). Revisa si la automatización se repite de más o divídela.`;
+        } else if (AUTOMATION_HTTP_ACTIONS.includes(type) && b.http + 1 > lim.http) {
+            b.exceeded = `La corrida se detuvo: llegó al máximo de ${fmt(lim.http)} llamadas a otros servicios (webhooks y apps conectadas, reintentos incluidos) en una corrida.`;
+        }
+        if (b.exceeded) {
+            this.logger.warn(`Automatización ${ctx.automation?.id ?? '?'} (empresa ${ctx.tenantId}): ${b.exceeded}`);
+            return b.exceeded;
+        }
+        b.steps++;
+        if (AUTOMATION_HTTP_ACTIONS.includes(type)) b.http++;
+        return null;
+    }
 
     /** v0.1.367 — las suscripciones (viven en el módulo de cobros, global). */
     private subsSvc: SubscriptionsService | null | undefined;
@@ -1738,6 +1801,7 @@ export class AutomationEngine {
             const resumedApproval = ok('wait_approval', checked.message, { path: waitKey, resultado: ctx.approval?.resultado ?? '' });
             let flowA: Flow;
             try {
+                ctx.budget = undefined; // un tramo nuevo, con su presupuesto entero
                 flowA = await this.resumeFrom(ctx, auto.actions, state.resume_path, [], 0);
             } catch (err) {
                 flowA = { log: [{ action: 'engine', status: 'failed', message: errorText(err, 2000), details: {} }] };
@@ -1797,6 +1861,7 @@ export class AutomationEngine {
         const resumed = ok('wait', 'Terminó la espera: siguió con los pasos siguientes.', { path: waitKey });
         let flow: Flow;
         try {
+            ctx.budget = undefined; // un tramo nuevo, con su presupuesto entero
             flow = await this.resumeFrom(ctx, auto.actions, state.resume_path, [], 0);
         } catch (err) {
             flow = { log: [{ action: 'engine', status: 'failed', message: errorText(err, 2000), details: {} }] };
@@ -1929,6 +1994,7 @@ export class AutomationEngine {
         }
         let log: ActionLogEntry[];
         try {
+            ctx.budget = undefined;
             log = [...preLog, ...(await this.runSteps(ctx, auto.actions, [], 0, 0)).log];
         } catch (err) {
             log = [...preLog, { action: 'engine', status: 'failed', message: errorText(err, 2000), details: {} }];
@@ -2773,6 +2839,7 @@ export class AutomationEngine {
 
         let flow: Flow;
         try {
+            ctx.budget = undefined; // un tramo nuevo, con su presupuesto entero
             flow = await this.runSteps(ctx, auto.actions, [], 0, 0);
         } catch (err) {
             flow = { log: [{ action: 'engine', status: 'failed', message: errorText(err, 2000), details: {} }] };
@@ -2799,8 +2866,12 @@ export class AutomationEngine {
         hadErrors = false,
     ): Promise<void> {
         // El motivo que se muestra: el del paso que detuvo la corrida (o el primero que falló).
+        // Paquete B: si la cortó el presupuesto de la corrida, ése es el motivo.
         const firstFail =
-            log.find((l) => l.status === 'failed' && !isHandledFail(l))?.message ?? log.find((l) => l.status === 'failed')?.message ?? 'Falló una acción';
+            log.find((l) => l.status === 'failed' && (l.details as { budget?: unknown } | undefined)?.budget === true)?.message ??
+            log.find((l) => l.status === 'failed' && !isHandledFail(l))?.message ??
+            log.find((l) => l.status === 'failed')?.message ??
+            'Falló una acción';
         const status: AutomationRunStatus = hadFail ? 'failed' : hadErrors ? 'with_errors' : 'success';
         try {
             await this.tenantDb.withTenant(ctx.tenantId, (tx) =>
@@ -2943,8 +3014,13 @@ export class AutomationEngine {
      */
     private async runStep(ctx: RunContext, spec: ActionSpec, path: FlowPath, depth: number): Promise<Flow> {
         const pathKey = flowPathKey(path);
+        // Seguridad (paquete B) — sin presupuesto, la corrida se detiene aquí
+        // como fallida: ni «Si este paso falla» ni los pasos que siguen.
+        const over = this.chargeBudget(ctx, spec.type);
+        if (over) return { log: [fail(spec.type, over, { path: pathKey, budget: true })], stop: true };
         let flow = await this.runStepBody(ctx, spec, path, depth);
         if (flow.pause) return flow;
+        if (ctx.budget?.exceeded) return { ...flow, stop: true };
         // Los contenedores (si/sino, «Según el valor de…») no fallan por sí
         // mismos: cada paso de adentro maneja lo suyo.
         if (ON_ERROR_EXEMPT_ACTIONS.includes(spec.type)) return flow;
@@ -2964,6 +3040,9 @@ export class AutomationEngine {
                 for (let attempt = 1; attempt <= oe.retries && failure; attempt++) {
                     retriedErrors.push((failure.message ?? '').slice(0, 300));
                     await sleep(this.retryDelay(attempt));
+                    // Cada reintento es otro paso (y otra llamada) del presupuesto.
+                    const overRetry = this.chargeBudget(ctx, spec.type);
+                    if (overRetry) return { log: [...markStepFailure(flow.log, pathKey, { attempts: attempt, retried_errors: retriedErrors }), fail(spec.type, overRetry, { path: pathKey, budget: true })], stop: true };
                     flow = await this.runStepBody(ctx, spec, path, depth);
                     if (flow.pause) return flow;
                     failure = stepFailure(flow, pathKey);
@@ -3848,6 +3927,8 @@ export class AutomationEngine {
             for (const [i, rec] of items.entries()) {
                 // «Probar» detalla el primero; el resto sólo se cuenta.
                 if (ctx.sim && i > 0) break;
+                // Seguridad (paquete B) — sin presupuesto no se sigue con los demás vinculados.
+                if (ctx.budget?.exceeded) break;
                 ctx.item = { listId: other.id, listName: other.name, recordId: rec.id, data: rec.data, ...maps };
                 const flow = await this.runSteps(ctx, inner, [...path, 'each'], 0, depth + 1);
                 // v0.1.460 — una falla manejada («seguir», «Si falla») no cuenta como falla del vinculado.
@@ -3882,6 +3963,11 @@ export class AutomationEngine {
         const tally = [`${summary.ok} bien`, ...(summary.failed > 0 ? [`${summary.failed} con fallas`] : []), ...(summary.skipped > 0 ? [`${summary.skipped} omitidos`] : [])];
         const message = `${parts.join(' ')}: ${tally.join(', ')}.`;
         const entry = summary.failed > 0 ? fail('for_each_linked', message, summary) : ok('for_each_linked', message, summary);
+        const stopped = ctx.budget?.exceeded;
+        if (stopped) {
+            // El motivo, a la vista en el historial (no sólo en la muestra de un vinculado).
+            return { log: [{ ...entry, details: { ...entry.details, path: pathKey } }, fail('for_each_linked', stopped, { path: pathKey, budget: true })], stop: true };
+        }
         return { log: [{ ...entry, details: { ...entry.details, path: pathKey } }] };
     }
 
@@ -5581,7 +5667,7 @@ export class AutomationEngine {
                 const shownRequest = {
                     method: req.method,
                     url: shownUrl,
-                    headers: connection ? maskHeaders(req.headers) : req.headers,
+                    headers: connection ? maskHeaders(req.headers, hide) : req.headers,
                     body: req.body !== undefined ? redactValues(req.body, hide) : null,
                 };
                 if (!realCall) {
@@ -5919,7 +6005,7 @@ export class AutomationEngine {
                     const showRequest = (req: { method: string; url: string; headers: Record<string, string>; body?: string }) => ({
                         method: req.method,
                         url: redactValues(req.url, hide),
-                        headers: maskHeaders(req.headers),
+                        headers: maskHeaders(req.headers, hide),
                         body: req.body !== undefined ? redactValues(req.body, hide) : null,
                     });
                     if (!realCall) {
@@ -6034,7 +6120,7 @@ export class AutomationEngine {
                 const shownRequest = {
                     method: req.method,
                     url: redactValues(req.url, hide),
-                    headers: maskHeaders(req.headers),
+                    headers: maskHeaders(req.headers, hide),
                     body: req.body !== undefined ? redactValues(req.body, hide) : null,
                 };
                 if (!realCall) {

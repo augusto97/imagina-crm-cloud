@@ -3,6 +3,7 @@ import { FALLBACK_TIME_ZONE, isValidTimeZone } from './timezone';
 import { idSchema, isoDateTimeSchema } from './common';
 import { filterOperatorSchema } from './filter';
 import { RESPONSE_NAME_RE, waitConfigProblem } from './automation-flow';
+import { automationStepsIssue } from './automation-limits';
 import { APPROVAL_RESULTS, waitApprovalProblem } from './approvals';
 import { WHATS_EVENT_TRIGGER, readWhatsTriggerConfig } from './whats-triggers';
 import { PROPOSAL_EVENT_TRIGGER, readProposalTriggerConfig } from './imagina-proposals';
@@ -216,12 +217,27 @@ export interface AutomationFolders {
     folders: string[];
 }
 
+/**
+ * Seguridad (paquete B) — las acciones que se GUARDAN: a lo sumo
+ * `AUTOMATION_MAX_STEPS` pasos contando los anidados. Sólo al guardar
+ * acciones: una automatización vieja con más pasos sigue corriendo (y se
+ * puede pausar, renombrar o mover sin tocarlas); el motor la acota con su
+ * presupuesto por corrida.
+ */
+const savedActionsSchema = z
+    .array(actionSpecSchema)
+    .min(1)
+    .superRefine((actions, ctx) => {
+        const issue = automationStepsIssue(actions);
+        if (issue) ctx.addIssue({ code: 'custom', message: issue });
+    });
+
 export const createAutomationSchema = z.object({
     name: z.string().trim().min(1).max(190),
     description: z.string().max(2000).nullish(),
     trigger_type: automationTriggerSlugSchema,
     trigger_config: triggerConfigSchema.optional(),
-    actions: z.array(actionSpecSchema).min(1),
+    actions: savedActionsSchema,
     is_active: z.boolean().optional(),
 });
 export type CreateAutomationInput = z.infer<typeof createAutomationSchema>;
@@ -232,7 +248,7 @@ export const updateAutomationSchema = z
         description: z.string().max(2000).nullable(),
         trigger_type: automationTriggerSlugSchema,
         trigger_config: triggerConfigSchema,
-        actions: z.array(actionSpecSchema).min(1),
+        actions: savedActionsSchema,
         is_active: z.boolean(),
         /**
          * v0.1.288 — el cambio restaura una versión anterior (sólo para la
@@ -820,7 +836,14 @@ export function automationConfigIssues(input: {
 export const automationTestRunInputSchema = z.object({
     trigger_type: automationTriggerSlugSchema,
     trigger_config: triggerConfigSchema.prefault({}),
-    actions: z.array(actionSpecSchema).max(60).default([]),
+    actions: z
+        .array(actionSpecSchema)
+        .max(60)
+        .default([])
+        .superRefine((actions, ctx) => {
+            const issue = automationStepsIssue(actions);
+            if (issue) ctx.addIssue({ code: 'custom', message: issue });
+        }),
     /** Registro de prueba. Default: el último de la lista. */
     record_id: z.number().int().positive().optional(),
     /** La automatización guardada (si existe): para leer la última captura del webhook entrante. */
