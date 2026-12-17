@@ -40,7 +40,7 @@ export function useWebBuild(env: Pick<Env, 'NODE_ENV' | 'WEB_DIST_DIR'>): boolea
  * (`deploy/env-heal.sh`); esto lo muestra por si no pudo escribir el archivo.
  */
 export function serverConfigStatus(
-    env: Pick<Env, 'NODE_ENV' | 'SECRETS_KEY' | 'FILES_SIGNING_SECRET' | 'COOKIE_SECURE' | 'APP_BASE_URL'>,
+    env: Pick<Env, 'NODE_ENV' | 'SECRETS_KEY' | 'FILES_SIGNING_SECRET' | 'COOKIE_SECURE' | 'APP_BASE_URL' | 'REDIS_URL'>,
     fromRelease: boolean = runningFromRelease(),
 ): ServerConfigStatus {
     const production = env.NODE_ENV === 'production';
@@ -53,8 +53,26 @@ export function serverConfigStatus(
             { key: 'files_signing_secret', ok: env.FILES_SIGNING_SECRET.trim() !== '' },
             { key: 'cookie_secure', ok: env.COOKIE_SECURE || production },
             { key: 'app_base_url', ok: env.APP_BASE_URL.startsWith('https://') },
+            // SEC-48 — sólo se exige en producción (en desarrollo, el
+            // Redis de docker/docker-compose.yml va sin contraseña).
+            { key: 'redis_password', ok: !production || redisUrlHasPassword(env.REDIS_URL) },
         ],
     };
+}
+
+/**
+ * ¿`REDIS_URL` lleva contraseña? `redis://:clave@host`, `redis://usuario:clave@host`
+ * (ACL) o `?password=`. Sin ella, cualquier programa del servidor que llegue al
+ * puerto de Redis (otro sitio del mismo servidor, un servicio mal configurado)
+ * lee y cambia las sesiones, las colas y las claves de la plataforma.
+ */
+export function redisUrlHasPassword(url: string): boolean {
+    try {
+        const u = new URL(url);
+        return u.password !== '' || (u.searchParams.get('password') ?? '') !== '';
+    } catch {
+        return false;
+    }
 }
 
 /** Sólo para tests. */

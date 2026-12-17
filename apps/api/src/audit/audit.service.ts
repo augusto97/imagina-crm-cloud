@@ -23,6 +23,8 @@ import { TenantDb } from '../tenancy/tenant-db.service';
 /** Acciones conocidas (string libre en DB para no migrar por cada alta). */
 export type AuditAction =
     | 'list.create'
+    // SEC-46 — el operador de la plataforma quitó la verificación en dos pasos de una persona.
+    | 'user.two_factor_reset'
     | 'list.delete'
     | 'list.permissions'
     | 'list.features'

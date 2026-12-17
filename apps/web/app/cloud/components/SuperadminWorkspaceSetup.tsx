@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Building2, Loader2, LogIn, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { api as cloudApi } from '@/cloud/session';
+import { api as cloudApi, useSession } from '@/cloud/session';
+import { lazyWithReload } from '@/lib/lazyWithReload';
+
+// A pedido: sólo la ve un superadmin sin empresa y sin 2FA; estática, entraba
+// en lo que baja todo el que abre el login (presupuesto del bundle).
+const TwoFactorCard = lazyWithReload(() => import('@/admin/settings/TwoFactorCard').then((m) => ({ default: m.TwoFactorCard })));
 
 interface Props {
     email: string;
@@ -36,9 +41,12 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
     const [searching, setSearching] = useState(!needsReauth);
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // SEC-46 — la consola (y estos endpoints) piden la verificación en dos
+    // pasos; sin empresa no hay Ajustes → Seguridad, así que se activa aquí.
+    const needs2fa = useSession((s) => s.platform2faRequired);
 
     useEffect(() => {
-        if (needsReauth) return;
+        if (needsReauth || needs2fa) return;
         let alive = true;
         const t = setTimeout(() => {
             setSearching(true);
@@ -58,7 +66,7 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
             alive = false;
             clearTimeout(t);
         };
-    }, [search, needsReauth]);
+    }, [search, needsReauth, needs2fa]);
 
     const run = async (key: string, action: () => Promise<void>): Promise<void> => {
         setBusy(key);
@@ -78,6 +86,20 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
                 Eres superadmin de la plataforma. Por seguridad, cierra sesión y vuelve a entrar con tu contraseña:
                 después podrás crear tu empresa o sumarte a una desde aquí.
             </p>
+        );
+    }
+
+    if (needs2fa) {
+        return (
+            <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="superadmin-2fa-required">
+                <p className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-p-3 imcrm-text-muted-foreground">
+                    Eres superadmin de la plataforma. Para crear tu empresa o sumarte a una, primero activa la
+                    verificación en dos pasos de tu cuenta.
+                </p>
+                <Suspense fallback={<Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" aria-hidden />}>
+                    <TwoFactorCard />
+                </Suspense>
+            </div>
         );
     }
 

@@ -19,6 +19,8 @@ declare module 'fastify' {
         portalAccount?: boolean;
         /** SEC-24 — cómo se abrió la sesión (ver SessionData.via). */
         sessionVia?: 'password' | 'portal';
+        /** SEC-46 — la sesión pasó el segundo factor (la consola de plataforma lo exige). */
+        sessionMfa?: boolean;
         /** La sesión se abrió en la dirección de esta empresa: sólo sirve para ella. */
         boundTenantId?: number;
         /**

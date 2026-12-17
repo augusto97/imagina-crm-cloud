@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useAttachments } from '@/hooks/useAttachments';
 import { __ } from '@/lib/i18n';
+import { sanitizeHref } from '@/lib/safeHref';
 import type { ResolvedV2Block } from '@/lib/crmTemplates';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
@@ -160,7 +161,7 @@ export function EmbedBlockView({ block, record }: EmbedBlockViewProps): JSX.Elem
                         {__('URL no permitida en embed (solo YouTube, Vimeo, Google Maps, Loom, Figma, Calendly).')}
                     </p>
                     <a
-                        href={resolvedUrl}
+                        href={sanitizeHref(resolvedUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="imcrm-truncate imcrm-text-primary hover:imcrm-underline"

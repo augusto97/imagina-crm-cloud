@@ -1482,7 +1482,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
             '8. En **Apariencia → Al agregar al carrito** eliges qué pasa cuando alguien agrega un producto: **se abre el carrito al costado** (con lo que agregó marcado), **un aviso** y sigue mirando, **va a la página del carrito** o **va directo al pago**. En la ficha de cada producto se elige cuántos y puedes dejar el botón **Comprar ahora**, que lo agrega y lleva al pago.',
             '9. En **Publicar**, enciende la tienda. Si falta algo, te dice qué y te lleva ahí.',
             '10. Toca **Compartir** (arriba): en **Enlace y QR** copias el enlace, lo mandas por WhatsApp o descargas el QR. En **Insertar en tu sitio** eliges cómo va en tu página web: **en la página**, **en una ventana al hacer clic** (al centro, como panel lateral o a pantalla completa) o con un **botón flotante**, y la vista previa te la muestra funcionando. Debajo, **Botón «Comprar» de un producto** arma el botón (y el enlace) para tu sitio, un anuncio o un correo: puede **abrir la tienda en ese producto**, **agregarlo y llevar directo al pago** o **agregarlo y abrir el carrito**, con la cantidad y la opción (talla, color) que elijas. Y en tu **widget de contacto** puedes sumar el botón **Ver la tienda**.',
-            'Cada compra llega como un registro de **Pedidos** con sus productos y el cliente, y el stock se descuenta solo. Si cancelas el pedido (estado «Cancelado»), el stock vuelve.',
+            'Cada compra llega como un registro de **Pedidos** con sus productos y el cliente, y el stock se descuenta solo. Si cancelas el pedido (estado «Cancelado»), el stock vuelve. Un pedido por WhatsApp, transferencia o contra entrega que nadie confirma (sigue «Nuevo» y sin pagar) se cancela solo pasado el tiempo que elijas en **Pago y entrega** (2 días si no lo cambias), y su stock vuelve.',
             '11. Arriba del editor, **Estadísticas** te dice cuántos visitan la tienda, qué productos abren y agregan al carrito, cuánto vendes y de dónde llegan los que compran. Para medir tus anuncios, mira **Medir conversiones**.',
         ].join('\n'),
         tip: 'Con el pago en línea, el pedido queda pagado solo; si no pagan a tiempo, se cancela y el stock vuelve. Cuando te pagan por transferencia o contra entrega, abre el pedido y toca **Marcar como pagado**. El aviso de cada pedido llega a la campana (y al celular si activaste las notificaciones).',
@@ -2158,7 +2158,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         category: 'account',
         minutes: 2,
         body: [
-            '1. Ve a **Ajustes → Seguridad** y, en **Verificación en dos pasos**, toca **Activar**.',
+            '1. Ve a **Ajustes → Seguridad** y, en **Verificación en dos pasos**, toca **Activar** y confirma con tu contraseña.',
             '2. Escanea el código con tu app de autenticación (Google Authenticator, 1Password, Authy…).',
             '3. Escribe el código que muestra la app.',
             '4. Guarda los códigos de respaldo: sirven para entrar si pierdes el teléfono.',

@@ -24,8 +24,10 @@ on:
         type: choice
         options: [cambios, todas, ninguna]
 
+# SEC-48 — Por defecto, sólo lectura; escribe (crear el release)
+# únicamente el trabajo que publica. Las acciones van fijadas por commit.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   gate:
@@ -39,26 +41,38 @@ jobs:
       shards: ${{ steps.plan.outputs.shards || '[1]' }}
       shard_total: ${{ steps.plan.outputs.shard_total || '1' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # Para comparar con la versión anterior (qué capturas cambiaron).
           fetch-depth: 0
+      # SEC-48 — Lo que escribe una persona (la versión a mano) o
+      # trae el evento (el nombre del tag) entra por variables de entorno,
+      # nunca pegado dentro del script con `${{ }}` (ahí se ejecutaría como
+      # código), y tiene que tener forma de versión.
       - id: d
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            REF="${{ github.event.inputs.version }}"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            REF="${{ github.ref_name }}"
+          if [ -n "${INPUT_VERSION}" ]; then
+            REF="${INPUT_VERSION}"
+          elif [ "${REF_TYPE}" = "tag" ]; then
+            REF="${REF_NAME}"
           else
             REF="v$(cat VERSION)"
+          fi
+          if ! printf '%s' "${REF}" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "::error::Versión inválida: debe ser como v1.2.3"
+            exit 1
           fi
           echo "ref=${REF}" >> "$GITHUB_OUTPUT"
           echo "version=${REF#v}" >> "$GITHUB_OUTPUT"
           GO=true
           # En push a main sólo publicamos si esa versión aún no existe.
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" != "tag" ]; then
+          if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" != "tag" ]; then
             if gh release view "${REF}" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then GO=false; fi
           fi
           echo "go=${GO}" >> "$GITHUB_OUTPUT"
@@ -70,7 +84,7 @@ jobs:
       # (scripts/help-captures/plan.mjs). Un cambio que no toca la ayuda publica
       # sin grabar nada. Todo de nuevo: el input «todas» o «[capturas]» en el
       # mensaje del commit. Para regrabar UN módulo, se toca su escenario.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.d.outputs.go == 'true'
         with:
           node-version: 22
@@ -108,7 +122,7 @@ jobs:
             node scripts/help-captures/plan.mjs --prev prev-bundle/web/help-media --changed "$CHANGED" $ALL --github-output "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: steps.d.outputs.go == 'true'
         with:
           name: prev-help-media
@@ -125,11 +139,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
@@ -144,7 +156,7 @@ jobs:
           pnpm --filter @imagina-base/api build
           pnpm --filter @imagina-base/web build:cloud
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: build
           retention-days: 1
@@ -171,18 +183,16 @@ jobs:
         # v0.1.390 — tantas máquinas como haga falta para lo que hay que grabar (1 a 5).
         shard: ${{ fromJSON(needs.gate.outputs.shards) }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: build
 
@@ -192,11 +202,11 @@ jobs:
           HC_FILES: ${{ needs.gate.outputs.files }}
         run: |
           bash scripts/help-captures/ci.sh help-media || {
-            echo "::warning::La parte ${{ matrix.shard }} de las capturas falló; el release sale sin ellas (esa ayuda se ve con sus ilustraciones)."
+            echo "::warning::La parte ${HC_SHARD} de las capturas falló; el release sale sin ellas (esa ayuda se ve con sus ilustraciones)."
           }
           rm -f help-media/fallo-*.png help-media/demos.json
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: help-media-${{ matrix.shard }}
           retention-days: 1
@@ -207,21 +217,21 @@ jobs:
     needs: [gate, build, captures]
     # Sale aunque alguna parte de las capturas falle (son un extra).
     if: always() && needs.gate.outputs.go == 'true' && needs.build.result == 'success'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: build
 
@@ -229,7 +239,7 @@ jobs:
       # grabó ahora (cada demo grabada reemplaza entera a la anterior).
       - name: Capturas de la versión anterior
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: prev-help-media
           path: apps/web/dist-cloud/help-media
@@ -237,7 +247,7 @@ jobs:
       - name: Capturas grabadas ahora
         # Si no se grabó nada (o falló), la versión sale con las anteriores.
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: help-media-*
           merge-multiple: true
@@ -246,13 +256,15 @@ jobs:
       - name: Juntar las capturas
         run: node scripts/help-captures/merge.mjs apps/web/dist-cloud/help-media fresh-help-media
 
+      # SEC-48 — La clave de firma (RELEASE_SIGNING_KEY) NO está en
+      # este paso: aquí corren los scripts de instalación de dependencias de
+      # terceros (pnpm deploy, el `npm ci` de la app de n8n), que podrían leerla.
+      # Sólo la ven los dos pasos que firman.
       - name: Armar bundle autocontenido
         env:
-          # v0.1.335: la misma clave firma el complemento de WordPress (si está).
-          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           set -euo pipefail
-          VERSION="${{ needs.gate.outputs.version }}"
           OUT=bundle
           rm -rf "$OUT" dist-release && mkdir -p "$OUT/apps" "$OUT/deploy" dist-release
 
@@ -278,14 +290,7 @@ jobs:
           fi
           mkdir -p "$OUT/integrations"
           cp -r integrations/wordpress-plugin "$OUT/integrations/wordpress-plugin"
-          # v0.1.335 — firma del complemento (manifiesto + Ed25519 + clave pública):
-          # cada sitio verifica la próxima actualización antes de instalarla.
-          sh scripts/sign-wordpress-plugin.sh "$OUT/integrations/wordpress-plugin/imagina-base-connector"
-          ( cd "$OUT/integrations/wordpress-plugin" && zip -qr "../../../dist-release/check-plugin.zip" imagina-base-connector )
-          unzip -l dist-release/check-plugin.zip | grep -q 'imagina-base-connector/imagina-base-connector.php'
-          # Se borra: un segundo .zip en el release confundiría al actualizador de
-          # los servidores que todavía eligen «el primer .zip» (antes de v0.1.334).
-          rm -f dist-release/check-plugin.zip
+          # (la firma del complemento va en su propio paso, más abajo)
 
           # v0.1.443 (G2) — la app de n8n: se compila, se prueba y viaja
           # empaquetada (`npm pack`). Cada servidor la reparte en
@@ -317,6 +322,28 @@ jobs:
           #   curl -fsSL https://github.com/<repo>/releases/latest/download/install.sh | sudo bash
           cp deploy/install.sh dist-release/install.sh
 
+      # v0.1.335 — firma del complemento de WordPress (manifiesto + Ed25519 +
+      # clave pública): cada sitio verifica la próxima actualización antes de
+      # instalarla. Sin la clave, el script no hace nada.
+      - name: Firmar el complemento de WordPress (si hay clave)
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          OUT=bundle
+          sh scripts/sign-wordpress-plugin.sh "$OUT/integrations/wordpress-plugin/imagina-base-connector"
+          ( cd "$OUT/integrations/wordpress-plugin" && zip -qr "../../../dist-release/check-plugin.zip" imagina-base-connector )
+          unzip -l dist-release/check-plugin.zip | grep -q 'imagina-base-connector/imagina-base-connector.php'
+          # Se borra: un segundo .zip en el release confundiría al actualizador de
+          # los servidores que todavía eligen «el primer .zip» (antes de v0.1.334).
+          rm -f dist-release/check-plugin.zip
+
+      - name: Empaquetar el bundle
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          OUT=bundle
           # versión exacta que reportará el server
           echo "$VERSION" > "$OUT/VERSION"
 
@@ -326,6 +353,7 @@ jobs:
           ( cd "$OUT" && zip -qry "../$ZIP" . )
           sha256sum "$ZIP" | awk '{print $1}' > "${ZIP}.sha256"
           ls -lh dist-release
+
 
       # SEC-37 (v0.1.239): firma DETACHED ed25519 del bundle (opt-in). El
       # `.sha256` sólo detecta corrupción: quien pueda alterar el release
@@ -346,7 +374,7 @@ jobs:
           rm -f /tmp/release-signing.pem
           ls -l dist-release/*.sig
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ needs.gate.outputs.ref }}
           files: |

@@ -591,7 +591,8 @@ export class ShopOrdersService implements OnModuleInit {
                 stockFieldId: tookStock && rf.stock ? rf.stock.id : null,
                 statusFieldId: statusField?.id ?? null,
                 stockState: tookStock ? 'taken' : 'none',
-                expiresAt: holdUntil,
+                // SEC-49 (M3) — Sin confirmar, el stock no queda apartado para siempre.
+                expiresAt: holdUntil ?? (tookStock ? offlineHoldUntil(method, config.payments.offline_hold_hours) : null),
             });
             return { cart, number, recordId: inserted.id, orderListId: o.list_id!, lines, method, holdUntil, deliveryLabel, planId, answerTexts };
         });
@@ -1331,7 +1332,10 @@ export class ShopOrdersService implements OnModuleInit {
         status: ShopOrderStatus,
     ): Promise<Pick<PublicShopOrder, 'pay_url' | 'pay_until' | 'pay_provider' | 'payment_note'>> {
         const none = { pay_url: null, pay_until: null, pay_provider: null, payment_note: null };
-        if (row.paymentMethod !== 'online') return none;
+        if (row.paymentMethod !== 'online') {
+            // SEC-49 (M3) — se canceló solo porque nadie lo confirmó a tiempo.
+            return row.paymentStatus === 'vencido' ? { ...none, payment_note: 'El pedido no se confirmó a tiempo y se canceló. Si todavía lo quieres, vuelve a la tienda y hazlo de nuevo.' } : none;
+        }
         const link = row.paymentLinkId ? await this.linkRow(tenantId, row.paymentLinkId) : null;
         const provider = link ? shopOnlinePayment(link.provider).provider_label || null : null;
         const pending = row.paymentStatus === 'pendiente' && status !== 'cancelado';
@@ -1515,7 +1519,11 @@ export class ShopOrdersService implements OnModuleInit {
                 await tx.update(shopOrders).set({ stockState: 'returned', cancelledAt: new Date(), updatedAt: new Date() }).where(eq(shopOrders.id, row.id));
             } else if (!now && row.stockState === 'returned') {
                 out.push(...(await this.moveStock(tx, tenantId, row, -1)));
-                await tx.update(shopOrders).set({ stockState: 'taken', cancelledAt: null, updatedAt: new Date() }).where(eq(shopOrders.id, row.id));
+                // SEC-49 (M3) — Revivirlo a mano es confirmarlo: deja de vencer (el pago en línea sigue con su plazo).
+                await tx
+                    .update(shopOrders)
+                    .set({ stockState: 'taken', cancelledAt: null, updatedAt: new Date(), ...(row.paymentMethod !== 'online' ? { expiresAt: null } : {}) })
+                    .where(eq(shopOrders.id, row.id));
             } else {
                 await tx
                     .update(shopOrders)
@@ -1812,11 +1820,17 @@ export class ShopOrdersService implements OnModuleInit {
      * «Cancelado · No se pagó» y el link deja de servir. Un pago que llegue
      * igual lo resuelve `settlePaid`.
      */
-    async expireOrder(tenantId: number, orderId: number, note: string): Promise<boolean> {
+    async expireOrder(tenantId: number, orderId: number, note: string, opts: { unconfirmedOnly?: boolean } = {}): Promise<boolean> {
         const touched: Touched[] = [];
         const row = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const [r] = await tx.select().from(shopOrders).where(and(eq(shopOrders.tenantId, tenantId), eq(shopOrders.id, orderId))).limit(1).for('update');
             if (!r || r.paymentStatus !== 'pendiente' || r.cancelledAt) return null;
+            // SEC-49 (M3) — Un pedido sin pago en línea que el equipo ya movió de
+            // «Nuevo» está confirmado: no se cancela (y deja de vencer).
+            if (opts.unconfirmedOnly && (await this.confirmedByTeam(tx, tenantId, r))) {
+                await tx.update(shopOrders).set({ expiresAt: null, updatedAt: new Date() }).where(eq(shopOrders.id, r.id));
+                return null;
+            }
             if (r.stockState === 'taken') touched.push(...(await this.moveStock(tx, tenantId, r, +1)));
             const now = new Date();
             await tx
@@ -1866,14 +1880,26 @@ export class ShopOrdersService implements OnModuleInit {
     async expireDue(now = new Date()): Promise<number> {
         if (!this.db) return 0;
         const due = await this.db
-            .select({ id: shopOrders.id, tenantId: shopOrders.tenantId, linkId: shopOrders.paymentLinkId })
+            .select({ id: shopOrders.id, tenantId: shopOrders.tenantId, linkId: shopOrders.paymentLinkId, method: shopOrders.paymentMethod })
             .from(shopOrders)
-            .where(and(eq(shopOrders.paymentStatus, 'pendiente'), eq(shopOrders.paymentMethod, 'online'), isNull(shopOrders.cancelledAt), lt(shopOrders.expiresAt, now)))
+            .where(
+                and(
+                    eq(shopOrders.paymentStatus, 'pendiente'),
+                    inArray(shopOrders.paymentMethod, ['online', ...OFFLINE_HOLD_METHODS]),
+                    isNull(shopOrders.cancelledAt),
+                    lt(shopOrders.expiresAt, now),
+                ),
+            )
             .orderBy(asc(shopOrders.expiresAt))
             .limit(EXPIRE_BATCH);
         let done = 0;
         for (const d of due) {
             try {
+                // SEC-49 (M3) — WhatsApp, transferencia o contra entrega sin confirmar a tiempo.
+                if (d.method !== 'online') {
+                    if (await this.expireOrder(d.tenantId, d.id, 'El pedido no se confirmó a tiempo.', { unconfirmedOnly: true })) done++;
+                    continue;
+                }
                 if (d.linkId && this.collections) {
                     const st = await this.collections.linkState(d.tenantId, d.linkId, { refresh: true }).catch(() => null);
                     if (st?.status === 'approved') {
@@ -1887,6 +1913,22 @@ export class ShopOrdersService implements OnModuleInit {
             }
         }
         return done;
+    }
+
+    /**
+     * SEC-49 (M3) — ¿El equipo ya confirmó el pedido? Lo movió de «Nuevo» (en
+     * preparación, enviado…). Sin columna de estado o sin el registro del
+     * pedido no se puede saber: se deja como está (no se cancela a ciegas).
+     */
+    private async confirmedByTeam(tx: Tx, tenantId: number, row: ShopOrderRow): Promise<boolean> {
+        if (!row.recordId || !row.statusFieldId) return true;
+        const [rec] = await tx
+            .select({ v: sql<string | null>`${records.data}->>${jsonbKeyForField(row.statusFieldId)}` })
+            .from(records)
+            .where(and(eq(records.tenantId, tenantId), eq(records.id, row.recordId), isNull(records.deletedAt)))
+            .limit(1);
+        if (!rec) return true;
+        return (rec.v ?? 'nuevo') !== 'nuevo';
     }
 
     private async moveStock(tx: Tx, tenantId: number, row: ShopOrderRow, sign: 1 | -1): Promise<Touched[]> {
@@ -1916,6 +1958,15 @@ export class ShopOrdersService implements OnModuleInit {
         }
         return out;
     }
+}
+
+/** SEC-49 (M3) — Las formas de pago en las que el equipo confirma a mano: su stock apartado vence. */
+export const OFFLINE_HOLD_METHODS = ['whatsapp', 'transfer', 'cod'] as const;
+
+/** Hasta cuándo queda apartado el stock de un pedido sin confirmar (null = no vence). */
+export function offlineHoldUntil(method: ShopPaymentMethod, hours: number, now = Date.now()): Date | null {
+    if (!(OFFLINE_HOLD_METHODS as readonly string[]).includes(method) || !(hours > 0)) return null;
+    return new Date(now + hours * 3_600_000);
 }
 
 export function paymentInstructions(config: ShopConfig, method: ShopPaymentMethod): string {

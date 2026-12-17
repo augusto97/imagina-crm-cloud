@@ -15,7 +15,13 @@ import { __ } from '@/lib/i18n';
  * El alta es de dos pasos a propósito: el servidor PROPONE un secreto y recién
  * lo activa cuando el usuario confirma un código — así nadie queda encerrado
  * afuera por haber escaneado mal el QR.
+ *
+ * SEC-46 — Empezar el alta, generar códigos nuevos y desactivar piden la
+ * contraseña (con una sesión robada sola no alcanza). La del alta se pide una
+ * vez y se reusa al confirmar el código.
  */
+
+type Confirming = 'setup' | 'regenerate' | 'disable';
 
 /** El QR se dibuja en el cliente y sólo cuando hace falta (import diferido). */
 function QrCanvas({ value }: { value: string }): JSX.Element {
@@ -70,7 +76,9 @@ export function TwoFactorCard(): JSX.Element {
     const [code, setCode] = useState('');
     const [codes, setCodes] = useState<string[] | null>(null);
     const [password, setPassword] = useState('');
-    const [disabling, setDisabling] = useState(false);
+    /** La contraseña con la que se empezó el alta (se manda de nuevo al activar). */
+    const [setupPassword, setSetupPassword] = useState('');
+    const [confirming, setConfirming] = useState<Confirming | null>(null);
 
     const status = useQuery({
         queryKey: ['two-factor'],
@@ -78,43 +86,53 @@ export function TwoFactorCard(): JSX.Element {
         staleTime: 15_000,
     });
 
+    const closeConfirm = (): void => {
+        setConfirming(null);
+        setPassword('');
+    };
+
     const start = useMutation({
-        mutationFn: () => api.setupTwoFactor(),
-        onSuccess: (data) => {
+        mutationFn: (pw: string) => api.setupTwoFactor(pw),
+        onSuccess: (data, pw) => {
             setSetup(data);
+            setSetupPassword(pw);
             setCode('');
+            closeConfirm();
         },
         onError: (e: unknown) =>
             toast.error(__('No se pudo iniciar'), e instanceof Error ? e.message : undefined),
     });
 
     const enable = useMutation({
-        mutationFn: () => api.enableTwoFactor(code),
+        mutationFn: () => api.enableTwoFactor(code, setupPassword),
         onSuccess: (data) => {
             setSetup(null);
             setCode('');
+            setSetupPassword('');
             setCodes(data.backup_codes);
             void qc.invalidateQueries({ queryKey: ['two-factor'] });
             void qc.invalidateQueries({ queryKey: ['me'] });
             toast.success(__('Verificación en dos pasos activada'));
         },
         onError: (e: unknown) =>
-            toast.error(__('El código no coincide'), e instanceof Error ? e.message : undefined),
+            toast.error(__('No se pudo activar'), e instanceof Error ? e.message : undefined),
     });
 
     const regenerate = useMutation({
-        mutationFn: () => api.regenerateBackupCodes(),
+        mutationFn: (pw: string) => api.regenerateBackupCodes(pw),
         onSuccess: (data) => {
             setCodes(data.backup_codes);
+            closeConfirm();
             void qc.invalidateQueries({ queryKey: ['two-factor'] });
         },
+        onError: (e: unknown) =>
+            toast.error(__('No se pudieron generar los códigos'), e instanceof Error ? e.message : undefined),
     });
 
     const disable = useMutation({
-        mutationFn: () => api.disableTwoFactor(password),
+        mutationFn: (pw: string) => api.disableTwoFactor(pw),
         onSuccess: () => {
-            setPassword('');
-            setDisabling(false);
+            closeConfirm();
             setCodes(null);
             void qc.invalidateQueries({ queryKey: ['two-factor'] });
             void qc.invalidateQueries({ queryKey: ['me'] });
@@ -125,6 +143,45 @@ export function TwoFactorCard(): JSX.Element {
     });
 
     const enabled = status.data?.enabled ?? false;
+    const busy = start.isPending || regenerate.isPending || disable.isPending;
+    const submitConfirm = (): void => {
+        if (password === '' || confirming === null) return;
+        if (confirming === 'setup') start.mutate(password);
+        else if (confirming === 'regenerate') regenerate.mutate(password);
+        else disable.mutate(password);
+    };
+    const confirmLabel =
+        confirming === 'setup' ? __('Continuar') : confirming === 'regenerate' ? __('Generar códigos nuevos') : __('Desactivar');
+
+    /** Pide la contraseña antes de la acción elegida. */
+    const confirmForm = confirming !== null && (
+        <form
+            className="imcrm-flex imcrm-max-w-sm imcrm-flex-col imcrm-gap-2"
+            onSubmit={(e) => {
+                e.preventDefault();
+                submitConfirm();
+            }}
+        >
+            <Label htmlFor="mfa-pw">{__('Confirma con tu contraseña')}</Label>
+            <Input
+                id="mfa-pw"
+                type="password"
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+            />
+            <div className="imcrm-flex imcrm-gap-2">
+                <Button type="submit" size="sm" disabled={password === '' || busy}>
+                    {busy && <Loader2 className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" />}
+                    {confirmLabel}
+                </Button>
+                <Button type="button" variant="ghost" size="sm" onClick={closeConfirm}>
+                    {__('Cancelar')}
+                </Button>
+            </div>
+        </form>
+    );
 
     return (
         <section className="imcrm-flex imcrm-flex-col imcrm-gap-3">
@@ -165,6 +222,10 @@ export function TwoFactorCard(): JSX.Element {
 
             {status.isLoading ? (
                 <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
+            ) : status.isError ? (
+                <p className="imcrm-text-sm imcrm-text-muted-foreground">
+                    {status.error instanceof Error ? status.error.message : __('No se pudo cargar.')}
+                </p>
             ) : enabled ? (
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-4">
                     <p className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm imcrm-text-foreground">
@@ -174,71 +235,33 @@ export function TwoFactorCard(): JSX.Element {
                             {__('Códigos de respaldo sin usar:')} {status.data?.backup_codes_left ?? 0}
                         </span>
                     </p>
-                    <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={regenerate.isPending}
-                            onClick={() => regenerate.mutate()}
-                        >
-                            {__('Generar códigos nuevos')}
-                        </Button>
-                        {!disabling && (
-                            <Button variant="ghost" size="sm" onClick={() => setDisabling(true)}>
+                    {confirming === null ? (
+                        <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-2">
+                            <Button variant="outline" size="sm" onClick={() => setConfirming('regenerate')}>
+                                {__('Generar códigos nuevos')}
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => setConfirming('disable')}>
                                 <ShieldOff className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5" />
                                 {__('Desactivar')}
                             </Button>
-                        )}
-                    </div>
-                    {disabling && (
-                        <form
-                            className="imcrm-flex imcrm-max-w-sm imcrm-flex-col imcrm-gap-2"
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                if (password !== '') disable.mutate();
-                            }}
-                        >
-                            <Label htmlFor="mfa-pw">{__('Confirma con tu contraseña')}</Label>
-                            <Input
-                                id="mfa-pw"
-                                type="password"
-                                autoComplete="current-password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                            />
-                            <div className="imcrm-flex imcrm-gap-2">
-                                <Button type="submit" size="sm" disabled={password === '' || disable.isPending}>
-                                    {disable.isPending && (
-                                        <Loader2 className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" />
-                                    )}
-                                    {__('Desactivar')}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                        setDisabling(false);
-                                        setPassword('');
-                                    }}
-                                >
-                                    {__('Cancelar')}
-                                </Button>
-                            </div>
-                        </form>
+                        </div>
+                    ) : (
+                        confirmForm
                     )}
                 </div>
             ) : setup === null ? (
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="imcrm-self-start"
-                    disabled={start.isPending}
-                    onClick={() => start.mutate()}
-                >
-                    {start.isPending && <Loader2 className="imcrm-mr-2 imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />}
-                    {__('Activar')}
-                </Button>
+                confirming === 'setup' ? (
+                    confirmForm
+                ) : (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="imcrm-self-start"
+                        onClick={() => setConfirming('setup')}
+                    >
+                        {__('Activar')}
+                    </Button>
+                )
             ) : (
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-4 sm:imcrm-flex-row">
                     <QrCanvas value={setup.otpauth_uri} />
@@ -288,6 +311,7 @@ export function TwoFactorCard(): JSX.Element {
                                     onClick={() => {
                                         setSetup(null);
                                         setCode('');
+                                        setSetupPassword('');
                                     }}
                                 >
                                     {__('Cancelar')}

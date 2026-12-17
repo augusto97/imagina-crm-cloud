@@ -15,7 +15,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { DRIZZLE, type Db } from '../db/client';
 import { dashboards, publicDashboards, tenants, users } from '../db/schema';
-import { DashboardsService, normalizeDashboardPeriod, publicDashboardCacheNs, type DashboardViewer } from '../dashboards/dashboards.service';
+import { DashboardsService, normalizeDashboardPeriod, publicDashboardCacheNs, publicDashboardRowCacheKey, type DashboardViewer } from '../dashboards/dashboards.service';
 import { NO_PUBLIC_CACHE, type PublicCacheLike } from '../public-cache/public-cache';
 import { PublicCacheService } from '../public-cache/public-cache.service';
 import { DomainsService } from '../domains/domains.service';
@@ -397,7 +397,7 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const ROW_TTL_MS = 30_000;
 const DATA_TTL_MS = 30_000;
 const MISSING_TTL_MS = 15_000;
-const rowCacheKey = (token: string): string => `pdash:row:${token}`;
+const rowCacheKey = publicDashboardRowCacheKey;
 
 function newToken(): string {
     return randomBytes(24).toString('base64url');

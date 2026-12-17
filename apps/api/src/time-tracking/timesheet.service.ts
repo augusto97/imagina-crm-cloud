@@ -20,7 +20,7 @@ import { and, eq, gte, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm
 import type { Tx } from '../db/client';
 import { memberships, records, timeEntries, timesheetWeeks, users } from '../db/schema';
 import { FieldsService } from '../fields/fields.service';
-import { effectivePermissions } from '../lists/list-acl';
+import { effectivePermissions, listRowInScope } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { NotifyHub } from '../notifications/notify-hub';
 import type { Actor } from '../records/records.service';
@@ -93,6 +93,7 @@ export class TimesheetService {
                     seconds: timeEntries.seconds,
                     running: sql<boolean>`${timeEntries.source} = 'timer' AND ${timeEntries.endedAt} IS NULL`,
                     data: records.data,
+                    createdBy: records.createdBy,
                 })
                 .from(timeEntries)
                 .innerJoin(records, and(eq(records.id, timeEntries.recordId), isNull(records.deletedAt)))
@@ -101,21 +102,36 @@ export class TimesheetService {
                 weekStart,
                 entries.map((e) => ({ record_id: e.recordId, work_date: e.workDate, seconds: e.seconds })),
             );
-            const info = new Map<number, { listId: number; data: Record<string, unknown> }>();
-            for (const e of entries) info.set(e.recordId, { listId: e.listId, data: (e.data ?? {}) as Record<string, unknown> });
+            const info = new Map<number, { listId: number; data: Record<string, unknown>; createdBy: number }>();
+            for (const e of entries) info.set(e.recordId, { listId: e.listId, data: (e.data ?? {}) as Record<string, unknown>, createdBy: e.createdBy });
             const rows = [...grid.rows.entries()]
                 .map(([recordId, seconds]) => {
                     const meta = info.get(recordId)!;
                     const list = allLists.find((l) => l.id === meta.listId);
+                    // SEC-49 (H3) — las horas cuentan siempre, pero el nombre de la lista y
+                    // el título del registro sólo si quien mira puede VER ese registro
+                    // (una lista que su rol no ve, o un registro fuera de su alcance).
+                    const visible = !!list && listRowInScope(list.settings, actor, 'view', { id: recordId, createdBy: meta.createdBy, data: meta.data });
+                    if (!visible) {
+                        return {
+                            list_id: meta.listId,
+                            list_slug: String(meta.listId),
+                            list_name: '',
+                            record_id: recordId,
+                            record_title: `Registro #${recordId}`,
+                            seconds,
+                            total: seconds.reduce((a, b) => a + b, 0),
+                        };
+                    }
                     const fields = fieldsByList.get(meta.listId) ?? [];
-                    const titleId = list ? resolveTitleFieldId(fields, list.settings as Record<string, unknown>) : null;
+                    const titleId = resolveTitleFieldId(fields, list.settings as Record<string, unknown>);
                     const titleField = titleId !== null ? fields.find((f) => f.id === titleId) : undefined;
-                    const hidden = list ? effectivePermissions(list.settings, actor).fields_hidden : [];
+                    const hidden = effectivePermissions(list.settings, actor).fields_hidden;
                     const raw = titleField && !hidden.includes(titleField.slug) ? meta.data[jsonbKeyForField(titleField.id)] : null;
                     return {
                         list_id: meta.listId,
-                        list_slug: list?.slug ?? String(meta.listId),
-                        list_name: list?.name ?? '',
+                        list_slug: list.slug,
+                        list_name: list.name,
                         record_id: recordId,
                         record_title: typeof raw === 'string' && raw.trim() ? raw.trim() : `Registro #${recordId}`,
                         seconds,

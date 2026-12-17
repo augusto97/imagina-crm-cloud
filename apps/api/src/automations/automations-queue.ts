@@ -13,6 +13,7 @@ import { AutomationsService } from './automations.service';
 import { TenantTimeZones } from '../tenancy/tenant-time-zone.service';
 import { IncidentHub, errorText } from '../incidents/incident-hub';
 import { createWorker, registerScheduler, runInJobScope, workersEnabled } from '../redis/queue-runtime';
+import { TenantRunSlots, runWithTenantSlot } from './tenant-run-slots';
 
 interface SchedulerJobData {
     tenantId: number;
@@ -66,9 +67,12 @@ export class AutomationsQueueBootstrap implements OnModuleInit, OnApplicationShu
             };
             this.queue = new Queue(AUTOMATIONS_QUEUE, { connection: conn(), defaultJobOptions: { removeOnComplete: 100, removeOnFail: 500 } });
             this.queue.on('error', (err) => this.logger.warn(`Cola de automatizaciones con error: ${err.message}`));
+            // SEC-47 — a lo sumo AUTOMATIONS_TENANT_CONCURRENCY
+            // tareas de una misma empresa corriendo a la vez (ver `tenant-run-slots.ts`).
+            const slots = new TenantRunSlots(conn(), this.env.AUTOMATIONS_TENANT_CONCURRENCY);
             this.worker = createWorker(
                 AUTOMATIONS_QUEUE,
-                (job) => runInJobScope(AUTOMATIONS_QUEUE, job.id, async () => {
+                (job, token) => runWithTenantSlot(slots, this.queue, job, token, () => runInJobScope(AUTOMATIONS_QUEUE, job.id, async () => {
                     // Despacho por tipo de job: evento de record, cron o due-date.
                     if (job.name === 'scheduled') {
                         const d = job.data as SchedulerJobData;
@@ -115,7 +119,7 @@ export class AutomationsQueueBootstrap implements OnModuleInit, OnApplicationShu
                         return this.engine.process(job.data as TriggerEvent);
                     }
                     return undefined;
-                }),
+                })),
                 // v0.1.392 — antes 5 fijas. Los pasos de red ya no retienen una
                 // conexión a la base mientras esperan (ver `runPlainAction`).
                 // `lockDuration` 90 s (default 30): BullMQ da un trabajo por colgado si

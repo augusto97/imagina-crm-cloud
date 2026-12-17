@@ -1033,6 +1033,11 @@ export class SignaturesService {
         return `sign:code:${signerId}`;
     }
 
+    /** SEC-46 — intentos con el código vigente (contador atómico aparte). */
+    private codeTriesKey(signerId: number): string {
+        return `sign:codetries:${signerId}`;
+    }
+
     private assertSignable(ctx: PublicCtx): void {
         const { signer, request } = ctx;
         if (request.status === 'voided') throw linkGone('Esta solicitud de firma fue anulada.', 'signature_voided');
@@ -1069,6 +1074,8 @@ export class SignaturesService {
         }
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         await this.redis.set(this.codeKey(ctx.signer.id), JSON.stringify({ h: createHash('sha256').update(code).digest('hex'), t: 0 }), 'EX', CODE_TTL_S);
+        // Código nuevo, intentos de cero (el pedido de códigos ya tiene su tope por hora).
+        await this.redis.del(this.codeTriesKey(ctx.signer.id)).catch(() => undefined);
         const dropCode = () => this.redis.del(this.codeKey(ctx.signer.id)).catch(() => undefined);
         const b = await this.brand(ctx.request.tenantId);
 
@@ -1240,20 +1247,28 @@ export class SignaturesService {
         return this.tenantDb.withTenant(tenantId, async (tx) => (await tenantAccessInTx(tx, tenantId)).state === 'full');
     }
 
-    /** Revisa el código (cuenta el intento) sin consumirlo. */
+    /**
+     * Revisa el código (cuenta el intento) sin consumirlo.
+     *
+     * SEC-46 — El intento se CUENTA con un contador atómico ANTES de comparar.
+     * Antes se leía el contador dentro del JSON, se comparaba y se escribía el
+     * +1: una ráfaga en paralelo leía todas el mismo número y probaba muchos
+     * más códigos de 6 dígitos que el tope.
+     */
     private async checkCode(signerId: number, code: string | undefined): Promise<void> {
         const raw = await this.redis.get(this.codeKey(signerId));
         if (!raw) throw bad('signature_code_expired', 'Pide un código nuevo: el anterior venció o no pediste ninguno.');
-        const saved = JSON.parse(raw) as { h: string; t: number };
-        if (saved.t >= CODE_MAX_TRIES) {
+        const saved = JSON.parse(raw) as { h: string };
+        const tries = await incrWithTtl(this.redis, this.codeTriesKey(signerId), CODE_TTL_S);
+        if (tries > CODE_MAX_TRIES) {
             await this.redis.del(this.codeKey(signerId)).catch(() => undefined);
             throw bad('signature_code_expired', 'Te equivocaste varias veces. Pide un código nuevo.');
         }
-        const ok = typeof code === 'string' && /^\d{6}$/.test(code) && createHash('sha256').update(code).digest('hex') === saved.h;
+        const given = typeof code === 'string' && /^\d{6}$/.test(code) ? createHash('sha256').update(code).digest('hex') : '';
+        const ok = given.length === saved.h.length && timingSafeEqual(Buffer.from(given), Buffer.from(saved.h));
         if (!ok) {
-            const ttl = await this.redis.ttl(this.codeKey(signerId)).catch(() => CODE_TTL_S);
-            await this.redis.set(this.codeKey(signerId), JSON.stringify({ h: saved.h, t: saved.t + 1 }), 'EX', Math.max(1, ttl > 0 ? ttl : CODE_TTL_S));
-            const left = CODE_MAX_TRIES - saved.t - 1;
+            const left = CODE_MAX_TRIES - tries;
+            if (left <= 0) await this.redis.del(this.codeKey(signerId)).catch(() => undefined);
             throw bad('signature_code_invalid', left > 0 ? `El código no coincide. Te quedan ${left} ${left === 1 ? 'intento' : 'intentos'}.` : 'El código no coincide. Pide un código nuevo.');
         }
     }
@@ -1377,7 +1392,7 @@ export class SignaturesService {
             await this.files.discardBytes(tenantId, uploads);
             throw err;
         }
-        await this.redis.del(this.codeKey(ctx.signer.id)).catch(() => undefined);
+        await this.redis.del(this.codeKey(ctx.signer.id), this.codeTriesKey(ctx.signer.id)).catch(() => undefined);
         this.realtime?.records(tenantId, outcome.request.listId);
 
         if (!outcome.completed) {

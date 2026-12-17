@@ -231,6 +231,16 @@ export class PlatformController {
         return { ok: true };
     }
 
+    /**
+     * SEC-46 — Quita la verificación en dos pasos de una cuenta (perdió el
+     * teléfono y los códigos de respaldo). Queda en la bitácora de sus empresas.
+     */
+    @Post('users/:id/disable-2fa')
+    @HttpCode(200)
+    disableUserTwoFactor(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number): Promise<PlatformUser> {
+        return this.platform.disableUserTwoFactor(req.authUserId!, id);
+    }
+
     // ─────────────────────────── Planes (F3) ───────────────────────────
 
     /** Todos los planes (para editar límites/nombre y para poblar los selects). */

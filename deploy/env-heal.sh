@@ -21,6 +21,11 @@
 #   2. NODE_ENV: si NO está, agrega NODE_ENV=production — sólo después de
 #      que los secretos existen, porque en producción el API no arranca sin
 #      ellos. Un NODE_ENV puesto a mano con otro valor se respeta (se avisa).
+#   3. HOST (auditoría 2026-12): si NO está, agrega HOST=127.0.0.1 — el API
+#      escucha sólo en esta máquina (el nginx/Caddy de aquí es el único que le
+#      habla) y su puerto no queda abierto a internet aunque el firewall lo
+#      deje pasar. Un HOST puesto a mano (0.0.0.0, si el proxy está en otra
+#      máquina) se respeta.
 # Nunca imprime un secreto. Conserva dueño y permisos del archivo.
 set -u
 
@@ -106,6 +111,15 @@ elif [ "$secrets_ok" = "1" ]; then
         changed=1
     else
         echo "  (aviso: no se pudo agregar NODE_ENV=production)"
+    fi
+fi
+
+if ! has_key HOST; then
+    if set_key HOST 127.0.0.1; then
+        echo "  + HOST=127.0.0.1 (el API sólo escucha en esta máquina; si el proxy está en otra, pon HOST=0.0.0.0)"
+        changed=1
+    else
+        echo "  (aviso: no se pudo agregar HOST=127.0.0.1)"
     fi
 fi
 

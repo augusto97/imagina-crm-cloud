@@ -43,6 +43,12 @@ const INFO: Record<ServerConfigCheckKey, { label: string; ok: string; bad: strin
         bad: __('La dirección pública no empieza con https://: los enlaces de los correos salen sin cifrado.'),
         line: 'APP_BASE_URL=https://tu-dominio',
     },
+    redis_password: {
+        label: __('Contraseña de Redis'),
+        ok: __('Redis pide contraseña: otro programa del servidor no puede leer las sesiones ni las colas.'),
+        bad: __('Redis no pide contraseña: cualquier programa del servidor puede leer y cambiar las sesiones y las colas. Ponle una contraseña a Redis (requirepass) y agrégala a REDIS_URL; los pasos están en la guía del servidor.'),
+        line: 'REDIS_URL=redis://:<contraseña de Redis>@127.0.0.1:6379',
+    },
 };
 
 export function ServerConfigCard({ status }: { status: ServerConfigStatus }): JSX.Element {

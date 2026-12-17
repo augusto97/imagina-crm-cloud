@@ -42,7 +42,23 @@ export class HealthController {
         return { status: 'ready', postgres, redis };
     }
 
-    private async probe(): Promise<{ postgres: boolean; redis: boolean }> {
+    /**
+     * El resultado se guarda un segundo (y los pedidos que llegan mientras se
+     * mide esperan la MISMA medición): desde afuera la sonda cuenta en el
+     * límite por IP, pero miles de IPs distintas pidiéndola no pueden
+     * convertirse en miles de consultas a la base y a Redis.
+     */
+    private last: { at: number; result: Promise<Probe> } | null = null;
+
+    private probe(): Promise<Probe> {
+        const now = Date.now();
+        if (this.last && now - this.last.at < PROBE_CACHE_MS) return this.last.result;
+        const result = this.measure();
+        this.last = { at: now, result };
+        return result;
+    }
+
+    private async measure(): Promise<Probe> {
         // Con tope: una dependencia COLGADA (pausada, sin responder) no puede
         // dejar a la sonda esperando — el balanceador necesita el 503 ya.
         const [postgres, redis] = await Promise.all([
@@ -53,7 +69,14 @@ export class HealthController {
     }
 }
 
+interface Probe {
+    postgres: boolean;
+    redis: boolean;
+}
+
 const PROBE_TIMEOUT_MS = 2500;
+/** Cuánto vale una medición de la salud (ver `probe`). */
+export const PROBE_CACHE_MS = 1000;
 
 /** true si la promesa se cumple antes de `ms`; false si falla o tarda más. */
 export async function withinTimeout(p: Promise<unknown>, ms: number): Promise<boolean> {

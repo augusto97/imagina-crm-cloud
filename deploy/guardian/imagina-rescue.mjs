@@ -16,14 +16,19 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, realpathSync, writeSync } from 'node:fs';
 import { createServer } from 'node:https';
+import { isIP } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const CONF_FILE = process.env.RESCUE_CONF || '/etc/imagina-base/rescue.conf';
 const SESSION_TTL_S = 2 * 3600;
-const FAIL_LIMIT = 5; // claves equivocadas por IP antes de bloquear
-const GLOBAL_FAIL_LIMIT = 40; // en total, antes de cerrar el ingreso a todos
+const FAIL_LIMIT = 5; // claves equivocadas por IP (o red IPv6 /64) antes de bloquear
+// SEC-48 — Ya no hay un bloqueo GLOBAL (antes: 40 claves malas en
+// total cerraban el ingreso a TODOS): cualquiera podía mantener la página
+// cerrada justo cuando el dueño la necesitaba. Queda el freno por IP; la clave
+// la genera el instalador (larga y al azar) y se verifica con scrypt.
 const BLOCK_MS = 15 * 60_000;
+const MAX_TRACKED = 50_000;
 const ACTIONS = ['repair', 'restart', 'rollback', 'cleanup'];
 
 // ── clave ────────────────────────────────────────────────────────────────
@@ -119,6 +124,25 @@ function clientIp(req) {
     return a.startsWith('::ffff:') ? a.slice(7) : a;
 }
 
+/**
+ * Con quién se cuenta el freno: la IPv4, o la red /64 de una IPv6 (a un
+ * cliente le dan un /64 entero: contar por dirección dejaba probar claves
+ * cambiando de dirección en cada intento).
+ */
+export function limiterKey(ip) {
+    const raw = String(ip || '').trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+    const bare = raw.startsWith('::ffff:') && isIP(raw.slice(7)) === 4 ? raw.slice(7) : raw;
+    if (isIP(bare) !== 6) return bare.slice(0, 64);
+    const halves = bare.split('::');
+    const head = halves[0] ? halves[0].split(':') : [];
+    const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+    const groups = halves.length === 2 ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+    return `${groups
+        .slice(0, 4)
+        .map((g) => (parseInt(g, 16) || 0).toString(16))
+        .join(':')}::/64`;
+}
+
 // ── sesión ───────────────────────────────────────────────────────────────
 function sign(secret, value) {
     return createHmac('sha256', secret).update(value).digest('base64url');
@@ -142,7 +166,28 @@ function readSession(secret, req) {
     const got = Buffer.from(mac);
     if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
     if (!(Number(exp) > Date.now() / 1000)) return null;
-    return { nonce, csrf: sign(secret, `csrf.${nonce}`) };
+    return { nonce, exp: Number(exp), csrf: sign(secret, `csrf.${nonce}`) };
+}
+
+/**
+ * SEC-48 — Las sesiones cerradas con «Salir»: la cookie deja de
+ * valer en el servidor (no sólo en ese navegador), hasta que vence sola. En
+ * memoria: si el servicio se reinicia, vuelve a valer hasta su vencimiento
+ * (2 h como mucho).
+ */
+export function createRevocations(now = () => Date.now()) {
+    const revoked = new Map();
+    return {
+        has(nonce) {
+            return revoked.has(nonce);
+        },
+        add(nonce, exp) {
+            const t = now() / 1000;
+            for (const [n, e] of revoked) if (e <= t) revoked.delete(n);
+            if (revoked.size >= 10_000) revoked.delete(revoked.keys().next().value);
+            revoked.set(nonce, exp);
+        },
+    };
 }
 
 function sameToken(a, b) {
@@ -154,28 +199,26 @@ function sameToken(a, b) {
 // ── freno a las claves equivocadas ───────────────────────────────────────
 export function createLimiter(now = () => Date.now()) {
     const byIp = new Map();
-    let global = { fails: 0, since: now(), until: 0 };
     return {
         blocked(ip) {
-            const t = now();
-            if (global.until > t) return true;
-            const e = byIp.get(ip);
-            return Boolean(e && e.until > t);
+            const e = byIp.get(limiterKey(ip));
+            return Boolean(e && e.until > now());
         },
         fail(ip) {
             const t = now();
-            if (t - global.since > BLOCK_MS) global = { fails: 0, since: t, until: 0 };
-            global.fails += 1;
-            if (global.fails >= GLOBAL_FAIL_LIMIT) global.until = t + BLOCK_MS;
-            const e = byIp.get(ip) && t - byIp.get(ip).since <= BLOCK_MS ? byIp.get(ip) : { fails: 0, since: t, until: 0 };
+            const key = limiterKey(ip);
+            const prev = byIp.get(key);
+            const e = prev && (t - prev.since <= BLOCK_MS || prev.until > t) ? prev : { fails: 0, since: t, until: 0 };
             e.fails += 1;
             if (e.fails >= FAIL_LIMIT) e.until = t + BLOCK_MS;
-            byIp.set(ip, e);
-            if (byIp.size > 5000) byIp.delete(byIp.keys().next().value);
+            // Al final del orden: lo que se olvida primero (si hay demasiadas) es lo más viejo.
+            byIp.delete(key);
+            byIp.set(key, e);
+            if (byIp.size > MAX_TRACKED) byIp.delete(byIp.keys().next().value);
             return e.until > t; // recién bloqueada
         },
         ok(ip) {
-            byIp.delete(ip);
+            byIp.delete(limiterKey(ip));
         },
     };
 }
@@ -363,7 +406,7 @@ export function sameSite(req) {
     return !origin || origin === 'null' || origin === `https://${req.headers.host}`;
 }
 
-export function createHandler(cfg, limiter = createLimiter()) {
+export function createHandler(cfg, limiter = createLimiter(), revoked = createRevocations()) {
     return async function handler(req, res) {
         const nonce = randomBytes(12).toString('base64');
         const send = (status, html, extra = {}) => {
@@ -384,7 +427,8 @@ export function createHandler(cfg, limiter = createLimiter()) {
         };
         const url = new URL(req.url || '/', 'https://rescate.invalid');
         const ip = clientIp(req);
-        const sess = readSession(cfg.sessionSecret, req);
+        const read = readSession(cfg.sessionSecret, req);
+        const sess = read && !revoked.has(read.nonce) ? read : null;
         try {
             if (req.method === 'POST' && !sameSite(req)) {
                 return send(403, page({ title: 'Rescate', nonce, body: '<p>Pedido rechazado: tiene que venir de esta misma página. <a href="/">Volver</a></p>' }));
@@ -413,6 +457,7 @@ export function createHandler(cfg, limiter = createLimiter()) {
             if (req.method === 'POST' && url.pathname === '/salir') {
                 const form = await readBody(req);
                 if (!sess || !sameToken(form.get('t'), sess.csrf)) return redirect('/');
+                revoked.add(sess.nonce, sess.exp);
                 return redirect('/?salio=1', { 'set-cookie': 'ib_rescate=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict' });
             }
             if (req.method === 'POST' && url.pathname === '/accion') {

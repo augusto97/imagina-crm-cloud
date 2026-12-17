@@ -14,10 +14,10 @@ import type {
     PortalLoginOptions,
     PortalPasswordLoginInput,
 } from '@imagina-base/shared';
-import * as argon2 from 'argon2';
 import { and, eq, sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
 import { AuditService } from '../audit/audit.service';
+import { hashPassword, verifyPassword } from '../auth/argon-gate';
 import { SessionService } from '../auth/session.service';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db } from '../db/client';
@@ -31,8 +31,14 @@ import { PortalService, portalPasswordEnabled, type PortalActor } from './portal
  * Freno de fuerza bruta POR CUENTA (y por empresa: la contraseña del portal es
  * de esa empresa), compartido entre nodos — el mismo criterio que SEC-26 para
  * la app. Se chequea ANTES de verificar el hash.
+ *
+ * SEC-46 — como en la app: el tope corto (10) es por cuenta + RED (IPv4 o
+ * /64): antes era por cuenta desde cualquier lugar y cualquiera dejaba a un
+ * cliente sin poder entrar con 10 intentos malos. Desde cualquier red, un
+ * techo más alto (100) para que adivinar repartido siga teniendo límite.
  */
 const FAIL_MAX = 10;
+const FAIL_EMAIL_MAX = 100;
 const FAIL_WINDOW_S = 15 * 60;
 /** Intentos por IP (cualquier cuenta, cualquier empresa) en la misma ventana. */
 const IP_MAX = 40;
@@ -40,6 +46,8 @@ const IP_MAX = 40;
 const SET_MAX = 6;
 
 const failKey = (tenantId: number, email: string): string => `portalpwfail:${tenantId}:${email.toLowerCase()}`;
+const failNetKey = (tenantId: number, email: string, ip: string | undefined): string =>
+    `portalpwfailnet:${tenantId}:${email.toLowerCase()}:${rateKeyForIp(ip)}`;
 const ipKey = (ip: string): string => `portalpwip:${rateKeyForIp(ip)}`;
 
 const BAD_CREDENTIALS = 'Correo o contraseña incorrectos.';
@@ -153,9 +161,14 @@ export class PortalAuthService {
         }
 
         const fk = failKey(tenant.id, input.email);
+        const nk = failNetKey(tenant.id, input.email, meta.ip);
         // Se cuenta ANTES de verificar (una ráfaga en paralelo no pasa el tope)
-        // y se borra con una contraseña buena.
-        if ((await incrWithTtl(this.redis, fk, FAIL_WINDOW_S)) > FAIL_MAX) {
+        // y se limpia con una contraseña buena.
+        const [perNet, perEmail] = await Promise.all([
+            incrWithTtl(this.redis, nk, FAIL_WINDOW_S),
+            incrWithTtl(this.redis, fk, FAIL_WINDOW_S),
+        ]);
+        if (perNet > FAIL_MAX || perEmail > FAIL_EMAIL_MAX) {
             throw tooMany('Demasiados intentos fallidos. Espera unos minutos o entra con un enlace por correo.');
         }
 
@@ -176,13 +189,15 @@ export class PortalAuthService {
               )[0]
             : undefined;
         const hash = cred?.hash ?? (await this.fillerHash());
-        const valid = await argon2.verify(hash, input.password).catch(() => false);
+        const valid = await verifyPassword(hash, input.password);
         // SEC-24: la cuenta de un superadmin jamás entra a un portal.
         const superadmin = user ? this.env.PLATFORM_SUPERADMINS.includes(user.email.toLowerCase()) : false;
         if (!user || !cred || !valid || superadmin) {
             throw new UnauthorizedException({ code: 'invalid_credentials', message: BAD_CREDENTIALS, data: { status: 401 } });
         }
-        await this.redis.del(fk);
+        // El de esta red se borra; del techo sólo se descuenta este intento.
+        await this.redis.del(nk);
+        await this.redis.decr(fk).catch(() => undefined);
 
         if (user.disabledAt !== null) {
             throw new ForbiddenException({
@@ -221,7 +236,7 @@ export class PortalAuthService {
      * demás sesiones del portal de esta empresa (no las de otras empresas ni
      * la sesión de trabajo de su cuenta, si la tiene).
      */
-    async setPassword(actor: PortalActor, sessionToken: string, password: string): Promise<{ ok: true }> {
+    async setPassword(actor: PortalActor, sessionToken: string, password: string, meta: { ip?: string } = {}): Promise<{ ok: true }> {
         const tenantId = actor.tenantId;
         if (tenantId === null) {
             throw new ForbiddenException({
@@ -249,7 +264,7 @@ export class PortalAuthService {
         const n = await incrWithTtl(this.redis, rl, 3600);
         if (n > SET_MAX) throw tooMany('Cambiaste la contraseña muchas veces seguidas. Prueba en un rato.');
 
-        const hash = await argon2.hash(password);
+        const hash = await hashPassword(password);
         const now = new Date();
         await this.tenantDb.withTenant(tenantId, (tx) =>
             tx
@@ -262,14 +277,14 @@ export class PortalAuthService {
         );
         // Un intento fallido viejo no tiene que seguir contando contra la nueva.
         const [u] = await this.db.select({ email: users.email }).from(users).where(eq(users.id, actor.userId)).limit(1);
-        if (u) await this.redis.del(failKey(tenantId, u.email)).catch(() => undefined);
+        if (u) await this.redis.del(failKey(tenantId, u.email), failNetKey(tenantId, u.email, meta.ip)).catch(() => undefined);
         const closed = await this.sessions.destroyPortalSessions(actor.userId, tenantId, sessionToken);
         if (closed > 0) this.logger.log(`Contraseña del portal cambiada: ${closed} sesión(es) del portal cerradas`);
         return { ok: true };
     }
 
     private fillerHash(): Promise<string> {
-        this.dummyHash ??= argon2.hash(randomBytes(24).toString('hex'));
+        this.dummyHash ??= hashPassword(randomBytes(24).toString('hex'));
         return this.dummyHash;
     }
 }

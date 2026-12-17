@@ -73,9 +73,9 @@ SECRETS_KEY=<openssl rand -hex 48>                   # cifra contraseñas de cor
 FILES_SIGNING_SECRET=<openssl rand -hex 48>          # firma los enlaces de archivos, logo y QR
 POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB      # passwords fuertes
 DATABASE_URL=postgres://<user>:<pass>@127.0.0.1:5432/<db>
-# Redis del stack de ServerAvatar (ya corre en 127.0.0.1:6379). Si el panel le
-# puso password, usa redis://:<pass>@127.0.0.1:6379 ; si no, sin credenciales:
-REDIS_URL=redis://127.0.0.1:6379
+# Redis del stack de ServerAvatar (ya corre en 127.0.0.1:6379). CON contraseña
+# (pasos en §9.1): redis://:<pass>@127.0.0.1:6379
+REDIS_URL=redis://:<pass>@127.0.0.1:6379
 COOKIE_SECURE=true
 APP_BASE_URL=https://app.tu-dominio.com
 PLATFORM_SUPERADMINS=tu-correo@tu-dominio.com
@@ -206,6 +206,57 @@ empresa, un certificado por dominio).
 (también en **Plataforma → Dominios**, con un botón para copiarlos). Sin ellos,
 el dominio de una tienda abre la tienda pero sin direcciones por producto ni
 nada para Google.
+
+## 9. Endurecer el servidor (auditoría de seguridad, 2026-12)
+
+Pasos a mano, una vez (la auto-actualización no toca Redis, el firewall ni
+systemd). Plataforma → Diagnóstico → «Configuración del servidor» marca en
+rojo lo que falte de Redis.
+
+**9.1 Redis con contraseña.** Sin ella, cualquier programa del servidor (otro
+sitio, un servicio mal configurado) que llegue al 6379 lee y cambia las
+sesiones, las colas y las claves de la plataforma. Antes de ponerla, mira
+quién más usa ese Redis (un WordPress con caché de objetos, por ejemplo): a
+esos también hay que darles la contraseña.
+
+```bash
+# Como root. ¿Quién está conectado? (cada línea es un programa)
+redis-cli CLIENT LIST | awk '{print $2, $NF}'
+# Que escuche sólo en esta máquina y con modo protegido:
+grep -E '^(bind|protected-mode|requirepass)' /etc/redis/redis.conf
+#   bind 127.0.0.1 -::1
+#   protected-mode yes
+PASS=$(openssl rand -hex 32)
+sed -i -E 's/^#?\s*requirepass .*/requirepass '"$PASS"'/' /etc/redis/redis.conf
+grep -q '^requirepass ' /etc/redis/redis.conf || echo "requirepass $PASS" >> /etc/redis/redis.conf
+systemctl restart redis-server        # o `redis`, según el servidor
+REDISCLI_AUTH="$PASS" redis-cli ping   # → PONG (sin la clave: NOAUTH)
+echo "REDIS_URL=redis://:$PASS@127.0.0.1:6379"   # copia esta línea
+```
+
+Pon esa línea en `/opt/imagina-base/shared/.env.production` (reemplaza la
+`REDIS_URL` que había) y reinicia la app: `systemctl restart imagina-api` (y
+`imagina-worker` si instalaste el guardián con los dos procesos). Con un
+usuario propio en vez de la clave general (ACL de Redis 6+):
+`ACL SETUSER imagina on >CLAVE ~* &* +@all` y
+`REDIS_URL=redis://imagina:CLAVE@127.0.0.1:6379` — pero entonces el usuario
+`default` también necesita clave (`ACL SETUSER default on >OTRA`), si no, no
+protege nada. Si la clave tiene `@`, `:` o `/`, escríbela codificada
+(`%40`, `%3A`, `%2F`); `openssl rand -hex` no los usa.
+
+**9.2 El puerto del API cerrado.** Desde esta versión el API escucha sólo en
+`127.0.0.1` cuando corre en producción (la actualización además agrega
+`HOST=127.0.0.1` al `.env`). Comprobar: `ss -ltnp | grep 3001` tiene que decir
+`127.0.0.1:3001`, no `0.0.0.0:3001`. En el Firewall de ServerAvatar no hace
+falta abrir el 3001 (sí el 80, 443 y el 8899 de la página de rescate). Sólo si
+el Nginx corre en OTRA máquina: `HOST=0.0.0.0` y el 3001 abierto sólo para ella.
+
+**9.3 El usuario de la app y Docker.** Estar en el grupo `docker` equivale a
+ser root. La app lo usa para las copias (`pg_dump` dentro del contenedor si no
+está instalado en el servidor), probar una copia y reparar el archivo de WAL.
+Si prefieres sacarlo (`gpasswd -d <usuario> docker`), instala antes
+`postgresql-client-16` y ten en cuenta que esas dos reparaciones habrá que
+hacerlas a mano.
 
 ## Alternativas / notas
 

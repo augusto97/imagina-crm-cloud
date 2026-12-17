@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { tenantInBoundScope } from '../auth/host-tenant';
-import { rateKeyForIp } from '../common/client-ip';
+import { rateKeyForIp, wideRateKeyForIp } from '../common/client-ip';
 import { incrWithTtl } from '../redis/redis.util';
 import { effectiveCapabilities, type OauthApproveInput, type OauthAuthorizationRequest, type OauthDecision, type PersonalTokenScope, type Role } from '@imagina-base/shared';
 import { and, eq } from 'drizzle-orm';
@@ -113,9 +113,23 @@ export type AuthorizationStart = { kind: 'consent'; requestId: string } | { kind
  * un solo uso (rotación con WHERE del hash viejo) y `resource` (RFC 8707)
  * que, si viene, tiene que ser nuestro MCP.
  */
-/** Registros de clientes por red (IPv4 o /64) y hora, y en total por día. */
+/**
+ * Registros de clientes por red (IPv4 o /64) y hora, por red ANCHA (/24 o
+ * /48) y día, y en total por día. SEC-46 — el tope global solo se agotaba
+ * desde pocas redes (20 por hora × 24 h × unas pocas /64 de un mismo
+ * servidor) y dejaba a todo el mundo sin poder agregar el conector: ahora
+ * cada red ancha tiene su cupo diario y el global queda bastante más alto.
+ */
 export const DCR_PER_NETWORK_HOUR = 20;
-export const DCR_GLOBAL_DAY = 2000;
+export const DCR_PER_WIDE_NETWORK_DAY = 60;
+export const DCR_GLOBAL_DAY = 10_000;
+/**
+ * SEC-46 — Un refresh token YA rotado que vuelve a aparecer = alguien tiene
+ * una copia (robada). Se revoca toda la conexión (la familia: acceso y
+ * refresh actuales). Salvo en los primeros segundos después de rotarlo: un
+ * cliente que reintenta porque no le llegó la respuesta no pierde la conexión.
+ */
+const REFRESH_REUSE_GRACE_MS = 30_000;
 /** Largo total de las redirect_uris de un cliente. */
 const DCR_MAX_URI_CHARS = 4096;
 
@@ -175,15 +189,23 @@ export class OauthService {
         const busy = (): OauthError =>
             new OauthError('temporarily_unavailable', 'Demasiados registros de clientes por ahora. Vuelve a intentarlo más tarde.', 429);
         let perNet = 0;
+        let perWide = 0;
         let global = 0;
+        const day = new Date().toISOString().slice(0, 10);
         try {
             if (clientIp !== undefined) perNet = await incrWithTtl(this.redis, `oauth:dcr:net:${rateKeyForIp(clientIp)}`, 3600);
-            if (perNet <= DCR_PER_NETWORK_HOUR) global = await incrWithTtl(this.redis, `oauth:dcr:day:${new Date().toISOString().slice(0, 10)}`, 26 * 3600);
+            if (clientIp !== undefined && perNet <= DCR_PER_NETWORK_HOUR) {
+                perWide = await incrWithTtl(this.redis, `oauth:dcr:wide:${day}:${wideRateKeyForIp(clientIp)}`, 26 * 3600);
+            }
+            // El cupo global sólo lo gasta quien pasó los de su red.
+            if (perNet <= DCR_PER_NETWORK_HOUR && perWide <= DCR_PER_WIDE_NETWORK_DAY) {
+                global = await incrWithTtl(this.redis, `oauth:dcr:day:${day}`, 26 * 3600);
+            }
         } catch {
             // Sin Redis no se puede contar: no se registra (tampoco funcionaría el resto del flujo).
             throw new OauthError('temporarily_unavailable', 'El registro de clientes no está disponible en este momento.', 503);
         }
-        if (perNet > DCR_PER_NETWORK_HOUR || global > DCR_GLOBAL_DAY) throw busy();
+        if (perNet > DCR_PER_NETWORK_HOUR || perWide > DCR_PER_WIDE_NETWORK_DAY || global > DCR_GLOBAL_DAY) throw busy();
     }
 
     /**
@@ -372,8 +394,24 @@ export class OauthService {
         if (grant === 'refresh_token') {
             const refresh = typeof body.refresh_token === 'string' ? body.refresh_token : '';
             if (!refresh) throw new OauthError('invalid_request', 'Falta refresh_token');
-            const out = await this.tokens.rotate(refresh, client.clientId, ACCESS_TTL_MS, REFRESH_TTL_MS);
-            if (!out) throw new OauthError('invalid_grant', 'refresh_token inválido, vencido, revocado o de otro cliente');
+            const usedKey = rotatedKey(refresh);
+            const out = refresh.length <= 200 ? await this.tokens.rotate(refresh, client.clientId, ACCESS_TTL_MS, REFRESH_TTL_MS) : null;
+            if (!out) {
+                // SEC-46 — ¿es uno que YA se rotó? Entonces alguien guardó una
+                // copia: se revoca la conexión entera (salvo un reintento
+                // inmediato del propio cliente, dentro del margen).
+                const seen = refresh.length <= 200 ? await this.redis.get(usedKey).catch(() => null) : null;
+                const m = seen ? /^(\d+):(\d+)$/.exec(seen) : null;
+                if (m && Date.now() - Number(m[2]) > REFRESH_REUSE_GRACE_MS) {
+                    await this.tokens.revokeFamily(Number(m[1]), client.clientId);
+                    await this.redis.del(usedKey).catch(() => undefined);
+                }
+                throw new OauthError('invalid_grant', 'refresh_token inválido, vencido, revocado o de otro cliente');
+            }
+            // Se recuerda el refresh que se acaba de gastar (hasta que vencería).
+            await this.redis
+                .set(usedKey, `${out.token.id}:${Date.now()}`, 'EX', Math.ceil(REFRESH_TTL_MS / 1000))
+                .catch(() => undefined);
             // Un refresh no puede AMPLIAR el alcance; sí podría acotarlo, pero
             // aquí se conserva el otorgado (los clientes MCP no lo cambian).
             return { access_token: out.accessToken, token_type: 'Bearer', expires_in: out.expiresIn, refresh_token: out.refreshToken, scope: out.token.scope };
@@ -423,6 +461,10 @@ function reqKey(id: string): string {
 }
 function codeKey(code: string): string {
     return `oauthcode:${sha256Hex(code)}`;
+}
+/** SEC-46 — un refresh token ya rotado (por su hash) → la fila de la conexión. */
+function rotatedKey(refresh: string): string {
+    return `oauth:rt-used:${sha256Hex(refresh)}`;
 }
 /**
  * Destinos que reconocemos: los de Claude (web, escritorio y celular vuelven

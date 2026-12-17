@@ -1,4 +1,4 @@
-import { createECDH } from 'node:crypto';
+import { createECDH, createHash } from 'node:crypto';
 import { readNotificationPrefs, type Field, type PushPayload } from '@imagina-base/shared';
 import { and, eq } from 'drizzle-orm';
 import IORedis from 'ioredis';
@@ -383,7 +383,8 @@ describe('H1 — notificaciones push (Postgres + Redis reales)', () => {
         await auth.logout(a.token);
         expect((await push.devices(tenantId, beto)).map((d) => d.id)).toEqual([b.device.id]);
         // B: la sesión desaparece por otro camino (vence) → no se envía y se borra.
-        await redis.del(`sess:${b.token}`);
+        // SEC-46 — la clave de la sesión es el hash del token.
+        await redis.del(`sess:${createHash('sha256').update(b.token).digest('hex')}`);
         const r = await push.sendTest(tenantId, beto);
         expect(r.sent).toBe(0);
         expect(sent).toHaveLength(0);

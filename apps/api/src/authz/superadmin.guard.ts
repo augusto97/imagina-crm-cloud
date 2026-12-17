@@ -37,7 +37,7 @@ export class SuperadminGuard implements CanActivate {
             throw new ForbiddenException('No hay superadmins de plataforma configurados');
         }
         const [row] = await this.db
-            .select({ email: users.email })
+            .select({ email: users.email, totpEnabledAt: users.totpEnabledAt })
             .from(users)
             .where(eq(users.id, userId))
             .limit(1);
@@ -55,6 +55,26 @@ export class SuperadminGuard implements CanActivate {
             throw new UnauthorizedException({
                 code: 'reauth_required',
                 message: 'Vuelve a iniciar sesión para usar la consola de plataforma',
+                data: { status: 401 },
+            });
+        }
+        // SEC-46 — la consola controla TODO el servidor: con la contraseña sola
+        // no alcanza. El superadmin tiene que tener activa la verificación en
+        // dos pasos y la sesión tiene que haberla pasado al entrar (o al
+        // activarla). Salida de emergencia: `PLATFORM_ALLOW_NO_2FA=1`.
+        if (this.env.PLATFORM_ALLOW_NO_2FA) return true;
+        if (row?.totpEnabledAt == null) {
+            throw new ForbiddenException({
+                code: 'platform_2fa_required',
+                message:
+                    'Para usar la consola de plataforma activa la verificación en dos pasos en tu cuenta (Ajustes → Seguridad).',
+                data: { status: 403 },
+            });
+        }
+        if (req.sessionMfa !== true) {
+            throw new UnauthorizedException({
+                code: 'reauth_required',
+                message: 'Vuelve a iniciar sesión con tu código de verificación para usar la consola de plataforma',
                 data: { status: 401 },
             });
         }

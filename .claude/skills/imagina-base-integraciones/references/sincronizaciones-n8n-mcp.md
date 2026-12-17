@@ -110,7 +110,11 @@ datos. Detalle: `docs/mcp.md`.
 - Auth: token **de MCP** (Ajustes → Cuenta → Seguridad → Conexión MCP; los de la
   API no sirven) o **«Autorizar»** con OAuth 2.1 (PKCE S256, registro dinámico,
   `/api/v1/oauth/{register,authorize,token,revoke}`; acceso 1 h, refresco
-  rotativo de 30 días).
+  rotativo de 30 días). El refresh es de **un solo uso**: si uno ya rotado
+  vuelve a llegar (pasados 30 s), se revoca la conexión entera y hay que
+  autorizar de nuevo; el cliente siempre guarda el último que recibió. El
+  registro dinámico tiene cupo por red (20/h por IP o /64, 60/día por /24 o /48).
+  Cambiar la contraseña de la persona también desconecta sus conexiones OAuth.
 - Alcance `read` (listas, esquema, consultas, agregados, tableros, corridas) o
   `full` (además `propose_*` y `apply_proposal`).
 - Contrato: `propose_*` **nunca escribe**; devuelve una vista previa y un

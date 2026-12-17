@@ -2485,7 +2485,18 @@ export class ConnectorsService {
                     error: `La credencial guardada sólo se prueba contra ${storedOrigin}. Para probar otra dirección, guarda el cambio escribiendo de nuevo la credencial.`,
                 };
             }
-            const secrets = this.readSecrets(row);
+            // SEC-47 — con una credencial NUEVA escrita en el
+            // formulario se prueba ésa, con el modo y la cabecera del formulario.
+            // Sin credencial nueva se usa la GUARDADA, y entonces también su modo
+            // y su cabecera (igual que la dirección, arriba): cambiar el modo a
+            // «cabecera» con un nombre cualquiera sacaba el secreto guardado a
+            // una cabecera que se mostraba sin tapar.
+            const typed = { token: input.token ?? '', username: input.username ?? '', password: input.password ?? '' };
+            const hasNewSecret = Object.values(typed).some((v) => v.trim() !== '');
+            const stored = this.readSecrets(row);
+            // El usuario (no es secreto: viaja tapado dentro de «Basic») se
+            // conserva si sólo se escribió la contraseña nueva.
+            const secrets = hasNewSecret ? { ...typed, username: typed.username || (stored?.username ?? ''), signing_secret: '' } : stored;
             if (secrets === null) {
                 return {
                     ok: false,
@@ -2496,11 +2507,13 @@ export class ConnectorsService {
                     error: new ConnectionUnusableError(row.name).message,
                 };
             }
+            const storedAuthType = row.authType as ConnectorAuthType;
+            const storedAuthKey = String(row.config.auth_key ?? '');
             parts = connectionParts(
                 {
                     baseUrl: input.base_url !== '' ? input.base_url : row.baseUrl,
-                    authType: (input.auth_type !== 'none' ? input.auth_type : row.authType) as ConnectorAuthType,
-                    authKey: input.auth_key !== '' ? input.auth_key : String(row.config.auth_key ?? ''),
+                    authType: hasNewSecret && input.auth_type !== 'none' ? input.auth_type : storedAuthType,
+                    authKey: hasNewSecret && input.auth_key !== '' ? input.auth_key : storedAuthKey,
                     headers: input.headers.length > 0 ? input.headers : readConfigPairs(row.config.headers),
                     queryParams:
                         input.query_params.length > 0
@@ -2545,7 +2558,7 @@ export class ConnectorsService {
         }
 
         const shown = {
-            sent_headers: maskHeaders(headers),
+            sent_headers: maskHeaders(headers, parts.redact),
             url: redactValues(url, parts.redact),
         };
         if (url.trim() === '') {

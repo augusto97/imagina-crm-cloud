@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Req
 import { createPersonalTokenSchema, type CreatePersonalTokenInput, type CreatedPersonalToken, type PersonalToken } from '@imagina-base/shared';
 import type { FastifyRequest } from 'fastify';
 import { AuditService } from '../audit/audit.service';
+import { assertNotImpersonating } from '../auth/host-tenant';
 import { SessionGuard } from '../auth/session.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { TenantGuard } from '../tenancy/tenant.guard';
@@ -38,6 +39,8 @@ export class PersonalTokensController {
         @Req() req: FastifyRequest,
         @Body(new ZodValidationPipe(createPersonalTokenSchema)) input: CreatePersonalTokenInput,
     ): Promise<CreatedPersonalToken> {
+        // SEC-46 — el soporte que impersona no se lleva un token de la cuenta ajena.
+        assertNotImpersonating(req);
         const created = await this.tokens.create(req.authUserId!, req.tenant!.tenantId, input, req.tenant!.role, req.tenant!.capabilities);
         await this.audit.log({
             tenantId: req.tenant!.tenantId,

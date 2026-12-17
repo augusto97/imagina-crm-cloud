@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import {
     PROPOSAL_EVENTS,
     PROPOSAL_EVENT_TRIGGER,
@@ -61,6 +61,15 @@ export function proposalsSignatureOk(raw: string, header: string | undefined, se
     const expected = Buffer.from(`sha256=${createHmac('sha256', secret).update(raw, 'utf8').digest('hex')}`);
     const got = Buffer.from(header.trim());
     return expected.length === got.length && timingSafeEqual(expected, got);
+}
+
+/**
+ * El id del aviso para no procesarlo dos veces: el `event_id` del cuerpo
+ * (firmado), nunca una cabecera. null = no trae uno usable.
+ */
+export function proposalEventDedupId(info: Pick<ProposalEventInfo, 'event_id'>): string | null {
+    const id = typeof info.event_id === 'string' ? info.event_id.trim() : '';
+    return id !== '' && id.length <= 200 ? id : null;
 }
 
 function sameToken(a: string, b: string): boolean {
@@ -204,11 +213,16 @@ export class ProposalsHooksService implements OnModuleInit {
         const info = proposalEventFromBody(raw, found.creds.fields.site_url ?? '');
         // La prueba del panel de Proposals (`webhook.test`) y los eventos que no se usan: bien recibidos, nada más.
         if (!info) return { dispatched: 0 };
-        const eventId = headers['x-imp-event-id'] || info.event_id;
-        if (eventId) {
-            const fresh = await this.redis.set(`prophook:${tenantId}:${connectionId}:${eventId}`, '1', 'EX', DEDUP_TTL_S, 'NX').catch(() => 'OK');
-            if (fresh === null) return { dispatched: 0 };
+        // SEC-47 — el id que evita procesar dos veces el mismo
+        // aviso sale SÓLO del cuerpo firmado. La cabecera `X-Imp-Event-Id` no
+        // va firmada: con ella, quien capturara un aviso podía reenviarlo con
+        // otro id y volver a disparar las automatizaciones. Sin id no se procesa.
+        const eventId = proposalEventDedupId(info);
+        if (eventId === null) {
+            throw new BadRequestException({ code: 'missing_event_id', message: 'El aviso no trae el id del evento (event_id).', data: { status: 400 } });
         }
+        const fresh = await this.redis.set(`prophook:${tenantId}:${connectionId}:${eventId}`, '1', 'EX', DEDUP_TTL_S, 'NX').catch(() => 'OK');
+        if (fresh === null) return { dispatched: 0 };
         return { dispatched: await this.dispatch(tenantId, connectionId, info) };
     }
 

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RegisterOptions } from '@imagina-base/shared';
 import { AlertCircle, ArrowLeft, ArrowUpRight, Eye, EyeOff, MailCheck, ShieldCheck } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CloudApiError } from '@/lib/cloud/client';
@@ -39,6 +40,44 @@ export function LoginPage(): JSX.Element {
     const [showPassword, setShowPassword] = useState(false);
     const qc = useQueryClient();
 
+    // SEC-46 — anti-robots del alta: el registro puede estar cerrado; el sello
+    // firmado y el campo trampa viajan siempre; el captcha, si la plataforma
+    // cargó llaves (se dibuja en un iframe propio: la página de la app no
+    // carga scripts de terceros).
+    const [regOptions, setRegOptions] = useState<RegisterOptions | null>(null);
+    const [hp, setHp] = useState('');
+    const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+    const [captchaHeight, setCaptchaHeight] = useState(78);
+    const captchaFrame = useRef<HTMLIFrameElement>(null);
+    const loadRegOptions = useCallback((): void => {
+        // Se queda con el PRIMER sello: una respuesta tardía (el doble efecto
+        // de desarrollo, una red lenta) no lo renueva justo antes de enviar,
+        // que el alta rechazaría por «demasiado rápido».
+        api.registerOptions().then((o) => setRegOptions((prev) => prev ?? o), () => setRegOptions(null));
+    }, []);
+    useEffect(() => {
+        if (mode === 'register' && regOptions === null) loadRegOptions();
+    }, [mode, regOptions, loadRegOptions]);
+    const withCaptcha = mode === 'register' && regOptions?.captcha != null;
+    useEffect(() => {
+        if (!withCaptcha) return undefined;
+        const onMessage = (e: MessageEvent): void => {
+            if (e.origin !== window.location.origin || e.source !== captchaFrame.current?.contentWindow) return;
+            const data = e.data as { type?: unknown; token?: unknown; height?: unknown } | null;
+            if (data?.type === 'ib-register-captcha') setCaptchaToken(typeof data.token === 'string' ? data.token : null);
+            if (data?.type === 'ib-register-captcha-size' && typeof data.height === 'number') {
+                setCaptchaHeight(Math.min(600, Math.max(65, Math.ceil(data.height))));
+            }
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+    }, [withCaptcha]);
+    /** El token del captcha sirve UNA vez: tras un intento fallido se pide otro. */
+    const resetCaptcha = (): void => {
+        setCaptchaToken(null);
+        captchaFrame.current?.contentWindow?.postMessage({ type: 'ib-register-captcha-reset' }, window.location.origin);
+    };
+
     async function submit(e: React.FormEvent): Promise<void> {
         e.preventDefault();
         setError(null);
@@ -55,6 +94,10 @@ export function LoginPage(): JSX.Element {
                 await qc.invalidateQueries({ queryKey: ['me'] });
                 return;
             }
+            if (mode === 'register' && withCaptcha && !captchaToken) {
+                setError('Completa la verificación anti-robots para crear la cuenta.');
+                return;
+            }
             const result =
                 mode === 'login'
                     ? await withTransientRetry(() => api.login({ email, password }))
@@ -64,6 +107,9 @@ export function LoginPage(): JSX.Element {
                           name,
                           workspace_name: workspace,
                           attribution: readSignupAttribution() ?? undefined,
+                          hp,
+                          stamp: regOptions?.stamp ?? '',
+                          ...(captchaToken ? { captcha_token: captchaToken } : {}),
                       });
             if (mode === 'register') {
                 clearSignupAttribution();
@@ -78,6 +124,13 @@ export function LoginPage(): JSX.Element {
             setSession(result);
             await qc.invalidateQueries({ queryKey: ['me'] });
         } catch (err) {
+            if (mode === 'register') {
+                if (withCaptcha) resetCaptcha();
+                // La página quedó vieja (o no había sello todavía): sello nuevo.
+                if (err instanceof CloudApiError && (err.code === 'register_stale' || err.code === 'registration_closed')) {
+                    setRegOptions(null);
+                }
+            }
             setError(
                 isTransientError(err)
                     ? 'No pudimos conectar con el servidor. Prueba de nuevo en unos segundos.'
@@ -181,6 +234,13 @@ export function LoginPage(): JSX.Element {
                             </div>
                         ) : mode === 'forgot' && sent ? (
                             <BackLink label="Volver a iniciar sesión" onClick={() => goTo('login')} />
+                        ) : mode === 'register' && regOptions !== null && !regOptions.open ? (
+                            <div className="imcrm-space-y-5" data-testid="register-closed">
+                                <p className="imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-3 imcrm-py-2.5 imcrm-text-[14px] imcrm-text-muted-foreground">
+                                    El registro de cuentas nuevas está cerrado. Si trabajas con una empresa, pídele que te invite.
+                                </p>
+                                <BackLink label="Volver a iniciar sesión" onClick={() => goTo('login')} />
+                            </div>
                         ) : (
                             <div className="imcrm-space-y-5">
                                 {mode === 'register' && (
@@ -250,6 +310,23 @@ export function LoginPage(): JSX.Element {
                                             className="imcrm-h-11"
                                         />
                                     </Field>
+                                )}
+                                {mode === 'register' && (
+                                    // Campo trampa: una persona no lo ve ni lo llena; un robot, sí.
+                                    <div aria-hidden className="imcrm-absolute imcrm-left-[-10000px] imcrm-top-auto imcrm-h-px imcrm-w-px imcrm-overflow-hidden">
+                                        <label htmlFor="website">No llenes este campo</label>
+                                        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
+                                    </div>
+                                )}
+                                {withCaptcha && (
+                                    <iframe
+                                        ref={captchaFrame}
+                                        src={api.registerCaptchaUrl()}
+                                        title="Verificación anti-robots"
+                                        data-testid="register-captcha"
+                                        className="imcrm-w-full imcrm-border-0"
+                                        style={{ height: captchaHeight }}
+                                    />
                                 )}
 
                                 <ErrorBox error={error} />

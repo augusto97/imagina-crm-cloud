@@ -179,14 +179,14 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         publicDash = new PublicDashboardsService(pg.db, dashboards, snapshots, files, audit, domains, tzs);
         // Los mismos servicios con la caché pública y un tope de UN armado a la vez.
         pubCache = new PublicCache({ maxEntries: 100, concurrency: 1, maxQueue: 0, queueTimeoutMs: 50 });
-        cachedDashboards = new DashboardsService(tenantDb, aggregate, recordsService, fieldsService, pubCache as never);
+        const incidents = new IncidentHub();
+        incidents.subscribe({ report: (r) => void incidentReports.push(r), resolve: () => undefined, resolvePrefix: () => undefined });
+        cachedDashboards = new DashboardsService(tenantDb, aggregate, recordsService, fieldsService, pubCache as never, incidents);
         cachedPublic = new PublicDashboardsService(pg.db, cachedDashboards, snapshots, files, audit, domains, tzs, pubCache as never);
         smtp = new TenantSmtpService(pg.db, env);
         capture = new CapturingMailTransport();
         plansService = new PlansService(pg.db);
         const mail = new MailService(env, capture, undefined, smtp, new EmailQuotaService(pg.db, plansService));
-        const incidents = new IncidentHub();
-        incidents.subscribe({ report: (r) => void incidentReports.push(r), resolve: () => undefined, resolvePrefix: () => undefined });
         const scheduler = new DashboardSubscriptionScheduler(tzs);
         scheduler.setQueue({
             upsertJobScheduler: (id: string, repeat: Record<string, unknown>) => (upserts.push({ id, repeat }), Promise.resolve()),
@@ -636,6 +636,61 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         ).rejects.toThrow();
         const own = await withTenant(pg.db, tenantId, (tx) => tx.select().from(dashboardSubscriptions));
         expect(own.map((r) => r.id)).toContain(sub.id);
+    });
+
+    it('SEC-49 (H1) — quien cambia lo que calcula el tablero se queda con su enlace público; los envíos de otras personas se pausan', async () => {
+        const L = f.cliente!.list_id;
+        const kpiMonto: WidgetSpec = { id: 'm', type: 'kpi', list_id: L, title: 'Ventas', config: { metric: 'sum', metric_field_id: f.monto!.id }, layout: { x: 0, y: 0, w: 3, h: 2 } };
+        const kpiCosto: WidgetSpec = { id: 'c', type: 'kpi', list_id: L, title: 'Costo', config: { metric: 'sum', metric_field_id: f.costo!.id }, layout: { x: 3, y: 0, w: 3, h: 2 } };
+        const tableCosto: WidgetSpec = { id: 't', type: 'table', list_id: L, title: 'Detalle', config: { limit: 5, visible_field_ids: [f.cliente!.id, f.costo!.id] }, layout: { x: 0, y: 2, w: 12, h: 4 } };
+        const asAdmin = { userId: u.admin, role: 'admin' };
+        // El manager arma el tablero (sin el costo, que no ve); el admin lo publica y programa un envío afuera.
+        const dash = await cachedDashboards.create(tenantId, u.manager, { name: 'Tablero H1', widgets: [kpiMonto] } as never);
+        const pub = await cachedPublic.update(tenantId, dash.id, asAdmin, { enabled: true });
+        expect(pub.published_by?.id).toBe(u.admin);
+        const token = pub.path!.split('/').pop()!;
+        const adminSub = await subs.create(tenantId, dash.id, asAdmin, { ...baseInput(), recipient_user_ids: [], recipient_emails: ['afuera@externo.test'] });
+        const managerSub = await subs.create(tenantId, dash.id, asManager(), baseInput());
+        // La fila del enlace queda en la caché pública (con quien publicó).
+        expect((await cachedPublic.bundle(token, undefined)).data.m).toMatchObject({ value: 1850000 });
+
+        // Mover un widget o cambiar su título no cambia lo que calcula: nada se mueve.
+        await cachedDashboards.update(tenantId, dash.id, asManager(), { widgets: [{ ...kpiMonto, title: 'Ventas del mes', layout: { x: 1, y: 0, w: 4, h: 2 } }] });
+        expect((await cachedPublic.getAdmin(tenantId, dash.id, asAdmin)).published_by?.id).toBe(u.admin);
+        let rows = await withTenant(pg.db, tenantId, (tx) => tx.select().from(dashboardSubscriptions).where(eq(dashboardSubscriptions.dashboardId, dash.id)));
+        expect(rows.every((r) => r.enabled)).toBe(true);
+
+        // El manager suma widgets sobre el costo (oculto para él): el enlace pasa a SU acceso.
+        incidentReports.length = 0;
+        await cachedDashboards.update(tenantId, dash.id, asManager(), { widgets: [kpiMonto, kpiCosto, tableCosto] });
+        expect((await cachedPublic.getAdmin(tenantId, dash.id, asAdmin)).published_by?.id).toBe(u.manager);
+        const b = await cachedPublic.bundle(token, undefined);
+        expect((b.data.c as { __error?: string }).__error).toBeTruthy();
+        const json = JSON.stringify(b);
+        for (const secret of ['999111', '777222', '555333', '2331666', 'Costo interno']) expect(json).not.toContain(secret);
+        // El PDF del enlace también calcula con el acceso de quien editó.
+        expect((await cachedPublic.pdfTarget(token, undefined)).viewer.userId).toBe(u.manager);
+
+        // El envío del admin se pausa con el motivo (y un Problema para él); el del manager sigue.
+        rows = await withTenant(pg.db, tenantId, (tx) => tx.select().from(dashboardSubscriptions).where(eq(dashboardSubscriptions.dashboardId, dash.id)));
+        const a = rows.find((r) => r.id === adminSub.id)!;
+        expect(a.enabled).toBe(false);
+        expect(a.lastError).toMatch(/otra persona cambió/);
+        expect(rows.find((r) => r.id === managerSub.id)!.enabled).toBe(true);
+        expect(incidentReports).toEqual([expect.objectContaining({ key: `dashboard_subscription:${adminSub.id}`, ownerId: u.admin, source: 'dashboard' })]);
+        capture.sent.length = 0;
+        const res = await subs.run(tenantId, adminSub.id);
+        expect(res.status).toBe('skipped');
+        expect(res.error).toMatch(/otra persona cambió/);
+        expect(capture.sent).toHaveLength(0);
+
+        // Los filtros del tablero también cuentan; el estilo no.
+        await cachedDashboards.update(tenantId, dash.id, asAdmin, { settings: { style: 'nocturno' } });
+        expect((await cachedPublic.getAdmin(tenantId, dash.id, asAdmin)).published_by?.id).toBe(u.manager);
+        await cachedDashboards.update(tenantId, dash.id, asAdmin, { settings: { style: 'nocturno', default_period: 'this_month' } });
+        expect((await cachedPublic.getAdmin(tenantId, dash.id, asAdmin)).published_by?.id).toBe(u.admin);
+        rows = await withTenant(pg.db, tenantId, (tx) => tx.select().from(dashboardSubscriptions).where(eq(dashboardSubscriptions.dashboardId, dash.id)));
+        expect(rows.find((r) => r.id === managerSub.id)!.enabled).toBe(false);
     });
 
     function baseInput() {

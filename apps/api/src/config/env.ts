@@ -8,6 +8,21 @@ const boolFromString = z
 const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3001),
+    /**
+     * En qué dirección escucha el API. Vacío = `127.0.0.1` en producción (el
+     * nginx/Caddy de la misma máquina es el único que le habla: el puerto no
+     * queda abierto a internet aunque el firewall lo deje pasar) y `0.0.0.0`
+     * en desarrollo. Ver `common/http-server.ts`.
+     */
+    HOST: z.string().trim().default(''),
+    /**
+     * Topes de tiempo del servidor HTTP (ms). Fastify los trae en 0 (sin
+     * tope): una conexión que manda el pedido gota a gota («slowloris») la
+     * tenía abierta para siempre. Ver `common/http-server.ts`.
+     */
+    HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(0).default(300_000),
+    HTTP_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(0).default(120_000),
+    HTTP_KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(1).default(72_000),
     DATABASE_URL: z
         .string()
         .url()
@@ -170,6 +185,13 @@ const envSchema = z.object({
      */
     AUTOMATIONS_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
     /**
+     * SEC-47 — cuántas tareas de automatizaciones de UNA MISMA
+     * empresa corren a la vez (en todos los procesos). Lo que pasa del tope
+     * espera su cupo en la cola sin ocupar un lugar: una empresa con corridas
+     * largas ya no deja a las demás esperando.
+     */
+    AUTOMATIONS_TENANT_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(3),
+    /**
      * v0.1.393 — Buzones de la mesa de ayuda que se leen A LA VEZ por servidor
      * (antes 3 fijos). Leer un buzón es casi todo red (conectar por IMAP y
      * bajar los correos): con 3, unos 90 buzones por minuto como mucho.
@@ -293,6 +315,23 @@ const envSchema = z.object({
                 .map((e) => e.trim().toLowerCase())
                 .filter(Boolean),
         ),
+    /**
+     * SEC-46 — La consola de plataforma exige que el superadmin tenga activa la
+     * verificación en dos pasos y que la sesión la haya pasado al entrar
+     * (`platform_2fa_required`). Salida de EMERGENCIA (perdiste el teléfono y
+     * los códigos de respaldo): `PLATFORM_ALLOW_NO_2FA=1` deja entrar con la
+     * contraseña sola. Apagado por defecto; quitarlo apenas se recupere el acceso.
+     */
+    PLATFORM_ALLOW_NO_2FA: boolFromString,
+    /**
+     * SEC-46 — Registro público (`POST /auth/register`). `false`/`0` lo cierra:
+     * la pantalla de alta lo dice y las cuentas nuevas se crean sólo por
+     * invitación (Miembros o la consola). Abierto por defecto.
+     */
+    REGISTRATION_OPEN: z
+        .string()
+        .default('true')
+        .transform((v) => !['false', '0', 'no', 'off'].includes(v.trim().toLowerCase())),
 
     // --- Auto-actualización desde GitHub Releases (ADR-S13).
     UPDATER_GITHUB_REPO: z.string().default('augusto97/imagina-crm-cloud'),
@@ -384,6 +423,10 @@ export function loadEnv(overrides: Partial<Record<string, string>> = {}): Env {
                 ? '[env] DEV_ALLOW_PRIVATE_EGRESS se IGNORA en producción: el guard anti-SSRF sigue activo.'
                 : '[env] DEV_ALLOW_PRIVATE_EGRESS=1: las peticiones salientes pueden ir a direcciones privadas y http:// (sólo desarrollo).',
         );
+    }
+    if (env.PLATFORM_ALLOW_NO_2FA && env.NODE_ENV === 'production') {
+        // SEC-46 — la salida de emergencia queda a la vista en el log.
+        console.warn('[env] PLATFORM_ALLOW_NO_2FA=1: la consola de plataforma acepta superadmins SIN verificación en dos pasos. Quítalo apenas recuperes el acceso.');
     }
     return env;
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import Redis from 'ioredis';
 import type { Socket } from 'socket.io';
@@ -76,9 +77,11 @@ describe('RealtimeGateway — re-validación de sockets', () => {
 
     it('re-validar NO desliza el TTL de la sesión (una pestaña olvidada no la mantiene viva)', async () => {
         const { userId, tenantId, token } = await seed('ttl');
-        await redis.expire(`sess:${token}`, 100);
+        // SEC-46 — la clave de la sesión es el hash del token.
+        const key = `sess:${createHash('sha256').update(token).digest('hex')}`;
+        await redis.expire(key, 100);
         await gateway.stillAllowed(socketOf({ userId, token, tenantId }));
-        expect(await redis.ttl(`sess:${token}`)).toBeLessThanOrEqual(100);
+        expect(await redis.ttl(key)).toBeLessThanOrEqual(100);
     });
 
     // v0.1.392 — la re-validación periódica va en lote: las sesiones de Redis

@@ -55,6 +55,20 @@ export function assertAccountWideSession(req: { boundTenantId?: number }): void 
     if (req.boundTenantId !== undefined) throw sessionTenantScope();
 }
 
+/**
+ * SEC-46 — Una sesión de IMPERSONACIÓN (soporte de la plataforma mirando la
+ * cuenta de otra persona) no crea credenciales que sobrevivan a la
+ * impersonación: ni tokens de acceso (API, MCP) ni conexiones OAuth.
+ */
+export function assertNotImpersonating(req: { impersonatedBy?: number }): void {
+    if (req.impersonatedBy === undefined) return;
+    throw new ForbiddenException({
+        code: 'impersonation_forbidden',
+        message: 'Mientras ves la cuenta de otra persona (soporte) no se pueden crear tokens de acceso ni autorizar conexiones.',
+        data: { status: 403 },
+    });
+}
+
 export function sessionTenantScope(): ForbiddenException {
     return new ForbiddenException({
         code: 'session_tenant_scope',

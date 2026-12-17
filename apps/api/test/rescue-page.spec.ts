@@ -18,6 +18,7 @@ interface Mod {
     hashPassword(p: string): string;
     verifyPassword(p: string, h: string): boolean;
     createLimiter(now?: () => number): { blocked(ip: string): boolean; fail(ip: string): boolean; ok(ip: string): void };
+    limiterKey(ip: string): string;
     sameSite(req: { headers: Record<string, string | undefined> }): boolean;
 }
 let mod: Mod;
@@ -180,6 +181,20 @@ describe('deploy/guardian/imagina-rescue.mjs', () => {
         expect(lim.blocked('1.1.1.1')).toBe(false);
     });
 
+    it('auditoría 2026-12: sin bloqueo para todos (muchas IPs no cierran la página al dueño); una red IPv6 /64 cuenta como una', () => {
+        const t = 1_000_000;
+        const lim = mod.createLimiter(() => t);
+        for (let n = 0; n < 60; n++) for (let i = 0; i < 5; i++) lim.fail(`10.0.${n}.1`);
+        expect(lim.blocked('10.0.0.1')).toBe(true);
+        expect(lim.blocked('198.51.100.20')).toBe(false);
+        // Cambiar de dirección dentro del mismo /64 no esquiva el freno.
+        for (let i = 0; i < 5; i++) lim.fail(`2001:db8:1:2::${i + 1}`);
+        expect(lim.blocked('2001:db8:1:2:ffff::9')).toBe(true);
+        expect(lim.blocked('2001:db8:1:3::1')).toBe(false);
+        expect(mod.limiterKey('::ffff:203.0.113.5')).toBe('203.0.113.5');
+        expect(mod.limiterKey('2001:DB8:0001:0002:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:1:2::/64');
+    });
+
     it('sin sesión muestra sólo el formulario de la clave, con cabeceras estrictas', async () => {
         const res = await call('GET', '/');
         expect(res.status).toBe(200);
@@ -265,6 +280,12 @@ describe('deploy/guardian/imagina-rescue.mjs', () => {
         const res = await call('POST', '/salir', { cookie, form: { t: csrf } });
         expect(res.status).toBe(303);
         expect(String(res.headers['set-cookie'])).toContain('Max-Age=0');
+        // SEC-48 — y la cookie vieja ya no vale en el servidor (aunque alguien la haya copiado).
+        const after = await call('GET', '/', { cookie });
+        expect(after.body).not.toContain('name="t"');
+        const action = await call('POST', '/accion', { cookie, form: { t: csrf, que: 'repair' } });
+        expect(action.status).toBe(303);
+        expect(action.headers.location).toBe('/');
     });
 
     it('cinco claves equivocadas bloquean el ingreso (incluso con la clave buena) y queda anotado', async () => {

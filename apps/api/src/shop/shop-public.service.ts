@@ -58,6 +58,7 @@ import { FieldsService } from '../fields/fields.service';
 import { FilesService, assertNewAttachable } from '../files/files.service';
 import { CaptchaService } from '../forms/captcha.service';
 import { directTags } from '../forms/form-conversion';
+import { IncidentHub } from '../incidents/incident-hub';
 import { NO_PUBLIC_CACHE, type PublicCacheLike } from '../public-cache/public-cache';
 import { PublicCacheService } from '../public-cache/public-cache.service';
 import { REDIS } from '../redis/redis.module';
@@ -163,6 +164,7 @@ export class ShopPublicService {
         @Optional() private readonly coupons?: ShopCouponsService,
         // v0.1.418 — estadísticas.
         @Optional() private readonly stats?: ShopStatsService,
+        @Optional() private readonly incidents?: IncidentHub,
     ) {
         this.pcache = cache ?? NO_PUBLIC_CACHE;
     }
@@ -915,10 +917,30 @@ export class ShopPublicService {
         }
     }
 
+    /**
+     * Como en los formularios y la agenda: sin llaves en la empresa ni en la
+     * plataforma (las quitaron después de activarlo), la tienda sigue
+     * vendiendo —con los límites por IP, tienda y correo— y la empresa se
+     * entera por Problemas en vez de quedarse sin la protección sin saberlo.
+     */
     private async checkCaptcha(info: ShopPageInfo, token: string | undefined, ip: string): Promise<void> {
         if (!info.config.checkout.captcha || !this.captcha) return;
         const keys = await this.captcha.resolve(info.tenantId, info.tenantSettings);
-        if (!keys) return;
+        const incidentKey = `shop-captcha:${info.shop.id}`;
+        if (!keys) {
+            this.incidents?.report({
+                tenantId: info.tenantId,
+                key: incidentKey,
+                source: 'shop',
+                sourceId: info.shop.id,
+                listId: info.shop.listId,
+                ownerId: info.shop.createdBy ?? null,
+                title: `La tienda «${info.shop.name}» pide verificación anti-robots pero no hay llaves`,
+                message: 'Los pedidos siguen llegando sin la verificación. Carga las llaves en Ajustes → Portal y formularios (o pídele al operador que las cargue en la plataforma), o apaga la opción en la tienda.',
+            });
+            return;
+        }
+        this.incidents?.resolve(info.tenantId, incidentKey);
         const verdict = await this.captcha.verify(keys, token, ip);
         if (verdict.ok) return;
         if (verdict.reason === 'unavailable') {

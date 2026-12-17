@@ -236,6 +236,7 @@ futuro, se agrega aquí en UNA línea.
 - Zod 4: `.default()` dentro de `.partial()` rellena aunque no llegue → `partialPatch(x.partial())`; en objetos/arreglos, `.prefault` (v0.1.465, 469; lo vigila `partial-patch.test.ts`).
 - Un PATCH de `settings` se MEZCLA con la fila bloqueada (`mergeListSettings`); un reemplazo interno tiene que conservar las claves que no toca (v0.1.435, 475).
 - drizzle serializa un array JS como JSON: `= ANY($n)` rompe → `IN (…)` con un parámetro por valor (v0.1.170-171).
+- Un objeto indexado por slugs del usuario va sin prototipo (`Object.create(null)`): un campo `constructor` escribía en el `Object` global (v0.1.514).
 - drizzle envuelve el error de Postgres: el código (`23503`…) viaja en `cause` (v0.1.367). En subconsultas correlacionadas puede escribir `"id"` sin tabla, y `DISTINCT ON … AS id ORDER BY id` ordena por el alias (v0.1.309).
 - Dentro de un template `sql` de JS, `\d` se «cocina»: doblar la barra en las regex (v0.1.263).
 - Postgres alpine ordena texto como C → `COLLATE "und-x-icu"` (v0.1.252). Los casts del JSONB son tolerantes (`pg_input_is_valid`): un dato malo no debe tumbar orden ni filtros (v0.1.286).
@@ -296,4 +297,5 @@ futuro, se agrega aquí en UNA línea.
 - El `.env` se lee con `load_env_file`, nunca `source` (v0.1.180).
 - La auto-actualización no toca nginx/Caddy/systemd/`.env`: las correcciones viajan dentro de la app (v0.1.186, 227).
 - Una pestaña abierta pide chunks de la versión anterior: `deploy.sh` copia sus assets (14 días); sin eso, 404 → recarga sola (v0.1.501).
+- Los servicios corren con `UMask=0077`: lo que sirve nginx/Caddy (`web/`) lo deja legible `deploy.sh` (v0.1.514).
 - La poda de versiones viejas la hace la versión nueva al arrancar (el `restart` mata a `finalize.sh`) (v0.1.278). La carpeta del WAL de Postgres necesita dueño postgres (v0.1.337).

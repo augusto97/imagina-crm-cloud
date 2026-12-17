@@ -37,6 +37,9 @@ export function SecurityCard(): JSX.Element {
     const [current, setCurrent] = useState('');
     const [next, setNext] = useState('');
     const [repeat, setRepeat] = useState('');
+    // SEC-46 — «Cerrar las demás» pide la contraseña.
+    const [closingOthers, setClosingOthers] = useState(false);
+    const [othersPassword, setOthersPassword] = useState('');
 
     const sessions = useQuery({
         queryKey: ['account-sessions'],
@@ -51,12 +54,17 @@ export function SecurityCard(): JSX.Element {
             setNext('');
             setRepeat('');
             void qc.invalidateQueries({ queryKey: ['account-sessions'] });
-            toast.success(
-                __('Contraseña actualizada'),
-                res.revoked_sessions > 0
-                    ? `${__('Se cerraron')} ${res.revoked_sessions} ${__('sesiones en otros dispositivos.')}`
-                    : undefined,
-            );
+            // SEC-46 — también se desconectan los tokens de acceso y las
+            // conexiones (Claude, Cursor, la API): se dice para que nadie se
+            // sorprenda cuando una integración pida reconectarse.
+            void qc.invalidateQueries({ queryKey: ['personal-tokens'] });
+            const notes = [
+                res.revoked_sessions > 0 ? `${__('Se cerraron')} ${res.revoked_sessions} ${__('sesiones en otros dispositivos.')}` : '',
+                res.revoked_tokens > 0
+                    ? `${__('Se desconectaron')} ${res.revoked_tokens} ${__('tokens de acceso y conexiones (API, Claude, Cursor): vuelve a conectarlos.')}`
+                    : '',
+            ].filter(Boolean);
+            toast.success(__('Contraseña actualizada'), notes.length > 0 ? notes.join(' ') : undefined);
         },
         onError: (err: unknown) => {
             toast.error(
@@ -72,11 +80,15 @@ export function SecurityCard(): JSX.Element {
     });
 
     const revokeOthers = useMutation({
-        mutationFn: () => api.revokeOtherSessions(),
+        mutationFn: () => api.revokeOtherSessions(othersPassword),
         onSuccess: (res) => {
+            setClosingOthers(false);
+            setOthersPassword('');
             void qc.invalidateQueries({ queryKey: ['account-sessions'] });
             toast.success(`${__('Sesiones cerradas:')} ${res.revoked_sessions}`);
         },
+        onError: (err: unknown) =>
+            toast.error(__('No se pudieron cerrar las sesiones'), err instanceof Error ? err.message : undefined),
     });
 
     const mismatch = repeat !== '' && next !== repeat;
@@ -139,7 +151,7 @@ export function SecurityCard(): JSX.Element {
                         {__('Contraseña')}
                     </h2>
                     <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground">
-                        {__('Al cambiarla se cierran las sesiones de los otros dispositivos. Esta sesión sigue abierta.')}
+                        {__('Al cambiarla se cierran las sesiones de los otros dispositivos y se desconectan los tokens de acceso (API, Claude, Cursor). Esta sesión sigue abierta.')}
                     </p>
                 </div>
 
@@ -218,12 +230,11 @@ export function SecurityCard(): JSX.Element {
                             {__('Dónde está abierta tu cuenta. Si ves algo que no reconoces, ciérralo y cambia la contraseña.')}
                         </p>
                     </div>
-                    {others > 0 && (
+                    {others > 0 && !closingOthers && (
                         <Button
                             variant="outline"
                             size="sm"
-                            disabled={revokeOthers.isPending}
-                            onClick={() => revokeOthers.mutate()}
+                            onClick={() => setClosingOthers(true)}
                             className="imcrm-shrink-0"
                         >
                             <LogOut className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5" />
@@ -232,8 +243,49 @@ export function SecurityCard(): JSX.Element {
                     )}
                 </div>
 
+                {closingOthers && (
+                    <form
+                        className="imcrm-flex imcrm-max-w-sm imcrm-flex-col imcrm-gap-2"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            if (othersPassword !== '') revokeOthers.mutate();
+                        }}
+                    >
+                        <Label htmlFor="sessions-pw">{__('Confirma con tu contraseña')}</Label>
+                        <Input
+                            id="sessions-pw"
+                            type="password"
+                            autoComplete="current-password"
+                            autoFocus
+                            value={othersPassword}
+                            onChange={(e) => setOthersPassword(e.target.value)}
+                        />
+                        <div className="imcrm-flex imcrm-gap-2">
+                            <Button type="submit" size="sm" disabled={othersPassword === '' || revokeOthers.isPending}>
+                                {revokeOthers.isPending && <Loader2 className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" />}
+                                {__('Cerrar las demás')}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setClosingOthers(false);
+                                    setOthersPassword('');
+                                }}
+                            >
+                                {__('Cancelar')}
+                            </Button>
+                        </div>
+                    </form>
+                )}
+
                 {sessions.isLoading ? (
                     <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
+                ) : sessions.isError ? (
+                    <p className="imcrm-text-sm imcrm-text-muted-foreground">
+                        {sessions.error instanceof Error ? sessions.error.message : __('No se pudo cargar.')}
+                    </p>
                 ) : (
                     <ul className="imcrm-flex imcrm-flex-col imcrm-divide-y imcrm-divide-border imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card">
                         {list.map((s) => {

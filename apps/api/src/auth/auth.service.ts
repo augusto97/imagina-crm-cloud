@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { rateKeyForIp } from '../common/client-ip';
 import { incrWithTtl } from '../redis/redis.util';
 import {
     BadRequestException,
@@ -28,7 +29,6 @@ import {
     readDisabledModules,
     DEFAULT_PLATFORM_APP_NAME,
 } from '@imagina-base/shared';
-import * as argon2 from 'argon2';
 import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
 import { decryptSecret, encryptSecret } from '../common/secret-box';
@@ -39,6 +39,7 @@ import { customRoles, impersonationLog, memberships, personalAccessTokens, plans
 import { withUser } from '../db/tenant-tx';
 import { MailService } from '../mail/mail.service';
 import { REDIS } from '../redis/redis.module';
+import { hashPassword, verifyPassword } from './argon-gate';
 import { tenantBoundToHost } from './host-tenant';
 import { passwordCheckFailKey, verifyAccountPassword } from './password-check';
 import { deletePushForSessionId, deletePushForUser } from '../pwa/push-cleanup';
@@ -69,13 +70,47 @@ const INVITE_RESEND_MAX = 3;
  *
  * El limitador de `main.ts` es por IP y en MEMORIA de cada nodo: mil IPs
  * distintas probando contra el mismo email pasaban limpio, y con dos nodos el
- * cupo efectivo se duplicaba. Este contador vive en Redis (compartido entre
- * nodos) y es por email: tras N fallos seguidos la cuenta queda bloqueada un
- * rato, aunque el atacante rote de IP. Un login exitoso lo limpia.
+ * cupo efectivo se duplicaba. Estos contadores viven en Redis (compartidos
+ * entre nodos).
+ *
+ * SEC-46 — Antes el tope era sólo por email (10 en 15 min desde CUALQUIER
+ * lugar): cualquiera dejaba afuera a cualquier cuenta con 10 intentos malos.
+ * Ahora hay dos:
+ *  - por cuenta + RED (IPv4 o la /64 de IPv6): 10 fallos y esa red espera. El
+ *    dueño, desde su propia conexión, sigue entrando.
+ *  - por cuenta desde cualquier red: un techo mucho más alto (100) para que
+ *    adivinar desde muchas redes a la vez siga teniendo un límite.
+ * Un login bueno limpia el de su red y descuenta su intento del techo.
  */
 const LOGIN_FAIL_MAX = 10;
+const LOGIN_FAIL_EMAIL_MAX = 100;
 const LOGIN_FAIL_WINDOW_SECONDS = 15 * 60;
 const loginFailKey = (email: string): string => `loginfail:${email.toLowerCase()}`;
+const loginFailNetKey = (email: string, ip: string | null | undefined): string =>
+    `loginfailnet:${email.toLowerCase()}:${rateKeyForIp(ip)}`;
+/**
+ * SEC-46 — Marca de «la contraseña cambió hace poco» (8 días, más que lo que
+ * vive una invitación). Un enlace de reset/invitación emitido ANTES de esta
+ * versión (sin generación) deja de valer si la contraseña cambió después.
+ */
+const pwChangedKey = (userId: number): string => `pwchanged:${userId}`;
+const PW_CHANGED_TTL_SECONDS = 8 * 24 * 60 * 60;
+/**
+ * SEC-46 — La «generación» de la contraseña: un pedazo del hash de la
+ * contraseña actual. Viaja dentro del valor del enlace (`<userId>.<gen>`): en
+ * cuanto la contraseña cambia (se canjea un enlace, se cambia estando adentro,
+ * el operador la resetea), todos los enlaces anteriores quedan inválidos.
+ */
+const passwordGeneration = (passwordHash: string): string => sha256HexOf(passwordHash).slice(0, 16);
+function sha256HexOf(s: string): string {
+    return createHash('sha256').update(s, 'utf8').digest('hex');
+}
+/** `<userId>.<gen>` (formato nuevo) o `<userId>` (enlaces de antes de SEC-46). */
+function parseResetValue(raw: string): { userId: number; gen: string | null } | null {
+    const m = /^(\d{1,15})(?:\.([0-9a-f]{16}))?$/.exec(raw);
+    if (!m) return null;
+    return { userId: Number(m[1]), gen: m[2] ?? null };
+}
 
 /** v0.1.118 — token de verificación de email (48 h, un solo uso). */
 const VERIFY_TTL_SECONDS = 48 * 60 * 60;
@@ -217,7 +252,7 @@ export class AuthService implements OnModuleInit {
                 .where(sql`lower(${users.email}) = ${email}`)
                 .limit(1);
             if (existing) continue;
-            const hash = await argon2.hash(randomBytes(32).toString('hex'));
+            const hash = await hashPassword(randomBytes(32).toString('hex'));
             await this.db
                 .insert(users)
                 .values({ email, passwordHash: hash, name: email })
@@ -239,8 +274,26 @@ export class AuthService implements OnModuleInit {
         // revela si el email existe) en vez de responder "listo" y no mandar
         // nada. Es un dato del servidor, no de la persona.
         await this.mail.assertAccountMailAvailable();
+        await this.sendPasswordResetLink(email, meta);
+    }
+
+    /**
+     * SEC-46 — Lo que usa `POST /auth/forgot-password`: responde apenas sabe
+     * que hay correo de plataforma y hace el resto (buscar la cuenta, el freno,
+     * el token, la marca, encolar el correo) DESPUÉS de responder. Si no, el
+     * tiempo de respuesta delataba qué correos tienen cuenta (con cuenta había
+     * varias idas a la base y a Redis más).
+     */
+    async startPasswordReset(email: string, meta: { host?: string } = {}): Promise<void> {
+        await this.mail.assertAccountMailAvailable();
+        void this.sendPasswordResetLink(email, meta).catch((err: unknown) =>
+            this.logger.warn(`Reset de contraseña no enviado: ${err instanceof Error ? err.message : String(err)}`),
+        );
+    }
+
+    private async sendPasswordResetLink(email: string, meta: { host?: string }): Promise<void> {
         const [user] = await this.db
-            .select({ id: users.id, email: users.email, name: users.name })
+            .select({ id: users.id, email: users.email, name: users.name, passwordHash: users.passwordHash })
             .from(users)
             .where(sql`lower(${users.email}) = ${email.toLowerCase()}`)
             .limit(1);
@@ -252,7 +305,7 @@ export class AuthService implements OnModuleInit {
         if (!(await this.withinMailBudget(`pwreset-rl:${user.id}`, 3, 3600))) return;
 
         const token = randomBytes(32).toString('base64url');
-        await this.redis.set(resetKey(token), String(user.id), 'EX', RESET_TTL_SECONDS);
+        await this.redis.set(resetKey(token), `${user.id}.${passwordGeneration(user.passwordHash)}`, 'EX', RESET_TTL_SECONDS);
 
         // v0.1.450 — pedido desde el dominio de una empresa (o de su agencia):
         // el enlace vuelve ahí y el correo lleva esa marca; si no, la de la
@@ -324,12 +377,28 @@ export class AuthService implements OnModuleInit {
      */
     private async revokeAccess(userId: number): Promise<void> {
         await this.sessions.destroyAllForUser(userId);
-        await this.db
-            .update(personalAccessTokens)
-            .set({ revokedAt: new Date() })
-            .where(and(eq(personalAccessTokens.userId, userId), isNull(personalAccessTokens.revokedAt)));
+        await this.revokeTokens(userId);
         await deletePushForUser(this.db, userId).catch(() => undefined);
         await this.redis.del(totpPendingKey(userId)).catch(() => undefined);
+    }
+
+    /**
+     * Revoca los tokens de acceso de la cuenta: los personales (API REST, MCP)
+     * y las conexiones OAuth (Claude, Cursor…; viven en la misma tabla). Devuelve
+     * cuántos estaban vivos.
+     */
+    private async revokeTokens(userId: number): Promise<number> {
+        const rows = await this.db
+            .update(personalAccessTokens)
+            .set({ revokedAt: new Date() })
+            .where(and(eq(personalAccessTokens.userId, userId), isNull(personalAccessTokens.revokedAt)))
+            .returning({ id: personalAccessTokens.id });
+        return rows.length;
+    }
+
+    /** SEC-46 — la contraseña acaba de cambiar: los enlaces viejos (sin generación) ya no valen. */
+    private async markPasswordChanged(userId: number): Promise<void> {
+        await this.redis.set(pwChangedKey(userId), String(Date.now()), 'EX', PW_CHANGED_TTL_SECONDS).catch(() => undefined);
     }
 
     /**
@@ -342,7 +411,7 @@ export class AuthService implements OnModuleInit {
      * tokens. Entra quien abre el enlace que llega a la casilla.
      */
     private async turnIntoInvitation(tx: Tx, userId: number): Promise<void> {
-        const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
+        const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
         await tx
             .update(users)
             .set({ passwordHash, invitedAt: new Date(), totpSecret: null, totpEnabledAt: null, totpBackupCodes: null })
@@ -359,18 +428,34 @@ export class AuthService implements OnModuleInit {
     }
 
     /** Consume el token y setea la nueva contraseña. Token de un solo uso. */
-    async resetPassword(token: string, password: string): Promise<void> {
-        // SEC-26: un solo uso ATÓMICO (GETDEL), como el magic link y la
-        // verificación de email — get+del dejaba una carrera.
-        const userId = await this.redis.getdel(resetKey(token));
-        if (!userId) {
-            throw new BadRequestException({
+    async resetPassword(token: string, password: string, meta: { ip?: string } = {}): Promise<void> {
+        const invalid = (): BadRequestException =>
+            new BadRequestException({
                 code: 'invalid_reset_token',
                 message: 'El enlace es inválido o expiró. Pide uno nuevo.',
                 data: { status: 400 },
             });
+        // SEC-26: un solo uso ATÓMICO (GETDEL), como el magic link y la
+        // verificación de email — get+del dejaba una carrera.
+        const raw = await this.redis.getdel(resetKey(token));
+        const parsed = raw ? parseResetValue(raw) : null;
+        if (!parsed) throw invalid();
+        const userId = parsed.userId;
+        // SEC-46 — el enlace es de la contraseña ACTUAL: si cambió después de
+        // emitirlo (se canjeó otro enlace, se cambió estando adentro), no vale.
+        const [current] = await this.db
+            .select({ passwordHash: users.passwordHash })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+        if (!current) throw invalid();
+        if (parsed.gen !== null) {
+            if (!safeEqualHex(parsed.gen, passwordGeneration(current.passwordHash))) throw invalid();
+        } else if ((await this.redis.exists(pwChangedKey(userId)).catch(() => 0)) > 0) {
+            // Enlace de antes de SEC-46 (sin generación) y la contraseña ya cambió.
+            throw invalid();
         }
-        const passwordHash = await argon2.hash(password);
+        const passwordHash = await hashPassword(password);
         // v0.1.240: el enlace llegó a la casilla de la persona, así que abrirlo
         // prueba que el email es suyo (cuenta verificada) y cierra una
         // invitación pendiente.
@@ -388,27 +473,29 @@ export class AuthService implements OnModuleInit {
                 totpEnabledAt: sql`case when ${users.emailVerifiedAt} is null then null else ${users.totpEnabledAt} end`,
                 totpBackupCodes: sql`case when ${users.emailVerifiedAt} is null then null else ${users.totpBackupCodes} end`,
             })
-            .where(eq(users.id, Number(userId)))
+            // SEC-46 — sólo si la contraseña sigue siendo la que se leyó: dos
+            // enlaces válidos canjeados a la vez → gana uno, el otro es inválido.
+            .where(and(eq(users.id, userId), eq(users.passwordHash, current.passwordHash)))
             .returning({ email: users.email });
+        if (!updated) throw invalid();
+        await this.markPasswordChanged(userId);
         // v0.1.254 — el aviso de "demasiados intentos" ofrece restablecer la
         // contraseña como salida, pero el contador seguía ahí y el login nuevo
         // rebotaba igual hasta que vencían los 15 minutos. Quien canjeó el
-        // enlace probó que el correo es suyo: se le levanta el freno.
-        if (updated?.email) await this.redis.del(loginFailKey(updated.email)).catch(() => undefined);
-        await this.redis.del(passwordCheckFailKey(Number(userId))).catch(() => undefined);
+        // enlace probó que el correo es suyo: se le levanta el freno (el techo
+        // de la cuenta y el de la red desde donde canjeó el enlace).
+        await this.redis.del(loginFailKey(updated.email), loginFailNetKey(updated.email, meta.ip)).catch(() => undefined);
+        await this.redis.del(passwordCheckFailKey(userId)).catch(() => undefined);
         // SEC-22 (v0.1.113): cambiar la contraseña REVOCA todas las sesiones
         // abiertas. Sin esto, quien hubiera robado una sesión seguía dentro
         // después de que la víctima "recuperaba" la cuenta (el TTL de sesión
         // es de 30 días deslizantes → acceso persistente).
-        await this.sessions.destroyAllForUser(Number(userId));
+        await this.sessions.destroyAllForUser(userId);
         // SEC-26 (v0.1.226): y los TOKENS de acceso (MCP pegados y conexiones
         // OAuth). Quien robó una sesión podía crear uno sin vencimiento y
         // seguir entrando por el MCP después de que la víctima recuperara la
         // cuenta. Recuperar la cuenta = asumir que alguien más la tuvo.
-        await this.db
-            .update(personalAccessTokens)
-            .set({ revokedAt: new Date() })
-            .where(and(eq(personalAccessTokens.userId, Number(userId)), isNull(personalAccessTokens.revokedAt)));
+        await this.revokeTokens(userId);
         this.logger.log(`Contraseña restablecida para userId=${userId} (sesiones y tokens revocados)`);
     }
 
@@ -436,7 +523,7 @@ export class AuthService implements OnModuleInit {
         // Sin correo de cuenta la invitación no llega y la cuenta nacería sin
         // que nadie pueda entrar: se corta ANTES de crearla (v0.1.240).
         await this.mail.assertAccountMailAvailable();
-        const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
+        const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
         const [user] = await this.db
             .insert(users)
             .values({ email: normEmail, passwordHash, name: name.trim(), invitedAt: new Date() })
@@ -559,7 +646,7 @@ export class AuthService implements OnModuleInit {
                     reclaimed = true;
                 }
             } else {
-                const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
+                const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
                 const [u] = await tx
                     .insert(users)
                     .values({ email, passwordHash, name: input.admin_name.trim(), invitedAt: new Date() })
@@ -741,6 +828,23 @@ export class AuthService implements OnModuleInit {
         return { origToken: data.origToken ?? null };
     }
 
+    /** SEC-46 — quien invita tiene el correo confirmado (los superadmins, siempre). */
+    private async assertCanInvite(inviterId: number): Promise<void> {
+        const [inviter] = await this.db
+            .select({ email: users.email, emailVerifiedAt: users.emailVerifiedAt })
+            .from(users)
+            .where(eq(users.id, inviterId))
+            .limit(1);
+        if (!inviter || inviter.emailVerifiedAt !== null) return;
+        if (this.env.PLATFORM_SUPERADMINS.includes(inviter.email.toLowerCase())) return;
+        throw new ForbiddenException({
+            code: 'email_unverified',
+            message:
+                'Confirma tu correo antes de invitar a otras personas: abre el enlace que te enviamos al registrarte o pide uno nuevo en Ajustes → Seguridad.',
+            data: { status: 403 },
+        });
+    }
+
     /** Token de un solo uso + email para invitar o resetear (link a /reset). */
     private async issueSetupLink(
         userId: number,
@@ -758,7 +862,10 @@ export class AuthService implements OnModuleInit {
             ...(opts.invitedBy ? { invitedBy: mailLabel(opts.invitedBy) } : {}),
             ...(opts.shared ? { shared: { label: mailLabel(opts.shared.label, 120) } } : {}),
         };
-        await this.redis.set(resetKey(token), String(userId), 'EX', invite ? INVITE_TTL_SECONDS : RESET_TTL_SECONDS);
+        // SEC-46 — el enlace lleva la generación de la contraseña de AHORA.
+        const [pw] = await this.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
+        const value = pw ? `${userId}.${passwordGeneration(pw.passwordHash)}` : String(userId);
+        await this.redis.set(resetKey(token), value, 'EX', invite ? INVITE_TTL_SECONDS : RESET_TTL_SECONDS);
         // `invite=1` sólo cambia los textos de la pantalla ("Define tu
         // contraseña" en vez de "Nueva contraseña"); el token es el mismo.
         const brand = await this.accountBrand({ tenantId: opts.tenantId ?? null });
@@ -833,6 +940,13 @@ export class AuthService implements OnModuleInit {
         alreadyGuest: boolean;
     }> {
         const email = input.email.trim().toLowerCase();
+        // SEC-46 — invitar manda correos por la cuenta de la plataforma a
+        // terceros: hace falta haber confirmado el correo propio (una cuenta
+        // recién registrada con una dirección inventada no sirve para mandar
+        // invitaciones). La consola de plataforma no pasa por aquí.
+        if (typeof opts.invitedById === 'number' && opts.skipMailBudget !== true) {
+            await this.assertCanInvite(opts.invitedById);
+        }
         // Un admin de una empresa NO puede sumar a un superadmin: sumar una
         // cuenta existente no le pide permiso a nadie, y la cuenta del operador
         // no puede quedar en manos de un cliente (menciones, asignaciones,
@@ -906,7 +1020,7 @@ export class AuthService implements OnModuleInit {
                 reclaim = this.isUnprovenAccount(existing);
             } else {
                 const fallbackName = email.split('@')[0] ?? email;
-                const passwordHash = await argon2.hash(randomBytes(32).toString('hex'));
+                const passwordHash = await hashPassword(randomBytes(32).toString('hex'));
                 const [u] = await tx
                     .insert(users)
                     .values({ email, passwordHash, name: input.name?.trim() || fallbackName, invitedAt: new Date() })
@@ -1172,8 +1286,16 @@ export class AuthService implements OnModuleInit {
         if (this.env.PLATFORM_SUPERADMINS.includes(input.email.trim().toLowerCase())) {
             throw new ConflictException('Ya existe una cuenta con ese email');
         }
+        // SEC-46 — el email repetido se descarta ANTES de gastar un argon2 (la
+        // transacción lo vuelve a mirar por si dos altas llegan a la vez).
+        const [taken] = await this.db
+            .select({ id: users.id })
+            .from(users)
+            .where(sql`lower(${users.email}) = ${input.email.trim().toLowerCase()}`)
+            .limit(1);
+        if (taken) throw new ConflictException('Ya existe una cuenta con ese email');
 
-        const passwordHash = await argon2.hash(input.password);
+        const passwordHash = await hashPassword(input.password);
 
         const result = await this.db.transaction(async (tx) => {
             const existing = await tx
@@ -1261,14 +1383,22 @@ export class AuthService implements OnModuleInit {
         // era buena: leer, verificar y después sumar dejaba que una ráfaga en
         // paralelo probara muchas más contraseñas que el tope (todos los
         // pedidos en vuelo leían el mismo número).
-        const failKey = loginFailKey(input.email);
-        const attempts = await incrWithTtl(this.redis, failKey, LOGIN_FAIL_WINDOW_SECONDS);
-        if (attempts > LOGIN_FAIL_MAX) {
+        // SEC-46 — dos contadores: cuenta + red (el tope corto) y cuenta desde
+        // cualquier red (el techo). Ver LOGIN_FAIL_MAX.
+        const netKey = loginFailNetKey(input.email, meta.ip);
+        const emailKey = loginFailKey(input.email);
+        const [perNet, perEmail] = await Promise.all([
+            incrWithTtl(this.redis, netKey, LOGIN_FAIL_WINDOW_SECONDS),
+            incrWithTtl(this.redis, emailKey, LOGIN_FAIL_WINDOW_SECONDS),
+        ]);
+        if (perNet > LOGIN_FAIL_MAX || perEmail > LOGIN_FAIL_EMAIL_MAX) {
             throw new HttpException(
                 {
                     code: 'too_many_attempts',
                     message:
-                        'Demasiados intentos fallidos para esta cuenta. Espera unos minutos o restablece tu contraseña.',
+                        perNet > LOGIN_FAIL_MAX
+                            ? 'Demasiados intentos fallidos para esta cuenta desde tu conexión. Espera unos minutos o restablece tu contraseña.'
+                            : 'Demasiados intentos fallidos para esta cuenta. Espera unos minutos o restablece tu contraseña.',
                     data: { status: 429 },
                 },
                 429,
@@ -1285,14 +1415,17 @@ export class AuthService implements OnModuleInit {
         const hash =
             user?.passwordHash ??
             '$argon2id$v=19$m=65536,t=3,p=4$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-        const valid = await argon2.verify(hash, input.password).catch(() => false);
+        const valid = await verifyPassword(hash, input.password);
         if (!user || !valid) {
             // El fallo ya quedó contado arriba (ventana de 15 min).
             throw new UnauthorizedException('Credenciales inválidas');
         }
-        // Contraseña buena → se limpia el contador de la cuenta (también si
-        // está desactivada: no fue un intento fallido).
-        await this.redis.del(failKey);
+        // Contraseña buena → se limpia el contador de esta red y se descuenta
+        // este intento del techo de la cuenta (también si está desactivada: no
+        // fue un intento fallido). El techo no se borra: un login bueno del
+        // dueño no le devuelve el cupo entero a quien adivina desde otras redes.
+        await this.redis.del(netKey);
+        await this.redis.decr(emailKey).catch(() => undefined);
 
         // Cuenta desactivada por el operador (ADR-S15 F2): credenciales válidas
         // pero el acceso está bloqueado. Se revela sólo tras autenticar bien.
@@ -1404,6 +1537,8 @@ export class AuthService implements OnModuleInit {
             ip: parsed.ip,
             via: 'password',
             boundTenantId,
+            // SEC-46 — pasó el segundo factor (la consola de plataforma lo exige).
+            mfa: true,
         });
         return {
             user: this.toSessionUser(user),
@@ -1469,7 +1604,7 @@ export class AuthService implements OnModuleInit {
     }
 
     /** Paso 2: confirma el código, activa el factor y entrega los respaldos. */
-    async enableTwoFactor(userId: number, code: string): Promise<BackupCodes> {
+    async enableTwoFactor(userId: number, code: string, opts: { sessionToken?: string } = {}): Promise<BackupCodes> {
         const secret = await this.redis.get(totpPendingKey(userId));
         if (secret === null) {
             throw new BadRequestException({
@@ -1495,6 +1630,9 @@ export class AuthService implements OnModuleInit {
             })
             .where(eq(users.id, userId));
         await this.redis.del(totpPendingKey(userId));
+        // SEC-46 — la sesión desde la que se activó acaba de demostrar el
+        // segundo factor (el código del teléfono): cuenta como verificada.
+        if (opts.sessionToken) await this.sessions.markMfa(opts.sessionToken).catch(() => undefined);
         this.logger.log(`2FA activado por el usuario ${userId}`);
         return { backup_codes: codes };
     }
@@ -1515,6 +1653,63 @@ export class AuthService implements OnModuleInit {
             .set({ totpBackupCodes: codes.map((c) => sha256Hex(normalizeBackupCode(c))) })
             .where(eq(users.id, userId));
         return { backup_codes: codes };
+    }
+
+    /**
+     * SEC-46 — Confirma la contraseña actual antes de una acción sensible con
+     * la sesión abierta (empezar o activar el 2FA, códigos de respaldo nuevos,
+     * cerrar las demás sesiones). Con la sesión robada sola, quien la tiene
+     * podía ponerle a la cuenta SU segundo factor o echar al dueño de sus
+     * dispositivos. Mismo freno de intentos que el resto (`verifyAccountPassword`).
+     */
+    async assertCurrentPassword(userId: number, password: string): Promise<void> {
+        const [user] = await this.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
+        if (!user) throw new UnauthorizedException('Usuario inexistente');
+        const valid = await verifyAccountPassword(this.redis, userId, user.passwordHash, password);
+        if (!valid) {
+            throw new BadRequestException({
+                code: 'invalid_password',
+                message: 'La contraseña no es correcta',
+                data: { status: 400, errors: { password: 'No coincide' } },
+            });
+        }
+    }
+
+    /**
+     * SEC-46 — El operador de la plataforma QUITA el segundo factor de una
+     * cuenta (la persona perdió el teléfono y los códigos de respaldo). Queda
+     * en el log del servidor y en la bitácora de cada empresa de la persona
+     * (la registra quien llama). No sirve sobre la cuenta propia.
+     */
+    async adminDisableTwoFactor(operatorId: number, userId: number): Promise<{ email: string; tenantIds: number[] }> {
+        if (operatorId === userId) {
+            throw new BadRequestException({
+                code: 'self_two_factor_reset',
+                message: 'Tu propia verificación en dos pasos se quita desde tu cuenta (Ajustes → Seguridad).',
+                data: { status: 400 },
+            });
+        }
+        const [user] = await this.db
+            .select({ id: users.id, email: users.email, totpEnabledAt: users.totpEnabledAt })
+            .from(users)
+            .where(eq(users.id, userId))
+            .limit(1);
+        if (!user) throw new NotFoundException({ code: 'user_not_found', message: `Usuario ${userId} no existe`, data: { status: 404 } });
+        if (user.totpEnabledAt === null) {
+            throw new BadRequestException({
+                code: 'two_factor_not_enabled',
+                message: 'Esa cuenta no tiene activa la verificación en dos pasos.',
+                data: { status: 400 },
+            });
+        }
+        await this.db
+            .update(users)
+            .set({ totpSecret: null, totpEnabledAt: null, totpBackupCodes: null })
+            .where(eq(users.id, userId));
+        await this.redis.del(totpPendingKey(userId), mfaUserFailKey(userId), totpLastKey(userId)).catch(() => undefined);
+        const rows = await this.db.select({ tenantId: memberships.tenantId }).from(memberships).where(eq(memberships.userId, userId));
+        this.logger.warn(`2FA QUITADO por el operador ${operatorId} a la cuenta ${userId}`);
+        return { email: user.email, tenantIds: [...new Set(rows.map((r) => r.tenantId))] };
     }
 
     /**
@@ -1555,7 +1750,7 @@ export class AuthService implements OnModuleInit {
         userId: number,
         currentToken: string,
         input: { current_password: string; new_password: string },
-    ): Promise<{ revoked_sessions: number }> {
+    ): Promise<{ revoked_sessions: number; revoked_tokens: number }> {
         const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
         if (!user) throw new UnauthorizedException('Usuario inexistente');
 
@@ -1568,11 +1763,17 @@ export class AuthService implements OnModuleInit {
             });
         }
 
-        const passwordHash = await argon2.hash(input.new_password);
+        const passwordHash = await hashPassword(input.new_password);
         await this.db.update(users).set({ passwordHash }).where(eq(users.id, userId));
+        // Los enlaces de reset/invitación anteriores mueren con la contraseña
+        // (llevan su generación); los de antes de SEC-46, por la marca.
+        await this.markPasswordChanged(userId);
         const revoked = await this.sessions.destroyOthersForUser(userId, currentToken);
-        this.logger.log(`Contraseña cambiada por el usuario ${userId} (${revoked} sesiones cerradas)`);
-        return { revoked_sessions: revoked };
+        // SEC-46 — y los tokens (API, MCP) y conexiones OAuth: quien tuvo la
+        // sesión pudo crearse uno que sobrevivía al cambio de contraseña.
+        const revokedTokens = await this.revokeTokens(userId);
+        this.logger.log(`Contraseña cambiada por el usuario ${userId} (${revoked} sesiones y ${revokedTokens} tokens cerrados)`);
+        return { revoked_sessions: revoked, revoked_tokens: revokedTokens };
     }
 
     /** v0.1.238 — "Reenviar": igual que el alta, pero dice si no hay correo. */
@@ -1664,6 +1865,8 @@ export class AuthService implements OnModuleInit {
         sessionVia?: 'password' | 'portal' | null,
         /** La sesión es sólo de esta empresa (se abrió en su dirección). */
         boundTenantId?: number,
+        /** SEC-46 — la sesión pasó el segundo factor. */
+        sessionMfa?: boolean,
     ): Promise<AuthSession> {
         const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
         if (!user) {
@@ -1681,8 +1884,16 @@ export class AuthService implements OnModuleInit {
                 boundTenantId === undefined &&
                 sessionVia !== 'portal' &&
                 this.env.PLATFORM_SUPERADMINS.includes(user.email.toLowerCase());
+            // SEC-46 — mismo criterio que el SuperadminGuard: además de la
+            // contraseña, la consola pide el segundo factor activo (si no, el
+            // aviso `platform_2fa_required`) y una sesión que lo haya pasado
+            // (si no, volver a entrar con el código).
+            const allowNo2fa = this.env.PLATFORM_ALLOW_NO_2FA;
+            const has2fa = user.totpEnabledAt !== null;
             session.is_superadmin = operator && sessionVia === 'password';
-            session.platform_reauth = operator && sessionVia !== 'password';
+            session.platform_reauth =
+                operator && (sessionVia !== 'password' || (!allowNo2fa && has2fa && sessionMfa !== true));
+            session.platform_2fa_required = operator && sessionVia === 'password' && !allowNo2fa && !has2fa;
         }
         if (impersonatedBy) {
             const [op] = await this.db

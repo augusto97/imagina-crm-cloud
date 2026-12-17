@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+    AUTOMATION_MAX_STEPS,
+    AUTOMATION_RUN_MAX_HTTP_CALLS,
+    AUTOMATION_RUN_MAX_MS,
+    AUTOMATION_RUN_MAX_STEPS,
     INTEGRATION_KEYS,
     MAX_BATCH_CREATE_ITEMS,
     MAX_BATCH_UPDATE_ITEMS,
@@ -12,7 +16,8 @@ import {
 } from '@imagina-base/shared';
 import { describe, expect, it } from 'vitest';
 import { API_TOKEN_ROUTES, apiTokenLimits } from '../src/auth/api-token';
-import { signWebhookBody } from '../src/event-webhooks/event-webhooks.service';
+import { loadEnv } from '../src/config/env';
+import { PER_TENANT_CLAIM, PER_TENANT_IN_FLIGHT, signWebhookBody } from '../src/event-webhooks/event-webhooks.service';
 
 /**
  * La skill de integraciones (`.claude/skills/imagina-base-integraciones/`) es
@@ -84,5 +89,18 @@ describe('skill de integraciones al día con el código', () => {
         const retryLine = hooks.split('\n').find((l) => l.includes('Se reintenta')) ?? '';
         const following = hooks.slice(hooks.indexOf(retryLine), hooks.indexOf(retryLine) + 200);
         for (const h of human) expect(following, `reintento a ${h}`).toContain(h);
+    });
+
+    it('los topes de seguridad de las automatizaciones y de los webhooks son los del código', () => {
+        const autos = read('references/automatizaciones.md');
+        const hooks = read('references/webhooks-eventos.md');
+        const miles = (n: number): string => n.toLocaleString('es-CO');
+        expect(autos).toContain(`hasta **${AUTOMATION_MAX_STEPS} pasos**`);
+        expect(autos).toContain(`**${miles(AUTOMATION_RUN_MAX_STEPS)} pasos`);
+        expect(autos).toContain(`**${AUTOMATION_RUN_MAX_HTTP_CALLS} llamadas**`);
+        expect(autos).toContain(`**${AUTOMATION_RUN_MAX_MS / 60_000} minutos**`);
+        expect(autos).toContain(`**${loadEnv({}).AUTOMATIONS_TENANT_CONCURRENCY} tareas de una misma empresa`);
+        expect(hooks).toContain(`a lo sumo ${PER_TENANT_CLAIM} avisos vencidos`);
+        expect(hooks).toContain(`más de ${PER_TENANT_IN_FLIGHT} de una misma empresa`);
     });
 });

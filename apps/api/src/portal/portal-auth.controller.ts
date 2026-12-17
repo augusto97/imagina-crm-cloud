@@ -76,7 +76,7 @@ export class PortalAuthController {
         @Req() req: FastifyRequest,
         @Body(new ZodValidationPipe(portalSetPasswordSchema)) input: PortalSetPasswordInput,
     ): Promise<{ ok: true }> {
-        return this.auth.setPassword(portalActor(req), req.sessionToken!, input.password);
+        return this.auth.setPassword(portalActor(req), req.sessionToken!, input.password, { ip: req.ip });
     }
 }
 

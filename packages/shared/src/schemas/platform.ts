@@ -182,6 +182,8 @@ export const platformUserSchema = z.object({
     workspaces: z.number().int(),
     /** v0.1.240 — invitación pendiente (todavía no definió su contraseña). */
     pending: z.boolean().optional(),
+    /** SEC-46 — tiene la verificación en dos pasos activa (el operador puede quitarla). */
+    two_factor: z.boolean().optional(),
 });
 export type PlatformUser = z.infer<typeof platformUserSchema>;
 

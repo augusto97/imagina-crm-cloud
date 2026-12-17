@@ -274,6 +274,17 @@ export function useDeletePlatformUser() {
     });
 }
 
+/** SEC-46 — el operador quita la verificación en dos pasos de una cuenta. */
+export function useDisableUserTwoFactor() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: number): Promise<void> => {
+            await api.post(`/platform/users/${id}/disable-2fa`, {});
+        },
+        onSuccess: () => void qc.invalidateQueries({ queryKey: platformKeys.users() }),
+    });
+}
+
 export function useResetUserPassword() {
     return useMutation({
         mutationFn: async (id: number): Promise<void> => {

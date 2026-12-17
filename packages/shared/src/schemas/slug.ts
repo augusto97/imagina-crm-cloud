@@ -69,6 +69,33 @@ export const RESERVED_FIELD_SLUGS: readonly string[] = [
     ...POSTGRES_RESERVED_WORDS,
 ];
 
+/**
+ * SEC-47 — nombres que en JavaScript ya existen en cualquier
+ * objeto (`constructor`) o lo cambian (`__proto__`, `prototype`). Un campo con
+ * ese slug, usado como clave de un objeto armado por slug (el pie de la tabla,
+ * un informe), escribía en el `Object` global en vez de en su propio lugar.
+ *
+ * Sólo se bloquean como slug NUEVO (alta o cambio de slug): un campo que ya
+ * se llama así sigue funcionando, por eso NO están en `RESERVED_FIELD_SLUGS`
+ * (que también valida los campos que ya existen al leerlos). Lo que arma
+ * objetos por slug, además, usa objetos sin prototipo.
+ */
+export const JS_RESERVED_SLUGS: readonly string[] = ['constructor', 'prototype', '__proto__'];
+
+/** ¿Se puede usar como slug de un campo NUEVO? (formato, reservados y los de JavaScript). */
+export function isUsableNewFieldSlug(slug: string): boolean {
+    return SLUG_REGEX.test(slug) && !RESERVED_FIELD_SLUGS.includes(slug) && !JS_RESERVED_SLUGS.includes(slug);
+}
+
+/**
+ * El slug que propone el generador para un campo nuevo: si el de la etiqueta
+ * no se puede usar (reservado, o un nombre de JavaScript como «Constructor»),
+ * le antepone `campo_`.
+ */
+export function safeNewFieldSlug(slug: string): string {
+    return isUsableNewFieldSlug(slug) ? slug : `campo_${slug}`.slice(0, 63).replace(/_+$/g, '');
+}
+
 export const slugSchema = z
     .string()
     .regex(SLUG_REGEX, 'Slug inválido: snake_case, empieza con letra, máx 63 caracteres');
@@ -82,6 +109,11 @@ export const fieldSlugSchema = slugSchema.refine(
     (s) => !RESERVED_FIELD_SLUGS.includes(s),
     { message: 'Slug reservado por el sistema' },
 );
+
+/** El slug de un campo NUEVO (alta): además, ninguno de `JS_RESERVED_SLUGS`. */
+export const newFieldSlugSchema = fieldSlugSchema.refine((s) => !JS_RESERVED_SLUGS.includes(s), {
+    message: 'Slug reservado por el sistema',
+});
 
 export const tenantSlugSchema = z
     .string()

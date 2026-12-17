@@ -22,6 +22,12 @@ WorkingDirectory=/opt/imagina-base/current/apps/api
 EnvironmentFile=/opt/imagina-base/shared/.env.production
 # Node 22 debe estar en el PATH del servicio (ajusta si usas nvm/volta).
 ExecStart=/usr/bin/node dist/main.js
+# SEC-48 — Lo que crea la app (copias de seguridad, archivos subidos,
+# la configuración) es sólo de su usuario: otro usuario del servidor no lo lee.
+# deploy.sh deja legible la carpeta web/ de cada versión (la sirve nginx/Caddy).
+UMask=0077
+# Pool de hilos de libuv (argon2, DNS, compresión, archivos): ver apps/api/src/threadpool.ts.
+Environment=UV_THREADPOOL_SIZE=16
 Restart=on-failure
 RestartSec=3
 # Reinicio limpio: el API cierra colas BullMQ y conexiones en SIGTERM.

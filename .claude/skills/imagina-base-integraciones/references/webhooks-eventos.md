@@ -192,6 +192,12 @@ def verify_imagina_base(raw: bytes, header: str, secret: str, tolerance: int = 3
 ## 7. Límites
 
 - 25 suscripciones por empresa (`MAX_WEBHOOK_SUBSCRIPTIONS`).
+- Turnos entre empresas (`webhookFairShare`): con muchas empresas esperando,
+  cada vuelta del envío toma a lo sumo 3 avisos vencidos por empresa y nunca hay
+  más de 2 de una misma empresa saliendo a la vez (`PER_TENANT_CLAIM`,
+  `PER_TENANT_IN_FLIGHT`); una empresa sola usa los 8 lugares. Una dirección
+  lenta (hasta 10 s por aviso) atrasa sobre todo los avisos de su propia
+  empresa: contestar rápido (2xx y procesar después) es lo que mantiene el ritmo.
 - La dirección tiene que ser **https pública**: nada de red interna, ni usuario y
   contraseña en la URL (guardias anti-SSRF de la app).
 - Migrar una empresa a otra instalación no lleva sus webhooks (son credenciales

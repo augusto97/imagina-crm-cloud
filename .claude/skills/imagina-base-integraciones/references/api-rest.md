@@ -40,6 +40,11 @@ instalación**: un test exige que cubra exactamente las rutas abiertas al token.
 - Requisitos: capacidad `use_api` (admins; un rol propio puede sumarla) y el
   módulo `api` en el plan. Sin el módulo, el token devuelve 401.
 - Probar la conexión: `GET /whoami` → la persona, la empresa, el rol y el token.
+- **Cambiar o restablecer la contraseña de esa persona revoca TODOS sus tokens**
+  (API, MCP y conexiones OAuth): la integración empieza a recibir 401
+  `api_token_invalid` y hay que crear uno nuevo. Con un usuario «Integración X»
+  dedicado eso no pasa por accidente. Tampoco se crean tokens mientras el soporte
+  de la plataforma ve la cuenta (impersonación).
 
 ## 2. Rutas abiertas
 

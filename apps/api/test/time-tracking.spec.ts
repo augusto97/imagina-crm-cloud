@@ -350,4 +350,46 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         expect(await withTenant(pg.db, tenantB, (tx) => tx.select().from(timesheetWeeks))).toHaveLength(0);
         expect(await withTenant(pg.db, tenantA, (tx) => tx.select().from(timesheetWeeks))).toHaveLength(1);
     });
+
+    it('SEC-49 (H3) — hoja de horas ajena: las horas siempre, pero la lista y el título sólo de lo que quien mira puede ver', async () => {
+        await lists.create(tenantA, { name: 'Nómina', slug: 'nomina' });
+        const empleado = (await fields.create(tenantA, 'nomina', { label: 'Empleado', type: 'text', slug: 'empleado' })).id;
+        const n = await lists.get(tenantA, 'nomina');
+        // El manager sólo ve lo suyo en Nómina; el agente ve y edita todo.
+        await lists.update(tenantA, 'nomina', {
+            settings: {
+                ...n.settings,
+                permissions: {
+                    permissions: {
+                        manager: { view: 'own', create: true, edit: 'own', delete: 'none', fields_hidden: [] },
+                        agent: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: [] },
+                    },
+                },
+            },
+        });
+        const ajeno = await records.create(tenantA, ana, 'nomina', { data: { [`f${empleado}`]: 'Sueldo de Ana' } });
+        const suyo = await records.create(tenantA, caro, 'nomina', { data: { [`f${empleado}`]: 'Turno de Caro' } });
+        await time.create(tenantA, beto, 'nomina', ajeno.id, { work_date: '2026-12-14', duration: 60 } as never);
+        await time.create(tenantA, beto, 'nomina', suyo.id, { work_date: '2026-12-15', duration: 30 } as never);
+
+        const byId = (w: Awaited<ReturnType<TimesheetService['week']>>) => new Map(w.rows.map((r) => [r.record_id, r]));
+        let rows = byId(await sheets.week(tenantA, caro, beto.userId, '2026-12-14'));
+        expect(rows.get(ajeno.id)).toMatchObject({ record_title: `Registro #${ajeno.id}`, list_name: '', list_slug: String(n.id), total: 3600 });
+        expect(rows.get(suyo.id)).toMatchObject({ record_title: 'Turno de Caro', list_name: 'Nómina', list_slug: 'nomina', total: 1800 });
+        // El admin ve todo; la persona ve lo suyo con nombre.
+        expect(byId(await sheets.week(tenantA, ana, beto.userId, '2026-12-14')).get(ajeno.id)).toMatchObject({ record_title: 'Sueldo de Ana', list_name: 'Nómina' });
+        expect(byId(await sheets.week(tenantA, beto, beto.userId, '2026-12-14')).get(ajeno.id)).toMatchObject({ record_title: 'Sueldo de Ana' });
+
+        // Sin acceso a la lista: ni el nombre de la lista ni los títulos (las horas suman igual).
+        const n2 = await lists.get(tenantA, 'nomina');
+        const perms = (n2.settings as { permissions: { permissions: Record<string, unknown> } }).permissions.permissions;
+        await lists.update(tenantA, 'nomina', {
+            settings: { ...n2.settings, permissions: { permissions: { ...perms, manager: { view: 'none', create: false, edit: 'none', delete: 'none', fields_hidden: [] } } } },
+        });
+        const w = await sheets.week(tenantA, caro, beto.userId, '2026-12-14');
+        rows = byId(w);
+        expect(rows.get(suyo.id)).toMatchObject({ record_title: `Registro #${suyo.id}`, list_name: '' });
+        expect(JSON.stringify(w)).not.toMatch(/Nómina|nomina|Sueldo|Turno/);
+        expect(w.total).toBe(5400);
+    });
 });

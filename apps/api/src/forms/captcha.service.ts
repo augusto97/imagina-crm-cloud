@@ -128,6 +128,11 @@ export class CaptchaService {
         return this.usable(await this.readPlatform(), 'platform', null);
     }
 
+    /** SEC-46 — Las llaves de la PLATAFORMA (el registro público no es de ninguna empresa). */
+    async platformKeys(): Promise<ResolvedCaptcha | null> {
+        return this.usable(await this.readPlatform(), 'platform', null);
+    }
+
     /** Para el constructor: ¿se puede pedir captcha y con qué llaves? */
     async availability(tenantId: number, role: Role): Promise<CaptchaAvailability> {
         const r = await this.resolve(tenantId);
