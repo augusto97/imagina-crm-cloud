@@ -510,12 +510,12 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
                 {
                     title: 'Conecta tu sitio de propuestas',
                     text: 'En Ajustes → Integraciones, Proposals: la dirección de tu WordPress, el usuario y una contraseña de aplicación.',
-                    illustration: 'integ-galeria',
+                    illustration: 'integ-key-test',
                 },
                 {
                     title: 'Crea y envía la propuesta',
                     text: 'En una automatización, «Crear una propuesta»: eliges la plantilla y tomas el cliente del registro. Con «Enviar una propuesta» le llega por correo.',
-                    illustration: 'integ-acciones-apps',
+                    illustration: 'integ-connect-once',
                 },
             ],
         },
