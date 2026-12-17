@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import {
     changePasswordSchema,
+    confirmPasswordSchema,
     disableTwoFactorSchema,
     enableTwoFactorSchema,
     forgotPasswordSchema,
@@ -25,12 +26,15 @@ import {
     type AuthSession,
     type BackupCodes,
     type ChangePasswordInput,
+    type ChangePasswordResult,
+    type ConfirmPasswordInput,
     type DisableTwoFactorInput,
     type EnableTwoFactorInput,
     type ForgotPasswordInput,
     type LoginInput,
     type LoginResponse,
     type RegisterInput,
+    type RegisterOptions,
     type ResetPasswordInput,
     type TotpSetup,
     type VerifyEmailInput,
@@ -40,14 +44,55 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ENV, type Env } from '../config/env';
 import { AuthService } from './auth.service';
+import { assertAccountWideSession } from './host-tenant';
+import { RegistrationGuardService } from './registration-guard.service';
 import { SESSION_COOKIE, SessionGuard } from './session.guard';
+
+/**
+ * SEC-40 — El token de la sesión viaja SÓLO en la cookie httpOnly: la app no
+ * lo lee del JSON (usa la cookie) y devolverlo ahí lo dejaba al alcance de
+ * cualquier script de la página. Quien necesite un acceso sin cookie usa un
+ * token de la API (Ajustes → Seguridad).
+ */
+function withoutToken(session: AuthSession): AuthSession {
+    const { token: _token, ...rest } = session;
+    return rest;
+}
 
 @Controller('auth')
 export class AuthController {
     constructor(
         private readonly auth: AuthService,
         @Inject(ENV) private readonly env: Env,
+        private readonly registration: RegistrationGuardService,
     ) {}
+
+    /**
+     * SEC-40 — Lo que la pantalla de alta necesita: si el registro está
+     * abierto, el sello anti-robots y el captcha de la plataforma (si hay llaves).
+     */
+    @Get('register/options')
+    registerOptions(@Res({ passthrough: true }) reply: FastifyReply): Promise<RegisterOptions> {
+        void reply.header('Cache-Control', 'no-store');
+        return this.registration.options();
+    }
+
+    /** SEC-40 — La página del captcha del alta (va en un iframe de la pantalla). */
+    @Get('register/captcha')
+    async registerCaptcha(@Res() reply: FastifyReply): Promise<void> {
+        const frame = await this.registration.captchaFrame();
+        if (!frame) {
+            void reply.code(404).header('Cache-Control', 'no-store').send({ code: 'captcha_off', message: 'No hay verificación anti-robots configurada', data: { status: 404 } });
+            return;
+        }
+        void reply
+            .header('Content-Type', 'text/html; charset=utf-8')
+            .header('Content-Security-Policy', frame.csp)
+            .header('Cache-Control', 'no-store')
+            .header('X-Content-Type-Options', 'nosniff')
+            .header('Referrer-Policy', 'no-referrer')
+            .send(frame.html);
+    }
 
     @Post('register')
     async register(
@@ -55,9 +100,12 @@ export class AuthController {
         @Res({ passthrough: true }) reply: FastifyReply,
         @Req() req?: FastifyRequest,
     ): Promise<AuthSession> {
+        // SEC-40 — registro cerrado, campo trampa, sello y captcha ANTES de
+        // tocar la base o gastar un argon2.
+        await this.registration.assertAllowed(input, req?.ip ?? '');
         const session = await this.auth.register(input, { host: req?.host });
         this.setSessionCookie(reply, session.token as string);
-        return session;
+        return withoutToken(session);
     }
 
     @Post('login')
@@ -77,7 +125,7 @@ export class AuthController {
         // v0.1.120 — con 2FA el login no abre sesión: devuelve el desafío.
         if ('mfa_required' in result) return result;
         this.setSessionCookie(reply, result.token as string);
-        return result;
+        return withoutToken(result);
     }
 
     /** v0.1.120 — Segundo paso del login: canjea el desafío con el código. */
@@ -90,7 +138,7 @@ export class AuthController {
     ): Promise<AuthSession> {
         const session = await this.auth.verifyTwoFactorLogin(input, { host: req?.host });
         this.setSessionCookie(reply, session.token as string);
-        return session;
+        return withoutToken(session);
     }
 
     // ── Verificación en dos pasos (v0.1.120) ────────────────────────────
@@ -101,35 +149,52 @@ export class AuthController {
     twoFactorStatus(
         @Req() req: FastifyRequest,
     ): Promise<{ enabled: boolean; backup_codes_left: number }> {
+        assertAccountWideSession(req);
         return this.auth.twoFactorStatus(req.authUserId as number);
     }
 
-    /** Paso 1: propone un secreto + el URI del QR (todavía no lo activa). */
+    /**
+     * Paso 1: propone un secreto + el URI del QR (todavía no lo activa).
+     * SEC-40 — exige la contraseña: con una sesión robada sola, quien la tenía
+     * le ponía a la cuenta SU segundo factor y dejaba afuera al dueño.
+     */
     @Post('2fa/setup')
     @HttpCode(200)
     @UseGuards(SessionGuard)
-    setupTwoFactor(@Req() req: FastifyRequest): Promise<TotpSetup> {
+    async setupTwoFactor(
+        @Req() req: FastifyRequest,
+        @Body(new ZodValidationPipe(confirmPasswordSchema)) input: ConfirmPasswordInput,
+    ): Promise<TotpSetup> {
+        assertAccountWideSession(req);
+        await this.auth.assertCurrentPassword(req.authUserId as number, input.password);
         // v0.1.450 — el nombre que muestra la app del teléfono sigue la marca
         // de la empresa abierta (sólo si la persona es miembro: lo revisa el servicio).
         return this.auth.setupTwoFactor(req.authUserId as number, { host: req.host, tenantId: headerTenantId(req) });
     }
 
-    /** Paso 2: confirma el código y devuelve los códigos de respaldo. */
+    /** Paso 2: confirma el código (y la contraseña) y devuelve los códigos de respaldo. */
     @Post('2fa/enable')
     @HttpCode(200)
     @UseGuards(SessionGuard)
-    enableTwoFactor(
+    async enableTwoFactor(
         @Req() req: FastifyRequest,
         @Body(new ZodValidationPipe(enableTwoFactorSchema)) input: EnableTwoFactorInput,
     ): Promise<BackupCodes> {
-        return this.auth.enableTwoFactor(req.authUserId as number, input.code);
+        assertAccountWideSession(req);
+        await this.auth.assertCurrentPassword(req.authUserId as number, input.password);
+        return this.auth.enableTwoFactor(req.authUserId as number, input.code, { sessionToken: req.sessionToken });
     }
 
-    /** Nuevos códigos de respaldo (invalida los anteriores). */
+    /** Nuevos códigos de respaldo (invalida los anteriores). SEC-40 — exige la contraseña. */
     @Post('2fa/backup-codes')
     @HttpCode(200)
     @UseGuards(SessionGuard)
-    regenerateBackupCodes(@Req() req: FastifyRequest): Promise<BackupCodes> {
+    async regenerateBackupCodes(
+        @Req() req: FastifyRequest,
+        @Body(new ZodValidationPipe(confirmPasswordSchema)) input: ConfirmPasswordInput,
+    ): Promise<BackupCodes> {
+        assertAccountWideSession(req);
+        await this.auth.assertCurrentPassword(req.authUserId as number, input.password);
         return this.auth.regenerateBackupCodes(req.authUserId as number);
     }
 
@@ -141,6 +206,7 @@ export class AuthController {
         @Req() req: FastifyRequest,
         @Body(new ZodValidationPipe(disableTwoFactorSchema)) input: DisableTwoFactorInput,
     ): Promise<void> {
+        assertAccountWideSession(req);
         await this.auth.disableTwoFactor(req.authUserId as number, input.password);
     }
 
@@ -179,7 +245,8 @@ export class AuthController {
     changePassword(
         @Req() req: FastifyRequest,
         @Body(new ZodValidationPipe(changePasswordSchema)) input: ChangePasswordInput,
-    ): Promise<{ revoked_sessions: number }> {
+    ): Promise<ChangePasswordResult> {
+        assertAccountWideSession(req);
         return this.auth.changePassword(
             req.authUserId as number,
             req.sessionToken as string,
@@ -210,6 +277,7 @@ export class AuthController {
     @Get('sessions')
     @UseGuards(SessionGuard)
     async sessions(@Req() req: FastifyRequest): Promise<ActiveSessionsResponse> {
+        assertAccountWideSession(req);
         return {
             data: await this.auth.listSessions(
                 req.authUserId as number,
@@ -223,14 +291,24 @@ export class AuthController {
     @HttpCode(204)
     @UseGuards(SessionGuard)
     async revokeSession(@Req() req: FastifyRequest, @Param('id') id: string): Promise<void> {
+        assertAccountWideSession(req);
         await this.auth.revokeSession(req.authUserId as number, id);
     }
 
-    /** Cierra TODAS menos la actual ("salir en los otros dispositivos"). */
+    /**
+     * Cierra TODAS menos la actual ("salir en los otros dispositivos").
+     * SEC-40 — exige la contraseña: con una sesión robada sola, quien la tenía
+     * echaba al dueño de todos sus dispositivos.
+     */
     @Delete('sessions')
     @HttpCode(200)
     @UseGuards(SessionGuard)
-    revokeOtherSessions(@Req() req: FastifyRequest): Promise<{ revoked_sessions: number }> {
+    async revokeOtherSessions(
+        @Req() req: FastifyRequest,
+        @Body(new ZodValidationPipe(confirmPasswordSchema)) input: ConfirmPasswordInput,
+    ): Promise<{ revoked_sessions: number }> {
+        assertAccountWideSession(req);
+        await this.auth.assertCurrentPassword(req.authUserId as number, input.password);
         return this.auth.revokeOtherSessions(
             req.authUserId as number,
             req.sessionToken as string,
@@ -240,7 +318,7 @@ export class AuthController {
     @Get('me')
     @UseGuards(SessionGuard)
     me(@Req() req: FastifyRequest): Promise<AuthSession> {
-        return this.auth.me(req.authUserId as number, req.impersonatedBy, req.sessionVia ?? null, req.boundTenantId);
+        return this.auth.me(req.authUserId as number, req.impersonatedBy, req.sessionVia ?? null, req.boundTenantId, req.sessionMfa === true);
     }
 
     /**
@@ -264,14 +342,18 @@ export class AuthController {
         return { ok: true };
     }
 
-    /** Pide el email de reset. Siempre 204 (no revela si el email existe). */
+    /**
+     * Pide el email de reset. Siempre 204 (no revela si el email existe).
+     * SEC-40 — el trabajo se hace DESPUÉS de responder: el tiempo de respuesta
+     * tampoco lo revela.
+     */
     @Post('forgot-password')
     @HttpCode(204)
     async forgotPassword(
         @Body(new ZodValidationPipe(forgotPasswordSchema)) input: ForgotPasswordInput,
         @Req() req?: FastifyRequest,
     ): Promise<void> {
-        await this.auth.requestPasswordReset(input.email, { host: req?.host });
+        await this.auth.startPasswordReset(input.email, { host: req?.host });
     }
 
     /** Setea la nueva contraseña con el token del email. */
@@ -279,8 +361,9 @@ export class AuthController {
     @HttpCode(204)
     async resetPassword(
         @Body(new ZodValidationPipe(resetPasswordSchema)) input: ResetPasswordInput,
+        @Req() req?: FastifyRequest,
     ): Promise<void> {
-        await this.auth.resetPassword(input.token, input.password);
+        await this.auth.resetPassword(input.token, input.password, { ip: req?.ip });
     }
 
     private setSessionCookie(reply: FastifyReply, token: string): void {

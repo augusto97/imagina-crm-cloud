@@ -24,10 +24,14 @@ const PASSWORD = arg('password', 'Clave-de-demo-1');
 const NAME = arg('name', 'Laura Gómez');
 const COMPANY = arg('company', 'Café Aurora');
 
+// SEC-40 — el alta pide el sello anti-robots (y no acepta envíos de menos de 2 s).
+const opts = await (await fetch(`${API}/api/v1/auth/register/options`)).json();
+if (opts.captcha) throw new Error('La plataforma tiene captcha en el registro: crea la cuenta a mano o quita las llaves.');
+await new Promise((r) => setTimeout(r, 2100));
 const res = await fetch(`${API}/api/v1/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: NAME, workspace_name: COMPANY }),
+    body: JSON.stringify({ email: EMAIL, password: PASSWORD, name: NAME, workspace_name: COMPANY, stamp: opts.stamp }),
 });
 if (res.ok) console.log(`cuenta creada: ${EMAIL} · empresa «${COMPANY}»`);
 else if (res.status === 409) console.log(`la cuenta ${EMAIL} ya existía`);

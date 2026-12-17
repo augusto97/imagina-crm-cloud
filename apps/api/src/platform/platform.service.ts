@@ -1016,6 +1016,7 @@ export class PlatformService {
                 createdAt: users.createdAt,
                 disabledAt: users.disabledAt,
                 invitedAt: users.invitedAt,
+                totpEnabledAt: users.totpEnabledAt,
             })
             .from(users)
             .orderBy(desc(users.createdAt));
@@ -1037,7 +1038,7 @@ export class PlatformService {
     async setUserDisabled(userId: number, disabled: boolean): Promise<PlatformUser> {
         await this.auth.setUserDisabled(userId, disabled);
         const [u] = await this.db
-            .select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt, disabledAt: users.disabledAt, invitedAt: users.invitedAt })
+            .select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt, disabledAt: users.disabledAt, invitedAt: users.invitedAt, totpEnabledAt: users.totpEnabledAt })
             .from(users)
             .where(eq(users.id, userId))
             .limit(1);
@@ -1049,6 +1050,27 @@ export class PlatformService {
     /** Dispara el email de reset de contraseña de un usuario. */
     async resetUserPassword(userId: number): Promise<void> {
         await this.auth.adminResetPassword(userId);
+    }
+
+    /**
+     * SEC-40 — Quita la verificación en dos pasos de una cuenta (perdió el
+     * teléfono y los códigos). Queda en la bitácora de cada empresa de la
+     * persona, con quién lo hizo.
+     */
+    async disableUserTwoFactor(operatorId: number, userId: number): Promise<PlatformUser> {
+        const { email, tenantIds } = await this.auth.adminDisableTwoFactor(operatorId, userId);
+        for (const tenantId of tenantIds) {
+            await this.audit?.log({
+                tenantId,
+                userId: operatorId,
+                action: 'user.two_factor_reset',
+                targetType: 'user',
+                targetId: userId,
+                targetLabel: email,
+                meta: { via: 'platform' },
+            });
+        }
+        return this.userDto(userId);
     }
 
     /** Edita nombre/email y/o desactiva-reactiva una cuenta. */
@@ -1103,7 +1125,7 @@ export class PlatformService {
     /** DTO de un usuario por id (con nº de workspaces + flag superadmin). */
     private async userDto(userId: number): Promise<PlatformUser> {
         const [u] = await this.db
-            .select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt, disabledAt: users.disabledAt, invitedAt: users.invitedAt })
+            .select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt, disabledAt: users.disabledAt, invitedAt: users.invitedAt, totpEnabledAt: users.totpEnabledAt })
             .from(users)
             .where(eq(users.id, userId))
             .limit(1);
@@ -1116,7 +1138,7 @@ export class PlatformService {
     }
 
     private toUser(
-        u: { id: number; email: string; name: string; createdAt: Date; disabledAt: Date | null; invitedAt?: Date | null },
+        u: { id: number; email: string; name: string; createdAt: Date; disabledAt: Date | null; invitedAt?: Date | null; totpEnabledAt?: Date | null },
         workspaces: number,
         superset: Set<string>,
     ): PlatformUser {
@@ -1129,6 +1151,7 @@ export class PlatformService {
             is_superadmin: superset.has(u.email.toLowerCase()),
             workspaces,
             pending: u.invitedAt != null,
+            two_factor: u.totpEnabledAt != null,
         };
     }
 

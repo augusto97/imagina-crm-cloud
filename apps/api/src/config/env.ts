@@ -293,6 +293,23 @@ const envSchema = z.object({
                 .map((e) => e.trim().toLowerCase())
                 .filter(Boolean),
         ),
+    /**
+     * SEC-40 — La consola de plataforma exige que el superadmin tenga activa la
+     * verificación en dos pasos y que la sesión la haya pasado al entrar
+     * (`platform_2fa_required`). Salida de EMERGENCIA (perdiste el teléfono y
+     * los códigos de respaldo): `PLATFORM_ALLOW_NO_2FA=1` deja entrar con la
+     * contraseña sola. Apagado por defecto; quitarlo apenas se recupere el acceso.
+     */
+    PLATFORM_ALLOW_NO_2FA: boolFromString,
+    /**
+     * SEC-40 — Registro público (`POST /auth/register`). `false`/`0` lo cierra:
+     * la pantalla de alta lo dice y las cuentas nuevas se crean sólo por
+     * invitación (Miembros o la consola). Abierto por defecto.
+     */
+    REGISTRATION_OPEN: z
+        .string()
+        .default('true')
+        .transform((v) => !['false', '0', 'no', 'off'].includes(v.trim().toLowerCase())),
 
     // --- Auto-actualización desde GitHub Releases (ADR-S13).
     UPDATER_GITHUB_REPO: z.string().default('augusto97/imagina-crm-cloud'),
@@ -384,6 +401,10 @@ export function loadEnv(overrides: Partial<Record<string, string>> = {}): Env {
                 ? '[env] DEV_ALLOW_PRIVATE_EGRESS se IGNORA en producción: el guard anti-SSRF sigue activo.'
                 : '[env] DEV_ALLOW_PRIVATE_EGRESS=1: las peticiones salientes pueden ir a direcciones privadas y http:// (sólo desarrollo).',
         );
+    }
+    if (env.PLATFORM_ALLOW_NO_2FA && env.NODE_ENV === 'production') {
+        // SEC-40 — la salida de emergencia queda a la vista en el log.
+        console.warn('[env] PLATFORM_ALLOW_NO_2FA=1: la consola de plataforma acepta superadmins SIN verificación en dos pasos. Quítalo apenas recuperes el acceso.');
     }
     return env;
 }

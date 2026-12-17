@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { captchaProviderSchema } from './captcha';
 import { idSchema } from './common';
 import { capabilitySchema, roleSchema } from './membership';
 import { tenantSlugSchema } from './slug';
@@ -20,8 +21,34 @@ export const registerInputSchema = z.object({
      * nunca hace fallar el registro.
      */
     attribution: z.unknown().optional(),
+    /**
+     * Anti-robots del alta pública (SEC-40): campo trampa que una persona no
+     * ve (`hp`, tiene que llegar vacío), sello firmado de cuándo se abrió la
+     * pantalla (`stamp`, de `GET /auth/register/options`) y, si la plataforma
+     * cargó llaves de captcha, el token del widget (`captcha_token`).
+     */
+    hp: z.string().max(200).optional(),
+    stamp: z.string().max(200).optional(),
+    captcha_token: z.string().max(4096).optional(),
 });
 export type RegisterInput = z.infer<typeof registerInputSchema>;
+
+/**
+ * SEC-40 — Lo que necesita la pantalla de alta antes de mostrarse: si el
+ * registro público está abierto, el sello firmado y, si hay llaves de captcha
+ * en la plataforma, el proveedor y la llave pública del widget.
+ */
+export const registerOptionsSchema = z.object({
+    open: z.boolean(),
+    stamp: z.string(),
+    captcha: z
+        .object({
+            provider: captchaProviderSchema,
+            site_key: z.string(),
+        })
+        .nullable(),
+});
+export type RegisterOptions = z.infer<typeof registerOptionsSchema>;
 
 export const loginInputSchema = z.object({
     email: emailSchema,
@@ -108,6 +135,12 @@ export const authSessionSchema = z.object({
      * una vez, como hacía el sondeo.
      */
     platform_reauth: z.boolean().optional(),
+    /**
+     * SEC-40 — Superadmin que todavía no activó la verificación en dos pasos:
+     * la consola de plataforma la exige (`platform_2fa_required`). La app
+     * muestra el aviso con el enlace a Ajustes → Seguridad.
+     */
+    platform_2fa_required: z.boolean().optional(),
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
 
@@ -119,6 +152,25 @@ export const changePasswordSchema = z.object({
     new_password: passwordSchema,
 });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+/**
+ * SEC-40 — Cambiar la contraseña también desconecta los tokens de acceso
+ * (API, MCP) y las conexiones OAuth de la cuenta: quien tuvo la sesión pudo
+ * crearse uno. La pantalla dice cuántos se desconectaron.
+ */
+export const changePasswordResultSchema = z.object({
+    revoked_sessions: z.number().int(),
+    revoked_tokens: z.number().int().default(0),
+});
+export type ChangePasswordResult = z.infer<typeof changePasswordResultSchema>;
+
+/**
+ * SEC-40 — Confirmar con la contraseña actual una acción sensible con la
+ * sesión ya abierta (empezar el 2FA, códigos de respaldo nuevos, cerrar las
+ * demás sesiones): con una sesión robada sola no alcanza.
+ */
+export const confirmPasswordSchema = z.object({ password: z.string().min(1).max(128) });
+export type ConfirmPasswordInput = z.infer<typeof confirmPasswordSchema>;
 
 /**
  * Sesión activa del usuario ("Dispositivos"). El `id` es un hash del token:
@@ -162,7 +214,8 @@ export const totpCodeSchema = z
     .max(9)
     .regex(/^[0-9\s-]+$/, 'Sólo dígitos');
 
-export const enableTwoFactorSchema = z.object({ code: totpCodeSchema });
+/** SEC-40 — el alta del 2FA se confirma también con la contraseña. */
+export const enableTwoFactorSchema = z.object({ code: totpCodeSchema, password: z.string().min(1).max(128) });
 export type EnableTwoFactorInput = z.infer<typeof enableTwoFactorSchema>;
 
 /** Los códigos de respaldo se muestran UNA sola vez, al habilitar o regenerar. */
@@ -170,7 +223,7 @@ export const backupCodesSchema = z.object({ backup_codes: z.array(z.string()) })
 export type BackupCodes = z.infer<typeof backupCodesSchema>;
 
 /** Desactivar el 2FA exige la contraseña (no basta con tener la sesión abierta). */
-export const disableTwoFactorSchema = z.object({ password: z.string().min(1) });
+export const disableTwoFactorSchema = z.object({ password: z.string().min(1).max(128) });
 export type DisableTwoFactorInput = z.infer<typeof disableTwoFactorSchema>;
 
 /**

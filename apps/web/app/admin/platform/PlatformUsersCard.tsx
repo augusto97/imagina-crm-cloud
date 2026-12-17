@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, KeyRound, Loader2, MailPlus, MoreHorizontal, Pencil, Plus, Save, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { Building2, KeyRound, Loader2, MailPlus, MoreHorizontal, Pencil, Plus, Save, ShieldCheck, ShieldOff, Trash2, UserPlus, Users, X } from 'lucide-react';
 import type { PlatformUser, StaffRole } from '@imagina-base/shared';
 
 import { ROLE_LABELS, RoleSelect, addedNotice, errorMessage } from '@/cloud/components/MemberControls';
@@ -37,6 +37,7 @@ import {
     useAddTenantMember,
     useCreatePlatformUser,
     useDeletePlatformUser,
+    useDisableUserTwoFactor,
     usePlatformTenants,
     usePlatformUsers,
     useRemoveTenantMember,
@@ -63,6 +64,7 @@ export function PlatformUsersCard(): JSX.Element {
     const reset = useResetUserPassword();
     const resendInvite = useResendUserInvite();
     const del = useDeletePlatformUser();
+    const disable2fa = useDisableUserTwoFactor();
 
     const [email, setEmail] = useState('');
     const [name, setName] = useState('');
@@ -111,6 +113,22 @@ export function PlatformUsersCard(): JSX.Element {
         }
     };
 
+    /** SEC-40 — la persona perdió el teléfono y los códigos: se le quita el segundo factor. */
+    const doDisable2fa = async (u: PlatformUser): Promise<void> => {
+        const ok = window.confirm(
+            `${__('Se quita la verificación en dos pasos de')} ${u.email}. ${__('Hazlo sólo si confirmaste que es la persona (por ejemplo, por otro canal). Queda en la bitácora de sus empresas.')}`,
+        );
+        if (!ok) return;
+        setFormError(null);
+        setNotice(null);
+        try {
+            await disable2fa.mutateAsync(u.id);
+            setNotice(`${__('Se quitó la verificación en dos pasos de')} ${u.email}`);
+        } catch (err) {
+            fail(err);
+        }
+    };
+
     const doRemove = async (u: PlatformUser): Promise<void> => {
         const typed = window.prompt(`${__('Esto borra la cuenta de forma irreversible. Escribe el email para confirmar:')}\n\n${u.email}`);
         if (typed === null) return;
@@ -127,7 +145,7 @@ export function PlatformUsersCard(): JSX.Element {
         }
     };
 
-    const rowBusy = setDisabled.isPending || reset.isPending || del.isPending;
+    const rowBusy = setDisabled.isPending || reset.isPending || del.isPending || disable2fa.isPending;
 
     return (
         <Card>
@@ -258,6 +276,16 @@ export function PlatformUsersCard(): JSX.Element {
                                                         ) : (
                                                             <DropdownMenuItem onSelect={() => void doReset(u)}>
                                                                 <KeyRound className="imcrm-mr-2 imcrm-h-4 imcrm-w-4" /> {__('Enviar reset de contraseña')}
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        {u.two_factor && (
+                                                            <DropdownMenuItem
+                                                                onSelect={() => {
+                                                                    // El confirm es síncrono; diferir para no romper el cierre del menú.
+                                                                    setTimeout(() => void doDisable2fa(u), 0);
+                                                                }}
+                                                            >
+                                                                <ShieldOff className="imcrm-mr-2 imcrm-h-4 imcrm-w-4" /> {__('Quitar verificación en dos pasos…')}
                                                             </DropdownMenuItem>
                                                         )}
                                                         {!u.is_superadmin && (

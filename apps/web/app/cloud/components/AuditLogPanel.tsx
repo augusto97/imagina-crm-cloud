@@ -136,6 +136,8 @@ const ACTION_META: Record<string, { text: string; danger?: boolean }> = {
     'guest.remove': { text: 'quitó al invitado', danger: true },
     'guest.promote': { text: 'pasó a miembro al invitado' },
     'member.invite_resend': { text: 'reenvió la invitación a' },
+    // SEC-40 — el operador de la plataforma (soporte) quitó el segundo factor.
+    'user.two_factor_reset': { text: 'quitó la verificación en dos pasos de', danger: true },
     'member.role_change': { text: 'cambió el rol de' },
     // B2 — capacidad de una persona en la carga de trabajo.
     'workload.capacity': { text: 'cambió la capacidad de trabajo de' },

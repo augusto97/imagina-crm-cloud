@@ -187,6 +187,8 @@ import {
     auditFeedSchema,
     backupCodesSchema,
     changePasswordSchema,
+    changePasswordResultSchema,
+    confirmPasswordSchema,
     deleteAccountSchema,
     disableTwoFactorSchema,
     enableTwoFactorSchema,
@@ -273,6 +275,7 @@ import {
     tenantTransferStatusSchema,
     workspaceMemberSchema,
     registerInputSchema,
+    registerOptionsSchema,
     slugCheckResultSchema,
     smtpConfigSchema,
     smtpConfigPublicSchema,
@@ -377,6 +380,8 @@ import {
     type UpdateBackupsSettingsInput,
     type WorkspaceMember,
     type RegisterInput,
+    type RegisterOptions,
+    type ChangePasswordResult,
     type SlugCheckQuery,
     type SlugCheckResult,
     type SmtpConfig,
@@ -464,6 +469,14 @@ export class CloudClient {
     }
 
     // --- auth ---
+    /** SEC-40 — registro abierto, sello anti-robots y captcha de la plataforma. */
+    registerOptions(): Promise<RegisterOptions> {
+        return this.request('GET', '/auth/register/options', { schema: registerOptionsSchema });
+    }
+    /** La página del captcha del alta (va en un iframe; habla por postMessage). */
+    registerCaptchaUrl(): string {
+        return `${this.baseUrl}/auth/register/captcha`;
+    }
     register(input: RegisterInput): Promise<AuthSession> {
         return this.request('POST', '/auth/register', {
             body: registerInputSchema.parse(input),
@@ -499,10 +512,10 @@ export class CloudClient {
     }
 
     // --- seguridad de la cuenta (v0.1.116) ---
-    changePassword(input: ChangePasswordInput): Promise<{ revoked_sessions: number }> {
+    changePassword(input: ChangePasswordInput): Promise<ChangePasswordResult> {
         return this.request('POST', '/auth/change-password', {
             body: changePasswordSchema.parse(input),
-            schema: z.object({ revoked_sessions: z.number() }),
+            schema: changePasswordResultSchema,
         });
     }
     activeSessions(): Promise<ActiveSessionsResponse> {
@@ -511,8 +524,10 @@ export class CloudClient {
     revokeSession(id: string): Promise<void> {
         return this.request('DELETE', `/auth/sessions/${encodeURIComponent(id)}`, {});
     }
-    revokeOtherSessions(): Promise<{ revoked_sessions: number }> {
+    /** SEC-40 — cerrar las demás sesiones pide la contraseña. */
+    revokeOtherSessions(password: string): Promise<{ revoked_sessions: number }> {
         return this.request('DELETE', '/auth/sessions', {
+            body: confirmPasswordSchema.parse({ password }),
             schema: z.object({ revoked_sessions: z.number() }),
         });
     }
@@ -540,17 +555,24 @@ export class CloudClient {
             schema: z.object({ enabled: z.boolean(), backup_codes_left: z.number() }),
         });
     }
-    setupTwoFactor(): Promise<TotpSetup> {
-        return this.request('POST', '/auth/2fa/setup', { schema: totpSetupSchema });
+    /** SEC-40 — empezar el alta, activarla y pedir códigos nuevos piden la contraseña. */
+    setupTwoFactor(password: string): Promise<TotpSetup> {
+        return this.request('POST', '/auth/2fa/setup', {
+            body: confirmPasswordSchema.parse({ password }),
+            schema: totpSetupSchema,
+        });
     }
-    enableTwoFactor(code: string): Promise<BackupCodes> {
+    enableTwoFactor(code: string, password: string): Promise<BackupCodes> {
         return this.request('POST', '/auth/2fa/enable', {
-            body: enableTwoFactorSchema.parse({ code }),
+            body: enableTwoFactorSchema.parse({ code, password }),
             schema: backupCodesSchema,
         });
     }
-    regenerateBackupCodes(): Promise<BackupCodes> {
-        return this.request('POST', '/auth/2fa/backup-codes', { schema: backupCodesSchema });
+    regenerateBackupCodes(password: string): Promise<BackupCodes> {
+        return this.request('POST', '/auth/2fa/backup-codes', {
+            body: confirmPasswordSchema.parse({ password }),
+            schema: backupCodesSchema,
+        });
     }
     disableTwoFactor(password: string): Promise<void> {
         return this.request('POST', '/auth/2fa/disable', {

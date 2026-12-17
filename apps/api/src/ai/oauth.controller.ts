@@ -1,4 +1,4 @@
-import { sessionTenantScope } from '../auth/host-tenant';
+import { assertNotImpersonating, sessionTenantScope } from '../auth/host-tenant';
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { oauthApproveInputSchema, type OauthApproveInput, type OauthAuthorizationRequest, type OauthDecision } from '@imagina-base/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -98,6 +98,8 @@ export class OauthController {
         @Param('id') id: string,
         @Body(new ZodValidationPipe(oauthApproveInputSchema)) input: OauthApproveInput,
     ): Promise<OauthDecision> {
+        // SEC-40 — el soporte que impersona no conecta apps a la cuenta ajena.
+        assertNotImpersonating(req);
         // Una sesión atada a una empresa no autoriza un conector para OTRA.
         // v0.1.450: la dirección de una agencia también vale para sus clientes.
         if (req.boundTenantId !== undefined && !(await this.oauth.inBoundScope(req.boundTenantId, input.tenant_id))) throw sessionTenantScope();

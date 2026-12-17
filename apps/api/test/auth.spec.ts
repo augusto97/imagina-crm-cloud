@@ -268,9 +268,9 @@ describe('AuthService (Postgres + Redis reales)', () => {
         await expect(auth.revokeSession(a.user.id, 'no-existe')).rejects.toThrow();
     });
 
-    it('bloquea la fuerza bruta POR CUENTA aunque cambie la IP', async () => {
-        // El límite por IP de main.ts no frena a mil IPs contra el mismo email;
-        // este contador vive en Redis y es por cuenta.
+    it('bloquea la fuerza bruta por cuenta + red; desde otra red el dueño sigue entrando', async () => {
+        // SEC-40 — el tope corto es por cuenta Y red (antes, sólo por cuenta:
+        // cualquiera dejaba afuera a cualquiera con 10 intentos malos).
         const email = 'bruta@acme.test';
         await auth.register({
             email,
@@ -278,16 +278,20 @@ describe('AuthService (Postgres + Redis reales)', () => {
             name: 'Bruta',
             workspace_name: 'Bruta WS',
         });
+        const attacker = { ip: '203.0.113.7' };
         for (let i = 0; i < 10; i++) {
-            await expect(auth.login({ email, password: 'incorrecta' })).rejects.toThrow();
+            await expect(auth.login({ email, password: 'incorrecta' }, attacker)).rejects.toThrow();
         }
-        // Al pasar el tope, ni siquiera la contraseña BUENA entra.
-        await expect(auth.login({ email, password: 'secreto-123' })).rejects.toThrow(
+        // Desde esa red, al pasar el tope, ni siquiera la contraseña BUENA entra…
+        await expect(auth.login({ email, password: 'secreto-123' }, attacker)).rejects.toThrow(
             /demasiados intentos/i,
         );
-        await redis.del(`loginfail:${email}`);
-        const ok = await loginOk(auth, { email, password: 'secreto-123' });
-        expect(ok.token).toBeTruthy();
+        // …pero el dueño, desde SU conexión, entra igual.
+        const owner = await auth.login({ email, password: 'secreto-123' }, { ip: '198.51.100.20' });
+        expect('token' in owner && owner.token).toBeTruthy();
+        await redis.del(`loginfail:${email}`, `loginfailnet:${email}:203.0.113.7`);
+        const ok = await auth.login({ email, password: 'secreto-123' }, attacker);
+        expect('token' in ok && ok.token).toBeTruthy();
     });
 
     it('una ráfaga de contraseñas en PARALELO no pasa el tope por cuenta', async () => {
@@ -306,11 +310,13 @@ describe('AuthService (Postgres + Redis reales)', () => {
         expect(results.filter((r) => r === 'locked').length).toBeGreaterThanOrEqual(20);
         expect(results.filter((r) => r === 'ok' || r === 'other')).toHaveLength(0);
 
-        // Y un login bueno después de unos fallos sigue limpiando el contador.
-        await redis.del(`loginfail:${email}`);
+        // Y un login bueno después de unos fallos sigue limpiando el contador
+        // de su red (y descuenta su intento del techo de la cuenta).
+        await redis.del(`loginfail:${email}`, `loginfailnet:${email}:unknown`);
         for (let i = 0; i < 3; i++) await expect(auth.login({ email, password: 'incorrecta' })).rejects.toThrow();
         await loginOk(auth, { email, password: 'secreto-123' });
-        expect(await redis.get(`loginfail:${email}`)).toBeNull();
+        expect(await redis.get(`loginfailnet:${email}:unknown`)).toBeNull();
+        expect(Number(await redis.get(`loginfail:${email}`))).toBe(3);
 
         // Lo mismo las acciones que piden la contraseña con la sesión abierta.
         const [u] = await pg.db.select().from(users).where(eq(users.email, email)).limit(1);

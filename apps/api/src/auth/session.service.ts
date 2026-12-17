@@ -50,6 +50,12 @@ export interface SessionData {
      * la consola de plataforma. Ver `auth/host-tenant.ts`.
      */
     boundTenantId?: number;
+    /**
+     * SEC-40 — la sesión pasó el SEGUNDO factor (código de la app o de
+     * respaldo al entrar, o lo acaba de activar). La consola de plataforma lo
+     * exige.
+     */
+    mfa?: boolean;
 }
 
 /** Sesión activa tal como la ve el dueño de la cuenta (nunca expone el token). */
@@ -67,12 +73,43 @@ export interface ActiveSession {
 
 /** Id PÚBLICO de una sesión: hash del token (el token es la credencial y no sale nunca). */
 export function sessionPublicId(token: string): string {
-    return createHash('sha256').update(token).digest('hex').slice(0, 16);
+    return sha256Hex(token).slice(0, 16);
+}
+
+function sha256Hex(s: string): string {
+    return createHash('sha256').update(s).digest('hex');
+}
+
+/**
+ * SEC-40 — Vida MÁXIMA de una sesión, aunque se use todos los días (el TTL de
+ * Redis se desliza con cada uso: sin este tope, una sesión robada y usada a
+ * diario no vencía nunca).
+ */
+export const SESSION_MAX_AGE_DAYS = 90;
+const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_DAYS * 86_400_000;
+
+/** Así es un token de sesión: 32 bytes en base64url (43 caracteres). */
+const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+/** Un miembro del índice ya guardado como hash (sha256 hex). */
+const HASH_SHAPE = /^[0-9a-f]{64}$/;
+
+/** ¿La sesión ya pasó su tope (impersonación) o su vida máxima? */
+function sessionExpired(data: SessionData, now = Date.now()): boolean {
+    if (data.expiresAt && Date.parse(data.expiresAt) < now) return true;
+    const born = Date.parse(data.createdAt);
+    return Number.isFinite(born) && born + SESSION_MAX_AGE_MS < now;
 }
 
 /**
  * Sesiones opacas en Redis (STANDALONE.md §5): revocación instantánea,
- * sin JWT stateless. TTL deslizante — cada lectura renueva la expiración.
+ * sin JWT stateless. TTL deslizante — cada lectura renueva la expiración —
+ * con una vida máxima de `SESSION_MAX_AGE_DAYS` desde que se abrió.
+ *
+ * SEC-40 — En Redis NO se guarda el token: la clave es `sess:<sha256(token)>`
+ * y el índice por usuario guarda esos hashes. Quien lea un volcado de Redis
+ * (una copia, un backup, un `MONITOR`) no se lleva sesiones usables. Las
+ * sesiones de antes (`sess:<token>`, y el token crudo en el índice) se siguen
+ * aceptando y se pasan al formato nuevo la primera vez que se usan.
  */
 @Injectable()
 export class SessionService {
@@ -81,18 +118,38 @@ export class SessionService {
         @Inject(ENV) private readonly env: Env,
     ) {}
 
+    /** Clave de la sesión de un token (formato nuevo: el hash). */
     private key(token: string): string {
-        return `sess:${token}`;
+        return `sess:${sha256Hex(token)}`;
     }
 
-    /** Índice inverso userId → tokens, para revocar TODAS sus sesiones (desactivación). */
+    /** Clave de antes de SEC-40 (el token crudo); sólo para tokens con forma de token. */
+    private legacyKey(token: string): string | null {
+        return TOKEN_SHAPE.test(token) ? `sess:${token}` : null;
+    }
+
+    /**
+     * Clave de un miembro del índice: el hash (formato nuevo) o el token crudo
+     * (sesión vieja). En los dos casos la clave es `sess:<miembro>`.
+     */
+    private memberKey(member: string): string {
+        return `sess:${member}`;
+    }
+
+    /** ¿Este miembro del índice es la sesión de `token`? (hash nuevo o token viejo). */
+    private memberIs(member: string, token: string | undefined): boolean {
+        if (!token) return false;
+        return member === sha256Hex(token) || member === token;
+    }
+
+    /** Índice inverso userId → hashes de sus sesiones, para revocar TODAS (desactivación). */
     private userKey(userId: number): string {
         return `usess:${userId}`;
     }
 
-    /** Id público de una sesión (para listarla/revocarla sin exponer el token). */
-    private publicId(token: string): string {
-        return sessionPublicId(token);
+    /** Id público de una sesión a partir del miembro del índice (sin exponer nada usable). */
+    private publicId(member: string): string {
+        return HASH_SHAPE.test(member) ? member.slice(0, 16) : sessionPublicId(member);
     }
 
     /**
@@ -101,16 +158,16 @@ export class SessionService {
      * revocada deja de recibir avisos aunque el navegador siga suscripto.
      */
     async alivePublicIds(userId: number): Promise<Set<string>> {
-        const tokens = await this.redis.smembers(this.userKey(userId));
-        if (tokens.length === 0) return new Set();
-        const raws = await this.redis.mget(...tokens.map((t) => this.key(t)));
+        const members = await this.redis.smembers(this.userKey(userId));
+        if (members.length === 0) return new Set();
+        const raws = await this.redis.mget(...members.map((m) => this.memberKey(m)));
         const out = new Set<string>();
-        tokens.forEach((t, i) => {
+        members.forEach((m, i) => {
             const raw = raws[i];
             if (!raw) return;
             const data = JSON.parse(raw) as SessionData;
-            if (data.expiresAt && Date.parse(data.expiresAt) < Date.now()) return;
-            out.add(this.publicId(t));
+            if (sessionExpired(data)) return;
+            out.add(this.publicId(m));
         });
         return out;
     }
@@ -125,6 +182,8 @@ export class SessionService {
             portalAccount?: boolean;
             via?: 'password' | 'portal';
             boundTenantId?: number | null;
+            /** SEC-40 — la sesión se abre pasando el segundo factor. */
+            mfa?: boolean;
         } = {},
     ): Promise<string> {
         const token = randomBytes(32).toString('base64url');
@@ -143,12 +202,13 @@ export class SessionService {
                 : {}),
             ...(meta.via === 'password' ? { via: 'password' as const } : {}),
             ...(typeof meta.boundTenantId === 'number' ? { boundTenantId: meta.boundTenantId } : {}),
+            ...(meta.mfa === true ? { mfa: true } : {}),
         };
         await this.redis.set(this.key(token), JSON.stringify(data), 'EX', this.env.SESSION_TTL_SECONDS);
-        // Registrar el token en el set del usuario (para revocación masiva). El
-        // set vive un poco más que la sesión; los tokens ya expirados se limpian
-        // solos al revocar (del es no-op).
-        await this.redis.sadd(this.userKey(userId), token);
+        // Registrar la sesión (su hash) en el set del usuario (para revocación
+        // masiva). El set vive un poco más que la sesión; las ya expiradas se
+        // limpian solas al revocar (del es no-op).
+        await this.redis.sadd(this.userKey(userId), sha256Hex(token));
         await this.extendIndex(userId, this.env.SESSION_TTL_SECONDS * 2);
         return token;
     }
@@ -168,9 +228,9 @@ export class SessionService {
 
     /** Revoca TODAS las sesiones de un usuario (al desactivar la cuenta). */
     async destroyAllForUser(userId: number): Promise<void> {
-        const tokens = await this.redis.smembers(this.userKey(userId));
-        if (tokens.length > 0) {
-            await this.redis.del(...tokens.map((t) => this.key(t)));
+        const members = await this.redis.smembers(this.userKey(userId));
+        if (members.length > 0) {
+            await this.redis.del(...members.map((m) => this.memberKey(m)));
         }
         await this.redis.del(this.userKey(userId));
     }
@@ -180,16 +240,16 @@ export class SessionService {
      * `exceptToken` conserva la de quien cambió su contraseña del portal.
      */
     async destroyPortalSessions(userId: number, tenantId: number, exceptToken?: string): Promise<number> {
-        const tokens = await this.redis.smembers(this.userKey(userId));
-        if (tokens.length === 0) return 0;
-        const raws = await this.redis.mget(...tokens.map((t) => this.key(t)));
-        const doomed = tokens.filter((t, i) => {
+        const members = await this.redis.smembers(this.userKey(userId));
+        if (members.length === 0) return 0;
+        const raws = await this.redis.mget(...members.map((m) => this.memberKey(m)));
+        const doomed = members.filter((m, i) => {
             const raw = raws[i];
-            if (!raw || t === exceptToken) return false;
+            if (!raw || this.memberIs(m, exceptToken)) return false;
             return (JSON.parse(raw) as SessionData).portalTenantId === tenantId;
         });
         if (doomed.length > 0) {
-            await this.redis.del(...doomed.map((t) => this.key(t)));
+            await this.redis.del(...doomed.map((m) => this.memberKey(m)));
             await this.redis.srem(this.userKey(userId), ...doomed);
         }
         return doomed.length;
@@ -201,15 +261,18 @@ export class SessionService {
      * mantener viva la sesión para siempre.
      */
     async peek(token: string): Promise<SessionData | null> {
-        const raw = await this.redis.get(this.key(token));
+        let raw = await this.redis.get(this.key(token));
+        const legacy = raw ? null : this.legacyKey(token);
+        if (legacy) raw = await this.redis.get(legacy);
         if (!raw) return null;
         const data = JSON.parse(raw) as SessionData;
-        if (data.expiresAt && Date.parse(data.expiresAt) < Date.now()) return null;
+        if (sessionExpired(data)) return null;
         return data;
     }
 
     async get(token: string): Promise<SessionData | null> {
-        const raw = await this.redis.getex(this.key(token), 'EX', this.env.SESSION_TTL_SECONDS);
+        let raw = await this.redis.getex(this.key(token), 'EX', this.env.SESSION_TTL_SECONDS);
+        if (!raw) raw = await this.migrateLegacy(token);
         if (!raw) {
             return null;
         }
@@ -218,13 +281,54 @@ export class SessionService {
         // también (si no, una sesión usada a diario sobrevivía al índice a los
         // 60 días y quedaba fuera de toda revocación masiva).
         void this.extendIndex(data.userId, this.env.SESSION_TTL_SECONDS * 2).catch(() => undefined);
-        // Tope duro de impersonación: aunque getex renueve el TTL de Redis, una
-        // sesión impersonada muere pasada su `expiresAt`.
-        if (data.expiresAt && Date.parse(data.expiresAt) < Date.now()) {
+        // Tope duro de impersonación (aunque getex renueve el TTL de Redis, una
+        // sesión impersonada muere pasada su `expiresAt`) y, SEC-40, vida
+        // máxima de cualquier sesión aunque se use todos los días.
+        if (sessionExpired(data)) {
             await this.destroy(token);
             return null;
         }
         return data;
+    }
+
+    /**
+     * SEC-40 — Una sesión abierta antes de guardar los tokens hasheados
+     * (`sess:<token>`) se pasa al formato nuevo la primera vez que se usa:
+     * `RENAME` atómico (conserva el TTL; dos pedidos a la vez → uno la mueve y
+     * el otro la lee ya movida) y el índice cambia el token por su hash. Sólo
+     * para valores con forma de token: un hash usado como token no puede
+     * «mover» la sesión de otro.
+     */
+    private async migrateLegacy(token: string): Promise<string | null> {
+        const legacy = this.legacyKey(token);
+        if (!legacy) return null;
+        const moved = await this.redis.rename(legacy, this.key(token)).then(
+            () => true,
+            () => false, // no existía (o ya la movió otro pedido)
+        );
+        const raw = await this.redis.getex(this.key(token), 'EX', this.env.SESSION_TTL_SECONDS);
+        if (raw && moved) {
+            const data = JSON.parse(raw) as SessionData;
+            await this.redis
+                .pipeline()
+                .srem(this.userKey(data.userId), token)
+                .sadd(this.userKey(data.userId), sha256Hex(token))
+                .exec()
+                .catch(() => undefined);
+        }
+        return raw;
+    }
+
+    /**
+     * SEC-40 — Marca la sesión como verificada con el segundo factor (la
+     * persona acaba de activar el 2FA confirmando un código). Conserva el TTL.
+     */
+    async markMfa(token: string): Promise<void> {
+        const raw = await this.redis.get(this.key(token));
+        if (!raw) return;
+        const data = JSON.parse(raw) as SessionData;
+        // XX: sólo si sigue existiendo (nunca crear una sesión sin vencimiento).
+        await this.redis.set(this.key(token), JSON.stringify({ ...data, mfa: true }), 'KEEPTTL', 'XX');
     }
 
     /**
@@ -250,7 +354,7 @@ export class SessionService {
         };
         await this.redis.set(this.key(token), JSON.stringify(data), 'EX', params.ttlSeconds);
         // Bajo el índice del OBJETIVO: si lo desactivan, también cae la impersonación.
-        await this.redis.sadd(this.userKey(params.targetUserId), token);
+        await this.redis.sadd(this.userKey(params.targetUserId), sha256Hex(token));
         // SEC-26 (v0.1.226): antes esto ACORTABA el índice del objetivo a la
         // hora de la impersonación → sus sesiones normales salían del índice y
         // "cerrar todas" / reset / desactivar ya no las alcanzaba.
@@ -266,36 +370,37 @@ export class SessionService {
      * usa, sin tener que escribir en Redis en cada request.
      */
     async listForUser(userId: number, currentToken: string): Promise<ActiveSession[]> {
-        const tokens = await this.redis.smembers(this.userKey(userId));
-        if (tokens.length === 0) return [];
+        const members = await this.redis.smembers(this.userKey(userId));
+        if (members.length === 0) return [];
         // UN pipeline en vez de 2 round-trips por sesión: una cuenta con
         // muchas sesiones abiertas (el índice inverso las acumula hasta que
         // expiran) hacía cientos de idas y vueltas a Redis por request.
         const pipeline = this.redis.pipeline();
-        for (const token of tokens) {
-            pipeline.get(this.key(token));
-            pipeline.ttl(this.key(token));
+        for (const member of members) {
+            pipeline.get(this.memberKey(member));
+            pipeline.ttl(this.memberKey(member));
         }
         const replies = (await pipeline.exec()) ?? [];
 
         const out: ActiveSession[] = [];
         const stale: string[] = [];
-        for (const [i, token] of tokens.entries()) {
+        for (const [i, member] of members.entries()) {
             const raw = replies[i * 2]?.[1] as string | null | undefined;
             const ttl = Number(replies[i * 2 + 1]?.[1] ?? -1);
             if (!raw) {
-                stale.push(token);
+                stale.push(member);
                 continue;
             }
             const data = JSON.parse(raw) as SessionData;
+            if (sessionExpired(data)) continue;
             const idleSeconds = Math.max(0, this.env.SESSION_TTL_SECONDS - Math.max(ttl, 0));
             out.push({
-                id: this.publicId(token),
+                id: this.publicId(member),
                 created_at: data.createdAt,
                 last_seen_at: new Date(Date.now() - idleSeconds * 1000).toISOString(),
                 user_agent: data.userAgent ?? '',
                 ip: data.ip ?? '',
-                current: token === currentToken,
+                current: this.memberIs(member, currentToken),
                 impersonated: data.impersonatedBy !== undefined,
             });
         }
@@ -306,25 +411,26 @@ export class SessionService {
 
     /** Revoca UNA sesión del usuario por su id público. `false` si no existe. */
     async destroyOneForUser(userId: number, publicId: string): Promise<boolean> {
-        const tokens = await this.redis.smembers(this.userKey(userId));
-        const match = tokens.find((t) => this.publicId(t) === publicId);
+        const members = await this.redis.smembers(this.userKey(userId));
+        const match = members.find((m) => this.publicId(m) === publicId);
         if (!match) return false;
-        await this.redis.del(this.key(match));
+        await this.redis.del(this.memberKey(match));
         await this.redis.srem(this.userKey(userId), match);
         return true;
     }
 
     /** Cierra todas MENOS la actual ("cerrar sesión en los otros dispositivos"). */
     async destroyOthersForUser(userId: number, keepToken: string): Promise<number> {
-        const tokens = await this.redis.smembers(this.userKey(userId));
-        const others = tokens.filter((t) => t !== keepToken);
+        const members = await this.redis.smembers(this.userKey(userId));
+        const others = members.filter((m) => !this.memberIs(m, keepToken));
         if (others.length === 0) return 0;
-        await this.redis.del(...others.map((t) => this.key(t)));
+        await this.redis.del(...others.map((m) => this.memberKey(m)));
         await this.redis.srem(this.userKey(userId), ...others);
         return others.length;
     }
 
     async destroy(token: string): Promise<void> {
-        await this.redis.del(this.key(token));
+        const legacy = this.legacyKey(token);
+        await this.redis.del(this.key(token), ...(legacy ? [legacy] : []));
     }
 }

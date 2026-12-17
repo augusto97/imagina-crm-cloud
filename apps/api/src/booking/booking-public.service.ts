@@ -1,4 +1,5 @@
 import { rateKeyForIp } from '../common/client-ip';
+import { incrWithTtl } from '../redis/redis.util';
 import {
     BadRequestException,
     ConflictException,
@@ -1616,6 +1617,11 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
         return `bookcode:${pageId}:${sha(email.trim().toLowerCase())}`;
     }
 
+    /** SEC-40 — intentos con el código vigente (contador atómico aparte). */
+    private codeTriesKey(pageId: number, email: string): string {
+        return `bookcodetries:${pageId}:${sha(email.trim().toLowerCase())}`;
+    }
+
     /**
      * Manda el código de 6 dígitos al correo. Sólo si la página lo pide; con el
      * sello anti-robots, el freno por IP, por página y por correo. Un correo
@@ -1637,6 +1643,8 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         try {
             await this.redis.set(this.codeKey(p.pageId, email), JSON.stringify({ h: sha(`${p.pageId}:${code}`), n: 0 }), 'EX', CODE_TTL_S);
+            // Código nuevo, intentos de cero (pedir códigos ya tiene sus topes).
+            await this.redis.del(this.codeTriesKey(p.pageId, email));
         } catch {
             throw unavailable('No pudimos enviarte el código en este momento. Prueba de nuevo más tarde.');
         }
@@ -1679,7 +1687,20 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
         }
         const saved = raw ? (JSON.parse(raw) as { h?: string; n?: number }) : null;
         if (!saved?.h) throw badRequest('booking_code_expired', 'El código venció o no existe. Pide uno nuevo.');
-        const tries = Number(saved.n ?? 0) + 1;
+        // SEC-40 — el intento se CUENTA (atómico) ANTES de comparar: antes se
+        // leía el contador del JSON y se escribía el +1 después, y una ráfaga
+        // en paralelo probaba muchos más códigos que el tope.
+        const triesKey = this.codeTriesKey(p.pageId, input.email);
+        let tries: number;
+        try {
+            tries = await incrWithTtl(this.redis, triesKey, CODE_TTL_S);
+        } catch {
+            throw unavailable('No pudimos comprobar el código en este momento. Prueba de nuevo en un momento.');
+        }
+        if (tries > CODE_ATTEMPTS) {
+            await this.redis.del(key).catch(() => undefined);
+            throw badRequest('booking_code_locked', 'Escribiste mal el código varias veces. Pide uno nuevo.');
+        }
         const given = Buffer.from(sha(`${p.pageId}:${input.code.trim()}`));
         const expected = Buffer.from(saved.h);
         const ok = given.length === expected.length && timingSafeEqual(given, expected);
@@ -1688,11 +1709,9 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
                 await this.redis.del(key).catch(() => undefined);
                 throw badRequest('booking_code_locked', 'Escribiste mal el código varias veces. Pide uno nuevo.');
             }
-            const ttl = await this.redis.ttl(key).catch(() => CODE_TTL_S);
-            await this.redis.set(key, JSON.stringify({ h: saved.h, n: tries }), 'EX', Math.max(1, ttl > 0 ? ttl : CODE_TTL_S)).catch(() => undefined);
             throw badRequest('booking_code_wrong', `El código no coincide. Te quedan ${CODE_ATTEMPTS - tries} intento${CODE_ATTEMPTS - tries === 1 ? '' : 's'}.`);
         }
-        await this.redis.del(key).catch(() => undefined);
+        await this.redis.del(key, triesKey).catch(() => undefined);
         const exp = Date.now() + PROOF_TTL_MS;
         return { ok: true, proof: `${exp}.${this.files.signParts('bookproof', p.pageId, input.email.trim().toLowerCase(), exp)}` };
     }

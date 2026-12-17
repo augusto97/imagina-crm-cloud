@@ -129,6 +129,20 @@ export class PersonalTokensService {
         return { token: toDto(updated, row.clientName), accessToken: access, refreshToken: refresh, expiresIn: Math.floor(accessTtlMs / 1000) };
     }
 
+    /**
+     * SEC-40 — Revoca la conexión OAuth entera (acceso y refresh vigentes)
+     * cuando un refresh ya rotado reaparece: alguien tiene una copia. Sólo si
+     * la fila es de ese cliente.
+     */
+    async revokeFamily(id: number, clientId: string): Promise<boolean> {
+        const rows = await this.db
+            .update(personalAccessTokens)
+            .set({ revokedAt: new Date() })
+            .where(and(eq(personalAccessTokens.id, id), eq(personalAccessTokens.clientId, clientId), isNull(personalAccessTokens.revokedAt)))
+            .returning({ id: personalAccessTokens.id });
+        return rows.length > 0;
+    }
+
     /** RFC 7009: revoca por el secreto de acceso O el de refresh. Silencioso si no existe. */
     async revokeBySecret(secret: string, clientId: string): Promise<boolean> {
         if (secret.length > 200) return false;
