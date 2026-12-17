@@ -1647,7 +1647,7 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
         // v0.1.512 (ADR-S120) — el plugin de propuestas de WordPress. Se conecta
         // como el sitio (contraseña de aplicación) contra la API del panel.
         key: 'imagina_proposals',
-        name: 'Imagina Proposals',
+        name: 'Proposals',
         tagline: 'Propuestas comerciales listas para enviar, firmar y cobrar.',
         description:
             'Crea una propuesta desde una de tus plantillas cuando un registro llega a un estado (por ejemplo «Cotizar»), con el cliente tomado del registro, y envíasela. El número, el enlace y el estado de la propuesta quedan guardados en el registro.',
@@ -1661,7 +1661,7 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
                     label: 'Dirección del sitio',
                     required: true,
                     placeholder: 'https://misitio.com',
-                    help: 'El WordPress donde tienes Imagina Proposals. Tiene que tener HTTPS (candado).',
+                    help: 'El WordPress donde tienes Proposals. Tiene que tener HTTPS (candado).',
                 }),
                 field({
                     key: 'user_login',
@@ -1682,7 +1682,7 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
                 field({ key: 'api_style', label: 'Rutas', hidden: true, default: 'pretty' }),
             ],
             how_to: [
-                'En el panel de WordPress crea un usuario para esta conexión (por ejemplo «integracion») con un rol que pueda crear propuestas y contactos; en Imagina Proposals → Configuración → Permisos puedes armar ese rol.',
+                'En el panel de WordPress crea un usuario para esta conexión (por ejemplo «integracion») con un rol que pueda crear propuestas y contactos; en Proposals → Configuración → Permisos puedes armar ese rol.',
                 'Entra con ese usuario, ve a Usuarios → Perfil y busca «Contraseñas de aplicación». Escribe un nombre (por ejemplo «Imagina Base») y toca «Añadir nueva contraseña de aplicación».',
                 'Copia la contraseña que aparece (sólo se muestra esa vez) y pégala aquí junto con el usuario y la dirección del sitio.',
             ],
@@ -1697,7 +1697,7 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
                         key: 'template_id',
                         label: 'Plantilla',
                         required: true,
-                        help: 'La plantilla de Imagina Proposals con la que nace la propuesta.',
+                        help: 'La plantilla de Proposals con la que nace la propuesta.',
                     },
                     {
                         key: 'subject',
@@ -1708,7 +1708,7 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
                         key: 'contact_email',
                         label: 'Correo del cliente',
                         required: true,
-                        help: 'Si ya es un contacto en Imagina Proposals se usa ese; si no, se crea.',
+                        help: 'Si ya es un contacto en Proposals se usa ese; si no, se crea.',
                     },
                     { key: 'contact_first_name', label: 'Nombre del cliente', required: true },
                     { key: 'contact_last_name', label: 'Apellido del cliente' },
@@ -1722,7 +1722,7 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
                     {
                         key: 'expiry_date',
                         label: 'Vence el',
-                        help: 'Fecha AAAA-MM-DD. Vacío = los días que diga la configuración de Imagina Proposals.',
+                        help: 'Fecha AAAA-MM-DD. Vacío = los días que diga la configuración de Proposals.',
                     },
                 ],
             }),
@@ -1743,11 +1743,11 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
                         type: 'select',
                         default: 'email',
                         options: [
-                            { value: 'email', label: 'Por correo (lo manda Imagina Proposals)' },
+                            { value: 'email', label: 'Por correo (lo manda Proposals)' },
                             { value: 'link', label: 'Sólo el enlace (lo compartes tú)' },
                         ],
                     },
-                    { key: 'email_subject', label: 'Asunto del correo', help: 'Vacío = el de Imagina Proposals.' },
+                    { key: 'email_subject', label: 'Asunto del correo', help: 'Vacío = el de Proposals.' },
                     { key: 'message', label: 'Mensaje', type: 'long_text', help: 'Va en el correo, antes del botón para ver la propuesta.' },
                 ],
             }),

@@ -121,23 +121,23 @@ export async function prepareIntegrationRequest(
 
 /**
  * v0.1.512 (ADR-S120) — El contacto de la propuesta: el que ya tiene ese correo
- * en Imagina Proposals o uno nuevo con los datos del registro. Así una segunda
+ * en Proposals o uno nuevo con los datos del registro. Así una segunda
  * propuesta para el mismo cliente no duplica el contacto.
  */
 async function proposalsContactFor(values: Record<string, string>, creds: IntegrationCreds, fetch: GraphFetch): Promise<number> {
     const email = (values.contact_email ?? '').trim().toLowerCase();
     const found = await fetch(proposalsContactSearchRequest(creds, email));
     if (found.status >= 400) {
-        throw new IntegrationInputError(checkProposalsResponse(found.status, found.body, 'contact') ?? 'No pudimos buscar el contacto en Imagina Proposals.');
+        throw new IntegrationInputError(checkProposalsResponse(found.status, found.body, 'contact') ?? 'No pudimos buscar el contacto en Proposals.');
     }
     const existing = proposalContactIdByEmail(found.body, email);
     if (existing !== null) return existing;
     const created = await fetch(proposalsContactCreateRequest(creds, values));
     if (created.status >= 400) {
-        throw new IntegrationInputError(checkProposalsResponse(created.status, created.body, 'contact') ?? 'No pudimos crear el contacto en Imagina Proposals.');
+        throw new IntegrationInputError(checkProposalsResponse(created.status, created.body, 'contact') ?? 'No pudimos crear el contacto en Proposals.');
     }
     const data = json(created.body)?.data;
     const id = data && typeof data === 'object' ? proposalContactId(data as Record<string, unknown>) : null;
-    if (id === null) throw new IntegrationInputError('Imagina Proposals creó el contacto pero no devolvió su id.');
+    if (id === null) throw new IntegrationInputError('Proposals creó el contacto pero no devolvió su id.');
     return id;
 }

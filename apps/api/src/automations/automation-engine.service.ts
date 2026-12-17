@@ -382,7 +382,7 @@ interface RunContext {
     reunion?: Record<string, string>;
     /**
      * v0.1.512 (ADR-S120) — la última propuesta que creó o envió una acción de
-     * Imagina Proposals (`{{propuesta.enlace}}`, `{{propuesta.numero}}`…).
+     * Proposals (`{{propuesta.enlace}}`, `{{propuesta.numero}}`…).
      */
     propuesta?: Record<string, string>;
     /**
@@ -2432,7 +2432,7 @@ export class AutomationEngine {
             // v0.1.366 — {{reunion.enlace}}, {{reunion.id}}… de la reunión que
             // creó o cambió una acción de calendario anterior.
             if (token.startsWith('reunion.')) return ctx.reunion?.[token.slice('reunion.'.length)] ?? '';
-            // v0.1.512 — {{propuesta.enlace}}, {{propuesta.numero}}… de Imagina Proposals.
+            // v0.1.512 — {{propuesta.enlace}}, {{propuesta.numero}}… de Proposals.
             if (token.startsWith('propuesta.')) return ctx.propuesta?.[token.slice('propuesta.'.length)] ?? '';
             // v0.1.401 — {{whats.contacto_id}}, {{whats.ejecucion_id}}… de una acción de Whats anterior.
             if (token.startsWith('whats.')) return ctx.whats?.[token.slice('whats.'.length)] ?? '';
@@ -5924,7 +5924,7 @@ export class AutomationEngine {
                             sim: Boolean(sim),
                         });
                         if (note.emailError !== null) {
-                            throw new Error(`${act.label}: la propuesta quedó como enviada, pero Imagina Proposals no pudo mandar el correo (${note.emailError}).`);
+                            throw new Error(`${act.label}: la propuesta quedó como enviada, pero Proposals no pudo mandar el correo (${note.emailError}).`);
                         }
                         return ok('connector_action', `${resolved.name} → ${act.label}: ${note.text}`, {
                             status: res.status,
@@ -6288,7 +6288,7 @@ export class AutomationEngine {
         } catch {
             /* la respuesta no es JSON: ya lo dijo checkIntegrationResponse */
         }
-        if (!result) return { text: 'Imagina Proposals respondió, pero no se entendió la propuesta que devolvió.', emailError };
+        if (!result) return { text: 'Proposals respondió, pero no se entendió la propuesta que devolvió.', emailError };
         ctx.propuesta = { ...result };
         const parts: string[] = [`${result.numero || `#${result.id}`} (${result.estado_texto})`];
         const writes: Record<string, unknown> = {};
@@ -6355,7 +6355,7 @@ export class AutomationEngine {
         return { text: [...parts, ...problems].join(' · '), emailError };
     }
 
-    /** Lo que guardaría una acción de Imagina Proposals (para «Probar» sin ejecutar). */
+    /** Lo que guardaría una acción de Proposals (para «Probar» sin ejecutar). */
     private proposalSaveSummary(ctx: RunContext, cfg: Record<string, unknown>): string {
         const what: Record<ProposalSaveKey, string> = { save_proposal_id: 'el id', save_proposal_number: 'el número', save_proposal_link: 'el enlace', save_proposal_status: 'el estado' };
         const out: string[] = [];

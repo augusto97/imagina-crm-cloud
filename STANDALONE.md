@@ -11539,6 +11539,11 @@ reuniones) y dejan `{{propuesta.*}}` (id, numero, enlace, editar, estado,
 estado_texto, total, moneda). La plantilla se elige de una lista
 (`GET /connections/:id/proposals/templates`).
 
+**Marca blanca.** En todo lo que ve el usuario (tarjeta, ayudas, mensajes,
+editor, novedades) se llama **Proposals**, nunca «Imagina …», como «WhatsApp
+(Whats)»: la app se revende con otras marcas (lo vigilan `help.test` y
+`whats-new.test`).
+
 **Compatibilidad.** El id del contacto llega en `id` (plugin nuevo) o sólo en
 `external_id` con `provider_id: 'local'` (versiones anteriores):
 `proposalContactId` acepta las dos. Probado de punta a punta contra un

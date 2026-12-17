@@ -5,7 +5,7 @@ import { discoverWpSite, wpSiteProblem, wpWhoAmI, type WpSite } from '../wordpre
 import { checkProposalsResponse, proposalsTemplatesRequest } from './proposals-api';
 
 /**
- * v0.1.512 (ADR-S120) — «Probar conexión» de Imagina Proposals: el sitio
+ * v0.1.512 (ADR-S120) — «Probar conexión» de Proposals: el sitio
  * responde, la contraseña de aplicación sirve, el plugin está activo y el
  * usuario puede ver las plantillas (lo mínimo para crear una propuesta).
  */
@@ -22,7 +22,7 @@ export async function verifyProposals(creds: IntegrationCreds): Promise<VerifyOu
     const problem = wpSiteProblem(site);
     if (problem) return { ...out, error: problem };
     if (site.index.namespaces.length > 0 && !site.index.namespaces.includes('imagina-proposals/v1')) {
-        return { ...out, error: 'Ese sitio no tiene Imagina Proposals activo. Instala y activa el plugin, y vuelve a probar.' };
+        return { ...out, error: 'Ese sitio no tiene Proposals activo. Instala y activa el plugin, y vuelve a probar.' };
     }
     const who = await wpWhoAmI(site, login, creds.secret);
     if ('error' in who) return { ...out, error: who.error };
@@ -35,13 +35,13 @@ export async function verifyProposals(creds: IntegrationCreds): Promise<VerifyOu
         if (said) return { ...out, error: said };
         templates = proposalTemplateOptions(res.body ?? '').length;
     } catch (err) {
-        return { ...out, error: `No pudimos leer las plantillas de Imagina Proposals (${err instanceof Error ? err.message : String(err)}).` };
+        return { ...out, error: `No pudimos leer las plantillas de Proposals (${err instanceof Error ? err.message : String(err)}).` };
     }
     return {
         ok: true,
         label: site.index.name ?? new URL(site.base).host,
         error: null,
-        warning: templates === 0 ? 'Conectado, pero el usuario no ve ninguna plantilla: crea una en Imagina Proposals antes de usar «Crear una propuesta».' : null,
+        warning: templates === 0 ? 'Conectado, pero el usuario no ve ninguna plantilla: crea una en Proposals antes de usar «Crear una propuesta».' : null,
         options: {},
         fields,
     };

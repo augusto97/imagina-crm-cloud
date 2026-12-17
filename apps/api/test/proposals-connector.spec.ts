@@ -5,7 +5,7 @@ import { IntegrationInputError } from '../src/connectors/integration-errors';
 import { prepareIntegrationRequest } from '../src/connectors/integration-prepare';
 
 /**
- * v0.1.512 (ADR-S120) — Imagina Proposals: los pedidos a la API del panel del
+ * v0.1.512 (ADR-S120) — Proposals: los pedidos a la API del panel del
  * plugin (puros) y el paso previo de «Crear una propuesta» (buscar o crear el
  * contacto) con la red simulada.
  */
@@ -18,7 +18,7 @@ const vals = (values: Record<string, string>) => ({ values, lines: {} });
 const create = (over: Record<string, string> = {}) =>
     vals({ template_id: '7', subject: 'Plan para Ferretería', contact_email: 'Ana@Ejemplo.com', contact_first_name: 'Ana', contact_last_name: 'Gómez', currency: 'cop', ...over });
 
-describe('Imagina Proposals — pedidos', () => {
+describe('Proposals — pedidos', () => {
     it('crear una propuesta: plantilla, asunto y moneda, con el contacto por completar y Basic auth', () => {
         const req = buildIntegrationRequest('imagina_proposals', 'create_proposal', create(), creds());
         expect(req.method).toBe('POST');
@@ -50,7 +50,7 @@ describe('Imagina Proposals — pedidos', () => {
     });
 });
 
-describe('Imagina Proposals — buscar o crear el contacto', () => {
+describe('Proposals — buscar o crear el contacto', () => {
     const fakeNet = (routes: Record<string, { status: number; body: unknown }>) => {
         const calls: IntegrationRequest[] = [];
         const fetch = async (req: IntegrationRequest) => {
@@ -106,11 +106,11 @@ describe('Imagina Proposals — buscar o crear el contacto', () => {
     });
 });
 
-describe('Imagina Proposals — respuestas en palabras', () => {
+describe('Proposals — respuestas en palabras', () => {
     const say = (status: number, body: unknown, action = 'create_proposal') => checkIntegrationResponse('imagina_proposals', status, JSON.stringify(body), action);
     it('bien = sin problema', () => expect(say(201, { data: { id: 1 } })).toBeNull());
     it('credencial', () => expect(say(401, { code: 'incorrect_password' })).toMatch(/contraseña de aplicación/));
-    it('plugin apagado', () => expect(say(404, { code: 'rest_no_route' })).toMatch(/no tiene Imagina Proposals activo/));
+    it('plugin apagado', () => expect(say(404, { code: 'rest_no_route' })).toMatch(/no tiene Proposals activo/));
     it('plantilla que ya no está', () => expect(say(404, { code: 'not_found' })).toMatch(/plantilla/));
     it('textos por completar al enviar', () => expect(say(422, { code: 'pre_flight_failed' }, 'send_proposal')).toMatch(/«\[…\]»/));
     it('aprobación', () => expect(say(409, { code: 'approval_required' }, 'send_proposal')).toMatch(/aprobación/));

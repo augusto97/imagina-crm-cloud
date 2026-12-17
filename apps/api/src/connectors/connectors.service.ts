@@ -739,13 +739,13 @@ export class ConnectorsService {
     }
 
     /**
-     * v0.1.512 (ADR-S120) — Las plantillas de Imagina Proposals que ve el usuario
+     * v0.1.512 (ADR-S120) — Las plantillas de Proposals que ve el usuario
      * conectado, para elegir una en «Crear una propuesta» en vez de pegar un id.
      */
     async proposalTemplates(tenantId: number, userId: number, id: number): Promise<ProposalTemplateOption[]> {
         const row = await this.row(tenantId, id);
         if (!row || !this.canSee(row, userId) || row.provider !== 'imagina_proposals') {
-            throw new NotFoundException({ code: 'connection_not_found', message: 'Conexión de Imagina Proposals no encontrada', data: { status: 404 } });
+            throw new NotFoundException({ code: 'connection_not_found', message: 'Conexión de Proposals no encontrada', data: { status: 404 } });
         }
         const found = this.credsOfRow(row);
         if (!found) {

@@ -1,8 +1,8 @@
 /**
- * v0.1.512 (ADR-S120) — Imagina Proposals: lo puro que comparten el motor de
+ * v0.1.512 (ADR-S120) — Proposals: lo puro que comparten el motor de
  * automatizaciones, el editor y las pruebas.
  *
- * Imagina Proposals es un plugin de WordPress (propuestas, contratos, cobros).
+ * Proposals es un plugin de WordPress (propuestas, contratos, cobros).
  * Se conecta como el sitio WordPress: dirección + usuario + contraseña de
  * aplicación, contra la API del panel `imagina-proposals/v1` (la única que
  * escribe; sus claves de API sólo leen).
@@ -89,7 +89,7 @@ export function proposalPublicUrl(siteUrl: string, hash: string): string {
     return hash ? `${siteBase(siteUrl)}/propuesta/${hash}/` : '';
 }
 
-/** El enlace para abrirla en el panel de Imagina Proposals. */
+/** El enlace para abrirla en el panel de Proposals. */
 export function proposalEditUrl(siteUrl: string, id: string | number): string {
     return `${siteBase(siteUrl)}/wp-admin/admin.php?page=imagina-proposals#/proposals/${id}/edit`;
 }
@@ -127,7 +127,7 @@ export function proposalResult(body: string, siteUrl: string): ProposalResult | 
 }
 
 /**
- * El id local de un contacto de Imagina Proposals. Las versiones nuevas lo
+ * El id local de un contacto de Proposals. Las versiones nuevas lo
  * mandan en `id`; las anteriores, sólo en `external_id` (con `provider_id:
  * 'local'`). `null` si es de otra fuente (WooCommerce, un CRM) o no se sabe.
  */

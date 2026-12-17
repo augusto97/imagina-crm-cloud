@@ -4,7 +4,7 @@ import type { IntegrationCreds, IntegrationRequest, IntegrationValues } from '..
 import { wpHeaders, wpUrl } from '../wordpress/wp-api';
 
 /**
- * v0.1.512 (ADR-S120) — Los pedidos a Imagina Proposals (plugin de WordPress).
+ * v0.1.512 (ADR-S120) — Los pedidos a Proposals (plugin de WordPress).
  *
  * Todo va a la API del panel (`/wp-json/imagina-proposals/v1/…`) con la
  * contraseña de aplicación del usuario conectado (Basic): las claves de API
@@ -22,14 +22,14 @@ function route(path: string): string {
 
 function positiveId(raw: string | undefined, what: string): number {
     const n = Number((raw ?? '').trim());
-    if (!Number.isInteger(n) || n <= 0) throw new IntegrationInputError(`${what}: tiene que ser un número (el id en Imagina Proposals).`);
+    if (!Number.isInteger(n) || n <= 0) throw new IntegrationInputError(`${what}: tiene que ser un número (el id en Proposals).`);
     return n;
 }
 
 function emailOf(raw: string | undefined): string {
     const email = (raw ?? '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        throw new IntegrationInputError(`«${raw ?? ''}» no es un correo válido: Imagina Proposals identifica al cliente por su correo.`);
+        throw new IntegrationInputError(`«${raw ?? ''}» no es un correo válido: Proposals identifica al cliente por su correo.`);
     }
     return email;
 }
@@ -81,7 +81,7 @@ export function buildProposalsRequest(actionKey: string, compiled: IntegrationVa
             };
         }
         default:
-            throw new IntegrationInputError(`Imagina Proposals no tiene la acción «${actionKey}».`);
+            throw new IntegrationInputError(`Proposals no tiene la acción «${actionKey}».`);
     }
 }
 
@@ -150,7 +150,7 @@ function fieldErrors(errors: Record<string, unknown> | undefined): string {
 }
 
 /**
- * La respuesta de Imagina Proposals en palabras, o `null` si salió bien.
+ * La respuesta de Proposals en palabras, o `null` si salió bien.
  * `actionKey` distingue lo que se estaba haciendo (crear, enviar, buscar el
  * contacto o leer las plantillas).
  */
@@ -160,10 +160,10 @@ export function checkProposalsResponse(status: number, body: string, actionKey =
     const code = json?.code ?? '';
     const said = json?.message ? ` Dijo: «${String(json.message).slice(0, 240)}».` : '';
     if (status === 401 || code === 'incorrect_password' || code === 'invalid_username' || code === 'rest_not_logged_in') {
-        return 'Imagina Proposals no aceptó el usuario o la contraseña de aplicación. Revísalos en Ajustes → Integraciones (la contraseña de aplicación no es la de entrar a WordPress, y el sitio tiene que usar HTTPS).';
+        return 'Proposals no aceptó el usuario o la contraseña de aplicación. Revísalos en Ajustes → Integraciones (la contraseña de aplicación no es la de entrar a WordPress, y el sitio tiene que usar HTTPS).';
     }
     if (code === 'rest_no_route' || (status === 404 && code === '')) {
-        return 'Ese sitio no tiene Imagina Proposals activo (o es una versión sin esta función). Revisa que el plugin esté instalado y activado.';
+        return 'Ese sitio no tiene Proposals activo (o es una versión sin esta función). Revisa que el plugin esté instalado y activado.';
     }
     if (status === 403 || code === 'rest_forbidden') {
         const what =
@@ -174,29 +174,29 @@ export function checkProposalsResponse(status: number, body: string, actionKey =
                   : actionKey === 'templates'
                     ? 'ver las plantillas'
                     : 'crear propuestas';
-        return `El usuario conectado no tiene permiso para ${what} en Imagina Proposals. Dale ese permiso a su rol (Imagina Proposals → Configuración → Permisos).${said}`;
+        return `El usuario conectado no tiene permiso para ${what} en Proposals. Dale ese permiso a su rol (Proposals → Configuración → Permisos).${said}`;
     }
     if (code === 'not_found' || status === 404) {
         return actionKey === 'send_proposal'
-            ? 'No existe esa propuesta en Imagina Proposals (o el usuario conectado no puede verla).'
-            : 'No existe esa plantilla en Imagina Proposals: elígela de nuevo en la automatización.';
+            ? 'No existe esa propuesta en Proposals (o el usuario conectado no puede verla).'
+            : 'No existe esa plantilla en Proposals: elígela de nuevo en la automatización.';
     }
     if (code === 'duplicate_email') {
-        return 'Ese correo ya es un contacto en Imagina Proposals, pero el usuario conectado no puede verlo. Dale el permiso de administrar contactos a su rol.';
+        return 'Ese correo ya es un contacto en Proposals, pero el usuario conectado no puede verlo. Dale el permiso de administrar contactos a su rol.';
     }
     if (code === 'pre_flight_failed') {
-        return 'La propuesta tiene cosas por completar antes de enviarse (por ejemplo los textos «[…]» de la plantilla). Ábrela en Imagina Proposals, complétala y envíala desde ahí, o usa una plantilla sin textos por completar.';
+        return 'La propuesta tiene cosas por completar antes de enviarse (por ejemplo los textos «[…]» de la plantilla). Ábrela en Proposals, complétala y envíala desde ahí, o usa una plantilla sin textos por completar.';
     }
     if (code === 'approval_required') {
-        return 'Esa propuesta necesita aprobación antes de enviarse (reglas de aprobación de Imagina Proposals). Quedó esperando: apruébala allá.';
+        return 'Esa propuesta necesita aprobación antes de enviarse (reglas de aprobación de Proposals). Quedó esperando: apruébala allá.';
     }
-    if (code === 'proposal_expired') return 'La propuesta ya venció: extiende el vencimiento en Imagina Proposals antes de enviarla.';
+    if (code === 'proposal_expired') return 'La propuesta ya venció: extiende el vencimiento en Proposals antes de enviarla.';
     if (code === 'no_recipient') return 'La propuesta no tiene a quién enviarse: el contacto no tiene correo.';
-    if (code === 'link_locked') return 'El enlace público de esa propuesta está cerrado en Imagina Proposals.';
+    if (code === 'link_locked') return 'El enlace público de esa propuesta está cerrado en Proposals.';
     if (code === 'invalid_input' || status === 422) {
-        return `Imagina Proposals no aceptó los datos${fieldErrors(json?.data?.errors)}.${said}`;
+        return `Proposals no aceptó los datos${fieldErrors(json?.data?.errors)}.${said}`;
     }
-    if (status === 409) return `Imagina Proposals no dejó hacerlo ahora.${said}`;
-    if (status >= 500) return `Imagina Proposals respondió con un error del sitio (HTTP ${status}). Prueba de nuevo en un rato.`;
-    return `Imagina Proposals respondió HTTP ${status}.${said}`;
+    if (status === 409) return `Proposals no dejó hacerlo ahora.${said}`;
+    if (status >= 500) return `Proposals respondió con un error del sitio (HTTP ${status}). Prueba de nuevo en un rato.`;
+    return `Proposals respondió HTTP ${status}.${said}`;
 }

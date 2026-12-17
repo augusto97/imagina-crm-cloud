@@ -18,7 +18,7 @@ import type { FieldEntity } from '@/types/field';
 import type { ActionSpec } from '@/types/automation';
 
 /**
- * v0.1.512 (ADR-S120) — Imagina Proposals en el editor de automatizaciones:
+ * v0.1.512 (ADR-S120) — Proposals en el editor de automatizaciones:
  * la plantilla se ELIGE de las que ve el usuario conectado, y la propuesta
  * creada o enviada se guarda en campos del registro (como el enlace de una
  * reunión). Las claves de «guardar» van en la config del paso, al lado de
@@ -65,21 +65,21 @@ export function ProposalTemplatePicker({
             </Select>
             {q.isError && (
                 <p className="imcrm-text-[11px] imcrm-text-destructive">
-                    {q.error instanceof Error ? q.error.message : __('No pudimos leer las plantillas de Imagina Proposals.')}
+                    {q.error instanceof Error ? q.error.message : __('No pudimos leer las plantillas de Proposals.')}
                 </p>
             )}
             {chosen && chosen.placeholder_count > 0 && (
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground" data-testid="imcrm-proposal-template-placeholders">
                     {sprintf(
                         /* translators: %d: number of placeholders */
-                        __('Esta plantilla tiene %d textos «[…]» por completar: la propuesta queda en borrador para terminarla en Imagina Proposals antes de enviarla.'),
+                        __('Esta plantilla tiene %d textos «[…]» por completar: la propuesta queda en borrador para terminarla en Proposals antes de enviarla.'),
                         chosen.placeholder_count,
                     )}
                 </p>
             )}
             {!q.isLoading && !q.isError && templates.length === 0 && (
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                    {__('El usuario conectado no ve ninguna plantilla: crea una en Imagina Proposals.')}
+                    {__('El usuario conectado no ve ninguna plantilla: crea una en Proposals.')}
                 </p>
             )}
         </div>
@@ -146,7 +146,7 @@ export function ProposalSaveFields({
             </p>
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
                 {kind === 'create'
-                    ? __('Guarda el id para enviarla después desde otra automatización. En un paso siguiente tienes {{propuesta.id}}, {{propuesta.numero}}, {{propuesta.enlace}} (para el cliente) y {{propuesta.editar}} (para abrirla en Imagina Proposals).')
+                    ? __('Guarda el id para enviarla después desde otra automatización. En un paso siguiente tienes {{propuesta.id}}, {{propuesta.numero}}, {{propuesta.enlace}} (para el cliente) y {{propuesta.editar}} (para abrirla en Proposals).')
                     : __('Al enviarla se actualizan el enlace y el estado. En un paso siguiente (un WhatsApp, por ejemplo) el enlace es {{propuesta.enlace}}.')}
             </p>
             <div className="imcrm-grid imcrm-gap-2 sm:imcrm-grid-cols-2">
