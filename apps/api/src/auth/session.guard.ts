@@ -75,6 +75,7 @@ export class SessionGuard implements CanActivate {
         req.sessionToken = token;
         req.impersonatedBy = session.impersonatedBy;
         req.sessionVia = session.via;
+        if (session.mfa === true) req.sessionMfa = true;
         if (session.boundTenantId !== undefined) req.boundTenantId = session.boundTenantId;
         // SEC-24 (v0.1.225): una sesión abierta con un enlace del portal sólo
         // sirve para el portal. Sin este corte, el enlace de una cuenta que no

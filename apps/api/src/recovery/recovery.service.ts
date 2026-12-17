@@ -14,7 +14,7 @@ import {
     type RecoveryStatus,
     type RecoveryStep,
 } from '@imagina-base/shared';
-import * as argon2 from 'argon2';
+import { hashPassword } from '../auth/argon-gate';
 import { eq, sql } from 'drizzle-orm';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db } from '../db/client';
@@ -280,7 +280,7 @@ export class RecoveryService {
                 data: { status: 400 },
             });
         }
-        const passwordHash = await argon2.hash(input.password);
+        const passwordHash = await hashPassword(input.password);
         await this.db.transaction(async (tx) => {
             const [anyTenant] = await tx.select({ id: tenants.id }).from(tenants).limit(1);
             if (anyTenant) throw new ConflictException({ code: 'recovery_done', message: 'Este servidor ya tiene empresas.', data: { status: 409 } });

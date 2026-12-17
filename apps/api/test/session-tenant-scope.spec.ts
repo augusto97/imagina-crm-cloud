@@ -132,7 +132,8 @@ describe('Sesión abierta en la dirección de una empresa: sólo sirve para esa 
     });
 
     it('un superadmin que entra por el dominio de una empresa NO abre la consola de plataforma', async () => {
-        const superGuard = new SuperadminGuard(env, pg.db);
+        // SEC-40 — aquí se prueba la dirección, no el segundo factor (ver platform.spec).
+        const superGuard = new SuperadminGuard({ ...env, PLATFORM_ALLOW_NO_2FA: true }, pg.db);
         const sessionGuard = new SessionGuard(sessions);
 
         const onPlatform = await auth.login({ email: 'root@plataforma.test', password: 'clave-del-operador' }, { host: 'app.plataforma.test' });

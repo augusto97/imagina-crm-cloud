@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { incrWithTtl } from '../redis/redis.util';
-import * as argon2 from 'argon2';
 import type Redis from 'ioredis';
+import { verifyPassword } from './argon-gate';
 
 /**
  * SEC-35 (v0.1.239) — Las acciones que piden la contraseña CON la sesión ya
@@ -37,7 +37,7 @@ export async function verifyAccountPassword(
             HttpStatus.TOO_MANY_REQUESTS,
         );
     }
-    const valid = await argon2.verify(hash, password).catch(() => false);
+    const valid = await verifyPassword(hash, password);
     if (redis && valid) await redis.del(failKey(userId)).catch(() => undefined);
     return valid;
 }

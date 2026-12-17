@@ -33,6 +33,19 @@ export function rateKeyForIp(ip: string | null | undefined): string {
         .join(':')}::/64`;
 }
 
+/**
+ * SEC-40 — La red ANCHA de un visitante, para los cupos que un atacante no
+ * tiene que poder agotar rotando direcciones dentro de su propio rango: una
+ * /24 en IPv4 y una /48 en IPv6 (lo que suele recibir un sitio o un servidor
+ * alquilado). Mismas reglas que `rateKeyForIp` para lo que no es una IP.
+ */
+export function wideRateKeyForIp(ip: string | null | undefined): string {
+    const narrow = rateKeyForIp(ip);
+    if (isIP(narrow) === 4) return `${narrow.split('.').slice(0, 3).join('.')}.0/24`;
+    if (narrow.endsWith('::/64')) return `${narrow.slice(0, -'::/64'.length).split(':').slice(0, 3).join(':')}::/48`;
+    return narrow;
+}
+
 /** Los 8 grupos de una IPv6 ya validada (o null si no se puede leer). */
 function expandIpv6(addr: string): number[] | null {
     let text = addr;

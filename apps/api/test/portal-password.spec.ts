@@ -232,18 +232,29 @@ describe('v0.1.289 — contraseña del portal (Postgres + Redis reales)', () => 
         await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1' }, META)).rejects.toMatchObject({ response: { code: 'portal_company_required' } });
     });
 
-    it('freno de fuerza bruta por cuenta y empresa (la otra empresa no se traba)', async () => {
+    it('freno de fuerza bruta por cuenta + red y empresa (desde otra red y en la otra empresa se sigue entrando)', async () => {
+        const attacker = { ...META, ip: '10.0.0.9' };
         for (let i = 0; i < 10; i++) {
-            await expect(auth.login({ email: CLIENT, password: `mal-${i}-xxxx`, empresa: 'acme' }, { ...META, ip: `10.0.0.${i}` })).rejects.toMatchObject({
+            await expect(auth.login({ email: CLIENT, password: `mal-${i}-xxxx`, empresa: 'acme' }, attacker)).rejects.toMatchObject({
                 response: { code: 'invalid_credentials' },
             });
         }
-        // Ni la contraseña correcta entra mientras dura el freno.
-        await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1', empresa: 'acme' }, { ...META, ip: '10.0.1.1' })).rejects.toMatchObject({
+        // Ni la contraseña correcta entra desde esa red mientras dura el freno.
+        await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1', empresa: 'acme' }, attacker)).rejects.toMatchObject({
             response: { code: 'too_many_attempts' },
         });
+        // SEC-40 — desde otra red, el cliente entra (antes cualquiera lo dejaba
+        // afuera desde cualquier lado con 10 intentos malos).
+        await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1', empresa: 'acme' }, { ...META, ip: '10.0.1.1' })).resolves.toHaveProperty('sessionToken');
         // En BETA sí (otra contraseña, otro contador).
         await expect(auth.login({ email: CLIENT, password: 'Portal-beta-2', empresa: 'beta' }, { ...META, ip: '10.0.1.2' })).resolves.toHaveProperty('sessionToken');
+        // Y el techo por cuenta (intentos repartidos en muchas redes) también frena.
+        const ceiling = `portalpwfail:${t.acme.id}:${CLIENT.toLowerCase()}`;
+        await redis.set(ceiling, '100', 'EX', 900);
+        await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1', empresa: 'acme' }, { ...META, ip: '10.0.2.1' })).rejects.toMatchObject({
+            response: { code: 'too_many_attempts' },
+        });
+        await redis.del(ceiling);
     });
 
     it('freno por IP aunque se prueben correos distintos', async () => {

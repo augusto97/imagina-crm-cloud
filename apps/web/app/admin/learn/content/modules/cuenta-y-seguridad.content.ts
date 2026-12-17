@@ -137,7 +137,7 @@ export const articles: LearnArticle[] = [
                 items: [
                     'Abre **Ajustes → Seguridad**.',
                     'En **Contraseña** escribe tu **Contraseña actual**, la **Contraseña nueva** (mínimo 8 caracteres) y repítela en **Repetir la nueva**.',
-                    'Toca **Cambiar contraseña**. Verás «Contraseña actualizada» y cuántas sesiones se cerraron.',
+                    'Toca **Cambiar contraseña**. Verás «Contraseña actualizada», cuántas sesiones se cerraron y cuántos tokens de acceso (API, Claude, Cursor) se desconectaron: esas conexiones hay que volver a crearlas.',
                     'Al cambiarla se cierran las sesiones de tus **otros** dispositivos. La que estás usando sigue abierta.',
                 ],
             },
@@ -156,7 +156,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Dispositivos conectados' },
             {
                 t: 'p',
-                md: 'Debajo de la contraseña, **Dispositivos conectados** muestra dónde está abierta tu cuenta: el navegador, el sistema, la dirección desde donde se conectó y la **última actividad**. El tuyo aparece marcado como **este dispositivo**.\n\nSi ves algo que no reconoces —un Windows cuando usas Mac, una ciudad donde no estuviste—, toca **Cerrar** en esa fila y cambia tu contraseña de inmediato. Si dejaste la sesión abierta en un computador prestado, **Cerrar las demás** cierra todo menos el dispositivo que tienes en la mano.',
+                md: 'Debajo de la contraseña, **Dispositivos conectados** muestra dónde está abierta tu cuenta: el navegador, el sistema, la dirección desde donde se conectó y la **última actividad**. El tuyo aparece marcado como **este dispositivo**.\n\nSi ves algo que no reconoces —un Windows cuando usas Mac, una ciudad donde no estuviste—, toca **Cerrar** en esa fila y cambia tu contraseña de inmediato. Si dejaste la sesión abierta en un computador prestado, **Cerrar las demás** (te pide tu contraseña) cierra todo menos el dispositivo que tienes en la mano.',
             },
             {
                 t: 'settings',
@@ -253,7 +253,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'steps',
                 items: [
-                    'Abre **Ajustes → Seguridad** y busca **Verificación en dos pasos**. Toca **Activar**.',
+                    'Abre **Ajustes → Seguridad** y busca **Verificación en dos pasos**. Toca **Activar** y confirma con tu contraseña.',
                     'En **1. Escanea el código con tu app** abre tu app de autenticación, toca agregar una cuenta y escanea el código QR. Si no puedes escanear, toca **Copiar la clave** y cárgala a mano.',
                     'En **2. Escribe el código que muestra** escribe los 6 dígitos que aparecen en la app y confirma.',
                     'Aparece **Guarda estos códigos de respaldo**: diez códigos que sirven UNA vez cada uno para entrar si pierdes el teléfono. Toca **Copiar los códigos** y guárdalos en un lugar seguro (tu gestor de contraseñas, impresos en un cajón). No se vuelven a mostrar.',
@@ -288,7 +288,7 @@ export const articles: LearnArticle[] = [
                     },
                     {
                         name: 'Generar códigos nuevos',
-                        what: 'Crea diez códigos nuevos y anula los anteriores.',
+                        what: 'Crea diez códigos nuevos y anula los anteriores. Te pide tu contraseña para confirmar.',
                         tip: 'Hazlo también si crees que alguien vio los anteriores.',
                     },
                     {

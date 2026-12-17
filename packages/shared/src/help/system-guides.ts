@@ -2158,7 +2158,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         category: 'account',
         minutes: 2,
         body: [
-            '1. Ve a **Ajustes → Seguridad** y, en **Verificación en dos pasos**, toca **Activar**.',
+            '1. Ve a **Ajustes → Seguridad** y, en **Verificación en dos pasos**, toca **Activar** y confirma con tu contraseña.',
             '2. Escanea el código con tu app de autenticación (Google Authenticator, 1Password, Authy…).',
             '3. Escribe el código que muestra la app.',
             '4. Guarda los códigos de respaldo: sirven para entrar si pierdes el teléfono.',

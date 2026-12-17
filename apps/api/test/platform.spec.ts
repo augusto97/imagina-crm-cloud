@@ -847,8 +847,21 @@ describe('PlatformService (consola de operador, cross-tenant)', () => {
         await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: undefined }))).rejects.toBeInstanceOf(
             UnauthorizedException,
         );
-        // Y con contraseña, adentro.
-        await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: 'password' }))).resolves.toBe(true);
+        // SEC-40 — con contraseña pero SIN verificación en dos pasos: 403 con el aviso.
+        await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: 'password' }))).rejects.toMatchObject({
+            response: { code: 'platform_2fa_required' },
+        });
+        // Con el segundo factor activo, una sesión que no lo pasó vuelve a entrar…
+        await pg.db.update(users).set({ totpSecret: 'x', totpEnabledAt: new Date() }).where(eq(users.id, bossId));
+        await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: 'password' }))).rejects.toMatchObject({
+            response: { code: 'reauth_required' },
+        });
+        // …y la que lo pasó, adentro.
+        await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: 'password', sessionMfa: true }))).resolves.toBe(true);
+        // La salida de emergencia deja entrar con la contraseña sola.
+        await pg.db.update(users).set({ totpSecret: null, totpEnabledAt: null }).where(eq(users.id, bossId));
+        const escape = new SuperadminGuard({ ...env, PLATFORM_ALLOW_NO_2FA: true }, pg.db);
+        await expect(escape.canActivate(ctx({ authUserId: bossId, sessionVia: 'password' }))).resolves.toBe(true);
     });
 
     it('restablecer la contraseña levanta el freno de intentos fallidos del login', async () => {
@@ -860,7 +873,8 @@ describe('PlatformService (consola de operador, cross-tenant)', () => {
         await auth.requestPasswordReset('freno@imp.test');
         let token = '';
         for (const k of await redis.keys('pwreset:*')) {
-            if ((await redis.get(k)) === String(reg.user.id)) token = k.slice('pwreset:'.length);
+            // SEC-40 — el valor es `<userId>.<generación de la contraseña>`.
+            if ((await redis.get(k))?.startsWith(`${reg.user.id}.`)) token = k.slice('pwreset:'.length);
         }
         expect(token).not.toBe('');
         await auth.resetPassword(token, 'nueva-clave-123');

@@ -39,6 +39,11 @@ interface SessionState {
     isSuperadmin: boolean;
     /** Superadmin con una sesión vieja (sin contraseña): hay que reingresar. */
     platformReauth: boolean;
+    /**
+     * SEC-40 — superadmin que todavía no activó la verificación en dos pasos:
+     * la consola muestra el aviso con el enlace a Ajustes → Seguridad.
+     */
+    platform2faRequired: boolean;
     setSession: (session: AuthSession) => void;
     setActiveTenant: (tenantId: number) => void;
     setDomainTenant: (tenant: DomainTenant | null) => void;
@@ -59,6 +64,7 @@ export const useSession = create<SessionState>()(
             platformBrand: parsePlatformBrand({}),
             isSuperadmin: false,
             platformReauth: false,
+            platform2faRequired: false,
             setSession: (session) => {
                 const isMember = (id: number | null): boolean =>
                     id !== null && session.memberships.some((m) => m.tenant_id === id);
@@ -82,6 +88,7 @@ export const useSession = create<SessionState>()(
                     impersonating: session.impersonating,
                     isSuperadmin: session.is_superadmin === true,
                     platformReauth: session.platform_reauth === true,
+                    platform2faRequired: session.platform_2fa_required === true,
                     activeTenantId:
                         scopedActive ??
                         (isMember(prevId) ? prevId : (session.memberships[0]?.tenant_id ?? null)),
@@ -122,6 +129,7 @@ export const useSession = create<SessionState>()(
                     impersonating: undefined,
                     isSuperadmin: false,
                     platformReauth: false,
+                    platform2faRequired: false,
                 }),
             markReady: () => set({ ready: true }),
         }),

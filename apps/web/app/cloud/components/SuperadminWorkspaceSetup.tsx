@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Building2, Loader2, LogIn, Plus } from 'lucide-react';
 
+import { TwoFactorCard } from '@/admin/settings/TwoFactorCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { api as cloudApi } from '@/cloud/session';
+import { api as cloudApi, useSession } from '@/cloud/session';
 
 interface Props {
     email: string;
@@ -36,9 +37,12 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
     const [searching, setSearching] = useState(!needsReauth);
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // SEC-40 — la consola (y estos endpoints) piden la verificación en dos
+    // pasos; sin empresa no hay Ajustes → Seguridad, así que se activa aquí.
+    const needs2fa = useSession((s) => s.platform2faRequired);
 
     useEffect(() => {
-        if (needsReauth) return;
+        if (needsReauth || needs2fa) return;
         let alive = true;
         const t = setTimeout(() => {
             setSearching(true);
@@ -58,7 +62,7 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
             alive = false;
             clearTimeout(t);
         };
-    }, [search, needsReauth]);
+    }, [search, needsReauth, needs2fa]);
 
     const run = async (key: string, action: () => Promise<void>): Promise<void> => {
         setBusy(key);
@@ -78,6 +82,18 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
                 Eres superadmin de la plataforma. Por seguridad, cierra sesión y vuelve a entrar con tu contraseña:
                 después podrás crear tu empresa o sumarte a una desde aquí.
             </p>
+        );
+    }
+
+    if (needs2fa) {
+        return (
+            <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="superadmin-2fa-required">
+                <p className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-p-3 imcrm-text-muted-foreground">
+                    Eres superadmin de la plataforma. Para crear tu empresa o sumarte a una, primero activa la
+                    verificación en dos pasos de tu cuenta.
+                </p>
+                <TwoFactorCard />
+            </div>
         );
     }
 

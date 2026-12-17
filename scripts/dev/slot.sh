@@ -56,6 +56,7 @@ start_api() {
             SMTP_ALLOW_PRIVATE_HOSTS=true \
             RATE_LIMIT_AUTH_MAX=500 \
             PLATFORM_SUPERADMINS=${PLATFORM_SUPERADMINS:-e2e@test.local} \
+            PLATFORM_ALLOW_NO_2FA=${PLATFORM_ALLOW_NO_2FA:-1} \
             BACKUPS_DIR="$LOGS/backups" \
             SECRETS_KEY=clave-dev-para-secretos-32bytes \
             FILES_SIGNING_SECRET=firma-dev-para-archivos \
