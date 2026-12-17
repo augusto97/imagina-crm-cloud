@@ -60,7 +60,7 @@ por qué antes de construir.
 | La otra app se entera al instante de altas, cambios, borrados, formularios, pagos o firmas | **Webhooks de eventos** | `references/webhooks-eventos.md` |
 | La otra app sólo sabe «mandar un webhook» (formulario externo, tienda, Zapier) y se quiere una regla editable en la app | **Webhook de entrada** de una automatización | `references/automatizaciones.md` §1 |
 | Cuando pasa algo, mandar datos a la API de otra app sin programar | Automatización **Llamar a un webhook** o conexión **API propia** | `references/automatizaciones.md` §2-3 |
-| Avisar por Slack, Teams, Gmail/Outlook, WhatsApp, SMS, Telegram; crear eventos de calendario; cobrar con Mercado Pago, Wompi o PayPal | **Conector de catálogo** ya hecho + automatización | `references/automatizaciones.md` §3 |
+| Avisar por Slack, Teams, Gmail/Outlook, WhatsApp, SMS, Telegram; crear eventos de calendario; cobrar con Mercado Pago, Wompi o PayPal; crear y enviar propuestas en Imagina Proposals | **Conector de catálogo** ya hecho + automatización | `references/automatizaciones.md` §3 |
 | Mantener una lista igual a Google Sheets, WordPress, WooCommerce o SQL Server; traer Airtable | **Sincronización nativa** ya hecha | `references/sincronizaciones-n8n-mcp.md` §1-3 |
 | Un flujo entre varias apps que la persona quiere ver y tocar | **n8n** (paquete propio); Make/Zapier por HTTP | `references/sincronizaciones-n8n-mcp.md` §5, §7 |
 | Captar datos desde un sitio web | **Formulario embebido** o **widget de contacto** | `references/embebidos-y-canales.md` |

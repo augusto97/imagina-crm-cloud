@@ -15,6 +15,8 @@ import {
     teamsChannelLink,
     type SmsProviderKey,
     type TeamsChannelOption,
+    type ProposalTemplateOption,
+    proposalTemplateOptions,
     oauthConfigSchema,
     type AuthorizeIntegrationInput,
     type ConnectIntegrationKeyInput,
@@ -101,6 +103,8 @@ import { attachments, automations, connections, lists, memberships, tenants, use
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { stripSiteMarkers, stripStoreMarkers } from '../lists/store-guard';
 import { verifyWordpress } from './wordpress/wp-verify';
+import { verifyProposals } from './proposals/proposals-verify';
+import { checkProposalsResponse, proposalsTemplatesRequest } from './proposals/proposals-api';
 import { IncidentHub } from '../incidents/incident-hub';
 import { RealtimeService } from '../realtime/realtime.service';
 import {
@@ -732,6 +736,26 @@ export class ConnectorsService {
                   }
                 : {}),
         });
+    }
+
+    /**
+     * v0.1.512 (ADR-S120) — Las plantillas de Proposals que ve el usuario
+     * conectado, para elegir una en «Crear una propuesta» en vez de pegar un id.
+     */
+    async proposalTemplates(tenantId: number, userId: number, id: number): Promise<ProposalTemplateOption[]> {
+        const row = await this.row(tenantId, id);
+        if (!row || !this.canSee(row, userId) || row.provider !== 'imagina_proposals') {
+            throw new NotFoundException({ code: 'connection_not_found', message: 'Conexión de Proposals no encontrada', data: { status: 404 } });
+        }
+        const found = this.credsOfRow(row);
+        if (!found) {
+            throw new BadRequestException({ code: 'proposals_unavailable', message: 'No pudimos leer la conexión: vuelve a conectarla en Ajustes → Integraciones.', data: { status: 400 } });
+        }
+        const req = proposalsTemplatesRequest(found.creds);
+        const res = await safeWebhookFetch(req.url, { method: 'GET', headers: req.headers, captureBody: true, maxCaptureBytes: 2 * 1024 * 1024, timeoutMs: 12_000 });
+        const problem = checkProposalsResponse(res.status, res.body ?? '', 'templates');
+        if (problem) throw new BadRequestException({ code: 'proposals_unavailable', message: problem, data: { status: 400 } });
+        return proposalTemplateOptions(res.body ?? '');
     }
 
     /**
@@ -1950,6 +1974,8 @@ export class ConnectorsService {
         if (key === 'woocommerce') return this.runWooVerify(creds);
         // v0.1.333 (ADR-S83): descubre el sitio y confirma que la persona puede editar.
         if (key === 'wordpress') return verifyWordpress(creds);
+        // v0.1.512 (ADR-S120): el sitio, la contraseña de aplicación y el plugin activo.
+        if (key === 'imagina_proposals') return verifyProposals(creds);
         if (key === 'sqlserver') return this.runSqlVerify(creds);
         // v0.1.268 (ADR-S36): sube, lee y borra un archivo de prueba.
         if (key === 's3') return verifyS3(creds, { allowPrivate: this.env.STORAGE_ALLOW_PRIVATE_HOSTS });

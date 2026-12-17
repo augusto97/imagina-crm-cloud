@@ -13,6 +13,11 @@ import {
     MEETING_SAVE_FIELD_TYPES,
     MEETING_SAVE_KEYS,
     meetingActionKind,
+    proposalActionKind,
+    proposalResult,
+    PROPOSAL_SAVE_KEYS,
+    PROPOSAL_SAVE_FIELD_TYPES,
+    type ProposalSaveKey,
     missingActionScopes,
     type MeetingActionKind,
     bulkOperationSchema,
@@ -376,6 +381,11 @@ interface RunContext {
      */
     reunion?: Record<string, string>;
     /**
+     * v0.1.512 (ADR-S120) — la última propuesta que creó o envió una acción de
+     * Proposals (`{{propuesta.enlace}}`, `{{propuesta.numero}}`…).
+     */
+    propuesta?: Record<string, string>;
+    /**
      * v0.1.401 — lo que dejó la última acción de Whats (`{{whats.contacto_id}}`,
      * `{{whats.ejecucion_id}}`…): se acumula entre pasos.
      */
@@ -550,6 +560,7 @@ export interface ResumeState {
         firma?: SignatureEventInfo;
         pdf?: Record<string, unknown>;
         reunion?: Record<string, string>;
+        propuesta?: Record<string, string>;
         whats?: Record<string, string>;
         webhook?: ResponseInfo;
         responses?: Record<string, ResponseInfo>;
@@ -1635,6 +1646,7 @@ export class AutomationEngine {
             ...(state.ctx.firma ? { firma: state.ctx.firma } : {}),
             ...(state.ctx.pdf ? { pdf: state.ctx.pdf } : {}),
             ...(state.ctx.reunion ? { reunion: state.ctx.reunion } : {}),
+            ...(state.ctx.propuesta ? { propuesta: state.ctx.propuesta } : {}),
             ...(state.ctx.whats ? { whats: state.ctx.whats } : {}),
             ...(state.ctx.webhook ? { webhook: state.ctx.webhook } : {}),
             ...(state.ctx.responses ? { responses: state.ctx.responses } : {}),
@@ -2420,6 +2432,8 @@ export class AutomationEngine {
             // v0.1.366 — {{reunion.enlace}}, {{reunion.id}}… de la reunión que
             // creó o cambió una acción de calendario anterior.
             if (token.startsWith('reunion.')) return ctx.reunion?.[token.slice('reunion.'.length)] ?? '';
+            // v0.1.512 — {{propuesta.enlace}}, {{propuesta.numero}}… de Proposals.
+            if (token.startsWith('propuesta.')) return ctx.propuesta?.[token.slice('propuesta.'.length)] ?? '';
             // v0.1.401 — {{whats.contacto_id}}, {{whats.ejecucion_id}}… de una acción de Whats anterior.
             if (token.startsWith('whats.')) return ctx.whats?.[token.slice('whats.'.length)] ?? '';
             // v0.1.455 — el archivo que se subió y la persona que asignó «Asignar por turno».
@@ -2775,6 +2789,7 @@ export class AutomationEngine {
                 ...(ctx.sla ? { sla: ctx.sla } : {}),
                 ...(ctx.pdf ? { pdf: ctx.pdf } : {}),
                 ...(ctx.reunion ? { reunion: ctx.reunion } : {}),
+                ...(ctx.propuesta ? { propuesta: ctx.propuesta } : {}),
                 ...(ctx.whats ? { whats: ctx.whats } : {}),
                 ...(ctx.webhook ? { webhook: ctx.webhook } : {}),
                 ...(ctx.responses ? { responses: ctx.responses } : {}),
@@ -5851,7 +5866,12 @@ export class AutomationEngine {
                         if (meetingKind && meetingKind !== 'cancel') {
                             ctx.reunion = { id: '(se crea al correr)', enlace: '(se crea al correr)', web: '', titulo: compiled.values.title ?? '' };
                         }
-                        const where = meetingKind ? this.meetingSaveSummary(ctx, cfg, meetingKind) : '';
+                        const proposalKindSim = proposalActionKind(integ.key, resolved.action.key);
+                        if (proposalKindSim) {
+                            const later = '(se sabe al correr)';
+                            ctx.propuesta = { id: later, numero: later, enlace: later, editar: later, estado: later, estado_texto: later, total: later, moneda: later };
+                        }
+                        const where = meetingKind ? this.meetingSaveSummary(ctx, cfg, meetingKind) : proposalKindSim ? this.proposalSaveSummary(ctx, cfg) : '';
                         return ok('connector_action', `${resolved.name} → ${resolved.action.label} (sin ejecutar).${where}`, {
                             _sim: 'would_run',
                             action: resolved.action.key,
@@ -5893,6 +5913,24 @@ export class AutomationEngine {
                             action: act.key,
                             integration: integ.key,
                             ...(ctx.reunion?.id ? { event_id: ctx.reunion.id } : {}),
+                            ...(sim ? { _sim: 'ran', request: shownRequest, response: { status: res.status, body: redactValues(res.body ?? '', hide).slice(0, 4000) } } : {}),
+                        });
+                    }
+                    const proposalKind = proposalActionKind(integ.key, act.key);
+                    if (proposalKind) {
+                        const note = await this.afterProposalCall((fn) => this.tenantDb.withTenant(ctx.tenantId, fn), ctx, cfg, {
+                            body: res.body ?? '',
+                            siteUrl: integ.creds.fields.site_url ?? '',
+                            sim: Boolean(sim),
+                        });
+                        if (note.emailError !== null) {
+                            throw new Error(`${act.label}: la propuesta quedó como enviada, pero Proposals no pudo mandar el correo (${note.emailError}).`);
+                        }
+                        return ok('connector_action', `${resolved.name} → ${act.label}: ${note.text}`, {
+                            status: res.status,
+                            action: act.key,
+                            integration: integ.key,
+                            ...(ctx.propuesta?.id ? { proposal_id: ctx.propuesta.id } : {}),
                             ...(sim ? { _sim: 'ran', request: shownRequest, response: { status: res.status, body: redactValues(res.body ?? '', hide).slice(0, 4000) } } : {}),
                         });
                     }
@@ -6230,6 +6268,106 @@ export class AutomationEngine {
     }
 
     /**
+     * v0.1.512 (ADR-S120) — Después de crear o enviar una propuesta en Imagina
+     * Proposals: deja `{{propuesta.*}}` para los pasos siguientes y guarda en el
+     * registro el id, el número, el enlace y el estado (en los campos que eligió
+     * la persona). Un estado se guarda como texto o, en una selección, en la
+     * opción que se llame igual (por su valor o su nombre).
+     */
+    private async afterProposalCall(
+        withTx: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>,
+        ctx: RunContext,
+        cfg: Record<string, unknown>,
+        p: { body: string; siteUrl: string; sim: boolean },
+    ): Promise<{ text: string; emailError: string | null }> {
+        const result = proposalResult(p.body, p.siteUrl);
+        let emailError: string | null = null;
+        try {
+            const email = (JSON.parse(p.body) as { email?: { sent?: unknown; error?: unknown } | null }).email;
+            if (email && email.sent === false) emailError = typeof email.error === 'string' && email.error !== '' ? email.error : 'sin detalle';
+        } catch {
+            /* la respuesta no es JSON: ya lo dijo checkIntegrationResponse */
+        }
+        if (!result) return { text: 'Proposals respondió, pero no se entendió la propuesta que devolvió.', emailError };
+        ctx.propuesta = { ...result };
+        const parts: string[] = [`${result.numero || `#${result.id}`} (${result.estado_texto})`];
+        const writes: Record<string, unknown> = {};
+        const saved: string[] = [];
+        const problems: string[] = [];
+        const values: Record<ProposalSaveKey, string> = {
+            save_proposal_id: result.id,
+            save_proposal_number: result.numero,
+            save_proposal_link: result.enlace,
+            save_proposal_status: result.estado_texto,
+        };
+        const what: Record<ProposalSaveKey, string> = {
+            save_proposal_id: 'id',
+            save_proposal_number: 'número',
+            save_proposal_link: 'enlace',
+            save_proposal_status: 'estado',
+        };
+        for (const k of PROPOSAL_SAVE_KEYS) {
+            const slug = typeof cfg[k] === 'string' ? (cfg[k] as string).trim() : '';
+            if (slug === '') continue;
+            const field = ctx.fieldsBySlug.get(slug);
+            const key = ctx.slugToKey.get(slug);
+            if (!field || !key || !PROPOSAL_SAVE_FIELD_TYPES[k].includes(field.type)) {
+                problems.push(`«${field?.label ?? slug}» no sirve para guardar el ${what[k]}: no se guardó ahí`);
+                continue;
+            }
+            const lock = await this.managedLockOf(ctx, ctx.listId, Number(key.slice(1)));
+            if (lock) {
+                problems.push(`«${field.label}» no se tocó: ${lock.reason}`);
+                continue;
+            }
+            let value: unknown = values[k];
+            if (value === '') continue;
+            if (field.type === 'number') value = Number(values[k]);
+            if (field.type === 'select') {
+                const options = (field.config as { options?: Array<{ value?: unknown; label?: unknown }> } | null)?.options ?? [];
+                const wanted = [result.estado, result.estado_texto].map((x) => x.toLowerCase());
+                const hit = options.find((o) => wanted.includes(String(o.value ?? '').toLowerCase()) || wanted.includes(String(o.label ?? '').toLowerCase()));
+                if (!hit) {
+                    problems.push(`«${field.label}» no tiene una opción «${result.estado_texto}»: el estado no se guardó`);
+                    continue;
+                }
+                value = String(hit.value);
+            }
+            writes[key] = value;
+            saved.push(`${what[k]} en «${field.label}»`);
+        }
+        if (Object.keys(writes).length > 0 && ctx.recordId !== null) {
+            if (p.sim) {
+                parts.push(`en la prueba no se guarda en el registro (guardaría: ${saved.join(', ')})`);
+            } else {
+                const recordId = ctx.recordId;
+                const { current, merged } = await withTx(async (tx) => {
+                    const current = await this.recordsRepo.findById(tx, ctx.tenantId, ctx.listId, recordId);
+                    const merged = (await patchRecordData(tx, ctx.tenantId, ctx.listId, recordId, writes)) ?? { ...ctx.data, ...writes };
+                    return { current, merged };
+                });
+                this.changes?.emit({ tenantId: ctx.tenantId, listId: ctx.listId, recordId, before: current?.data ?? ctx.data, after: merged, actorId: 0 });
+                ctx.data = merged;
+                parts.push(`guardó ${saved.join(', ')}`);
+            }
+        }
+        if (result.enlace) parts.push(result.enlace);
+        return { text: [...parts, ...problems].join(' · '), emailError };
+    }
+
+    /** Lo que guardaría una acción de Proposals (para «Probar» sin ejecutar). */
+    private proposalSaveSummary(ctx: RunContext, cfg: Record<string, unknown>): string {
+        const what: Record<ProposalSaveKey, string> = { save_proposal_id: 'el id', save_proposal_number: 'el número', save_proposal_link: 'el enlace', save_proposal_status: 'el estado' };
+        const out: string[] = [];
+        for (const k of PROPOSAL_SAVE_KEYS) {
+            const slug = typeof cfg[k] === 'string' ? (cfg[k] as string).trim() : '';
+            if (slug === '') continue;
+            out.push(`guardaría ${what[k]} en «${ctx.fieldsBySlug.get(slug)?.label ?? slug}»`);
+        }
+        return out.length > 0 ? ` Después ${out.join(', ')}.` : '';
+    }
+
+    /**
      * v0.1.288 — Guarda la respuesta para los pasos siguientes: la del último
      * webhook (`{{webhook.x}}`) y, si el paso tiene nombre, con su nombre
      * (`{{respuestas.<nombre>.x}}`). `null` = «Probar» sin ejecutarla.
@@ -6341,7 +6479,7 @@ export class AutomationEngine {
             uploads: ctx.docUploads,
             // Las variables del contexto del run: {{before.x}}, {{pago.link}}, {{payload.x}}.
             extra: (token) =>
-                token.startsWith('before.') || token.startsWith('pago.') || token.startsWith('payload.') || token.startsWith('pdf.') || token.startsWith('reunion.') || (token.startsWith('formulario.') && formEventValue(ctx.form, token.slice('formulario.'.length)) !== undefined) || token === 'formulario.nombre'
+                token.startsWith('before.') || token.startsWith('pago.') || token.startsWith('payload.') || token.startsWith('pdf.') || token.startsWith('reunion.') || token.startsWith('propuesta.') || (token.startsWith('formulario.') && formEventValue(ctx.form, token.slice('formulario.'.length)) !== undefined) || token === 'formulario.nombre'
                     ? fv(token)
                     : undefined,
         });

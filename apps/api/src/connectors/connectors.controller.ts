@@ -33,6 +33,7 @@ import {
     type OAuthStartResult,
     type Role,
     type TeamsChannelOption,
+    type ProposalTemplateOption,
     type UpdateConnectionInput,
 } from '@imagina-base/shared';
 import type { FastifyRequest } from 'fastify';
@@ -156,6 +157,17 @@ export class ConnectorsController {
             role(req),
             id,
         );
+        return { data };
+    }
+
+    /** v0.1.512 (ADR-S120) — las plantillas de Imagina Proposals de la conexión, para elegir una. */
+    @Get(':id/proposals/templates')
+    async proposalTemplates(
+        @Req() req: FastifyRequest,
+        @Param('id', ParseIntPipe) id: number,
+    ): Promise<{ data: ProposalTemplateOption[] }> {
+        await assertConnectionModule(this.db, req, id);
+        const data = await this.connectors.proposalTemplates(tenantId(req), userId(req), id);
         return { data };
     }
 

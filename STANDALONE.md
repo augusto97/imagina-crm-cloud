@@ -8925,7 +8925,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.177.0 (Hoja de horas semanal — addendum de ADR-S49)
+**Versión del documento:** 1.178.0 (Conector de Imagina Proposals — ADR-S120)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11511,3 +11511,47 @@ blanca de `parseListQuery`) suma `status_since` a cada fila con UNA consulta
 estado» encendida (`status_time` en la config de la vista: `hidden_columns`
 sólo anota las ocultas). La columna va al lado del estado y es de la tabla
 plana (la agrupada arma sus filas en el bundle).
+
+### ADR-S120 — Imagina Proposals como integración de catálogo (v0.1.512)
+
+**Contexto.** El usuario pidió que, cuando en una lista cambia un estado, se
+genere una propuesta en Imagina Proposals (su plugin de WordPress de
+propuestas, contratos y cobros). Opciones evaluadas: automatización con
+«Llamar a un webhook» encadenada (frágil: un contacto existente responde 409
+sin id), n8n, un mu-plugin en cada sitio, o una integración nativa.
+
+**Decisión.** Integración de catálogo `imagina_proposals` (categoría nueva
+`ventas`, nace en beta), con la MISMA credencial que WordPress (dirección +
+usuario + contraseña de aplicación, `api_style` descubierto al verificar)
+contra la API del panel `imagina-proposals/v1` (las claves de API del plugin
+sólo leen). Dos acciones de automatización:
+- `create_proposal`: paso previo en `integration-prepare.ts` (como Teams):
+  busca el contacto por correo exacto entre los locales
+  (`/contacts/search?providers[]=local`) o lo crea; después
+  `POST /templates/{id}/use`. Nace en borrador (las plantillas con textos
+  «[…]» se completan en Proposals).
+- `send_proposal`: `POST /proposals/{id}/send` (correo o «sólo el enlace»); si
+  el plugin no pudo mandar el correo, el paso falla en voz alta.
+Ambas guardan en el registro id, número, enlace público
+(`<sitio>/propuesta/<hash>/`) y estado (texto, o la opción de una selección
+que se llame igual) en campos elegidos (`PROPOSAL_SAVE_KEYS`, como las
+reuniones) y dejan `{{propuesta.*}}` (id, numero, enlace, editar, estado,
+estado_texto, total, moneda). La plantilla se elige de una lista
+(`GET /connections/:id/proposals/templates`).
+
+**Marca blanca.** En todo lo que ve el usuario (tarjeta, ayudas, mensajes,
+editor, novedades) se llama **Proposals**, nunca «Imagina …», como «WhatsApp
+(Whats)»: la app se revende con otras marcas (lo vigilan `help.test` y
+`whats-new.test`).
+
+**Compatibilidad.** El id del contacto llega en `id` (plugin nuevo) o sólo en
+`external_id` con `provider_id: 'local'` (versiones anteriores):
+`proposalContactId` acepta las dos. Probado de punta a punta contra un
+WordPress real con el plugin (SQLite, `sitio-de-prueba.sh` de su skill).
+
+**Fase 2 (pendiente).** El camino de vuelta: registrar solo un webhook en
+Proposals (`POST /webhooks`, firma `X-Imp-Signature: sha256=` HMAC del cuerpo
+crudo), un controlador público por token que actualice el registro vinculado y
+un disparador «Evento de Imagina Proposals» (vista, aceptada, firmada, pagada,
+rechazada).
+

@@ -25,6 +25,8 @@ export type IntegrationStage = 'stable' | 'beta' | 'retiring';
 /** De fábrica en beta: sin usar todavía con una cuenta real del proveedor. */
 export const INTEGRATION_DEFAULT_BETA: readonly IntegrationKey[] = [
     'whatsapp_cloud',
+    // v0.1.512 — nueva: beta hasta que la usen empresas reales.
+    'imagina_proposals',
     'telegram',
     'sms_twilio',
     'sms_bulkgate',

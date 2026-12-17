@@ -19,6 +19,7 @@ import { WhatsappActionConfig, WhatsappTriggerConfig } from './WhatsappActionCon
 import { WhatsEventTriggerConfig } from './WhatsEventTriggerConfig';
 import { SmsActionConfig } from './SmsActionConfig';
 import { TeamsChannelField, TeamsChatStatus } from './TeamsChannelField';
+import { ProposalSaveFields, ProposalTemplatePicker } from './ProposalActionExtras';
 import { SubscriptionPlanPicker, SubscriptionTriggerConfig } from './SubscriptionAutomationParts';
 import { RequestSignatureConfig, SignatureTriggerConfig } from './SignatureAutomationParts';
 import { SubscriptionFieldsEditor } from '@/cloud/components/subscriptions/SubscriptionFieldsEditor';
@@ -70,7 +71,7 @@ import type {
     TriggerConfig,
 } from '@/types/automation';
 import type { FieldEntity } from '@/types/field';
-import { meetingActionKind, readWebhookRecordConfig, teamIdsOf, writeWebhookRecordConfig, type WebhookTestResult } from '@imagina-base/shared';
+import { meetingActionKind, proposalActionKind, readWebhookRecordConfig, teamIdsOf, writeWebhookRecordConfig, type WebhookTestResult } from '@imagina-base/shared';
 import { MeetingSaveFields, MeetingScopeNotice } from './MeetingActionExtras';
 import { TeamPicker } from '@/components/fields/TeamPicker';
 import { ActionTypeSelect } from './ActionTypeSelect';
@@ -2407,6 +2408,7 @@ function ConnectorActionConfig({
                     subscriptionConnectionId={
                         (connection?.integration_key === 'mercadopago' || connection?.integration_key === 'paypal') && actionKey === 'create_subscription_link' ? connection.id : null
                     }
+                    proposalsConnectionId={connection?.integration_key === 'imagina_proposals' && actionKey === 'create_proposal' ? connection.id : null}
                 />
             ))}
 
@@ -2421,6 +2423,12 @@ function ConnectorActionConfig({
             {(() => {
                 const kind = meetingActionKind(connection?.integration_key ?? '', actionKey);
                 return kind ? <MeetingSaveFields kind={kind} spec={spec} onChange={onChange} fields={fields} listId={listId} /> : null;
+            })()}
+
+            {/* v0.1.512 (ADR-S120) — Imagina Proposals: dónde quedan el id, el número, el enlace y el estado. */}
+            {(() => {
+                const kind = proposalActionKind(connection?.integration_key ?? '', actionKey);
+                return kind ? <ProposalSaveFields kind={kind} spec={spec} onChange={onChange} fields={fields} listId={listId} /> : null;
             })()}
 
             {/* v0.1.367 — dónde queda el estado de la suscripción en la lista. */}
@@ -2480,6 +2488,7 @@ function ConnectorParamField({
     onChange,
     teamsConnectionId = null,
     subscriptionConnectionId = null,
+    proposalsConnectionId = null,
 }: {
     param: ConnectorParam;
     value: string;
@@ -2489,6 +2498,8 @@ function ConnectorParamField({
     teamsConnectionId?: number | null;
     /** v0.1.367 — conexión de Mercado Pago en «Crear suscripción»: el plan se elige de una lista. */
     subscriptionConnectionId?: number | null;
+    /** v0.1.512 — conexión de Imagina Proposals en «Crear una propuesta»: la plantilla se elige de una lista. */
+    proposalsConnectionId?: number | null;
 }): JSX.Element {
     const hasOptions = param.type === 'select' && param.options.length > 0;
     // Una opción de lista también puede venir de una variable del registro:
@@ -2496,6 +2507,19 @@ function ConnectorParamField({
     const [asTag, setAsTag] = useState(
         () => hasOptions && value !== '' && !param.options.some((o) => o.value === value),
     );
+
+    // v0.1.512 — la plantilla de Imagina Proposals se elige de las de la conexión.
+    if (proposalsConnectionId !== null && param.key === 'template_id') {
+        return (
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <Label className="imcrm-text-xs imcrm-text-muted-foreground">
+                    {param.label || param.key}
+                    {param.required && <span className="imcrm-text-destructive"> *</span>}
+                </Label>
+                <ProposalTemplatePicker connectionId={proposalsConnectionId} value={value} onChange={onChange} />
+            </div>
+        );
+    }
 
     // v0.1.367 — el plan de una suscripción se elige de los de la conexión.
     if (subscriptionConnectionId !== null && param.key === 'plan_id') {
