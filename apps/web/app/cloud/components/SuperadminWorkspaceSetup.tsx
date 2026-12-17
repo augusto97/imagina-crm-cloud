@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Building2, Loader2, LogIn, Plus } from 'lucide-react';
 
-import { TwoFactorCard } from '@/admin/settings/TwoFactorCard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api as cloudApi, useSession } from '@/cloud/session';
+import { lazyWithReload } from '@/lib/lazyWithReload';
+
+// A pedido: sólo la ve un superadmin sin empresa y sin 2FA; estática, entraba
+// en lo que baja todo el que abre el login (presupuesto del bundle).
+const TwoFactorCard = lazyWithReload(() => import('@/admin/settings/TwoFactorCard').then((m) => ({ default: m.TwoFactorCard })));
 
 interface Props {
     email: string;
@@ -92,7 +96,9 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
                     Eres superadmin de la plataforma. Para crear tu empresa o sumarte a una, primero activa la
                     verificación en dos pasos de tu cuenta.
                 </p>
-                <TwoFactorCard />
+                <Suspense fallback={<Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" aria-hidden />}>
+                    <TwoFactorCard />
+                </Suspense>
             </div>
         );
     }
