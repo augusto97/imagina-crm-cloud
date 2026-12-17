@@ -570,7 +570,7 @@ describe('v0.1.413 — tienda con pago en línea (Postgres + Redis reales, Merca
         expect(book!.pay_url).not.toBeNull();
     });
 
-    it('SEC (M3) — transferencia, WhatsApp o contra entrega: el stock de un pedido sin confirmar vuelve solo; uno confirmado, no', async () => {
+    it('SEC-49 (M3) — transferencia, WhatsApp o contra entrega: el stock de un pedido sin confirmar vuelve solo; uno confirmado, no', async () => {
         await setStock(product.taza!, 5);
         const ordersSlug = (await shopsSvc.get(tenantId, shopId)).orders!.list_slug;
         // Un pedido falso se lleva todo el stock…
@@ -607,7 +607,7 @@ describe('v0.1.413 — tienda con pago en línea (Postgres + Redis reales, Merca
         expect((await rowOf(forever!.order_token)).expiresAt).toBeNull();
     });
 
-    it('SEC (M3) — la verificación anti-robots encendida sin llaves abre un Problema (y se cierra al volver las llaves)', async () => {
+    it('SEC-49 (M3) — la verificación anti-robots encendida sin llaves abre un Problema (y se cierra al volver las llaves)', async () => {
         const saved = (await shopsSvc.update(tenantId, shopId, { config: { ...config, checkout: { ...config.checkout, captcha: true } } as never })).dto;
         expect(saved.config.checkout.captcha).toBe(true);
         let keys: { provider: 'turnstile'; siteKey: string; secret: string } | null = null;

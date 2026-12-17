@@ -22,7 +22,7 @@ export const registerInputSchema = z.object({
      */
     attribution: z.unknown().optional(),
     /**
-     * Anti-robots del alta pública (SEC-40): campo trampa que una persona no
+     * Anti-robots del alta pública (SEC-46): campo trampa que una persona no
      * ve (`hp`, tiene que llegar vacío), sello firmado de cuándo se abrió la
      * pantalla (`stamp`, de `GET /auth/register/options`) y, si la plataforma
      * cargó llaves de captcha, el token del widget (`captcha_token`).
@@ -34,7 +34,7 @@ export const registerInputSchema = z.object({
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 
 /**
- * SEC-40 — Lo que necesita la pantalla de alta antes de mostrarse: si el
+ * SEC-46 — Lo que necesita la pantalla de alta antes de mostrarse: si el
  * registro público está abierto, el sello firmado y, si hay llaves de captcha
  * en la plataforma, el proveedor y la llave pública del widget.
  */
@@ -136,7 +136,7 @@ export const authSessionSchema = z.object({
      */
     platform_reauth: z.boolean().optional(),
     /**
-     * SEC-40 — Superadmin que todavía no activó la verificación en dos pasos:
+     * SEC-46 — Superadmin que todavía no activó la verificación en dos pasos:
      * la consola de plataforma la exige (`platform_2fa_required`). La app
      * muestra el aviso con el enlace a Ajustes → Seguridad.
      */
@@ -154,7 +154,7 @@ export const changePasswordSchema = z.object({
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 /**
- * SEC-40 — Cambiar la contraseña también desconecta los tokens de acceso
+ * SEC-46 — Cambiar la contraseña también desconecta los tokens de acceso
  * (API, MCP) y las conexiones OAuth de la cuenta: quien tuvo la sesión pudo
  * crearse uno. La pantalla dice cuántos se desconectaron.
  */
@@ -165,7 +165,7 @@ export const changePasswordResultSchema = z.object({
 export type ChangePasswordResult = z.infer<typeof changePasswordResultSchema>;
 
 /**
- * SEC-40 — Confirmar con la contraseña actual una acción sensible con la
+ * SEC-46 — Confirmar con la contraseña actual una acción sensible con la
  * sesión ya abierta (empezar el 2FA, códigos de respaldo nuevos, cerrar las
  * demás sesiones): con una sesión robada sola no alcanza.
  */
@@ -214,7 +214,7 @@ export const totpCodeSchema = z
     .max(9)
     .regex(/^[0-9\s-]+$/, 'Sólo dígitos');
 
-/** SEC-40 — el alta del 2FA se confirma también con la contraseña. */
+/** SEC-46 — el alta del 2FA se confirma también con la contraseña. */
 export const enableTwoFactorSchema = z.object({ code: totpCodeSchema, password: z.string().min(1).max(128) });
 export type EnableTwoFactorInput = z.infer<typeof enableTwoFactorSchema>;
 

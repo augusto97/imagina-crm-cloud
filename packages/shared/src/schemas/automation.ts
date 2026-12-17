@@ -218,7 +218,7 @@ export interface AutomationFolders {
 }
 
 /**
- * Seguridad (paquete B) — las acciones que se GUARDAN: a lo sumo
+ * SEC-47 — las acciones que se GUARDAN: a lo sumo
  * `AUTOMATION_MAX_STEPS` pasos contando los anidados. Sólo al guardar
  * acciones: una automatización vieja con más pasos sigue corriendo (y se
  * puede pausar, renombrar o mover sin tocarlas); el motor la acota con su

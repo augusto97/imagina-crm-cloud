@@ -1053,7 +1053,7 @@ export class PlatformService {
     }
 
     /**
-     * SEC-40 — Quita la verificación en dos pasos de una cuenta (perdió el
+     * SEC-46 — Quita la verificación en dos pasos de una cuenta (perdió el
      * teléfono y los códigos). Queda en la bitácora de cada empresa de la
      * persona, con quién lo hizo.
      */

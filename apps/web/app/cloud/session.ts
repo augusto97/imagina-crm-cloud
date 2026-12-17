@@ -40,7 +40,7 @@ interface SessionState {
     /** Superadmin con una sesión vieja (sin contraseña): hay que reingresar. */
     platformReauth: boolean;
     /**
-     * SEC-40 — superadmin que todavía no activó la verificación en dos pasos:
+     * SEC-46 — superadmin que todavía no activó la verificación en dos pasos:
      * la consola muestra el aviso con el enlace a Ajustes → Seguridad.
      */
     platform2faRequired: boolean;

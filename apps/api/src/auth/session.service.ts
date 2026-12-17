@@ -51,7 +51,7 @@ export interface SessionData {
      */
     boundTenantId?: number;
     /**
-     * SEC-40 — la sesión pasó el SEGUNDO factor (código de la app o de
+     * SEC-46 — la sesión pasó el SEGUNDO factor (código de la app o de
      * respaldo al entrar, o lo acaba de activar). La consola de plataforma lo
      * exige.
      */
@@ -81,7 +81,7 @@ function sha256Hex(s: string): string {
 }
 
 /**
- * SEC-40 — Vida MÁXIMA de una sesión, aunque se use todos los días (el TTL de
+ * SEC-46 — Vida MÁXIMA de una sesión, aunque se use todos los días (el TTL de
  * Redis se desliza con cada uso: sin este tope, una sesión robada y usada a
  * diario no vencía nunca).
  */
@@ -105,7 +105,7 @@ function sessionExpired(data: SessionData, now = Date.now()): boolean {
  * sin JWT stateless. TTL deslizante — cada lectura renueva la expiración —
  * con una vida máxima de `SESSION_MAX_AGE_DAYS` desde que se abrió.
  *
- * SEC-40 — En Redis NO se guarda el token: la clave es `sess:<sha256(token)>`
+ * SEC-46 — En Redis NO se guarda el token: la clave es `sess:<sha256(token)>`
  * y el índice por usuario guarda esos hashes. Quien lea un volcado de Redis
  * (una copia, un backup, un `MONITOR`) no se lleva sesiones usables. Las
  * sesiones de antes (`sess:<token>`, y el token crudo en el índice) se siguen
@@ -123,7 +123,7 @@ export class SessionService {
         return `sess:${sha256Hex(token)}`;
     }
 
-    /** Clave de antes de SEC-40 (el token crudo); sólo para tokens con forma de token. */
+    /** Clave de antes de SEC-46 (el token crudo); sólo para tokens con forma de token. */
     private legacyKey(token: string): string | null {
         return TOKEN_SHAPE.test(token) ? `sess:${token}` : null;
     }
@@ -182,7 +182,7 @@ export class SessionService {
             portalAccount?: boolean;
             via?: 'password' | 'portal';
             boundTenantId?: number | null;
-            /** SEC-40 — la sesión se abre pasando el segundo factor. */
+            /** SEC-46 — la sesión se abre pasando el segundo factor. */
             mfa?: boolean;
         } = {},
     ): Promise<string> {
@@ -282,7 +282,7 @@ export class SessionService {
         // 60 días y quedaba fuera de toda revocación masiva).
         void this.extendIndex(data.userId, this.env.SESSION_TTL_SECONDS * 2).catch(() => undefined);
         // Tope duro de impersonación (aunque getex renueve el TTL de Redis, una
-        // sesión impersonada muere pasada su `expiresAt`) y, SEC-40, vida
+        // sesión impersonada muere pasada su `expiresAt`) y, SEC-46, vida
         // máxima de cualquier sesión aunque se use todos los días.
         if (sessionExpired(data)) {
             await this.destroy(token);
@@ -292,7 +292,7 @@ export class SessionService {
     }
 
     /**
-     * SEC-40 — Una sesión abierta antes de guardar los tokens hasheados
+     * SEC-46 — Una sesión abierta antes de guardar los tokens hasheados
      * (`sess:<token>`) se pasa al formato nuevo la primera vez que se usa:
      * `RENAME` atómico (conserva el TTL; dos pedidos a la vez → uno la mueve y
      * el otro la lee ya movida) y el índice cambia el token por su hash. Sólo
@@ -320,7 +320,7 @@ export class SessionService {
     }
 
     /**
-     * SEC-40 — Marca la sesión como verificada con el segundo factor (la
+     * SEC-46 — Marca la sesión como verificada con el segundo factor (la
      * persona acaba de activar el 2FA confirmando un código). Conserva el TTL.
      */
     async markMfa(token: string): Promise<void> {

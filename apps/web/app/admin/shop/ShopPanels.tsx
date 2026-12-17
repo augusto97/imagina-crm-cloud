@@ -946,7 +946,7 @@ function ZonesEditor({ d, onChange }: { d: ShopDeliveryMethod; onChange: (d: Sho
 /** Cuánto queda apartado el stock mientras quien compra paga en línea. */
 const SHOP_HOLD_OPTIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
-/** SEC (M3) — Cuánto queda apartado el stock de un pedido por WhatsApp, transferencia o contra entrega sin confirmar (0 = sin límite). */
+/** SEC-49 (M3) — Cuánto queda apartado el stock de un pedido por WhatsApp, transferencia o contra entrega sin confirmar (0 = sin límite). */
 const SHOP_OFFLINE_HOLD_OPTIONS = [12, 24, 48, 72, 168, 336, 720, 0];
 
 function offlineHoldLabel(h: number): string {

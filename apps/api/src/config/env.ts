@@ -185,7 +185,7 @@ const envSchema = z.object({
      */
     AUTOMATIONS_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
     /**
-     * Seguridad (paquete B) — cuántas tareas de automatizaciones de UNA MISMA
+     * SEC-47 — cuántas tareas de automatizaciones de UNA MISMA
      * empresa corren a la vez (en todos los procesos). Lo que pasa del tope
      * espera su cupo en la cola sin ocupar un lugar: una empresa con corridas
      * largas ya no deja a las demás esperando.
@@ -316,7 +316,7 @@ const envSchema = z.object({
                 .filter(Boolean),
         ),
     /**
-     * SEC-40 — La consola de plataforma exige que el superadmin tenga activa la
+     * SEC-46 — La consola de plataforma exige que el superadmin tenga activa la
      * verificación en dos pasos y que la sesión la haya pasado al entrar
      * (`platform_2fa_required`). Salida de EMERGENCIA (perdiste el teléfono y
      * los códigos de respaldo): `PLATFORM_ALLOW_NO_2FA=1` deja entrar con la
@@ -324,7 +324,7 @@ const envSchema = z.object({
      */
     PLATFORM_ALLOW_NO_2FA: boolFromString,
     /**
-     * SEC-40 — Registro público (`POST /auth/register`). `false`/`0` lo cierra:
+     * SEC-46 — Registro público (`POST /auth/register`). `false`/`0` lo cierra:
      * la pantalla de alta lo dice y las cuentas nuevas se crean sólo por
      * invitación (Miembros o la consola). Abierto por defecto.
      */
@@ -425,7 +425,7 @@ export function loadEnv(overrides: Partial<Record<string, string>> = {}): Env {
         );
     }
     if (env.PLATFORM_ALLOW_NO_2FA && env.NODE_ENV === 'production') {
-        // SEC-40 — la salida de emergencia queda a la vista en el log.
+        // SEC-46 — la salida de emergencia queda a la vista en el log.
         console.warn('[env] PLATFORM_ALLOW_NO_2FA=1: la consola de plataforma acepta superadmins SIN verificación en dos pasos. Quítalo apenas recuperes el acceso.');
     }
     return env;

@@ -781,7 +781,7 @@ export class AggregateService {
             : await this.tenantDb.withTenant(tenantId, (tx) => tx.execute(sql`select ${selectList()} from ${source}`));
         const row = (totalsRes?.rows as Record<string, unknown>[] | undefined)?.[0];
         const bagFrom = (r: Record<string, unknown> | undefined): Record<string, AggregateBag> => {
-            // Seguridad (paquete B) — por slug, en un objeto SIN prototipo: con un
+            // SEC-47 — por slug, en un objeto SIN prototipo: con un
             // campo llamado `constructor`, `out.constructor ??= {}` encontraba el
             // `Object` global y le escribía las métricas a él (y el pie del campo
             // salía vacío).

@@ -308,7 +308,7 @@ export class DashboardsService {
     }
 
     /**
-     * SEC (H1) — El enlace público y los envíos programados calculan los datos
+     * SEC-49 (H1) — El enlace público y los envíos programados calculan los datos
      * con el acceso de quien los creó. Si otra persona cambia lo que el
      * tablero CALCULA, no puede usar ese acceso para ver lo que ella no ve
      * (un widget sobre una lista oculta leído por la URL pública o el correo).

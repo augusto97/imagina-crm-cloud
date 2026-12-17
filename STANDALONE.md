@@ -436,6 +436,15 @@ estable: tipear en el buscador ya no re-dibuja todas las filas.
   cliente se niega a montarse encuadrado por otro origen (`frame-ancestors` no
   se puede declarar en un `<meta>`). Las cabeceras del proxy siguen siendo la
   capa más fuerte y se recomiendan; la de la app es el piso garantizado.
+- **Auditoría IV** (SEC-46..49, v0.1.514, ADR-S121): fuerza bruta sin
+  bloquear cuentas ajenas (tope por correo + red y techo por correo), argon2
+  con compuerta (3 a la vez → 503), lo que da control de la cuenta pide la
+  contraseña, la consola de plataforma exige 2FA, registro con trampa + sello +
+  captcha de la plataforma, sesiones con hash en Redis y 90 días de máximo;
+  automatizaciones con tope de pasos, presupuesto por corrida y cupo por
+  empresa; topes de tiempo HTTP, API en 127.0.0.1 en producción, límites por
+  clase de ruta; y quien edita un tablero o pide un agente responde con SU
+  acceso.
 - Secrets fuera del repo (env / SOPS). CSP estricta. Cookies httpOnly+secure.
 - Auditoría: `activity` registra todo (ya existe el diseño en el plugin).
 - Backups cifrados; restore drill mensual.
@@ -8925,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.178.0 (Conector de Imagina Proposals — ADR-S120)
+**Versión del documento:** 1.179.0 (Auditoría de seguridad IV — ADR-S121)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11570,3 +11579,119 @@ app no está en https (`APP_BASE_URL`) o el usuario no puede administrar
 webhooks, crear y enviar sigue andando y el motivo queda en la conexión.
 Pendiente menor: el asistente (MCP) todavía no ofrece este disparador.
 
+
+### ADR-S121 — Auditoría de seguridad IV: fuerza bruta, bots, colas y accesos prestados (v0.1.514)
+
+**Pedido** (2026-12-17): «una versión de sólo revisión y auditoría profunda de
+seguridad… que ni siquiera ataques de fuerza bruta puedan afectarla». Cinco
+revisiones en sólo lectura (aislamiento entre empresas, infraestructura,
+superficie pública/DoS, acceso, inyección) y cuatro paquetes de arreglos, cada
+hallazgo verificado en el código antes de corregirlo. Sin fugas entre
+empresas, sin SQL, XSS de servidor ni SSRF nuevos: lo encontrado fue abuso de
+recursos, acceso prestado dentro de una empresa y endurecimiento.
+
+**SEC-46 — Acceso, fuerza bruta y sesiones.**
+1. argon2 pasa por una compuerta (`auth/argon-gate.ts`: 3 a la vez, fila
+   acotada → 503 «mucho tráfico»); el registro mira si el correo existe ANTES
+   de gastar un hash. Ya no se puede agotar el pool de hilos con logins falsos.
+2. El freno de intentos ya no deja bloquear cuentas ajenas: cuenta por correo
+   + red (IPv4, IPv6 /64) y un techo mucho más alto sólo por correo (los
+   intentos repartidos en muchas redes igual frenan). Login y portal.
+3. Lo que da control de la cuenta pide la contraseña: alta del 2FA, códigos
+   de respaldo nuevos, cerrar las demás sesiones. Y una sesión atada a una
+   empresa (dominio propio) no toca la seguridad de la cuenta
+   (`assertAccountWideSession`). El operador puede quitarle el 2FA a otra
+   cuenta (queda en la bitácora).
+4. Cambiar la contraseña revoca los tokens de API/MCP y las conexiones OAuth
+   (y lo dice); impersonando no se crean tokens ni se autorizan conexiones.
+5. Los enlaces de restablecer/invitar llevan la «generación» de la contraseña:
+   canjear uno o cambiarla invalida los demás pendientes.
+6. Códigos de 6 dígitos de la firma y de la agenda: el intento se cuenta
+   (atómico) ANTES de comparar; una ráfaga en paralelo no pasa de 5.
+7. La consola de plataforma exige 2FA activo y una sesión que lo pasó (o lo
+   activó). Salida de emergencia `PLATFORM_ALLOW_NO_2FA=1` (avisa al arrancar
+   en producción; los scripts de desarrollo la traen puesta).
+8. «Olvidé mi contraseña» responde igual y antes de buscar la cuenta (el
+   correo sale después): no revela por el tiempo si existe.
+9. Registro público: campo trampa + sello firmado (mínimo 2 s, vence a las
+   6 h) + captcha con las llaves de la PLATAFORMA si existen (falla cerrado;
+   se dibuja en un iframe propio bajo `/api` con su CSP, la app sigue sin
+   scripts de terceros) + `REGISTRATION_OPEN=false` lo cierra. Invitar exige
+   el correo confirmado (aceptar una invitación ya lo confirma).
+10. Sesiones: Redis guarda `sess:<sha256(token)>` (las viejas se migran al
+    usarse), duran como máximo 90 días aunque se usen, y el token ya no viaja
+    en el JSON de login/registro/2FA (sólo en la cookie).
+11. OAuth: reusar un refresh ya rotado revoca la conexión entera; el registro
+    dinámico de clientes tiene cupo diario por red ancha (/24, /48) además del
+    global.
+
+**SEC-47 — Automatizaciones y colas.**
+1. Una automatización guarda a lo sumo 100 pasos contando ramas, repeticiones
+   y «Si falla» (`automation-limits.ts`, el editor avisa antes). Las viejas
+   más grandes siguen corriendo.
+2. Presupuesto por corrida: 1.000 pasos ejecutados, 250 llamadas
+   (webhook/conector) y 10 minutos; pasarlo la termina como fallida con el
+   motivo («Si falla» no la atrapa). Cada reanudación tras una espera empieza
+   presupuesto nuevo. (Más alto que lo pensado: «Repetir por cada vinculado»
+   permite 200.)
+3. Cupo por empresa en el worker: a lo sumo `AUTOMATIONS_TENANT_CONCURRENCY`
+   (3) corriendo a la vez; la que llega de más vuelve demorada sin ocupar el
+   lugar y se despierta cuando termina una de su empresa
+   (`tenant-run-slots.ts`, arriendos en Redis que vencen solos).
+4. Webhooks de eventos: se reparten por empresa (la más vieja de cada una
+   primero) con un pool que no espera al más lento; con varias empresas en
+   espera, 2 en vuelo por empresa.
+5. Avisos de Proposals: el duplicado se decide sólo por el `event_id` del
+   cuerpo FIRMADO (la cabecera no va firmada).
+6. Las cabeceras que se muestran (probar webhook, historial, probar conector)
+   ocultan los secretos de la conexión en cualquier cabecera, y probar una
+   conexión guardada sin credencial nueva usa su forma de autenticar guardada
+   (no se puede mover el token a una cabecera visible).
+7. Un campo `constructor` ya no escribe en el `Object` global (pie de tabla):
+   objetos sin prototipo, y `constructor`/`prototype`/`__proto__` se bloquean
+   sólo para campos NUEVOS (el slug sale `campo_constructor`).
+
+**SEC-48 — Red, límites, dependencias y operación.**
+1. Topes de tiempo HTTP (request 300 s, conexión 120 s, keep-alive 72 s;
+   `HTTP_*_MS`): una conexión lenta a propósito ya no retiene el servidor.
+2. `HOST`: en producción el API escucha en 127.0.0.1 (el proxy de la
+   máquina); `env-heal.sh` lo agrega si falta.
+3. `UV_THREADPOOL_SIZE=16` (primer import, `threadpool.ts`, y en las unidades).
+4. Límite por IP con bolsas por clase de ruta (login, OAuth, avisos, salud,
+   resto) y 100.000 claves; sólo `/health/live` y las sondas desde loopback
+   van sin límite; la sonda de salud se mide una vez por segundo.
+5. El `ask` de Caddy desde loopback no gasta cupo y recuerda 30 s un dominio
+   que no es de nadie; la tienda descarta un Host desconocido antes de
+   consultar (no envenena la caché pública).
+6. Dependencias: engine.io, ws, tedious, cross-spawn, semver, dompurify y
+   react-router al día; `pnpm audit --prod` sin vulnerabilidades conocidas.
+7. Diagnóstico «Redis sin contraseña» en Plataforma → Diagnóstico (runbook
+   §9). Copias con `umask 077` y la contraseña por `PGPASSWORD`; unidades con
+   `UMask=0077` (por eso `deploy.sh` deja legible `web/`).
+8. CI de sólo lectura salvo publicar; la versión entra por variable de entorno
+   validada; acciones fijadas por SHA; la clave de firma sólo en los pasos que
+   firman. La página de rescate ya no tiene bloqueo global (por IP, IPv6 /64)
+   y «Salir» invalida la cookie.
+
+**SEC-49 — Accesos prestados dentro de una empresa.**
+1. Tablero: si otra persona cambia lo que calcula (widgets, listas, filtros),
+   el enlace público pasa a SU acceso (la regla de los agentes: quien guarda,
+   responde) y los envíos programados de otros se PAUSAN con el motivo y un
+   Problema para su dueño (no se reasignan: los destinatarios los eligió él).
+2. Un agente de IA pedido por una persona (desde el registro, en lote,
+   «Probar») lee y escribe con el acceso del dueño Y el de quien lo pidió: no
+   ve listas, campos ni registros que esa persona no ve.
+3. Hoja de horas: un registro que quien mira no puede ver sale como
+   «Registro #id» (las horas cuentan igual).
+4. Tienda: un pedido sin pagar por WhatsApp/transferencia/contra entrega que
+   sigue «Nuevo» se cancela a las `offline_hold_hours` (48 h; 0 = nunca) y
+   devuelve el stock; captcha encendido sin llaves → Problema.
+5. Enlaces `javascript:` bloqueados en el botón de la ficha/portal, los
+   bloques simples y la imagen de los tableros (`lib/safeHref.ts`).
+
+**Queda en manos del operador** (no lo puede hacer la auto-actualización):
+contraseña de Redis, firewall del 3001, volver a correr
+`install-guardian.sh` (UMask y pool de hilos en systemd),
+`chmod 700 shared/`, sacar al usuario de la app del grupo `docker` (con
+cuidado: las copias lo usan), la clave de firma de releases y las llaves de
+captcha de la plataforma para el registro.

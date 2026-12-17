@@ -58,7 +58,7 @@ export class SuperadminGuard implements CanActivate {
                 data: { status: 401 },
             });
         }
-        // SEC-40 — la consola controla TODO el servidor: con la contraseña sola
+        // SEC-46 — la consola controla TODO el servidor: con la contraseña sola
         // no alcanza. El superadmin tiene que tener activa la verificación en
         // dos pasos y la sesión tiene que haberla pasado al entrar (o al
         // activarla). Salida de emergencia: `PLATFORM_ALLOW_NO_2FA=1`.

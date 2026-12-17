@@ -98,7 +98,7 @@ export class OauthController {
         @Param('id') id: string,
         @Body(new ZodValidationPipe(oauthApproveInputSchema)) input: OauthApproveInput,
     ): Promise<OauthDecision> {
-        // SEC-40 — el soporte que impersona no conecta apps a la cuenta ajena.
+        // SEC-46 — el soporte que impersona no conecta apps a la cuenta ajena.
         assertNotImpersonating(req);
         // Una sesión atada a una empresa no autoriza un conector para OTRA.
         // v0.1.450: la dirección de una agencia también vale para sus clientes.

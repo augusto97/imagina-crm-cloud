@@ -99,7 +99,7 @@ class ApiClient {
 
 async function prepare() {
     const api = new ApiClient(API);
-    // SEC-40 — el alta pide el sello anti-robots (y no acepta envíos de menos de 2 s).
+    // SEC-46 — el alta pide el sello anti-robots (y no acepta envíos de menos de 2 s).
     const opts = await api.call('GET', '/auth/register/options');
     await new Promise((r) => setTimeout(r, 2100));
     await api.call('POST', '/auth/register', { email: EMAIL, password: PASSWORD, name: 'Prueba de pantallas', workspace_name: `Pantallas ${RUN}`, stamp: opts.stamp });

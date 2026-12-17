@@ -32,7 +32,7 @@ import { PortalService, portalPasswordEnabled, type PortalActor } from './portal
  * de esa empresa), compartido entre nodos — el mismo criterio que SEC-26 para
  * la app. Se chequea ANTES de verificar el hash.
  *
- * SEC-40 — como en la app: el tope corto (10) es por cuenta + RED (IPv4 o
+ * SEC-46 — como en la app: el tope corto (10) es por cuenta + RED (IPv4 o
  * /64): antes era por cuenta desde cualquier lugar y cualquiera dejaba a un
  * cliente sin poder entrar con 10 intentos malos. Desde cualquier red, un
  * techo más alto (100) para que adivinar repartido siga teniendo límite.

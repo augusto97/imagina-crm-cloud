@@ -41,7 +41,7 @@
 #                           (default imagina-base-prod-postgres-1). Redis NO
 #                           necesita CLI: va por redis-kv.mjs (Node puro).
 set -euo pipefail
-# Auditoría 2026-12 — La copia lleva TODOS los datos (y el .env con los
+# SEC-48 — La copia lleva TODOS los datos (y el .env con los
 # secretos): todo lo que se crea aquí es sólo del usuario que la hace.
 umask 077
 
@@ -68,7 +68,7 @@ if [[ -z "${DATABASE_URL:-}" && -n "$ENV_FILE" && -f "$ENV_FILE" ]]; then
     load_env_file "$ENV_FILE"
 fi
 : "${DATABASE_URL:?Falta DATABASE_URL (o BASE_PATH con shared/.env.production)}"
-# Auditoría 2026-12 — La contraseña de la base NO va en la línea de comandos:
+# SEC-48 — La contraseña de la base NO va en la línea de comandos:
 # `ps` muestra los argumentos de cada proceso a cualquier usuario del servidor.
 # Viaja en PGPASSWORD (lo leen pg_dump/psql) y la dirección queda sin ella.
 # Sin node o con una dirección que no se entiende, queda como vino.

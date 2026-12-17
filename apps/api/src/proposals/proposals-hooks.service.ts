@@ -213,7 +213,7 @@ export class ProposalsHooksService implements OnModuleInit {
         const info = proposalEventFromBody(raw, found.creds.fields.site_url ?? '');
         // La prueba del panel de Proposals (`webhook.test`) y los eventos que no se usan: bien recibidos, nada más.
         if (!info) return { dispatched: 0 };
-        // Seguridad (paquete B) — el id que evita procesar dos veces el mismo
+        // SEC-47 — el id que evita procesar dos veces el mismo
         // aviso sale SÓLO del cuerpo firmado. La cabecera `X-Imp-Event-Id` no
         // va firmada: con ella, quien capturara un aviso podía reenviarlo con
         // otro id y volver a disparar las automatizaciones. Sin id no se procesa.

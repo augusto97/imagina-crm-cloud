@@ -354,7 +354,7 @@ describe('C2/C3 — roles propios e invitados (Postgres + Redis reales)', () => 
         const [o] = await pg.db.insert(tenants).values({ slug: 'otra', name: 'Otra', plan: 'pro', status: 'trialing' }).returning();
         otherTenant = o!.id;
         ana = (await mkUser('ana')).id;
-        // SEC-40 — quien invita (comparte con un invitado) tiene el correo confirmado.
+        // SEC-46 — quien invita (comparte con un invitado) tiene el correo confirmado.
         await pg.db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, ana));
         beto = (await mkUser('beto')).id;
         await withTenant(pg.db, tenantId, (tx) =>

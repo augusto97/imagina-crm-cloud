@@ -15,12 +15,12 @@
 #   BACKUP_KEEP             además, deja sólo las N copias más nuevas (v0.1.278;
 #                           el actualizador manda 5: una copia por actualización).
 set -euo pipefail
-# Auditoría 2026-12 — Las copias llevan TODOS los datos: sólo las lee el
+# SEC-48 — Las copias llevan TODOS los datos: sólo las lee el
 # usuario que las hizo (antes quedaban legibles para cualquiera del servidor).
 umask 077
 
 : "${DATABASE_URL:?Falta DATABASE_URL}"
-# Auditoría 2026-12 — La contraseña de la base NO va en la línea de comandos:
+# SEC-48 — La contraseña de la base NO va en la línea de comandos:
 # `ps` muestra los argumentos de cada proceso a cualquier usuario del servidor.
 # Viaja en PGPASSWORD (lo leen pg_dump/psql) y la dirección queda sin ella.
 # Sin node o con una dirección que no se entiende, queda como vino.

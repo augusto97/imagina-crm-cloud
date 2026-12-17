@@ -67,7 +67,7 @@ export class AutomationsQueueBootstrap implements OnModuleInit, OnApplicationShu
             };
             this.queue = new Queue(AUTOMATIONS_QUEUE, { connection: conn(), defaultJobOptions: { removeOnComplete: 100, removeOnFail: 500 } });
             this.queue.on('error', (err) => this.logger.warn(`Cola de automatizaciones con error: ${err.message}`));
-            // Seguridad (paquete B) — a lo sumo AUTOMATIONS_TENANT_CONCURRENCY
+            // SEC-47 — a lo sumo AUTOMATIONS_TENANT_CONCURRENCY
             // tareas de una misma empresa corriendo a la vez (ver `tenant-run-slots.ts`).
             const slots = new TenantRunSlots(conn(), this.env.AUTOMATIONS_TENANT_CONCURRENCY);
             this.worker = createWorker(

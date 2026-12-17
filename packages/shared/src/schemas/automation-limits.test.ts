@@ -7,7 +7,7 @@ import { fieldSlugSchema, isUsableNewFieldSlug, JS_RESERVED_SLUGS, newFieldSlugS
 const hook = (n = 0) => ({ type: 'call_webhook', config: { url: `https://ejemplo.com/${n}` } });
 const many = (n: number) => Array.from({ length: n }, (_, i) => hook(i));
 
-describe('Seguridad (paquete B) — tope de pasos de una automatización', () => {
+describe('SEC-47 — tope de pasos de una automatización', () => {
     it('cuenta los pasos anidados en todas las ramas', () => {
         const actions = [
             hook(),
@@ -45,7 +45,7 @@ describe('Seguridad (paquete B) — tope de pasos de una automatización', () =>
     });
 });
 
-describe('Seguridad (paquete B) — slugs con nombres de JavaScript', () => {
+describe('SEC-47 — slugs con nombres de JavaScript', () => {
     it('un campo nuevo no puede llamarse constructor / prototype', () => {
         for (const s of ['constructor', 'prototype']) {
             expect(newFieldSlugSchema.safeParse(s).success).toBe(false);

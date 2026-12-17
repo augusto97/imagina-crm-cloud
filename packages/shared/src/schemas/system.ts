@@ -181,7 +181,7 @@ export type AccountMailStatus = z.infer<typeof accountMailStatusSchema>;
  * y no mandaba HSTS; sin los dos secretos, las credenciales quedan sin cifrar y
  * los enlaces firmados dejan de valer en cada reinicio.
  *
- * Auditoría 2026-12 — `redis_password`: en producción, `REDIS_URL` lleva
+ * SEC-48 — `redis_password`: en producción, `REDIS_URL` lleva
  * contraseña (sin ella cualquier programa del servidor lee las sesiones y las
  * colas, y las cambia).
  */

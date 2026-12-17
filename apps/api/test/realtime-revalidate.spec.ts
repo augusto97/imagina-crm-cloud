@@ -77,7 +77,7 @@ describe('RealtimeGateway — re-validación de sockets', () => {
 
     it('re-validar NO desliza el TTL de la sesión (una pestaña olvidada no la mantiene viva)', async () => {
         const { userId, tenantId, token } = await seed('ttl');
-        // SEC-40 — la clave de la sesión es el hash del token.
+        // SEC-46 — la clave de la sesión es el hash del token.
         const key = `sess:${createHash('sha256').update(token).digest('hex')}`;
         await redis.expire(key, 100);
         await gateway.stillAllowed(socketOf({ userId, token, tenantId }));

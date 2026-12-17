@@ -10,7 +10,7 @@ const MIN_FILL_MS = 2000;
 const STAMP_TTL_MS = 6 * 3600 * 1000;
 
 /**
- * SEC-40 — Anti-robots del registro público (`POST /auth/register`).
+ * SEC-46 — Anti-robots del registro público (`POST /auth/register`).
  *
  * Cada alta crea una empresa nueva y manda un correo de verificación por la
  * cuenta de la plataforma: sin freno, un robot creaba miles de empresas y

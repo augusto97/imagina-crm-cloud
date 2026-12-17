@@ -16,7 +16,7 @@ import { __ } from '@/lib/i18n';
  * lo activa cuando el usuario confirma un código — así nadie queda encerrado
  * afuera por haber escaneado mal el QR.
  *
- * SEC-40 — Empezar el alta, generar códigos nuevos y desactivar piden la
+ * SEC-46 — Empezar el alta, generar códigos nuevos y desactivar piden la
  * contraseña (con una sesión robada sola no alcanza). La del alta se pide una
  * vez y se reusa al confirmar el código.
  */

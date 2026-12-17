@@ -37,7 +37,7 @@ export function SecurityCard(): JSX.Element {
     const [current, setCurrent] = useState('');
     const [next, setNext] = useState('');
     const [repeat, setRepeat] = useState('');
-    // SEC-40 — «Cerrar las demás» pide la contraseña.
+    // SEC-46 — «Cerrar las demás» pide la contraseña.
     const [closingOthers, setClosingOthers] = useState(false);
     const [othersPassword, setOthersPassword] = useState('');
 
@@ -54,7 +54,7 @@ export function SecurityCard(): JSX.Element {
             setNext('');
             setRepeat('');
             void qc.invalidateQueries({ queryKey: ['account-sessions'] });
-            // SEC-40 — también se desconectan los tokens de acceso y las
+            // SEC-46 — también se desconectan los tokens de acceso y las
             // conexiones (Claude, Cursor, la API): se dice para que nadie se
             // sorprenda cuando una integración pida reconectarse.
             void qc.invalidateQueries({ queryKey: ['personal-tokens'] });

@@ -14,7 +14,7 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# Auditoría 2026-12 — El token del CI sólo lee el repositorio: el código de un
+# SEC-48 — El token del CI sólo lee el repositorio: el código de un
 # PR (y sus dependencias) no puede escribir en él ni publicar nada.
 # Las acciones van fijadas por commit (la etiqueta se puede mover).
 permissions:

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
 /**
- * Auditoría 2026-12 — `scripts/backup.sh` y `scripts/snapshot.sh`:
+ * SEC-48 — `scripts/backup.sh` y `scripts/snapshot.sh`:
  * - la contraseña de la base no va en la línea de comandos de pg_dump/psql
  *   (`ps` la muestra a cualquier usuario del servidor): viaja en PGPASSWORD;
  * - lo que crean (la copia, con TODOS los datos) es sólo de su usuario (umask 077).

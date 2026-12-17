@@ -64,7 +64,7 @@ import { EventWebhookHub, type OutgoingEvent } from './event-hub';
 const DUE_BATCH = 50;
 const SEND_CONCURRENCY = 8;
 /**
- * Seguridad (paquete B) — turnos entre empresas. Antes se tomaban las
+ * SEC-47 — turnos entre empresas. Antes se tomaban las
  * entregas vencidas por orden global y se mandaban en tandas de 8 que
  * esperaban a la más lenta: una empresa con una dirección lenta (que igual
  * contestaba 200, a los 10 s) atrasaba los avisos de todas las demás.
@@ -889,7 +889,7 @@ function toDeliveryDto(d: DeliveryRow): WebhookDeliveryDto {
 }
 
 /**
- * Seguridad (paquete B) — corre `work` sobre cada elemento con a lo sumo
+ * SEC-47 — corre `work` sobre cada elemento con a lo sumo
  * `concurrency` a la vez y `perKey` por clave (la empresa). Respeta el orden
  * de llegada, pero un elemento cuya empresa está en su tope deja pasar a los
  * de las demás en vez de frenar la fila.

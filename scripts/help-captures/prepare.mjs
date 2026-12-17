@@ -24,7 +24,7 @@ const PASSWORD = arg('password', 'Clave-de-demo-1');
 const NAME = arg('name', 'Laura Gómez');
 const COMPANY = arg('company', 'Café Aurora');
 
-// SEC-40 — el alta pide el sello anti-robots (y no acepta envíos de menos de 2 s).
+// SEC-46 — el alta pide el sello anti-robots (y no acepta envíos de menos de 2 s).
 const opts = await (await fetch(`${API}/api/v1/auth/register/options`)).json();
 if (opts.captcha) throw new Error('La plataforma tiene captcha en el registro: crea la cuenta a mano o quita las llaves.');
 await new Promise((r) => setTimeout(r, 2100));

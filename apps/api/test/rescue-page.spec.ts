@@ -280,7 +280,7 @@ describe('deploy/guardian/imagina-rescue.mjs', () => {
         const res = await call('POST', '/salir', { cookie, form: { t: csrf } });
         expect(res.status).toBe(303);
         expect(String(res.headers['set-cookie'])).toContain('Max-Age=0');
-        // Auditoría 2026-12 — y la cookie vieja ya no vale en el servidor (aunque alguien la haya copiado).
+        // SEC-48 — y la cookie vieja ya no vale en el servidor (aunque alguien la haya copiado).
         const after = await call('GET', '/', { cookie });
         expect(after.body).not.toContain('name="t"');
         const action = await call('POST', '/accion', { cookie, form: { t: csrf, que: 'repair' } });

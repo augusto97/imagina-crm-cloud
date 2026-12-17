@@ -23,7 +23,7 @@ import { pathToFileURL } from 'node:url';
 const CONF_FILE = process.env.RESCUE_CONF || '/etc/imagina-base/rescue.conf';
 const SESSION_TTL_S = 2 * 3600;
 const FAIL_LIMIT = 5; // claves equivocadas por IP (o red IPv6 /64) antes de bloquear
-// Auditoría 2026-12 — Ya no hay un bloqueo GLOBAL (antes: 40 claves malas en
+// SEC-48 — Ya no hay un bloqueo GLOBAL (antes: 40 claves malas en
 // total cerraban el ingreso a TODOS): cualquiera podía mantener la página
 // cerrada justo cuando el dueño la necesitaba. Queda el freno por IP; la clave
 // la genera el instalador (larga y al azar) y se verifica con scrypt.
@@ -170,7 +170,7 @@ function readSession(secret, req) {
 }
 
 /**
- * Auditoría 2026-12 — Las sesiones cerradas con «Salir»: la cookie deja de
+ * SEC-48 — Las sesiones cerradas con «Salir»: la cookie deja de
  * valer en el servidor (no sólo en ese navegador), hasta que vence sola. En
  * memoria: si el servicio se reinicia, vuelve a valer hasta su vencimiento
  * (2 h como mucho).

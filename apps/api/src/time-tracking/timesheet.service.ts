@@ -108,7 +108,7 @@ export class TimesheetService {
                 .map(([recordId, seconds]) => {
                     const meta = info.get(recordId)!;
                     const list = allLists.find((l) => l.id === meta.listId);
-                    // SEC (H3) — las horas cuentan siempre, pero el nombre de la lista y
+                    // SEC-49 (H3) — las horas cuentan siempre, pero el nombre de la lista y
                     // el título del registro sólo si quien mira puede VER ese registro
                     // (una lista que su rol no ve, o un registro fuera de su alcance).
                     const visible = !!list && listRowInScope(list.settings, actor, 'view', { id: recordId, createdBy: meta.createdBy, data: meta.data });

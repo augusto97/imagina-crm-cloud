@@ -458,6 +458,24 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Auditoría de seguridad IV (2026-12-17) — v0.1.514, ADR-S121 (SEC-46..49)**:
+pedido «que ni la fuerza bruta pueda afectarla». Hecho en la app: freno de
+intentos sin bloquear cuentas ajenas, compuerta de argon2, 2FA obligatorio en
+la consola de plataforma (salida `PLATFORM_ALLOW_NO_2FA=1`), registro con
+trampa + sello + captcha, sesiones con hash y 90 días, topes de las
+automatizaciones y cupo por empresa, topes de tiempo HTTP, API en 127.0.0.1,
+dependencias al día, accesos prestados (tableros, agentes, hoja de horas).
+**Pendiente del USUARIO en el servidor** (la auto-actualización no lo toca):
+(1) activar su 2FA antes de entrar a Plataforma (si no, la consola muestra el
+aviso); (2) contraseña de Redis (runbook-serveravatar §9.1, mirar antes con
+`redis-cli CLIENT LIST` si lo comparte otro sitio); (3) tras actualizar,
+`ss -ltnp | grep 3001` debe mostrar 127.0.0.1 y el 3001 cerrado en el
+firewall; (4) volver a correr `install-guardian.sh` como root (UMask y pool de
+hilos en systemd); (5) `chmod 700 /opt/imagina-base/shared`; (6) llaves de
+captcha de la plataforma si quiere captcha en el registro; (7) opcional: sacar
+al usuario de la app del grupo `docker` (las copias lo usan) y la clave de
+firma de releases.
+
 **Imagina Proposals (2026-12-17) — hecho**: v0.1.512 la ida (crear y enviar
 propuestas) y v0.1.513 la vuelta (avisos firmados → registro + disparador
 «Cuando pasa algo en Proposals»), ADR-S120. En la app se llama «Proposals»
@@ -486,7 +504,7 @@ todo menos el importador de ClickUp (G5 → descartado); salió entre v0.1.502 y
 v0.1.508 (y A18b en v0.1.511). El resto del análisis queda en el banco.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.514** (auditoría de seguridad IV, ADR-S121). Antes **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -1812,6 +1830,41 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-17 · v0.1.514 (auditoría de seguridad IV, ADR-S121)** — Pedido
+  del usuario: «una versión de sólo revisión y auditoría profunda de
+  seguridad… que ni siquiera ataques de fuerza bruta puedan afectarla». Cinco
+  revisiones en sólo lectura (aislamiento, infraestructura, superficie
+  pública/DoS, acceso, inyección): sin fugas entre empresas ni SQL/XSS/SSRF
+  nuevos; lo encontrado fue abuso de recursos, accesos prestados dentro de una
+  empresa y endurecimiento. Cuatro paquetes (cada hallazgo verificado antes de
+  corregirlo): SEC-46 acceso (compuerta argon2, freno por correo+red y techo
+  por correo, contraseña para el 2FA y «cerrar sesiones», tokens revocados al
+  cambiar la contraseña, enlaces con generación, códigos de firma/agenda
+  atómicos, 2FA en la consola, registro con trampa+sello+captcha y
+  `REGISTRATION_OPEN`, sesiones con hash y 90 días, OAuth con revocación de
+  familia y cupo por red); SEC-47 automatizaciones (100 pasos al guardar,
+  presupuesto por corrida 1.000 pasos/250 llamadas/10 min, 3 corriendo por
+  empresa, webhooks de eventos repartidos por empresa, Proposals deduplica por
+  el `event_id` firmado, secretos ocultos en las cabeceras mostradas, slug
+  `constructor`); SEC-48 red y operación (topes de tiempo, `HOST` 127.0.0.1,
+  pool de hilos 16, límites por clase de ruta, ask de Caddy y Host de la
+  tienda, dependencias sin vulnerabilidades conocidas, diagnóstico de Redis
+  sin contraseña, copias sin la clave a la vista, CI endurecido, rescate sin
+  bloqueo global); SEC-49 accesos prestados (tablero público y envíos,
+  agentes pedidos por una persona, hoja de horas, retención de stock de la
+  tienda 48 h, enlaces `javascript:`). El paquete A lo cortó el límite de uso
+  de su agente al final: se terminó y verificó a mano. Las etiquetas se
+  renumeraron (el agente usó «SEC-40», que ya era de la auditoría III).
+  Pruebas: specs nuevos `security-auth` (20), `security-automations` (20),
+  `rate-limit-policy`, `http-server`, `backup-scripts-secrets` y casos en 12
+  specs más; 347 tests de acceso/portal/firma/agenda/plataforma, 242 cruzados,
+  shared 1.319, web 1.089, typecheck, lint y DI limpios. E2E en escritorio y
+  celular 15/15 (alta con sello, robot sin sello o con trampa rechazado, token
+  fuera del JSON, 2FA pide la contraseña, rechazos sin contraseña) y la
+  consola sin 2FA muestra el aviso 4/4. El E2E encontró que una respuesta
+  tardía del sello lo renovaba justo antes de enviar («demasiado rápido»): la
+  pantalla se queda con el primero. Pendientes del usuario en el servidor:
+  ver §10.
 - **2026-12-17 · v0.1.513 (función nueva, ADR-S120 fase 2)** — Los avisos de
   vuelta de Proposals. Al conectar se registra solo un webhook en Proposals
   (secreto propio cifrado; se borra con la conexión), sin tabla nueva: la

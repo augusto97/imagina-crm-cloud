@@ -274,7 +274,7 @@ export function useDeletePlatformUser() {
     });
 }
 
-/** SEC-40 — el operador quita la verificación en dos pasos de una cuenta. */
+/** SEC-46 — el operador quita la verificación en dos pasos de una cuenta. */
 export function useDisableUserTwoFactor() {
     const qc = useQueryClient();
     return useMutation({

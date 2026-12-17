@@ -32,7 +32,7 @@ export class SlugsService {
             return { available: false, reason: formatOk ? 'reserved' : 'format' };
         }
 
-        // Seguridad (paquete B) — `constructor` no sirve para un campo NUEVO; al
+        // SEC-47 — `constructor` no sirve para un campo NUEVO; al
         // campo que ya se llama así (`except_id`) se le sigue aceptando el suyo.
         if (query.type === 'field' && JS_RESERVED_SLUGS.includes(query.slug)) {
             const own =

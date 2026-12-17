@@ -24,7 +24,7 @@ on:
         type: choice
         options: [cambios, todas, ninguna]
 
-# Auditoría 2026-12 — Por defecto, sólo lectura; escribe (crear el release)
+# SEC-48 — Por defecto, sólo lectura; escribe (crear el release)
 # únicamente el trabajo que publica. Las acciones van fijadas por commit.
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
         with:
           # Para comparar con la versión anterior (qué capturas cambiaron).
           fetch-depth: 0
-      # Auditoría 2026-12 — Lo que escribe una persona (la versión a mano) o
+      # SEC-48 — Lo que escribe una persona (la versión a mano) o
       # trae el evento (el nombre del tag) entra por variables de entorno,
       # nunca pegado dentro del script con `${{ }}` (ahí se ejecutaría como
       # código), y tiene que tener forma de versión.
@@ -256,7 +256,7 @@ jobs:
       - name: Juntar las capturas
         run: node scripts/help-captures/merge.mjs apps/web/dist-cloud/help-media fresh-help-media
 
-      # Auditoría 2026-12 — La clave de firma (RELEASE_SIGNING_KEY) NO está en
+      # SEC-48 — La clave de firma (RELEASE_SIGNING_KEY) NO está en
       # este paso: aquí corren los scripts de instalación de dependencias de
       # terceros (pnpm deploy, el `npm ci` de la app de n8n), que podrían leerla.
       # Sólo la ven los dos pasos que firman.

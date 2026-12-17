@@ -788,7 +788,7 @@ export class FieldsService {
                 changes.description = patch.description;
             }
             if (patch.slug !== undefined && patch.slug !== current.slug) {
-                // Seguridad (paquete B) — renombrar A `constructor` no (un campo
+                // SEC-47 — renombrar A `constructor` no (un campo
                 // que ya se llamaba así sigue igual: aquí sólo llegan cambios).
                 if (JS_RESERVED_SLUGS.includes(patch.slug)) throw reservedSlug(patch.slug);
                 if (await this.repo.slugExists(tx, tenantId, listId, patch.slug, current.id)) {
@@ -1144,7 +1144,7 @@ export class FieldsService {
         label: string,
         provided?: string,
     ): Promise<string> {
-        // Seguridad (paquete B) — un slug pedido que es un nombre de JavaScript
+        // SEC-47 — un slug pedido que es un nombre de JavaScript
         // (`constructor`) se genera como si no lo hubieran pedido: por HTTP ya
         // lo rechaza el schema; esto cubre a quien crea campos por dentro
         // (importaciones, plantillas, el asistente).

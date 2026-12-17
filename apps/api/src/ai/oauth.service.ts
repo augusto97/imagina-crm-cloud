@@ -115,7 +115,7 @@ export type AuthorizationStart = { kind: 'consent'; requestId: string } | { kind
  */
 /**
  * Registros de clientes por red (IPv4 o /64) y hora, por red ANCHA (/24 o
- * /48) y día, y en total por día. SEC-40 — el tope global solo se agotaba
+ * /48) y día, y en total por día. SEC-46 — el tope global solo se agotaba
  * desde pocas redes (20 por hora × 24 h × unas pocas /64 de un mismo
  * servidor) y dejaba a todo el mundo sin poder agregar el conector: ahora
  * cada red ancha tiene su cupo diario y el global queda bastante más alto.
@@ -124,7 +124,7 @@ export const DCR_PER_NETWORK_HOUR = 20;
 export const DCR_PER_WIDE_NETWORK_DAY = 60;
 export const DCR_GLOBAL_DAY = 10_000;
 /**
- * SEC-40 — Un refresh token YA rotado que vuelve a aparecer = alguien tiene
+ * SEC-46 — Un refresh token YA rotado que vuelve a aparecer = alguien tiene
  * una copia (robada). Se revoca toda la conexión (la familia: acceso y
  * refresh actuales). Salvo en los primeros segundos después de rotarlo: un
  * cliente que reintenta porque no le llegó la respuesta no pierde la conexión.
@@ -397,7 +397,7 @@ export class OauthService {
             const usedKey = rotatedKey(refresh);
             const out = refresh.length <= 200 ? await this.tokens.rotate(refresh, client.clientId, ACCESS_TTL_MS, REFRESH_TTL_MS) : null;
             if (!out) {
-                // SEC-40 — ¿es uno que YA se rotó? Entonces alguien guardó una
+                // SEC-46 — ¿es uno que YA se rotó? Entonces alguien guardó una
                 // copia: se revoca la conexión entera (salvo un reintento
                 // inmediato del propio cliente, dentro del margen).
                 const seen = refresh.length <= 200 ? await this.redis.get(usedKey).catch(() => null) : null;
@@ -462,7 +462,7 @@ function reqKey(id: string): string {
 function codeKey(code: string): string {
     return `oauthcode:${sha256Hex(code)}`;
 }
-/** SEC-40 — un refresh token ya rotado (por su hash) → la fila de la conexión. */
+/** SEC-46 — un refresh token ya rotado (por su hash) → la fila de la conexión. */
 function rotatedKey(refresh: string): string {
     return `oauth:rt-used:${sha256Hex(refresh)}`;
 }

@@ -13,7 +13,7 @@ import { routePath, type RoutePathSource } from './route-path';
  * dirección: `/auth/logi%6e` y `/auth/login#x` llegan al mismo controlador que
  * `/auth/login` y antes se quedaban con el límite general (40 veces más alto).
  *
- * Auditoría 2026-12 — Cada clase de ruta cuenta en SU bolsa (`rateLimitKeyFor`): antes
+ * SEC-48 — Cada clase de ruta cuenta en SU bolsa (`rateLimitKeyFor`): antes
  * había un solo contador por IP para todo, así que una oficina detrás de una
  * misma IP (NAT) que usaba la app gastaba el cupo del login (y al revés: un
  * ataque al login dejaba sin app a toda la oficina).
@@ -25,7 +25,7 @@ const SENSITIVE_ROUTES = new Set(
         '/auth/register',
         '/auth/forgot-password',
         '/auth/reset-password',
-        // Auditoría 2026-12 — las que piden la contraseña o el código de nuevo, y la
+        // SEC-48 — las que piden la contraseña o el código de nuevo, y la
         // que manda un correo.
         '/auth/change-password',
         '/auth/2fa/enable',
@@ -39,7 +39,7 @@ const SENSITIVE_ROUTES = new Set(
 );
 
 /**
- * Auditoría 2026-12 — El OAuth del MCP (registro dinámico, canje y renovación de
+ * SEC-48 — El OAuth del MCP (registro dinámico, canje y renovación de
  * tokens). Su propia bolsa: los clientes MCP de un mismo proveedor (claude.ai,
  * Cursor) llegan desde pocas IPs compartidas por muchas personas, así que no
  * pueden caer en la del login (15 por minuto); y tampoco comparten la general.

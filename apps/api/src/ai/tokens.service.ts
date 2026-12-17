@@ -130,7 +130,7 @@ export class PersonalTokensService {
     }
 
     /**
-     * SEC-40 — Revoca la conexión OAuth entera (acceso y refresh vigentes)
+     * SEC-46 — Revoca la conexión OAuth entera (acceso y refresh vigentes)
      * cuando un refresh ya rotado reaparece: alguien tiene una copia. Sólo si
      * la fila es de ese cliente.
      */

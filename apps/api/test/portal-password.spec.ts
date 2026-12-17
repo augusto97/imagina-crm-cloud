@@ -243,7 +243,7 @@ describe('v0.1.289 — contraseña del portal (Postgres + Redis reales)', () => 
         await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1', empresa: 'acme' }, attacker)).rejects.toMatchObject({
             response: { code: 'too_many_attempts' },
         });
-        // SEC-40 — desde otra red, el cliente entra (antes cualquiera lo dejaba
+        // SEC-46 — desde otra red, el cliente entra (antes cualquiera lo dejaba
         // afuera desde cualquier lado con 10 intentos malos).
         await expect(auth.login({ email: CLIENT, password: 'Portal-acme-1', empresa: 'acme' }, { ...META, ip: '10.0.1.1' })).resolves.toHaveProperty('sessionToken');
         // En BETA sí (otra contraseña, otro contador).

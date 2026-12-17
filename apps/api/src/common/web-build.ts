@@ -53,7 +53,7 @@ export function serverConfigStatus(
             { key: 'files_signing_secret', ok: env.FILES_SIGNING_SECRET.trim() !== '' },
             { key: 'cookie_secure', ok: env.COOKIE_SECURE || production },
             { key: 'app_base_url', ok: env.APP_BASE_URL.startsWith('https://') },
-            // Auditoría 2026-12 — sólo se exige en producción (en desarrollo, el
+            // SEC-48 — sólo se exige en producción (en desarrollo, el
             // Redis de docker/docker-compose.yml va sin contraseña).
             { key: 'redis_password', ok: !production || redisUrlHasPassword(env.REDIS_URL) },
         ],

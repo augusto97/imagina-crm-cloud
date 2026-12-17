@@ -76,7 +76,7 @@ export class DomainsService {
     ) {}
 
     /**
-     * Auditoría 2026-12 — Los dominios verificados de las tiendas, en memoria
+     * SEC-48 — Los dominios verificados de las tiendas, en memoria
      * (ver `isShopDomain`), y los que Caddy preguntó y no son de nadie, unos
      * segundos (ver `isServableDomain`).
      */
@@ -308,7 +308,7 @@ export class DomainsService {
         const host = this.normalizeHost(rawDomain);
         if (!host) return false;
         if (host === this.targetHost() || host === this.baseDomain()) return true;
-        // Auditoría 2026-12 — Caddy pregunta en CADA conexión TLS con un nombre
+        // SEC-48 — Caddy pregunta en CADA conexión TLS con un nombre
         // que no tiene certificado: cualquiera puede mandar miles de nombres
         // inventados. El «no» se recuerda unos segundos (y se olvida al
         // verificar ese dominio en este servidor).
@@ -329,7 +329,7 @@ export class DomainsService {
     }
 
     /**
-     * Auditoría 2026-12 — ¿El host es el dominio verificado de alguna tienda?
+     * SEC-48 — ¿El host es el dominio verificado de alguna tienda?
      * Sin ir a la base en cada pedido: la lista (pocas filas) se guarda en
      * memoria y se relee cada minuto, o apenas se verifica o se quita un
      * dominio en este servidor (`forgetShopDomains`). Cada `/` de la app pasa

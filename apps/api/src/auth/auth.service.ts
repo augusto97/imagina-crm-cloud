@@ -73,7 +73,7 @@ const INVITE_RESEND_MAX = 3;
  * cupo efectivo se duplicaba. Estos contadores viven en Redis (compartidos
  * entre nodos).
  *
- * SEC-40 — Antes el tope era sólo por email (10 en 15 min desde CUALQUIER
+ * SEC-46 — Antes el tope era sólo por email (10 en 15 min desde CUALQUIER
  * lugar): cualquiera dejaba afuera a cualquier cuenta con 10 intentos malos.
  * Ahora hay dos:
  *  - por cuenta + RED (IPv4 o la /64 de IPv6): 10 fallos y esa red espera. El
@@ -89,14 +89,14 @@ const loginFailKey = (email: string): string => `loginfail:${email.toLowerCase()
 const loginFailNetKey = (email: string, ip: string | null | undefined): string =>
     `loginfailnet:${email.toLowerCase()}:${rateKeyForIp(ip)}`;
 /**
- * SEC-40 — Marca de «la contraseña cambió hace poco» (8 días, más que lo que
+ * SEC-46 — Marca de «la contraseña cambió hace poco» (8 días, más que lo que
  * vive una invitación). Un enlace de reset/invitación emitido ANTES de esta
  * versión (sin generación) deja de valer si la contraseña cambió después.
  */
 const pwChangedKey = (userId: number): string => `pwchanged:${userId}`;
 const PW_CHANGED_TTL_SECONDS = 8 * 24 * 60 * 60;
 /**
- * SEC-40 — La «generación» de la contraseña: un pedazo del hash de la
+ * SEC-46 — La «generación» de la contraseña: un pedazo del hash de la
  * contraseña actual. Viaja dentro del valor del enlace (`<userId>.<gen>`): en
  * cuanto la contraseña cambia (se canjea un enlace, se cambia estando adentro,
  * el operador la resetea), todos los enlaces anteriores quedan inválidos.
@@ -105,7 +105,7 @@ const passwordGeneration = (passwordHash: string): string => sha256HexOf(passwor
 function sha256HexOf(s: string): string {
     return createHash('sha256').update(s, 'utf8').digest('hex');
 }
-/** `<userId>.<gen>` (formato nuevo) o `<userId>` (enlaces de antes de SEC-40). */
+/** `<userId>.<gen>` (formato nuevo) o `<userId>` (enlaces de antes de SEC-46). */
 function parseResetValue(raw: string): { userId: number; gen: string | null } | null {
     const m = /^(\d{1,15})(?:\.([0-9a-f]{16}))?$/.exec(raw);
     if (!m) return null;
@@ -278,7 +278,7 @@ export class AuthService implements OnModuleInit {
     }
 
     /**
-     * SEC-40 — Lo que usa `POST /auth/forgot-password`: responde apenas sabe
+     * SEC-46 — Lo que usa `POST /auth/forgot-password`: responde apenas sabe
      * que hay correo de plataforma y hace el resto (buscar la cuenta, el freno,
      * el token, la marca, encolar el correo) DESPUÉS de responder. Si no, el
      * tiempo de respuesta delataba qué correos tienen cuenta (con cuenta había
@@ -396,7 +396,7 @@ export class AuthService implements OnModuleInit {
         return rows.length;
     }
 
-    /** SEC-40 — la contraseña acaba de cambiar: los enlaces viejos (sin generación) ya no valen. */
+    /** SEC-46 — la contraseña acaba de cambiar: los enlaces viejos (sin generación) ya no valen. */
     private async markPasswordChanged(userId: number): Promise<void> {
         await this.redis.set(pwChangedKey(userId), String(Date.now()), 'EX', PW_CHANGED_TTL_SECONDS).catch(() => undefined);
     }
@@ -441,7 +441,7 @@ export class AuthService implements OnModuleInit {
         const parsed = raw ? parseResetValue(raw) : null;
         if (!parsed) throw invalid();
         const userId = parsed.userId;
-        // SEC-40 — el enlace es de la contraseña ACTUAL: si cambió después de
+        // SEC-46 — el enlace es de la contraseña ACTUAL: si cambió después de
         // emitirlo (se canjeó otro enlace, se cambió estando adentro), no vale.
         const [current] = await this.db
             .select({ passwordHash: users.passwordHash })
@@ -452,7 +452,7 @@ export class AuthService implements OnModuleInit {
         if (parsed.gen !== null) {
             if (!safeEqualHex(parsed.gen, passwordGeneration(current.passwordHash))) throw invalid();
         } else if ((await this.redis.exists(pwChangedKey(userId)).catch(() => 0)) > 0) {
-            // Enlace de antes de SEC-40 (sin generación) y la contraseña ya cambió.
+            // Enlace de antes de SEC-46 (sin generación) y la contraseña ya cambió.
             throw invalid();
         }
         const passwordHash = await hashPassword(password);
@@ -473,7 +473,7 @@ export class AuthService implements OnModuleInit {
                 totpEnabledAt: sql`case when ${users.emailVerifiedAt} is null then null else ${users.totpEnabledAt} end`,
                 totpBackupCodes: sql`case when ${users.emailVerifiedAt} is null then null else ${users.totpBackupCodes} end`,
             })
-            // SEC-40 — sólo si la contraseña sigue siendo la que se leyó: dos
+            // SEC-46 — sólo si la contraseña sigue siendo la que se leyó: dos
             // enlaces válidos canjeados a la vez → gana uno, el otro es inválido.
             .where(and(eq(users.id, userId), eq(users.passwordHash, current.passwordHash)))
             .returning({ email: users.email });
@@ -828,7 +828,7 @@ export class AuthService implements OnModuleInit {
         return { origToken: data.origToken ?? null };
     }
 
-    /** SEC-40 — quien invita tiene el correo confirmado (los superadmins, siempre). */
+    /** SEC-46 — quien invita tiene el correo confirmado (los superadmins, siempre). */
     private async assertCanInvite(inviterId: number): Promise<void> {
         const [inviter] = await this.db
             .select({ email: users.email, emailVerifiedAt: users.emailVerifiedAt })
@@ -862,7 +862,7 @@ export class AuthService implements OnModuleInit {
             ...(opts.invitedBy ? { invitedBy: mailLabel(opts.invitedBy) } : {}),
             ...(opts.shared ? { shared: { label: mailLabel(opts.shared.label, 120) } } : {}),
         };
-        // SEC-40 — el enlace lleva la generación de la contraseña de AHORA.
+        // SEC-46 — el enlace lleva la generación de la contraseña de AHORA.
         const [pw] = await this.db.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, userId)).limit(1);
         const value = pw ? `${userId}.${passwordGeneration(pw.passwordHash)}` : String(userId);
         await this.redis.set(resetKey(token), value, 'EX', invite ? INVITE_TTL_SECONDS : RESET_TTL_SECONDS);
@@ -940,7 +940,7 @@ export class AuthService implements OnModuleInit {
         alreadyGuest: boolean;
     }> {
         const email = input.email.trim().toLowerCase();
-        // SEC-40 — invitar manda correos por la cuenta de la plataforma a
+        // SEC-46 — invitar manda correos por la cuenta de la plataforma a
         // terceros: hace falta haber confirmado el correo propio (una cuenta
         // recién registrada con una dirección inventada no sirve para mandar
         // invitaciones). La consola de plataforma no pasa por aquí.
@@ -1286,7 +1286,7 @@ export class AuthService implements OnModuleInit {
         if (this.env.PLATFORM_SUPERADMINS.includes(input.email.trim().toLowerCase())) {
             throw new ConflictException('Ya existe una cuenta con ese email');
         }
-        // SEC-40 — el email repetido se descarta ANTES de gastar un argon2 (la
+        // SEC-46 — el email repetido se descarta ANTES de gastar un argon2 (la
         // transacción lo vuelve a mirar por si dos altas llegan a la vez).
         const [taken] = await this.db
             .select({ id: users.id })
@@ -1383,7 +1383,7 @@ export class AuthService implements OnModuleInit {
         // era buena: leer, verificar y después sumar dejaba que una ráfaga en
         // paralelo probara muchas más contraseñas que el tope (todos los
         // pedidos en vuelo leían el mismo número).
-        // SEC-40 — dos contadores: cuenta + red (el tope corto) y cuenta desde
+        // SEC-46 — dos contadores: cuenta + red (el tope corto) y cuenta desde
         // cualquier red (el techo). Ver LOGIN_FAIL_MAX.
         const netKey = loginFailNetKey(input.email, meta.ip);
         const emailKey = loginFailKey(input.email);
@@ -1537,7 +1537,7 @@ export class AuthService implements OnModuleInit {
             ip: parsed.ip,
             via: 'password',
             boundTenantId,
-            // SEC-40 — pasó el segundo factor (la consola de plataforma lo exige).
+            // SEC-46 — pasó el segundo factor (la consola de plataforma lo exige).
             mfa: true,
         });
         return {
@@ -1630,7 +1630,7 @@ export class AuthService implements OnModuleInit {
             })
             .where(eq(users.id, userId));
         await this.redis.del(totpPendingKey(userId));
-        // SEC-40 — la sesión desde la que se activó acaba de demostrar el
+        // SEC-46 — la sesión desde la que se activó acaba de demostrar el
         // segundo factor (el código del teléfono): cuenta como verificada.
         if (opts.sessionToken) await this.sessions.markMfa(opts.sessionToken).catch(() => undefined);
         this.logger.log(`2FA activado por el usuario ${userId}`);
@@ -1656,7 +1656,7 @@ export class AuthService implements OnModuleInit {
     }
 
     /**
-     * SEC-40 — Confirma la contraseña actual antes de una acción sensible con
+     * SEC-46 — Confirma la contraseña actual antes de una acción sensible con
      * la sesión abierta (empezar o activar el 2FA, códigos de respaldo nuevos,
      * cerrar las demás sesiones). Con la sesión robada sola, quien la tiene
      * podía ponerle a la cuenta SU segundo factor o echar al dueño de sus
@@ -1676,7 +1676,7 @@ export class AuthService implements OnModuleInit {
     }
 
     /**
-     * SEC-40 — El operador de la plataforma QUITA el segundo factor de una
+     * SEC-46 — El operador de la plataforma QUITA el segundo factor de una
      * cuenta (la persona perdió el teléfono y los códigos de respaldo). Queda
      * en el log del servidor y en la bitácora de cada empresa de la persona
      * (la registra quien llama). No sirve sobre la cuenta propia.
@@ -1766,10 +1766,10 @@ export class AuthService implements OnModuleInit {
         const passwordHash = await hashPassword(input.new_password);
         await this.db.update(users).set({ passwordHash }).where(eq(users.id, userId));
         // Los enlaces de reset/invitación anteriores mueren con la contraseña
-        // (llevan su generación); los de antes de SEC-40, por la marca.
+        // (llevan su generación); los de antes de SEC-46, por la marca.
         await this.markPasswordChanged(userId);
         const revoked = await this.sessions.destroyOthersForUser(userId, currentToken);
-        // SEC-40 — y los tokens (API, MCP) y conexiones OAuth: quien tuvo la
+        // SEC-46 — y los tokens (API, MCP) y conexiones OAuth: quien tuvo la
         // sesión pudo crearse uno que sobrevivía al cambio de contraseña.
         const revokedTokens = await this.revokeTokens(userId);
         this.logger.log(`Contraseña cambiada por el usuario ${userId} (${revoked} sesiones y ${revokedTokens} tokens cerrados)`);
@@ -1865,7 +1865,7 @@ export class AuthService implements OnModuleInit {
         sessionVia?: 'password' | 'portal' | null,
         /** La sesión es sólo de esta empresa (se abrió en su dirección). */
         boundTenantId?: number,
-        /** SEC-40 — la sesión pasó el segundo factor. */
+        /** SEC-46 — la sesión pasó el segundo factor. */
         sessionMfa?: boolean,
     ): Promise<AuthSession> {
         const [user] = await this.db.select().from(users).where(eq(users.id, userId)).limit(1);
@@ -1884,7 +1884,7 @@ export class AuthService implements OnModuleInit {
                 boundTenantId === undefined &&
                 sessionVia !== 'portal' &&
                 this.env.PLATFORM_SUPERADMINS.includes(user.email.toLowerCase());
-            // SEC-40 — mismo criterio que el SuperadminGuard: además de la
+            // SEC-46 — mismo criterio que el SuperadminGuard: además de la
             // contraseña, la consola pide el segundo factor activo (si no, el
             // aviso `platform_2fa_required`) y una sesión que lo haya pasado
             // (si no, volver a entrar con el código).

@@ -469,7 +469,7 @@ export class CloudClient {
     }
 
     // --- auth ---
-    /** SEC-40 — registro abierto, sello anti-robots y captcha de la plataforma. */
+    /** SEC-46 — registro abierto, sello anti-robots y captcha de la plataforma. */
     registerOptions(): Promise<RegisterOptions> {
         return this.request('GET', '/auth/register/options', { schema: registerOptionsSchema });
     }
@@ -524,7 +524,7 @@ export class CloudClient {
     revokeSession(id: string): Promise<void> {
         return this.request('DELETE', `/auth/sessions/${encodeURIComponent(id)}`, {});
     }
-    /** SEC-40 — cerrar las demás sesiones pide la contraseña. */
+    /** SEC-46 — cerrar las demás sesiones pide la contraseña. */
     revokeOtherSessions(password: string): Promise<{ revoked_sessions: number }> {
         return this.request('DELETE', '/auth/sessions', {
             body: confirmPasswordSchema.parse({ password }),
@@ -555,7 +555,7 @@ export class CloudClient {
             schema: z.object({ enabled: z.boolean(), backup_codes_left: z.number() }),
         });
     }
-    /** SEC-40 — empezar el alta, activarla y pedir códigos nuevos piden la contraseña. */
+    /** SEC-46 — empezar el alta, activarla y pedir códigos nuevos piden la contraseña. */
     setupTwoFactor(password: string): Promise<TotpSetup> {
         return this.request('POST', '/auth/2fa/setup', {
             body: confirmPasswordSchema.parse({ password }),

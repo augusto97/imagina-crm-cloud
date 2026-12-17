@@ -370,7 +370,7 @@ export class AgentRunnerService implements AgentHandler, OnModuleInit, OnApplica
             if (!run.simulated) await this.agents.pauseForOwner(tenantId, agent.id, agent.name, reason, run.listId);
             return done('failed', `${reason} El agente se pausó.`);
         }
-        // SEC (H2) — Una persona que no es su dueño pidió la corrida (desde la
+        // SEC-49 (H2) — Una persona que no es su dueño pidió la corrida (desde la
         // ficha, en lote o «Probar»): el agente tampoco pasa lo que ELLA ve.
         let requester: OwnerActor | null = null;
         if (run.createdBy !== null && run.createdBy !== agent.ownerId) {

@@ -7,7 +7,7 @@ import { loadEnv } from '../src/config/env';
 import { HealthController, PROBE_CACHE_MS } from '../src/health/health.controller';
 
 /**
- * Auditoría 2026-12 — Cómo escucha el API: con topes de tiempo (Fastify los
+ * SEC-48 — Cómo escucha el API: con topes de tiempo (Fastify los
  * trae en 0: «slowloris») y, en producción, sólo en 127.0.0.1 (el proxy de la
  * máquina es el único que le habla).
  */

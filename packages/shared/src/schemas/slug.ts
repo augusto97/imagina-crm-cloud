@@ -70,7 +70,7 @@ export const RESERVED_FIELD_SLUGS: readonly string[] = [
 ];
 
 /**
- * Seguridad (paquete B) — nombres que en JavaScript ya existen en cualquier
+ * SEC-47 — nombres que en JavaScript ya existen en cualquier
  * objeto (`constructor`) o lo cambian (`__proto__`, `prototype`). Un campo con
  * ese slug, usado como clave de un objeto armado por slug (el pie de la tabla,
  * un informe), escribía en el `Object` global en vez de en su propio lugar.

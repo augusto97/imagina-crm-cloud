@@ -1617,7 +1617,7 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
         return `bookcode:${pageId}:${sha(email.trim().toLowerCase())}`;
     }
 
-    /** SEC-40 — intentos con el código vigente (contador atómico aparte). */
+    /** SEC-46 — intentos con el código vigente (contador atómico aparte). */
     private codeTriesKey(pageId: number, email: string): string {
         return `bookcodetries:${pageId}:${sha(email.trim().toLowerCase())}`;
     }
@@ -1687,7 +1687,7 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
         }
         const saved = raw ? (JSON.parse(raw) as { h?: string; n?: number }) : null;
         if (!saved?.h) throw badRequest('booking_code_expired', 'El código venció o no existe. Pide uno nuevo.');
-        // SEC-40 — el intento se CUENTA (atómico) ANTES de comparar: antes se
+        // SEC-46 — el intento se CUENTA (atómico) ANTES de comparar: antes se
         // leía el contador del JSON y se escribía el +1 después, y una ráfaga
         // en paralelo probaba muchos más códigos que el tope.
         const triesKey = this.codeTriesKey(p.pageId, input.email);

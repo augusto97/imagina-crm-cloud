@@ -2,7 +2,7 @@ import { DelayedError, type Job, type Queue } from 'bullmq';
 import type Redis from 'ioredis';
 
 /**
- * Seguridad (paquete B) — Cupos por empresa en el worker de automatizaciones.
+ * SEC-47 — Cupos por empresa en el worker de automatizaciones.
  *
  * Los turnos de `AutomationDispatcher.addFair` ordenan la cola (la primera
  * tarea de cada empresa sale antes que la segunda de cualquiera), pero una

@@ -75,7 +75,7 @@ export interface AgentRunScope {
     /** La cadena de la automatización que lo disparó (anti-bucle). */
     chain?: AutomationChain;
     /**
-     * SEC (H2) — La persona que pidió la corrida (desde la ficha, en lote o
+     * SEC-49 (H2) — La persona que pidió la corrida (desde la ficha, en lote o
      * «Probar») cuando NO es su dueño. Lo que el agente lee y toca tampoco
      * pasa lo que ESA persona ve y puede cambiar: un pedido de texto libre no
      * le abre registros ni campos que su rol no ve (los devolvería en un
@@ -354,7 +354,7 @@ export class AgentToolbox {
     }
 
     /**
-     * SEC (H2) — Quien pidió la corrida tiene que poder VER el registro (el
+     * SEC-49 (H2) — Quien pidió la corrida tiene que poder VER el registro (el
      * mismo mensaje que uno que no existe: no se confirma que exista).
      */
     private async assertRequesterSees(ctx: ListCtx, recordId: number): Promise<void> {
@@ -369,7 +369,7 @@ export class AgentToolbox {
         this.requesterSees.add(recordId);
     }
 
-    /** SEC (H2) — De estos ids, los que quien pidió la corrida puede ver (todos si no hay quien pidió). */
+    /** SEC-49 (H2) — De estos ids, los que quien pidió la corrida puede ver (todos si no hay quien pidió). */
     private async visibleToRequester(listId: number, ids: number[]): Promise<Set<number>> {
         const requester = this.scope.requester;
         if (!requester || ids.length === 0) return new Set(ids);
@@ -534,7 +534,7 @@ export class AgentToolbox {
     private async updateFields(input: { record_id?: number; values: Record<string, unknown> }, title?: string): Promise<ToolOutcome> {
         const { ctx, recordId } = await this.target(input.record_id);
         const patchIn = this.toPatch(ctx, input.values);
-        // SEC (H2) — quien pidió la corrida tiene que poder hacer ESE cambio.
+        // SEC-49 (H2) — quien pidió la corrida tiene que poder hacer ESE cambio.
         if (this.scope.requester) {
             await this.deps.records.checkUpdate(this.scope.tenantId, this.scope.requester, String(ctx.list.id), recordId, patchIn, {
                 lenientRequired: this.scope.chain !== undefined,
@@ -583,7 +583,7 @@ export class AgentToolbox {
         const created: string[] = [];
         for (const values of input.records) {
             const data = this.toPatch(ctx, values);
-            // SEC (H2) — quien pidió la corrida tiene que poder crear en esa lista.
+            // SEC-49 (H2) — quien pidió la corrida tiene que poder crear en esa lista.
             if (this.scope.requester) {
                 await this.deps.records.checkCreate(this.scope.tenantId, this.scope.requester, String(ctx.list.id), { data } as never, {
                     lenientRequired: this.scope.chain !== undefined,

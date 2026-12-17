@@ -86,7 +86,7 @@ if [ -d "${PREV_WEB}" ] && [ -d "${RELEASE_DIR}/web/assets" ] && [ "$(readlink -
 fi
 
 echo "→ permisos de lectura de la app web (web/)"
-# Auditoría 2026-12 — El servicio crea sus archivos con UMask=0077 (sólo su
+# SEC-48 — El servicio crea sus archivos con UMask=0077 (sólo su
 # usuario los lee): la carpeta de la versión nueva nace 700 y los archivos que
 # se generan aquí (descubrimiento OAuth) 600. nginx/Caddy corren con otro
 # usuario y sirven web/: se le deja el paso a la carpeta y la lectura de web/.

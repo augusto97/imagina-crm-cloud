@@ -113,7 +113,7 @@ export function PlatformUsersCard(): JSX.Element {
         }
     };
 
-    /** SEC-40 — la persona perdió el teléfono y los códigos: se le quita el segundo factor. */
+    /** SEC-46 — la persona perdió el teléfono y los códigos: se le quita el segundo factor. */
     const doDisable2fa = async (u: PlatformUser): Promise<void> => {
         const ok = window.confirm(
             `${__('Se quita la verificación en dos pasos de')} ${u.email}. ${__('Hazlo sólo si confirmaste que es la persona (por ejemplo, por otro canal). Queda en la bitácora de sus empresas.')}`,

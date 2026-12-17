@@ -269,7 +269,7 @@ describe('AuthService (Postgres + Redis reales)', () => {
     });
 
     it('bloquea la fuerza bruta por cuenta + red; desde otra red el dueño sigue entrando', async () => {
-        // SEC-40 — el tope corto es por cuenta Y red (antes, sólo por cuenta:
+        // SEC-46 — el tope corto es por cuenta Y red (antes, sólo por cuenta:
         // cualquiera dejaba afuera a cualquiera con 10 intentos malos).
         const email = 'bruta@acme.test';
         await auth.register({

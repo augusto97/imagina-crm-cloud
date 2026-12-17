@@ -128,7 +128,7 @@ export class CaptchaService {
         return this.usable(await this.readPlatform(), 'platform', null);
     }
 
-    /** SEC-40 — Las llaves de la PLATAFORMA (el registro público no es de ninguna empresa). */
+    /** SEC-46 — Las llaves de la PLATAFORMA (el registro público no es de ninguna empresa). */
     async platformKeys(): Promise<ResolvedCaptcha | null> {
         return this.usable(await this.readPlatform(), 'platform', null);
     }

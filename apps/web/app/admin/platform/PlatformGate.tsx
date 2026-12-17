@@ -19,7 +19,7 @@ export function PlatformGate({ children }: { children: ReactNode }): JSX.Element
     const needs2fa = useSession((s) => s.platform2faRequired);
     // Justo después del login, `/auth/me` (que trae la marca) todavía viaja.
     const checking = useIsFetching({ queryKey: ['me'] }) > 0;
-    // SEC-40 — la consola exige la verificación en dos pasos del operador.
+    // SEC-46 — la consola exige la verificación en dos pasos del operador.
     if (isSuperadmin && needs2fa) {
         return (
             <div className="imcrm-mx-auto imcrm-mt-10 imcrm-flex imcrm-max-w-md imcrm-flex-col imcrm-items-center imcrm-gap-3 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-6 imcrm-text-center" data-testid="platform-2fa-required">

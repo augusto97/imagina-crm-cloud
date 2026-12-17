@@ -116,7 +116,7 @@ import {
     readOnError,
     readSwitchConfig,
     retryDelayMs,
-    // Seguridad (paquete B) — el presupuesto de cada corrida.
+    // SEC-47 — el presupuesto de cada corrida.
     AUTOMATION_HTTP_ACTIONS,
     AUTOMATION_RUN_MAX_HTTP_CALLS,
     AUTOMATION_RUN_MAX_MS,
@@ -444,12 +444,12 @@ interface RunContext {
     asignado?: Record<string, string>;
     /** v0.1.460 — dentro de la rama «Si falla»: qué falló (`{{error.mensaje}}`, `{{error.paso}}`). */
     error?: { mensaje: string; paso: string };
-    /** Seguridad (paquete B) — lo que lleva gastado este tramo de la corrida (ver `RunBudget`). */
+    /** SEC-47 — lo que lleva gastado este tramo de la corrida (ver `RunBudget`). */
     budget?: RunBudget;
 }
 
 /**
- * Seguridad (paquete B) — el presupuesto de un tramo de ejecución de una
+ * SEC-47 — el presupuesto de un tramo de ejecución de una
  * corrida: pasos ejecutados (cada vuelta de una repetición y cada reintento
  * cuentan), llamadas a otros servicios y tiempo. No viaja en el contexto de
  * una espera: al reanudarse, el tramo nuevo empieza con su presupuesto entero.
@@ -797,7 +797,7 @@ export class AutomationEngine {
     retryDelay: (attempt: number) => number = retryDelayMs;
 
     /**
-     * Seguridad (paquete B) — el presupuesto de cada corrida (ver
+     * SEC-47 — el presupuesto de cada corrida (ver
      * `automation-limits.ts`); los specs lo achican.
      */
     runLimits: RunLimits = { steps: AUTOMATION_RUN_MAX_STEPS, http: AUTOMATION_RUN_MAX_HTTP_CALLS, ms: AUTOMATION_RUN_MAX_MS };
@@ -3014,7 +3014,7 @@ export class AutomationEngine {
      */
     private async runStep(ctx: RunContext, spec: ActionSpec, path: FlowPath, depth: number): Promise<Flow> {
         const pathKey = flowPathKey(path);
-        // Seguridad (paquete B) — sin presupuesto, la corrida se detiene aquí
+        // SEC-47 — sin presupuesto, la corrida se detiene aquí
         // como fallida: ni «Si este paso falla» ni los pasos que siguen.
         const over = this.chargeBudget(ctx, spec.type);
         if (over) return { log: [fail(spec.type, over, { path: pathKey, budget: true })], stop: true };
@@ -3927,7 +3927,7 @@ export class AutomationEngine {
             for (const [i, rec] of items.entries()) {
                 // «Probar» detalla el primero; el resto sólo se cuenta.
                 if (ctx.sim && i > 0) break;
-                // Seguridad (paquete B) — sin presupuesto no se sigue con los demás vinculados.
+                // SEC-47 — sin presupuesto no se sigue con los demás vinculados.
                 if (ctx.budget?.exceeded) break;
                 ctx.item = { listId: other.id, listName: other.name, recordId: rec.id, data: rec.data, ...maps };
                 const flow = await this.runSteps(ctx, inner, [...path, 'each'], 0, depth + 1);

@@ -67,7 +67,7 @@ export class ShopSiteService {
     /**
      * Host → tienda, guardado unos segundos (cada `/` de la app pasa por aquí).
      *
-     * Auditoría 2026-12 — El Host lo elige el visitante: antes cada uno
+     * SEC-48 — El Host lo elige el visitante: antes cada uno
      * inventado consultaba la base y quedaba guardado («no es una tienda») en
      * la caché de las páginas públicas, que es una sola para todo (5.000
      * entradas): miles de Hosts distintos la vaciaban de formularios y

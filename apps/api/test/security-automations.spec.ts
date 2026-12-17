@@ -52,7 +52,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Auditoría de seguridad — paquete B: automatizaciones, colas y secretos.
  * Con Postgres y Redis reales y un servidor HTTP local.
  */
-describe('Seguridad (paquete B) — automatizaciones, colas y secretos', () => {
+describe('SEC-47 — automatizaciones, colas y secretos', () => {
     let pg: TestPg;
     let rd: TestRedis;
     let redis: IORedis;

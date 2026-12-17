@@ -39,7 +39,7 @@ export class PersonalTokensController {
         @Req() req: FastifyRequest,
         @Body(new ZodValidationPipe(createPersonalTokenSchema)) input: CreatePersonalTokenInput,
     ): Promise<CreatedPersonalToken> {
-        // SEC-40 — el soporte que impersona no se lleva un token de la cuenta ajena.
+        // SEC-46 — el soporte que impersona no se lleva un token de la cuenta ajena.
         assertNotImpersonating(req);
         const created = await this.tokens.create(req.authUserId!, req.tenant!.tenantId, input, req.tenant!.role, req.tenant!.capabilities);
         await this.audit.log({

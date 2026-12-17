@@ -11,7 +11,7 @@ import {
 } from '../src/common/rate-limit-policy';
 
 /**
- * Auditoría 2026-12 — El límite por IP cuenta cada clase de ruta en su bolsa
+ * SEC-48 — El límite por IP cuenta cada clase de ruta en su bolsa
  * (una oficina detrás de una IP no gasta el cupo del login usando la app, ni
  * un ataque al login la deja sin app) y sólo se salta el límite lo que de
  * verdad viene de esta máquina (el guardián, el `ask` de Caddy) o «vivo».

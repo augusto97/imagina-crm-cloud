@@ -26,23 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.482-pulido-estabilidad',
-        version: '0.1.482',
-        date: '2026-12-03',
-        kind: 'improvement',
-        title: 'Más liviana y más pareja',
-        summary:
-            'La tabla ya no calcula totales que nadie pidió, las cifras de la ficha quedan parejas y en toda la app se dice «tablero» (antes, a veces, «dashboard»).',
-        media: { illustration: 'pp-buscar' },
-        body: [
-            '- El pie de la tabla calcula sólo las columnas donde elegiste un cálculo: las listas grandes abren más rápido.',
-            '- En la ficha diseñada, las tarjetas de una misma fila tienen la misma altura y los nombres largos ya no se cortan en el celular.',
-            '- En «Mi trabajo» se ven todas las pestañas.',
-            '- Los cobros de la tienda, la agenda, los formularios y el botón «Cobrar» ya no frenan la app cuando la pasarela de pago tarda en responder.',
-        ].join('\n'),
-        action: { label: 'Ir a mis listas', href: '/lists' },
-    },
-    {
         key: 'v0.1.484-tableros-estilos',
         version: '0.1.484',
         date: '2026-12-03',
@@ -530,5 +513,24 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         },
         action: { label: 'Ir a mis listas', href: '/lists' },
         audience: { roles: ['admin', 'manager'] },
+    },
+    {
+        key: 'v0.1.514-cuenta-protegida',
+        version: '0.1.514',
+        date: '2026-12-17',
+        kind: 'improvement',
+        title: 'Tu cuenta, más protegida',
+        summary:
+            'Activar la verificación en dos pasos o cerrar todas tus sesiones ahora pide tu contraseña, y cambiarla desconecta los tokens y los asistentes de IA conectados.',
+        media: { illustration: 'cuenta-2fa' },
+        body: [
+            '- Activar la verificación en dos pasos, pedir códigos de respaldo nuevos o cerrar las demás sesiones pide tu contraseña: quien use una sesión tuya olvidada abierta no puede quedarse con la cuenta.',
+            '- Al cambiar la contraseña se desconectan los tokens de la API y las conexiones con Claude, Cursor y otros asistentes: vuelve a conectarlos después.',
+            '- Si pides varios enlaces para restablecer la contraseña, al usar uno los demás dejan de servir.',
+            '- Para invitar a tu equipo, primero confirma tu correo.',
+            '- Una sesión dura como máximo 90 días: después te pedimos entrar de nuevo.',
+            '- En la tienda, un pedido por WhatsApp, transferencia o contra entrega que nadie confirma en 48 horas se cancela solo y devuelve el stock. Lo cambias en **Pago y entrega**.',
+        ].join('\n'),
+        action: { label: 'Ir a Seguridad', href: '/settings?s=seguridad' },
     },
 ];

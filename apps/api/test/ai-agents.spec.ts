@@ -520,7 +520,7 @@ describe('Agentes de IA (Postgres + Redis reales, modelo falso)', () => {
         expect((await dataOf(r.id))[k('costo')]).toBe(900);
     });
 
-    it('SEC (H2) — pedido por una persona que no es su dueño: el agente tampoco pasa lo que ESA persona ve', async () => {
+    it('SEC-49 (H2) — pedido por una persona que no es su dueño: el agente tampoco pasa lo que ESA persona ve', async () => {
         // El agente es de Ana (admin, ve todo) y trabaja en Tickets y Nómina; lo pide Beto
         // (el costo oculto en Tickets, Nómina invisible) con texto libre.
         const a = await newAgent(ana, { list_ids: [ticketsId, nominaId], tools: ['read_record', 'search_records', 'update_fields', 'comment'] });

@@ -847,7 +847,7 @@ describe('PlatformService (consola de operador, cross-tenant)', () => {
         await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: undefined }))).rejects.toBeInstanceOf(
             UnauthorizedException,
         );
-        // SEC-40 — con contraseña pero SIN verificación en dos pasos: 403 con el aviso.
+        // SEC-46 — con contraseña pero SIN verificación en dos pasos: 403 con el aviso.
         await expect(guard.canActivate(ctx({ authUserId: bossId, sessionVia: 'password' }))).rejects.toMatchObject({
             response: { code: 'platform_2fa_required' },
         });
@@ -873,7 +873,7 @@ describe('PlatformService (consola de operador, cross-tenant)', () => {
         await auth.requestPasswordReset('freno@imp.test');
         let token = '';
         for (const k of await redis.keys('pwreset:*')) {
-            // SEC-40 — el valor es `<userId>.<generación de la contraseña>`.
+            // SEC-46 — el valor es `<userId>.<generación de la contraseña>`.
             if ((await redis.get(k))?.startsWith(`${reg.user.id}.`)) token = k.slice('pwreset:'.length);
         }
         expect(token).not.toBe('');

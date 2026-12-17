@@ -2485,7 +2485,7 @@ export class ConnectorsService {
                     error: `La credencial guardada sólo se prueba contra ${storedOrigin}. Para probar otra dirección, guarda el cambio escribiendo de nuevo la credencial.`,
                 };
             }
-            // Seguridad (paquete B) — con una credencial NUEVA escrita en el
+            // SEC-47 — con una credencial NUEVA escrita en el
             // formulario se prueba ésa, con el modo y la cabecera del formulario.
             // Sin credencial nueva se usa la GUARDADA, y entonces también su modo
             // y su cabecera (igual que la dirección, arriba): cambiar el modo a

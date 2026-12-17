@@ -351,7 +351,7 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         expect(await withTenant(pg.db, tenantA, (tx) => tx.select().from(timesheetWeeks))).toHaveLength(1);
     });
 
-    it('SEC (H3) — hoja de horas ajena: las horas siempre, pero la lista y el título sólo de lo que quien mira puede ver', async () => {
+    it('SEC-49 (H3) — hoja de horas ajena: las horas siempre, pero la lista y el título sólo de lo que quien mira puede ver', async () => {
         await lists.create(tenantA, { name: 'Nómina', slug: 'nomina' });
         const empleado = (await fields.create(tenantA, 'nomina', { label: 'Empleado', type: 'text', slug: 'empleado' })).id;
         const n = await lists.get(tenantA, 'nomina');

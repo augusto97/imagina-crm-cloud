@@ -232,7 +232,7 @@ export class PlatformController {
     }
 
     /**
-     * SEC-40 — Quita la verificación en dos pasos de una cuenta (perdió el
+     * SEC-46 — Quita la verificación en dos pasos de una cuenta (perdió el
      * teléfono y los códigos de respaldo). Queda en la bitácora de sus empresas.
      */
     @Post('users/:id/disable-2fa')

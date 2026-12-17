@@ -1033,7 +1033,7 @@ export class SignaturesService {
         return `sign:code:${signerId}`;
     }
 
-    /** SEC-40 — intentos con el código vigente (contador atómico aparte). */
+    /** SEC-46 — intentos con el código vigente (contador atómico aparte). */
     private codeTriesKey(signerId: number): string {
         return `sign:codetries:${signerId}`;
     }
@@ -1250,7 +1250,7 @@ export class SignaturesService {
     /**
      * Revisa el código (cuenta el intento) sin consumirlo.
      *
-     * SEC-40 — El intento se CUENTA con un contador atómico ANTES de comparar.
+     * SEC-46 — El intento se CUENTA con un contador atómico ANTES de comparar.
      * Antes se leía el contador dentro del JSON, se comparaba y se escribía el
      * +1: una ráfaga en paralelo leía todas el mismo número y probaba muchos
      * más códigos de 6 dígitos que el tope.

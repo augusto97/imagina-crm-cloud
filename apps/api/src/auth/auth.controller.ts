@@ -49,7 +49,7 @@ import { RegistrationGuardService } from './registration-guard.service';
 import { SESSION_COOKIE, SessionGuard } from './session.guard';
 
 /**
- * SEC-40 — El token de la sesión viaja SÓLO en la cookie httpOnly: la app no
+ * SEC-46 — El token de la sesión viaja SÓLO en la cookie httpOnly: la app no
  * lo lee del JSON (usa la cookie) y devolverlo ahí lo dejaba al alcance de
  * cualquier script de la página. Quien necesite un acceso sin cookie usa un
  * token de la API (Ajustes → Seguridad).
@@ -68,7 +68,7 @@ export class AuthController {
     ) {}
 
     /**
-     * SEC-40 — Lo que la pantalla de alta necesita: si el registro está
+     * SEC-46 — Lo que la pantalla de alta necesita: si el registro está
      * abierto, el sello anti-robots y el captcha de la plataforma (si hay llaves).
      */
     @Get('register/options')
@@ -77,7 +77,7 @@ export class AuthController {
         return this.registration.options();
     }
 
-    /** SEC-40 — La página del captcha del alta (va en un iframe de la pantalla). */
+    /** SEC-46 — La página del captcha del alta (va en un iframe de la pantalla). */
     @Get('register/captcha')
     async registerCaptcha(@Res() reply: FastifyReply): Promise<void> {
         const frame = await this.registration.captchaFrame();
@@ -100,7 +100,7 @@ export class AuthController {
         @Res({ passthrough: true }) reply: FastifyReply,
         @Req() req?: FastifyRequest,
     ): Promise<AuthSession> {
-        // SEC-40 — registro cerrado, campo trampa, sello y captcha ANTES de
+        // SEC-46 — registro cerrado, campo trampa, sello y captcha ANTES de
         // tocar la base o gastar un argon2.
         await this.registration.assertAllowed(input, req?.ip ?? '');
         const session = await this.auth.register(input, { host: req?.host });
@@ -155,7 +155,7 @@ export class AuthController {
 
     /**
      * Paso 1: propone un secreto + el URI del QR (todavía no lo activa).
-     * SEC-40 — exige la contraseña: con una sesión robada sola, quien la tenía
+     * SEC-46 — exige la contraseña: con una sesión robada sola, quien la tenía
      * le ponía a la cuenta SU segundo factor y dejaba afuera al dueño.
      */
     @Post('2fa/setup')
@@ -185,7 +185,7 @@ export class AuthController {
         return this.auth.enableTwoFactor(req.authUserId as number, input.code, { sessionToken: req.sessionToken });
     }
 
-    /** Nuevos códigos de respaldo (invalida los anteriores). SEC-40 — exige la contraseña. */
+    /** Nuevos códigos de respaldo (invalida los anteriores). SEC-46 — exige la contraseña. */
     @Post('2fa/backup-codes')
     @HttpCode(200)
     @UseGuards(SessionGuard)
@@ -297,7 +297,7 @@ export class AuthController {
 
     /**
      * Cierra TODAS menos la actual ("salir en los otros dispositivos").
-     * SEC-40 — exige la contraseña: con una sesión robada sola, quien la tenía
+     * SEC-46 — exige la contraseña: con una sesión robada sola, quien la tenía
      * echaba al dueño de todos sus dispositivos.
      */
     @Delete('sessions')
@@ -344,7 +344,7 @@ export class AuthController {
 
     /**
      * Pide el email de reset. Siempre 204 (no revela si el email existe).
-     * SEC-40 — el trabajo se hace DESPUÉS de responder: el tiempo de respuesta
+     * SEC-46 — el trabajo se hace DESPUÉS de responder: el tiempo de respuesta
      * tampoco lo revela.
      */
     @Post('forgot-password')

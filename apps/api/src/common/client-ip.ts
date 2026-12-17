@@ -34,7 +34,7 @@ export function rateKeyForIp(ip: string | null | undefined): string {
 }
 
 /**
- * SEC-40 — La red ANCHA de un visitante, para los cupos que un atacante no
+ * SEC-46 — La red ANCHA de un visitante, para los cupos que un atacante no
  * tiene que poder agotar rotando direcciones dentro de su propio rango: una
  * /24 en IPv4 y una /48 en IPv6 (lo que suele recibir un sitio o un servidor
  * alquilado). Mismas reglas que `rateKeyForIp` para lo que no es una IP.

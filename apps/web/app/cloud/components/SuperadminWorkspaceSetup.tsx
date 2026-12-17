@@ -37,7 +37,7 @@ export function SuperadminWorkspaceSetup({ email, name, needsReauth, onDone }: P
     const [searching, setSearching] = useState(!needsReauth);
     const [busy, setBusy] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
-    // SEC-40 — la consola (y estos endpoints) piden la verificación en dos
+    // SEC-46 — la consola (y estos endpoints) piden la verificación en dos
     // pasos; sin empresa no hay Ajustes → Seguridad, así que se activa aquí.
     const needs2fa = useSession((s) => s.platform2faRequired);
 

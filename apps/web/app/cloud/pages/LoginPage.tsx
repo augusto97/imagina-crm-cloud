@@ -40,7 +40,7 @@ export function LoginPage(): JSX.Element {
     const [showPassword, setShowPassword] = useState(false);
     const qc = useQueryClient();
 
-    // SEC-40 — anti-robots del alta: el registro puede estar cerrado; el sello
+    // SEC-46 — anti-robots del alta: el registro puede estar cerrado; el sello
     // firmado y el campo trampa viajan siempre; el captcha, si la plataforma
     // cargó llaves (se dibuja en un iframe propio: la página de la app no
     // carga scripts de terceros).
@@ -50,7 +50,10 @@ export function LoginPage(): JSX.Element {
     const [captchaHeight, setCaptchaHeight] = useState(78);
     const captchaFrame = useRef<HTMLIFrameElement>(null);
     const loadRegOptions = useCallback((): void => {
-        api.registerOptions().then(setRegOptions, () => setRegOptions(null));
+        // Se queda con el PRIMER sello: una respuesta tardía (el doble efecto
+        // de desarrollo, una red lenta) no lo renueva justo antes de enviar,
+        // que el alta rechazaría por «demasiado rápido».
+        api.registerOptions().then((o) => setRegOptions((prev) => prev ?? o), () => setRegOptions(null));
     }, []);
     useEffect(() => {
         if (mode === 'register' && regOptions === null) loadRegOptions();

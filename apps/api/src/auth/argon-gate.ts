@@ -2,7 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
 /**
- * SEC-40 — Compuerta global de argon2.
+ * SEC-46 — Compuerta global de argon2.
  *
  * Cada `hash`/`verify` gasta ~64 MB de memoria y varios hilos del pool de
  * libuv a propósito (es lo que frena adivinar contraseñas). Sin tope, una

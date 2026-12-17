@@ -56,7 +56,7 @@ export function assertAccountWideSession(req: { boundTenantId?: number }): void 
 }
 
 /**
- * SEC-40 — Una sesión de IMPERSONACIÓN (soporte de la plataforma mirando la
+ * SEC-46 — Una sesión de IMPERSONACIÓN (soporte de la plataforma mirando la
  * cuenta de otra persona) no crea credenciales que sobrevivan a la
  * impersonación: ni tokens de acceso (API, MCP) ni conexiones OAuth.
  */

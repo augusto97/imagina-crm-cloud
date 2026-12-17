@@ -43,7 +43,7 @@ function codeOf(err: unknown): string {
     return res?.code ?? String((err as Error).message);
 }
 
-describe('SEC-40 — compuerta de argon2 (pura)', () => {
+describe('SEC-46 — compuerta de argon2 (pura)', () => {
     it('corren como mucho 3 a la vez y, con la fila llena, responde 503 «mucho tráfico»', async () => {
         const { maxActive, maxQueue } = argonGateStats();
         let peak = 0;
@@ -70,7 +70,7 @@ describe('SEC-40 — compuerta de argon2 (pura)', () => {
     });
 });
 
-describe('SEC-40 — acceso, fuerza bruta, sesiones y tokens (Postgres + Redis reales)', () => {
+describe('SEC-46 — acceso, fuerza bruta, sesiones y tokens (Postgres + Redis reales)', () => {
     let pg: TestPg;
     let redisBox: TestRedis;
     let redis: Redis;

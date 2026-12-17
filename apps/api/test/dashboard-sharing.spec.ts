@@ -638,7 +638,7 @@ describe('Tableros hacia afuera — enlace público y envío programado (Postgre
         expect(own.map((r) => r.id)).toContain(sub.id);
     });
 
-    it('SEC (H1) — quien cambia lo que calcula el tablero se queda con su enlace público; los envíos de otras personas se pausan', async () => {
+    it('SEC-49 (H1) — quien cambia lo que calcula el tablero se queda con su enlace público; los envíos de otras personas se pausan', async () => {
         const L = f.cliente!.list_id;
         const kpiMonto: WidgetSpec = { id: 'm', type: 'kpi', list_id: L, title: 'Ventas', config: { metric: 'sum', metric_field_id: f.monto!.id }, layout: { x: 0, y: 0, w: 3, h: 2 } };
         const kpiCosto: WidgetSpec = { id: 'c', type: 'kpi', list_id: L, title: 'Costo', config: { metric: 'sum', metric_field_id: f.costo!.id }, layout: { x: 3, y: 0, w: 3, h: 2 } };
