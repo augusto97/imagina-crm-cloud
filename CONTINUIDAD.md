@@ -458,13 +458,12 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
-**Imagina Proposals — fase 2 pendiente (2026-12-17)**: v0.1.512 trajo la ida
-(crear y enviar propuestas desde una automatización, ADR-S120). Falta la
-vuelta, ya acordada con el usuario como v0.1.513: registrar solo un webhook en
-Proposals, recibir sus avisos firmados (`X-Imp-Signature`) y actualizar el
-registro + un disparador «Evento de Imagina Proposals». El plugin está en el
-repo `augusto97/imagina-proposal` (se puede adjuntar en sólo lectura) y se
-prueba con su `sitio-de-prueba.sh` (WordPress con SQLite, sin Docker).
+**Imagina Proposals (2026-12-17) — hecho**: v0.1.512 la ida (crear y enviar
+propuestas) y v0.1.513 la vuelta (avisos firmados → registro + disparador
+«Cuando pasa algo en Proposals»), ADR-S120. En la app se llama «Proposals»
+(marca blanca). El plugin está en el repo `augusto97/imagina-proposal` (se
+adjunta en sólo lectura) y se prueba con su `sitio-de-prueba.sh` (WordPress
+con SQLite, sin Docker). Pendiente menor: el disparador en el asistente (MCP).
 
 **Skill de integraciones (2026-12-17, sin release)**: `.claude/skills/imagina-base-integraciones/`
 es la guía para conectar Imagina Base con otra app (API REST, webhooks de
@@ -487,7 +486,7 @@ todo menos el importador de ClickUp (G5 → descartado); salió entre v0.1.502 y
 v0.1.508 (y A18b en v0.1.511). El resto del análisis queda en el banco.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -1813,6 +1812,20 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-17 · v0.1.513 (función nueva, ADR-S120 fase 2)** — Los avisos de
+  vuelta de Proposals. Al conectar se registra solo un webhook en Proposals
+  (secreto propio cifrado; se borra con la conexión), sin tabla nueva: la
+  dirección lleva empresa, conexión y un token al azar; se verifica
+  `X-Imp-Signature` sobre el cuerpo crudo y se deduplica por el id del aviso.
+  Disparador nuevo «Cuando pasa algo en Proposals» (se envió, la vio, la
+  aceptó, la firmó, la rechazó, venció, se pagó): busca el registro por el campo
+  «Sin repetidos» con el id de la propuesta (la misma búsqueda del webhook de
+  entrada), deja el estado y corre las acciones con `{{propuesta.*}}`. «+ Crear
+  el campo ID de la propuesta» ya lo crea «Sin repetidos». Pruebas: shared (+2),
+  API `proposals-connector.spec` (20), E2E real de ida y vuelta 11/11
+  (registro del webhook, «Enviada» y «Aceptada» en el registro, la acción con
+  `{{propuesta.evento_texto}}`, firma falsa → 401, el webhook se borra con la
+  conexión).
 - **2026-12-17 · v0.1.512 (función nueva, ADR-S120)** — Pedido del usuario:
   que al cambiar un estado en una lista se genere una propuesta en Imagina
   Proposals. Eligió el conector nativo. Integración de catálogo

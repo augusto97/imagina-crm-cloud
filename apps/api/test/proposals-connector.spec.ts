@@ -118,3 +118,30 @@ describe('Proposals — respuestas en palabras', () => {
         expect(say(422, { code: 'invalid_input', data: { errors: { contact_id: 'no existe' } } })).toMatch(/contact_id: no existe/));
     it('permiso para enviar', () => expect(say(403, { code: 'rest_forbidden' }, 'send_proposal')).toMatch(/enviar propuestas/));
 });
+
+describe('v0.1.513 — avisos de vuelta', () => {
+    it('la firma X-Imp-Signature es el HMAC del cuerpo crudo', async () => {
+        const { proposalsSignatureOk } = await import('../src/proposals/proposals-hooks.service');
+        const { createHmac } = await import('node:crypto');
+        const raw = '{"event":"proposal.signed","event_id":"e1"}';
+        const sig = `sha256=${createHmac('sha256', 'secreto').update(raw).digest('hex')}`;
+        expect(proposalsSignatureOk(raw, sig, 'secreto')).toBe(true);
+        expect(proposalsSignatureOk(`${raw} `, sig, 'secreto')).toBe(false);
+        expect(proposalsSignatureOk(raw, sig, 'otro')).toBe(false);
+        expect(proposalsSignatureOk(raw, undefined, 'secreto')).toBe(false);
+        expect(proposalsSignatureOk(raw, sig.replace('sha256=', ''), 'secreto')).toBe(false);
+        expect(proposalsSignatureOk(raw, sig, '')).toBe(false);
+    });
+
+    it('registra el webhook con nuestro secreto y los eventos de propuesta', async () => {
+        const { proposalsWebhookCreateRequest, proposalsWebhookDeleteRequest } = await import('../src/connectors/proposals/proposals-api');
+        const req = proposalsWebhookCreateRequest(creds(), 'https://base.ejemplo.com/api/v1/public/proposals-hooks/1/2/tok', 'base.ejemplo.com · avisos', ['proposal.signed'], 'sec');
+        expect(req.url).toBe('https://propuestas.ejemplo.com/wp-json/imagina-proposals/v1/webhooks');
+        expect(JSON.parse(req.body!)).toEqual({ name: 'base.ejemplo.com · avisos', target_url: 'https://base.ejemplo.com/api/v1/public/proposals-hooks/1/2/tok', events: ['proposal.signed'], secret: 'sec', transport: 'generic' });
+        expect(proposalsWebhookDeleteRequest(creds(), 9).method).toBe('DELETE');
+    });
+
+    it('sin permiso para webhooks lo dice', () => {
+        expect(checkIntegrationResponse('imagina_proposals', 403, JSON.stringify({ code: 'rest_forbidden' }), 'webhooks')).toMatch(/Administrar webhooks/);
+    });
+});

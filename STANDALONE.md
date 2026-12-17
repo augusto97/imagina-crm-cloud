@@ -11549,9 +11549,23 @@ editor, novedades) se llama **Proposals**, nunca «Imagina …», como «WhatsAp
 `proposalContactId` acepta las dos. Probado de punta a punta contra un
 WordPress real con el plugin (SQLite, `sitio-de-prueba.sh` de su skill).
 
-**Fase 2 (pendiente).** El camino de vuelta: registrar solo un webhook en
-Proposals (`POST /webhooks`, firma `X-Imp-Signature: sha256=` HMAC del cuerpo
-crudo), un controlador público por token que actualice el registro vinculado y
-un disparador «Evento de Imagina Proposals» (vista, aceptada, firmada, pagada,
-rechazada).
+**Fase 2 (v0.1.513) — los avisos de vuelta.** Al conectar (`onAfterKeyConnect`)
+la app registra sola un webhook en Proposals (`POST /webhooks`) con un
+secreto que genera ELLA (el plugin lo acepta) y lo guarda cifrado en
+`secrets.signing_secret`; al borrar la conexión (`onBeforeRemove`) lo quita.
+Sin tabla nueva: la dirección es
+`/api/v1/public/proposals-hooks/<empresa>/<conexión>/<token>` con un token al
+azar en `config.proposals_hook` (la empresa no es secreta; el token prueba la
+dirección y `X-Imp-Signature: sha256=<HMAC del cuerpo crudo>` el origen). Cada
+aviso se deduplica por `X-Imp-Event-Id` (Redis, 2 días) y se encola un trabajo
+`proposal-event` por automatización con el disparador `proposal_event`
+(«Cuando pasa algo en Proposals»: conexión, avisos, el campo con el id de la
+propuesta —«Sin repetidos», el que llenó «Crear una propuesta»— y,
+opcional, dónde dejar el estado). El motor busca el registro con la MISMA
+búsqueda del webhook de entrada (`lookupWebhook`, `matchKey: proposal.id`),
+deja el estado (texto o la opción que se llame igual) y corre las acciones con
+`{{propuesta.*}}` (más `evento`, `evento_texto`, `motivo`, `correo`). Si la
+app no está en https (`APP_BASE_URL`) o el usuario no puede administrar
+webhooks, crear y enviar sigue andando y el motivo queda en la conexión.
+Pendiente menor: el asistente (MCP) todavía no ofrece este disparador.
 

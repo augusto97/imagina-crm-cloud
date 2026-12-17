@@ -55,6 +55,7 @@ import { SqlSyncModule } from './sql-sync/sql-sync.module';
 import { SheetSyncModule } from './sheet-sync/sheet-sync.module';
 import { CollectionsModule } from './collections/collections.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
+import { ProposalsModule } from './proposals/proposals.module';
 import { SmsModule } from './sms/sms.module';
 import { FormsModule } from './forms/forms.module';
 import { ContactWidgetsModule } from './contact-widgets/contact-widgets.module';
@@ -131,6 +132,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         CollectionsModule,
         // D3 — WhatsApp oficial (Meta Cloud API).
         WhatsappModule,
+        ProposalsModule,
         SmsModule,
         EventWebhooksModule,
         DuplicatesModule,

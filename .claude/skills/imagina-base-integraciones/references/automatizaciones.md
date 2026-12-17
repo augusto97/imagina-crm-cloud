@@ -101,7 +101,7 @@ y ofrece acciones con nombre. Catálogo: `INTEGRATIONS` en
 | SMS (Twilio, BulkGate, Infobip, LabsMobile, Onurix) | `send_sms` |
 | WooCommerce | `update_product`, `update_order_status`, `add_order_note`, `create_coupon` |
 | Mercado Pago, Wompi, PayPal | `create_payment_link` |
-| Imagina Proposals (beta) | `create_proposal` (busca o crea el contacto por correo y crea la propuesta desde una plantilla, en borrador), `send_proposal` (correo o sólo enlace). Guardan id, número, enlace y estado en el registro y dejan `{{propuesta.*}}` |
+| Imagina Proposals (beta; en la app se llama «Proposals») | `create_proposal` (busca o crea el contacto por correo y crea la propuesta desde una plantilla, en borrador), `send_proposal` (correo o sólo enlace). Guardan id, número, enlace y estado en el registro y dejan `{{propuesta.*}}`. De vuelta, el disparador `proposal_event` («Cuando pasa algo en Proposals»): la app registra sola el webhook al conectar y busca el registro por el campo «Sin repetidos» con el id de la propuesta |
 | **API propia** (conector HTTP genérico) | las acciones que la persona define |
 
 Claves del catálogo (`INTEGRATION_KEYS`, `packages/shared/src/schemas/integration-keys.ts`):
