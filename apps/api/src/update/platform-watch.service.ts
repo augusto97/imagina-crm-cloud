@@ -723,7 +723,15 @@ export class PlatformWatchService {
             save = null; // un Redis administrado puede no dejar leer CONFIG
         }
         const r = redisPersistence(info, save, now);
-        const fix = 'Se arregla desde la consola del servidor (como root): `redis-cli CONFIG SET appendonly yes` y `redis-cli CONFIG SET maxmemory-policy noeviction`, y después `redis-cli CONFIG REWRITE` para que quede así al reiniciar. Si tu Redis tiene clave, agrega `-a TU_CLAVE` a cada comando.';
+        // v0.1.516 — Cada aviso dice SU arreglo, y el de la memoria empieza por
+        // el panel: en ServerAvatar (el del usuario), un cambio hecho por
+        // consola lo deshace el panel la próxima vez que aplica su configuración
+        // de Redis (el aviso volvió a llegar después de arreglarlo por consola).
+        const withKey = 'Si tu Redis tiene clave, agrega `-a TU_CLAVE` a cada comando (la clave es la que va en REDIS_URL, en shared/.env.production).';
+        const fixPersistence = `Se arregla desde la consola del servidor (como root): \`redis-cli CONFIG SET appendonly yes\` y después \`redis-cli CONFIG REWRITE\` para que quede así al reiniciar. ${withKey}`;
+        const fixEvictionPanel =
+            'Si tu servidor usa ServerAvatar, hazlo en su panel (si lo cambias por consola, el panel lo vuelve a poner como estaba): Settings → Security → Redis Settings → en «Maxmemory Policy» elige «noeviction» y toca Update. Si otro sitio del servidor usa el mismo Redis (un WordPress con caché, por ejemplo), sube también «Max Memory» para que no se llene.';
+        const fixEvictionConsole = `Sin panel, desde la consola del servidor (como root): \`redis-cli CONFIG SET maxmemory-policy noeviction\` y después \`redis-cli CONFIG REWRITE\`. ${withKey}`;
         if (r.persistent === false) {
             await this.alerts.raise(
                 {
@@ -734,7 +742,7 @@ export class PlatformWatchService {
                     detail: 'Si el servidor se reinicia, se pierden las tareas en cola y los ajustes de la plataforma.',
                     paragraphs: [
                         'Redis guarda las tareas en cola (correos por salir, automatizaciones por correr), los horarios de lo programado y los ajustes de la plataforma. Así como está configurado, no los escribe en el disco: si el servidor se reinicia, se pierden.',
-                        fix,
+                        fixPersistence,
                     ],
                     action_path: '/platform?tab=diagnostico',
                     action_label: 'Abrir Plataforma → Diagnóstico',
@@ -755,7 +763,8 @@ export class PlatformWatchService {
                     detail: `Está configurado con «${r.policy}»: al llenarse borra datos para hacer lugar.`,
                     paragraphs: [
                         `Redis tiene un tope de memoria y la regla «${r.policy}»: cuando se llena, borra datos para hacer lugar. Entre ellos pueden ir tareas en cola y horarios de automatizaciones, y se pierden sin aviso. La app necesita «noeviction» (al llenarse, Redis rechaza lo nuevo en vez de borrar).`,
-                        fix,
+                        fixEvictionPanel,
+                        fixEvictionConsole,
                     ],
                     action_path: '/platform?tab=diagnostico',
                     action_label: 'Abrir Plataforma → Diagnóstico',
