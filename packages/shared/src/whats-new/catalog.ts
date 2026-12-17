@@ -26,39 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.480-tablero-informe-pdf',
-        version: '0.1.480',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Tu tablero como informe para un cliente, en PDF y en su enlace',
-        summary:
-            'Descarga el tablero como un informe en PDF con el logo de tu empresa, el período y la fecha de los datos. El enlace público ahora se ve como un informe y también tiene «Descargar PDF».',
-        media: {
-            slides: [
-                {
-                    title: 'Descargar PDF',
-                    text: 'En el tablero, toca «…» → «Descargar PDF (informe)». Sale con el período y la comparación que tienes elegidos, los indicadores y los gráficos de a dos por fila.',
-                    illustration: 'tab-compartir',
-                },
-                {
-                    title: 'Con tu marca',
-                    text: 'Arriba van tu logo y el nombre de tu empresa (los de Ajustes → Marca), el rango de fechas y «Datos al…». Abajo, el número de página.',
-                    illustration: 'tab-hero',
-                },
-                {
-                    title: 'El enlace público, como un informe',
-                    text: 'Quien abre el enlace ve tu marca, el título grande, de cuándo son los datos y un botón para bajar el PDF.',
-                    illustration: 'tab-compartir',
-                },
-            ],
-        },
-        body: [
-            '- El correo programado adjunta el mismo PDF.',
-            '- La imagen, el CSV, el correo y el PDF usan los colores nuevos de los tableros.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.481-tableros-miniaturas-plantillas',
         version: '0.1.481',
         date: '2026-12-03',
@@ -530,5 +497,29 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             ],
         },
         action: { label: 'Ir a mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.512-propuestas-desde-listas',
+        version: '0.1.512',
+        date: '2026-12-17',
+        kind: 'feature',
+        title: 'Crea propuestas comerciales desde tus listas',
+        summary: 'Conecta tu sitio de propuestas (Proposals, en WordPress) y, cuando un registro llega a un estado (por ejemplo «Cotizar»), una automatización crea la propuesta desde tu plantilla con los datos del cliente, se la envía y guarda su número, enlace y estado en el registro.',
+        media: {
+            slides: [
+                {
+                    title: 'Conecta tu sitio de propuestas',
+                    text: 'En Ajustes → Integraciones, Proposals: la dirección de tu WordPress, el usuario y una contraseña de aplicación.',
+                    illustration: 'integ-galeria',
+                },
+                {
+                    title: 'Crea y envía la propuesta',
+                    text: 'En una automatización, «Crear una propuesta»: eliges la plantilla y tomas el cliente del registro. Con «Enviar una propuesta» le llega por correo.',
+                    illustration: 'integ-acciones-apps',
+                },
+            ],
+        },
+        action: { label: 'Ir a Integraciones', href: '/settings?s=conectores' },
+        audience: { roles: ['admin', 'manager'] },
     },
 ];

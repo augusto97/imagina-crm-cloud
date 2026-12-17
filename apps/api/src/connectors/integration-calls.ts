@@ -10,6 +10,7 @@ import {
     type IntegrationProvider,
 } from '@imagina-base/shared';
 import { buildWooRequest, checkWooResponse } from './woocommerce/wc-api';
+import { buildProposalsRequest, checkProposalsResponse } from './proposals/proposals-api';
 import { parseWaWebError, waWebCreds, waWebErrorText, waWebSendRequest } from '../whatsapp/whatsapp-web';
 
 /**
@@ -827,6 +828,8 @@ export function buildIntegrationRequest(
 ): IntegrationRequest {
     const v = compiled.values;
     if (integration === 'woocommerce') return buildWooRequest(actionKey, compiled, creds);
+    // v0.1.512 (ADR-S120) — Imagina Proposals (plugin de WordPress).
+    if (integration === 'imagina_proposals') return buildProposalsRequest(actionKey, compiled, creds);
     // v0.1.389 — la versión nueva de Imagina WAS (API v1): el mismo armado que
     // usa el servicio de WhatsApp (el motor pasa por ahí para dejar el estado).
     if (integration === 'whatsapp_web') return buildWaWebRequest(actionKey, v, creds);
@@ -1092,6 +1095,7 @@ export function checkIntegrationResponse(
     actionKey = '',
 ): string | null {
     if (integration === 'woocommerce') return checkWooResponse(status, body);
+    if (integration === 'imagina_proposals') return checkProposalsResponse(status, body, actionKey);
     const json = parseJson(body);
     // v0.1.384 — Google: los casos conocidos, en palabras y con la salida.
     const google = googleProblem(integration, status, json, actionKey);

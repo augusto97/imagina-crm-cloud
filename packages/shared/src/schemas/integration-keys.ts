@@ -104,6 +104,9 @@ export const INTEGRATION_KEYS = [
     'woocommerce',
     // v0.1.333 (ADR-S83) — sitios WordPress: páginas, entradas, tipos propios y taxonomías.
     'wordpress',
+    // v0.1.512 (ADR-S120) — Imagina Proposals: crear y enviar propuestas desde
+    // una automatización (plugin de WordPress, contraseña de aplicación).
+    'imagina_proposals',
     'sqlserver',
     'mercadopago',
     'wompi',
@@ -125,6 +128,7 @@ export const INTEGRATION_CATEGORY_LABEL = {
     calendario: 'Calendario',
     datos: 'Hojas de cálculo',
     comercio: 'Tiendas online',
+    ventas: 'Propuestas y ventas',
     sitios: 'Sitios web',
     bases_datos: 'Bases de datos',
     pagos: 'Cobros y pagos',

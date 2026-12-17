@@ -33,6 +33,7 @@ import { WA_WEB_ABILITY_LABEL, WA_WEB_PERMISSION_GROUPS } from './whats-actions'
 export * from './integration-keys';
 export * from './integrations-api';
 export * from './integration-stage';
+export * from './imagina-proposals';
 import {
     INTEGRATION_PROVIDER_DEFS,
     type IntegrationCategory,
@@ -1641,6 +1642,116 @@ export const INTEGRATIONS: readonly IntegrationDef[] = [
             ],
         },
         actions: [],
+    },
+    {
+        // v0.1.512 (ADR-S120) — el plugin de propuestas de WordPress. Se conecta
+        // como el sitio (contraseña de aplicación) contra la API del panel.
+        key: 'imagina_proposals',
+        name: 'Imagina Proposals',
+        tagline: 'Propuestas comerciales listas para enviar, firmar y cobrar.',
+        description:
+            'Crea una propuesta desde una de tus plantillas cuando un registro llega a un estado (por ejemplo «Cotizar»), con el cliente tomado del registro, y envíasela. El número, el enlace y el estado de la propuesta quedan guardados en el registro.',
+        category: 'ventas',
+        color: '#4F46E5',
+        auth: {
+            kind: 'key',
+            fields: [
+                field({
+                    key: 'site_url',
+                    label: 'Dirección del sitio',
+                    required: true,
+                    placeholder: 'https://misitio.com',
+                    help: 'El WordPress donde tienes Imagina Proposals. Tiene que tener HTTPS (candado).',
+                }),
+                field({
+                    key: 'user_login',
+                    label: 'Usuario de WordPress',
+                    required: true,
+                    placeholder: 'integracion',
+                    help: 'Lo mejor es un usuario sólo para esta conexión, con permiso para crear propuestas y contactos (y enviar propuestas, si las vas a enviar desde aquí).',
+                }),
+                field({
+                    key: 'app_password',
+                    label: 'Contraseña de aplicación',
+                    secret: true,
+                    required: true,
+                    placeholder: 'abcd efgh ijkl mnop qrst uvwx',
+                    help: 'NO es la contraseña con la que entras: es una que se crea para la app. Se guarda cifrada.',
+                }),
+                // Los completa la verificación: si el sitio tiene enlaces permanentes.
+                field({ key: 'api_style', label: 'Rutas', hidden: true, default: 'pretty' }),
+            ],
+            how_to: [
+                'En el panel de WordPress crea un usuario para esta conexión (por ejemplo «integracion») con un rol que pueda crear propuestas y contactos; en Imagina Proposals → Configuración → Permisos puedes armar ese rol.',
+                'Entra con ese usuario, ve a Usuarios → Perfil y busca «Contraseñas de aplicación». Escribe un nombre (por ejemplo «Imagina Base») y toca «Añadir nueva contraseña de aplicación».',
+                'Copia la contraseña que aparece (sólo se muestra esa vez) y pégala aquí junto con el usuario y la dirección del sitio.',
+            ],
+        },
+        actions: [
+            action({
+                key: 'create_proposal',
+                label: 'Crear una propuesta',
+                description: 'Desde una plantilla, para el cliente del registro. Queda en borrador.',
+                params: [
+                    {
+                        key: 'template_id',
+                        label: 'Plantilla',
+                        required: true,
+                        help: 'La plantilla de Imagina Proposals con la que nace la propuesta.',
+                    },
+                    {
+                        key: 'subject',
+                        label: 'Asunto',
+                        help: 'Por ejemplo «Propuesta para {{empresa}}». Vacío = el nombre de la plantilla.',
+                    },
+                    {
+                        key: 'contact_email',
+                        label: 'Correo del cliente',
+                        required: true,
+                        help: 'Si ya es un contacto en Imagina Proposals se usa ese; si no, se crea.',
+                    },
+                    { key: 'contact_first_name', label: 'Nombre del cliente', required: true },
+                    { key: 'contact_last_name', label: 'Apellido del cliente' },
+                    { key: 'contact_company', label: 'Empresa del cliente' },
+                    { key: 'contact_phone', label: 'Teléfono del cliente', help: 'Con el código del país (+57…).' },
+                    {
+                        key: 'currency',
+                        label: 'Moneda',
+                        help: 'Código de 3 letras (COP, USD, MXN…). Vacío = la de la plantilla. Si la plantilla no tiene precios en esa moneda, queda en la suya.',
+                    },
+                    {
+                        key: 'expiry_date',
+                        label: 'Vence el',
+                        help: 'Fecha AAAA-MM-DD. Vacío = los días que diga la configuración de Imagina Proposals.',
+                    },
+                ],
+            }),
+            action({
+                key: 'send_proposal',
+                label: 'Enviar una propuesta',
+                description: 'Por correo al cliente, o sólo marcarla enviada para compartir el enlace.',
+                params: [
+                    {
+                        key: 'proposal_id',
+                        label: 'ID de la propuesta',
+                        required: true,
+                        help: 'El que guardó «Crear una propuesta» (en un paso anterior es {{propuesta.id}}).',
+                    },
+                    {
+                        key: 'channel',
+                        label: 'Cómo se envía',
+                        type: 'select',
+                        default: 'email',
+                        options: [
+                            { value: 'email', label: 'Por correo (lo manda Imagina Proposals)' },
+                            { value: 'link', label: 'Sólo el enlace (lo compartes tú)' },
+                        ],
+                    },
+                    { key: 'email_subject', label: 'Asunto del correo', help: 'Vacío = el de Imagina Proposals.' },
+                    { key: 'message', label: 'Mensaje', type: 'long_text', help: 'Va en el correo, antes del botón para ver la propuesta.' },
+                ],
+            }),
+        ],
     },
     {
         key: 'mercadopago',
