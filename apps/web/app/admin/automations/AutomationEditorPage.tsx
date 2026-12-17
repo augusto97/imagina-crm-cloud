@@ -40,6 +40,7 @@ import { api, ApiError } from '@/lib/api';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     automationConfigIssues,
+    automationStepsIssue,
     type AutomationAiDraftResult,
     type AutomationConfigIssue,
     type AutomationVersion,
@@ -453,6 +454,13 @@ function EditorBody({
         }
         if (state.actions.length === 0) {
             setError(__('Agrega al menos una acción: sin acciones la automatización no hace nada.'));
+            return;
+        }
+        // Seguridad — el mismo tope de pasos que el servidor (contando los anidados).
+        const tooMany = automationStepsIssue(state.actions);
+        if (tooMany) {
+            setError(tooMany);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
             return;
         }
 

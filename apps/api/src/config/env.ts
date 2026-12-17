@@ -170,6 +170,13 @@ const envSchema = z.object({
      */
     AUTOMATIONS_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(10),
     /**
+     * Seguridad (paquete B) — cuántas tareas de automatizaciones de UNA MISMA
+     * empresa corren a la vez (en todos los procesos). Lo que pasa del tope
+     * espera su cupo en la cola sin ocupar un lugar: una empresa con corridas
+     * largas ya no deja a las demás esperando.
+     */
+    AUTOMATIONS_TENANT_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(3),
+    /**
      * v0.1.393 — Buzones de la mesa de ayuda que se leen A LA VEZ por servidor
      * (antes 3 fijos). Leer un buzón es casi todo red (conectar por IMAP y
      * bajar los correos): con 3, unos 90 buzones por minuto como mucho.

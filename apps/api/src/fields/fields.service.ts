@@ -14,7 +14,8 @@ import {
     isUserWritableType,
     suggestAutonumberPrefix,
     validationKindsFor,
-    fieldSlugSchema,
+    JS_RESERVED_SLUGS,
+    safeNewFieldSlug,
     formatDuration,
     formatPhone,
     AI_INPUT_TYPES,
@@ -787,6 +788,9 @@ export class FieldsService {
                 changes.description = patch.description;
             }
             if (patch.slug !== undefined && patch.slug !== current.slug) {
+                // Seguridad (paquete B) — renombrar A `constructor` no (un campo
+                // que ya se llamaba así sigue igual: aquí sólo llegan cambios).
+                if (JS_RESERVED_SLUGS.includes(patch.slug)) throw reservedSlug(patch.slug);
                 if (await this.repo.slugExists(tx, tenantId, listId, patch.slug, current.id)) {
                     throw slugConflict(patch.slug);
                 }
@@ -1140,13 +1144,17 @@ export class FieldsService {
         label: string,
         provided?: string,
     ): Promise<string> {
-        if (provided !== undefined) {
+        // Seguridad (paquete B) — un slug pedido que es un nombre de JavaScript
+        // (`constructor`) se genera como si no lo hubieran pedido: por HTTP ya
+        // lo rechaza el schema; esto cubre a quien crea campos por dentro
+        // (importaciones, plantillas, el asistente).
+        if (provided !== undefined && !JS_RESERVED_SLUGS.includes(provided)) {
             if (await this.repo.slugExists(tx, tenantId, listId, provided)) {
                 throw slugConflict(provided);
             }
             return provided;
         }
-        const base = ensureFieldSlug(slugify(label));
+        const base = ensureFieldSlug(slugify(provided ?? label));
         for (let i = 0; i < 1000; i++) {
             const candidate = i === 0 ? base : ensureFieldSlug(`${base.slice(0, 60)}_${i + 1}`);
             if (!(await this.repo.slugExists(tx, tenantId, listId, candidate))) {
@@ -1256,7 +1264,16 @@ function safeConfig(type: FieldType, config: unknown): Record<string, unknown> {
 }
 
 function ensureFieldSlug(slug: string): string {
-    return fieldSlugSchema.safeParse(slug).success ? slug : `campo_${slug}`.slice(0, 63);
+    // Paquete B: también los nombres de JavaScript («Constructor» → `campo_constructor`).
+    return safeNewFieldSlug(slug);
+}
+
+function reservedSlug(slug: string): BadRequestException {
+    return new BadRequestException({
+        code: 'slug_reserved',
+        message: `El slug '${slug}' está reservado por el sistema`,
+        data: { status: 400, errors: { slug: 'Slug reservado por el sistema' } },
+    });
 }
 
 function slugConflict(slug: string): ConflictException {

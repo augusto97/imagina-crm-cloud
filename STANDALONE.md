@@ -11557,7 +11557,8 @@ Sin tabla nueva: la dirección es
 `/api/v1/public/proposals-hooks/<empresa>/<conexión>/<token>` con un token al
 azar en `config.proposals_hook` (la empresa no es secreta; el token prueba la
 dirección y `X-Imp-Signature: sha256=<HMAC del cuerpo crudo>` el origen). Cada
-aviso se deduplica por `X-Imp-Event-Id` (Redis, 2 días) y se encola un trabajo
+aviso se deduplica por el `event_id` del cuerpo firmado (Redis, 2 días; la
+cabecera `X-Imp-Event-Id` no va firmada y no se usa; sin `event_id` → 400) y se encola un trabajo
 `proposal-event` por automatización con el disparador `proposal_event`
 («Cuando pasa algo en Proposals»: conexión, avisos, el campo con el id de la
 propuesta —«Sin repetidos», el que llenó «Crear una propuesta»— y,

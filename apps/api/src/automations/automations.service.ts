@@ -1196,7 +1196,7 @@ export class AutomationsService {
         const request = {
             url: redactValues(req.url, hide),
             method: req.method,
-            headers: connection ? maskHeaders(req.headers) : req.headers,
+            headers: connection ? maskHeaders(req.headers, hide) : req.headers,
             body: req.body !== undefined ? redactValues(req.body, hide) : null,
         };
         if (!req.url) {
@@ -1312,7 +1312,7 @@ export class AutomationsService {
                     request: {
                         url: redactValues(shown.url, hide),
                         method: shown.method,
-                        headers: maskHeaders(shown.headers),
+                        headers: maskHeaders(shown.headers, hide),
                         body: shown.body !== undefined ? redactValues(shown.body, hide) : null,
                     },
                     response: null,
@@ -1349,7 +1349,7 @@ export class AutomationsService {
         const request = {
             url: redactValues(req.url, hide),
             method: req.method,
-            headers: maskHeaders(req.headers),
+            headers: maskHeaders(req.headers, hide),
             body: req.body !== undefined ? redactValues(req.body, hide) : null,
         };
         try {
