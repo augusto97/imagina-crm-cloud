@@ -48,7 +48,11 @@ redis-cli CONFIG SET maxmemory-policy noeviction
 redis-cli CONFIG REWRITE
 ```
 
-(Si el Redis tiene clave, agrega `-a TU_CLAVE` a cada comando.) Desde v0.1.433
+(Si el Redis tiene clave, agrega `-a TU_CLAVE` a cada comando.) **Con
+ServerAvatar**, la regla de memoria se cambia en su panel (Settings → Security
+→ Redis Settings → «Maxmemory Policy» = noeviction → Update): lo hecho por
+consola el panel lo deshace cuando vuelve a aplicar su configuración (pasó en
+producción, v0.1.516). `appendonly` no está en el panel: va por consola. Desde v0.1.433
 los horarios de BullMQ NO se re-siembran al bootear si no cambiaron: así la
 vuelta que quedó esperando durante un reinicio corre una vez al volver.
 

@@ -467,8 +467,12 @@ automatizaciones y cupo por empresa, topes de tiempo HTTP, API en 127.0.0.1,
 dependencias al día, accesos prestados (tableros, agentes, hoja de horas).
 **Pendiente del USUARIO en el servidor** (la auto-actualización no lo toca):
 (1) activar su 2FA antes de entrar a Plataforma (si no, la consola muestra el
-aviso); (2) contraseña de Redis (runbook-serveravatar §9.1, mirar antes con
-`redis-cli CLIENT LIST` si lo comparte otro sitio); (3) comprobar con
+aviso); (2) contraseña de Redis: según el 2026-11-14 (el `CONFIG SET` dio `NOAUTH`)
+su Redis YA tiene clave y `REDIS_URL` la lleva — confirmar en Diagnóstico
+(«Contraseña de Redis» en verde) y no hacer nada más; (2b) el aviso «Redis
+puede borrar datos cuando se llena» volvió el 2026-12-17: arreglarlo en el
+panel de ServerAvatar (Settings → Security → Redis Settings → «Maxmemory
+Policy» = noeviction), porque el panel deshace lo hecho por consola; (3) comprobar con
 `ss -ltnp | grep 3001` que muestra 127.0.0.1 (lo pone solo `env-heal.sh`); (4)
 opcional: volver a correr `install-guardian.sh` como root (UMask en systemd,
 defensa extra); (5) llaves de captcha en Plataforma → Captcha si quiere
@@ -506,7 +510,7 @@ todo menos el importador de ClickUp (G5 → descartado); salió entre v0.1.502 y
 v0.1.508 (y A18b en v0.1.511). El resto del análisis queda en el banco.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.515** (`shared/` se cierra sola en cada actualización). Antes **v0.1.514** (auditoría de seguridad IV, ADR-S121). Antes **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.516** (el aviso de Redis explica el arreglo desde el panel de ServerAvatar). Antes **v0.1.515** (`shared/` se cierra sola en cada actualización). Antes **v0.1.514** (auditoría de seguridad IV, ADR-S121). Antes **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -1832,6 +1836,17 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-17 · v0.1.516 (cambio menor)** — Al usuario le llegó el aviso
+  «Redis puede borrar datos cuando se llena» (ya se había arreglado por consola
+  el 2026-11-14: lo más probable es que el panel de ServerAvatar lo haya
+  vuelto a «allkeys-lru» al reaplicar su configuración). El aviso ahora dice
+  primero cómo arreglarlo en el panel (Settings → Security → Redis Settings →
+  «Maxmemory Policy» = noeviction, y subir «Max Memory» si otro sitio usa ese
+  Redis) y después por consola; el de persistencia (`appendonly`, que el panel
+  no tiene) queda sólo por consola. Mismo dato en `runbook-backups.md`.
+  **Descartado por el usuario**: un campo en Diagnóstico para guardar la
+  contraseña de Redis sin SSH (se empezó; su Redis ya tiene clave desde antes,
+  así que no le servía). Prueba: `platform-watch.spec` 22/22.
 - **2026-12-17 · v0.1.515 (cambio menor)** — Pedido del usuario: «lo de
   hacer en consola no lo puedes hacer tú?». Claude no tiene SSH al servidor y
   la Mac del usuario aparece en Remote Control pero no se ofrece a sesiones en
