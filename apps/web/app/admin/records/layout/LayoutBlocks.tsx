@@ -64,6 +64,7 @@ import { useRelationPaths } from '@/hooks/useRelationPaths';
 import { blockStyleClass, blockStyleCss, readBlockStyle } from '@/lib/blockStyle';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
 import { __ } from '@/lib/i18n';
+import { sanitizeHref } from '@/lib/safeHref';
 import { useTheme } from '@/lib/theme';
 import { useIsGuest } from '@/lib/guest';
 import { cn } from '@/lib/utils';
@@ -905,7 +906,10 @@ function ButtonBlock({ block }: { block: LayoutBlock }): JSX.Element {
         target = typeof v === 'string' ? v : '';
     }
     const action = String(c.action ?? 'url');
-    const href = action === 'mailto' ? `mailto:${target}` : action === 'tel' ? `tel:${target}` : target;
+    // SEC — el destino puede venir de un campo (lo escribe un cliente o un formulario):
+    // sólo http(s), mailto, tel o rutas; un `javascript:` queda inerte.
+    const raw = action === 'mailto' ? `mailto:${target}` : action === 'tel' ? `tel:${target}` : target;
+    const href = raw ? sanitizeHref(raw) : '';
     const label = String(c.label ?? __('Abrir'));
     const variant = String(c.variant ?? 'default');
     const cls = cn(

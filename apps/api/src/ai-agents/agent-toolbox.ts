@@ -30,7 +30,7 @@ import type { AutomationChain } from '../automations/automation-dispatcher.servi
 import type { CommentsService } from '../comments/comments.service';
 import type { Tx } from '../db/client';
 import { memberships, records, teams, users } from '../db/schema';
-import { assignmentKeys } from '../lists/list-acl';
+import { assignmentKeys, effectivePermissions } from '../lists/list-acl';
 import type { ListsService } from '../lists/lists.service';
 import type { MailService } from '../mail/mail.service';
 import type { RecordsService, Actor } from '../records/records.service';
@@ -74,6 +74,15 @@ export interface AgentRunScope {
     simulate: boolean;
     /** La cadena de la automatización que lo disparó (anti-bucle). */
     chain?: AutomationChain;
+    /**
+     * SEC (H2) — La persona que pidió la corrida (desde la ficha, en lote o
+     * «Probar») cuando NO es su dueño. Lo que el agente lee y toca tampoco
+     * pasa lo que ESA persona ve y puede cambiar: un pedido de texto libre no
+     * le abre registros ni campos que su rol no ve (los devolvería en un
+     * comentario o en el resumen). Sin ella (automatizaciones, el propio
+     * dueño), el agente trabaja sólo con el acceso del dueño.
+     */
+    requester?: Actor;
 }
 
 /** Un cambio guardado en una propuesta: el payload ya validado + lo que se ve. */
@@ -209,6 +218,8 @@ export class AgentToolbox {
     private readonly listCache = new Map<number, ListCtx>();
     private listsBySlug: Map<string, List> | null = null;
     private recordEmails: string[] | null = null;
+    /** Registros que quien pidió la corrida puede ver (ya comprobados). */
+    private readonly requesterSees = new Set<number>();
 
     constructor(
         private readonly deps: AgentToolboxDeps,
@@ -271,15 +282,27 @@ export class AgentToolbox {
 
     // ── Contexto ─────────────────────────────────────────────────────────
 
-    /** La lista con los campos que su DUEÑO ve (ocultos y derivados restringidos afuera). */
+    /**
+     * La lista con los campos que su DUEÑO ve (ocultos y derivados restringidos
+     * afuera) — y, si una persona pidió la corrida, que ELLA también ve.
+     */
     async listCtx(listId: number): Promise<ListCtx> {
         const cached = this.listCache.get(listId);
         if (cached) return cached;
         if (!this.scope.listIds.has(listId)) {
             throw new AgentToolError('Esa lista está fuera del alcance de este agente: sólo trabaja en las listas que tiene asignadas.');
         }
+        const requester = this.scope.requester;
+        const requesterHidden = requester
+            ? await this.deps.records.readScoped(this.scope.tenantId, requester, String(listId), async (_tx, s) =>
+                  effectivePermissions(s.list.settings, requester).view === 'none' ? null : s.hiddenIds,
+              )
+            : new Set<number>();
+        if (!requesterHidden) {
+            throw new AgentToolError('Esa lista está fuera del alcance de la persona que pidió el trabajo: el agente no la puede usar en este pedido.');
+        }
         const ctx = await this.deps.records.readScoped(this.scope.tenantId, this.scope.owner, String(listId), async (_tx, s) => {
-            const visible = s.fields.filter((f) => !s.hiddenIds.has(f.id));
+            const visible = s.fields.filter((f) => !s.hiddenIds.has(f.id) && !requesterHidden.has(f.id));
             const titleFieldId = resolveTitleFieldId(
                 s.fields.map((f) => ({ id: f.id, type: f.type as never })),
                 (s.list.settings ?? {}) as Record<string, unknown>,
@@ -309,7 +332,11 @@ export class AgentToolbox {
     private async target(recordId: number | undefined): Promise<{ ctx: ListCtx; recordId: number }> {
         const id = recordId ?? this.scope.recordId;
         if (!id) throw new AgentToolError('Esta corrida no tiene un registro: pasa record_id.');
-        if (id === this.scope.recordId) return { ctx: await this.listCtx(this.scope.listId), recordId: id };
+        if (id === this.scope.recordId) {
+            const ctx = await this.listCtx(this.scope.listId);
+            await this.assertRequesterSees(ctx, id);
+            return { ctx, recordId: id };
+        }
         const [row] = await this.deps.tenantDb.withTenant(this.scope.tenantId, (tx) =>
             tx
                 .select({ listId: records.listId })
@@ -321,7 +348,35 @@ export class AgentToolbox {
         if (!this.scope.listIds.has(row.listId)) {
             throw new AgentToolError(`El registro #${id} está en una lista fuera del alcance de este agente.`);
         }
-        return { ctx: await this.listCtx(row.listId), recordId: id };
+        const ctx = await this.listCtx(row.listId);
+        await this.assertRequesterSees(ctx, id);
+        return { ctx, recordId: id };
+    }
+
+    /**
+     * SEC (H2) — Quien pidió la corrida tiene que poder VER el registro (el
+     * mismo mensaje que uno que no existe: no se confirma que exista).
+     */
+    private async assertRequesterSees(ctx: ListCtx, recordId: number): Promise<void> {
+        const requester = this.scope.requester;
+        if (!requester || this.requesterSees.has(recordId)) return;
+        try {
+            await this.deps.records.get(this.scope.tenantId, requester, String(ctx.list.id), recordId);
+        } catch (err) {
+            if (err instanceof NotFoundException || err instanceof ForbiddenException) throw new AgentToolError(`El registro #${recordId} no existe.`);
+            throw err;
+        }
+        this.requesterSees.add(recordId);
+    }
+
+    /** SEC (H2) — De estos ids, los que quien pidió la corrida puede ver (todos si no hay quien pidió). */
+    private async visibleToRequester(listId: number, ids: number[]): Promise<Set<number>> {
+        const requester = this.scope.requester;
+        if (!requester || ids.length === 0) return new Set(ids);
+        const page = await this.deps.records.list(this.scope.tenantId, requester, String(listId), { limit: ids.length, ids: ids.join(','), sort_dir: 'asc' } as never);
+        const seen = new Set(page.data.map((r) => r.id));
+        for (const id of seen) this.requesterSees.add(id);
+        return seen;
     }
 
     /** Los valores que ve su dueño, por slug y legibles. */
@@ -366,7 +421,7 @@ export class AgentToolbox {
         }
         if (hiddenOrUnknown.length > 0) {
             throw new AgentToolError(
-                `Estos campos no existen o están ocultos para el dueño del agente: ${hiddenOrUnknown.join(', ')}. Campos que puedes usar: ${[...ctx.bySlug.keys()].join(', ')}.`,
+                `Estos campos no existen o están ocultos para el dueño del agente${this.scope.requester ? ' o para quien pidió el trabajo' : ''}: ${hiddenOrUnknown.join(', ')}. Campos que puedes usar: ${[...ctx.bySlug.keys()].join(', ')}.`,
             );
         }
         if (Object.keys(out).length === 0) throw new AgentToolError('No pasaste ningún campo para cambiar.');
@@ -413,7 +468,7 @@ export class AgentToolbox {
                 limit: 15,
                 viewer: this.scope.owner,
             });
-            payload.historial = page.data.map((a) => historyLine(a, ctx.fields));
+            payload.historial = page.data.map((a) => historyLine(a, ctx.visible));
         }
         return { content: asData(payload), isError: false, kind: 'read', summary: `Leyó «${this.titleOf(ctx, rec)}»${include.size > 0 ? ` (${[...include].join(', ')})` : ''}` };
     }
@@ -428,9 +483,17 @@ export class AgentToolbox {
                 out[f.slug] = `${ids.length} registro(s) en una lista fuera del alcance del agente`;
                 continue;
             }
-            const other = await this.listCtx(targetListId);
+            let other: ListCtx;
+            try {
+                other = await this.listCtx(targetListId);
+            } catch (err) {
+                if (!(err instanceof AgentToolError)) throw err;
+                out[f.slug] = `${ids.length} registro(s) en una lista fuera del alcance de quien pidió el trabajo`;
+                continue;
+            }
             const page = await this.deps.records.list(this.scope.tenantId, this.scope.owner, String(targetListId), { limit: 10, ids: ids.join(','), sort_dir: 'asc' } as never);
-            out[f.slug] = page.data.map((r) => ({ id: r.id, titulo: this.titleOf(other, r) }));
+            const allowed = await this.visibleToRequester(targetListId, page.data.map((r) => r.id));
+            out[f.slug] = page.data.filter((r) => allowed.has(r.id)).map((r) => ({ id: r.id, titulo: this.titleOf(other, r) }));
         }
         return out;
     }
@@ -449,7 +512,8 @@ export class AgentToolbox {
             ...(filters.length > 0 ? { filter_tree: rulesToFilterTree(filters, (slug) => ctx.bySlug.get(slug)!.id) } : {}),
         } as never);
         const shown = ctx.visible.filter((f) => isUserWritableType(f.type)).slice(0, 6);
-        const rows = page.data.map((r) => {
+        const allowed = await this.visibleToRequester(ctx.list.id, page.data.map((r) => r.id));
+        const rows = page.data.filter((r) => allowed.has(r.id)).map((r) => {
             const row: Record<string, unknown> = { id: r.id, titulo: this.titleOf(ctx, r) };
             for (const f of shown) {
                 const v = r.data[jsonbKeyForField(f.id)];
@@ -470,6 +534,12 @@ export class AgentToolbox {
     private async updateFields(input: { record_id?: number; values: Record<string, unknown> }, title?: string): Promise<ToolOutcome> {
         const { ctx, recordId } = await this.target(input.record_id);
         const patchIn = this.toPatch(ctx, input.values);
+        // SEC (H2) — quien pidió la corrida tiene que poder hacer ESE cambio.
+        if (this.scope.requester) {
+            await this.deps.records.checkUpdate(this.scope.tenantId, this.scope.requester, String(ctx.list.id), recordId, patchIn, {
+                lenientRequired: this.scope.chain !== undefined,
+            });
+        }
         // Los MISMOS chequeos que una edición (ACL de edición, validador,
         // unicidad, «obligatorio si», reglas de la tienda), sin escribir.
         const checked = await this.deps.records.checkUpdate(this.scope.tenantId, this.scope.owner, String(ctx.list.id), recordId, patchIn, {
@@ -513,6 +583,12 @@ export class AgentToolbox {
         const created: string[] = [];
         for (const values of input.records) {
             const data = this.toPatch(ctx, values);
+            // SEC (H2) — quien pidió la corrida tiene que poder crear en esa lista.
+            if (this.scope.requester) {
+                await this.deps.records.checkCreate(this.scope.tenantId, this.scope.requester, String(ctx.list.id), { data } as never, {
+                    lenientRequired: this.scope.chain !== undefined,
+                });
+            }
             const checked = await this.deps.records.checkCreate(this.scope.tenantId, this.scope.owner, String(ctx.list.id), { data } as never, {
                 lenientRequired: this.scope.chain !== undefined,
             });
@@ -627,6 +703,9 @@ export class AgentToolbox {
         // Pedir una aprobación es actuar sobre el registro: hace falta poder editarlo.
         if (!this.deps.records.canReach(ctx.list, this.scope.owner, 'edit', { data: rec.data, createdBy: rec.created_by })) {
             throw new AgentToolError('El dueño del agente no puede editar ese registro: no se puede pedir la aprobación.');
+        }
+        if (this.scope.requester && !this.deps.records.canReach(ctx.list, this.scope.requester, 'edit', { data: rec.data, createdBy: rec.created_by })) {
+            throw new AgentToolError('Quien pidió el trabajo no puede editar ese registro: no se puede pedir la aprobación.');
         }
         const flows = await svc.listFlows(this.scope.tenantId, String(ctx.list.id));
         const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -764,6 +843,7 @@ export class AgentToolbox {
     async initialRecord(): Promise<{ ctx: ListCtx; record: { id: number; values: Record<string, unknown> } | null; title: string | null }> {
         const ctx = await this.listCtx(this.scope.listId);
         if (this.scope.recordId === null) return { ctx, record: null, title: null };
+        await this.assertRequesterSees(ctx, this.scope.recordId);
         const rec = await this.deps.records.get(this.scope.tenantId, this.scope.owner, String(ctx.list.id), this.scope.recordId);
         return { ctx, record: { id: rec.id, values: this.readable(ctx, rec, { all: true }) }, title: this.titleOf(ctx, rec) };
     }
@@ -775,14 +855,14 @@ function pick(obj: Record<string, unknown>, keys: string[]): Record<string, unkn
     return Object.fromEntries(keys.map((k) => [k, obj[k] ?? null]));
 }
 
-/** Una entrada del historial, legible para el modelo. */
+/** Una entrada del historial, legible para el modelo: sólo los cambios de los campos que ve (`fields`). */
 function historyLine(a: ActivityDto, fields: Field[]): string {
     const who = a.agent ? `el agente «${a.agent.name}»` : (a.user_name ?? 'el sistema');
     const at = a.created_at.slice(0, 16).replace('T', ' ');
     if (a.action === 'record_updated') {
         const byKey = new Map(fields.map((f) => [jsonbKeyForField(f.id), f]));
         const changes = Object.entries(a.diff ?? {})
-            .filter(([k]) => /^f\d+$/.test(k))
+            .filter(([k]) => /^f\d+$/.test(k) && byKey.has(k))
             .map(([k, v]) => {
                 const f = byKey.get(k);
                 const to = (v as { to?: unknown })?.to;

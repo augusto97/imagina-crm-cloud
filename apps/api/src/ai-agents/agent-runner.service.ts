@@ -370,12 +370,24 @@ export class AgentRunnerService implements AgentHandler, OnModuleInit, OnApplica
             if (!run.simulated) await this.agents.pauseForOwner(tenantId, agent.id, agent.name, reason, run.listId);
             return done('failed', `${reason} El agente se pausó.`);
         }
+        // SEC (H2) — Una persona que no es su dueño pidió la corrida (desde la
+        // ficha, en lote o «Probar»): el agente tampoco pasa lo que ELLA ve.
+        let requester: OwnerActor | null = null;
+        if (run.createdBy !== null && run.createdBy !== agent.ownerId) {
+            requester = await this.agents.ownerActor(tenantId, run.createdBy);
+            if (!requester) return done('failed', 'La persona que pidió el trabajo ya no es del equipo (o ya no tiene acceso): el agente no trabajó.');
+        }
         const visible: number[] = [];
+        /** Las listas que además ve quien pidió la corrida (sin quien pidió, las del dueño). */
+        const reach: number[] = [];
         let runList: Awaited<ReturnType<ListsService['get']>> | null = null;
         for (const l of loaded.lists) {
             try {
                 const list = await this.lists.get(tenantId, String(l.id));
-                if (effectivePermissions(list.settings, owner).view !== 'none') visible.push(l.id);
+                if (effectivePermissions(list.settings, owner).view !== 'none') {
+                    visible.push(l.id);
+                    if (!requester || effectivePermissions(list.settings, requester).view !== 'none') reach.push(l.id);
+                }
                 if (l.id === run.listId) runList = list;
             } catch {
                 // lista borrada: fuera
@@ -391,6 +403,7 @@ export class AgentRunnerService implements AgentHandler, OnModuleInit, OnApplica
             this.reportIncident(tenantId, incidentKey, agent.id, agent.name, run.listId, reason);
             return done('failed', reason);
         }
+        if (!reach.includes(run.listId)) return done('failed', 'La persona que pidió el trabajo ya no puede ver esta lista: el agente no trabajó.');
 
         // Topes: corridas del día y presupuesto de tokens del mes.
         const tz = this.timeZones ? await this.timeZones.orUtc(tenantId) : FALLBACK_TIME_ZONE;
@@ -427,12 +440,13 @@ export class AgentRunnerService implements AgentHandler, OnModuleInit, OnApplica
             tenantId,
             agent: { id: agent.id, name: agent.name, tools, clientComments: settings.client_comments },
             owner: { ...owner, agentId: agent.id },
-            listIds: new Set(visible),
+            listIds: new Set(reach),
             listId: run.listId,
             recordId: run.recordId,
             mode: agent.mode as AiAgentMode,
             simulate: run.simulated,
             ...(chain ? { chain } : {}),
+            ...(requester ? { requester } : {}),
         };
         const toolbox = new AgentToolbox(
             { tenantDb: this.tenantDb, lists: this.lists, records: this.records, comments: this.comments, activity: this.activity, approvals: this.approvals ?? null, mail: this.mail ?? null },
@@ -452,7 +466,7 @@ export class AgentRunnerService implements AgentHandler, OnModuleInit, OnApplica
             simulate: run.simulated,
             tools,
             maxSteps: agent.maxSteps,
-            listNames: loaded.lists.filter((l) => visible.includes(l.id)).map((l) => l.name),
+            listNames: loaded.lists.filter((l) => reach.includes(l.id)).map((l) => l.name),
             clientComments: settings.client_comments,
             today: zonedToday(tz, now),
             timeZone: tz,

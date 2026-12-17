@@ -946,6 +946,16 @@ function ZonesEditor({ d, onChange }: { d: ShopDeliveryMethod; onChange: (d: Sho
 /** Cuánto queda apartado el stock mientras quien compra paga en línea. */
 const SHOP_HOLD_OPTIONS = [10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
 
+/** SEC (M3) — Cuánto queda apartado el stock de un pedido por WhatsApp, transferencia o contra entrega sin confirmar (0 = sin límite). */
+const SHOP_OFFLINE_HOLD_OPTIONS = [12, 24, 48, 72, 168, 336, 720, 0];
+
+function offlineHoldLabel(h: number): string {
+    if (h === 0) return __('Sin límite (no se cancela solo)');
+    if (h < 48) return sprintf(__('%d horas'), h);
+    if (h % 168 === 0) return h === 168 ? __('1 semana') : sprintf(__('%d semanas'), h / 168);
+    return sprintf(__('%d días'), Math.round(h / 24));
+}
+
 function holdLabel(m: number): string {
     if (m < 60) return sprintf(__('%d minutos'), m);
     const h = m / 60;
@@ -973,13 +983,15 @@ export function catalogNeedsDelivery(options: ShopOptions): boolean {
 
 export function PaymentPanel({ config, options, patch }: { config: ShopConfig; options: ShopOptions; patch: Patch }): JSX.Element {
     const p = config.payments;
-    const setP = <K extends keyof ShopConfig['payments']>(k: K, v: Partial<ShopConfig['payments'][K]>): void =>
+    const setP = <K extends Exclude<keyof ShopConfig['payments'], 'offline_hold_hours'>>(k: K, v: Partial<ShopConfig['payments'][K]>): void =>
         patch((c) => ({ ...c, payments: { ...c.payments, [k]: { ...c.payments[k], ...v } } }));
     const setDelivery = (fn: (d: ShopDeliveryMethod[]) => ShopDeliveryMethod[]): void => patch((c) => ({ ...c, delivery: fn(c.delivery) }));
     const team = options.payment_connections ?? [];
     const conn = team.find((c) => c.id === p.online.connection_id) ?? null;
     const currencyProblem = conn ? collectionCurrencyError(conn.provider, config.currency) : null;
     const holds = SHOP_HOLD_OPTIONS.includes(p.online.hold_minutes) ? SHOP_HOLD_OPTIONS : [...SHOP_HOLD_OPTIONS, p.online.hold_minutes].sort((a, b) => a - b);
+    const offlineHolds = SHOP_OFFLINE_HOLD_OPTIONS.includes(p.offline_hold_hours) ? SHOP_OFFLINE_HOLD_OPTIONS : [p.offline_hold_hours, ...SHOP_OFFLINE_HOLD_OPTIONS];
+    const offlineOn = p.whatsapp.enabled || p.transfer.enabled || p.cod.enabled;
     return (
         <PanelBody testId="shop-payment">
             <SubSection title={__('Cómo te pagan')} hint={__('Puedes activar varias: quien compra elige una.')} tour="shop-payments">
@@ -1078,6 +1090,24 @@ export function PaymentPanel({ config, options, patch }: { config: ShopConfig; o
                         <Textarea value={p.cod.instructions} rows={2} maxLength={600} placeholder={SHOP_COD_DEFAULT} onChange={(e) => setP('cod', { instructions: e.target.value })} />
                     </Field>
                 </SwitchRow>
+                {offlineOn && (
+                    <Field
+                        label={__('Cuánto tiempo se aparta el stock de un pedido sin confirmar')}
+                        hint={__('Por WhatsApp, transferencia o contra entrega: mientras el pedido siga «Nuevo» y sin pagar, su stock queda apartado. Si en ese tiempo no lo pasas a «En preparación» (o lo marcas pagado), el pedido se cancela solo y el stock vuelve.')}
+                    >
+                        <Select
+                            value={p.offline_hold_hours}
+                            onChange={(e) => patch((c) => ({ ...c, payments: { ...c.payments, offline_hold_hours: Number(e.target.value) } }))}
+                            data-testid="shop-offline-hold"
+                        >
+                            {offlineHolds.map((h) => (
+                                <option key={h} value={h}>
+                                    {offlineHoldLabel(h)}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                )}
             </SubSection>
             <SubSection
                 tour="shop-delivery"

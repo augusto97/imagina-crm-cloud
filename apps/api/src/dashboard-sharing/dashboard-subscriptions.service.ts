@@ -23,7 +23,7 @@ import { AuditService } from '../audit/audit.service';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db } from '../db/client';
 import { customRoles, dashboardSubscriptions, dashboards, memberships, users } from '../db/schema';
-import { DashboardsService, dashboardVisibleTo, type DashboardViewer } from '../dashboards/dashboards.service';
+import { DashboardsService, SUBSCRIPTION_PAUSED_BY_EDIT, dashboardSubscriptionIncidentKey, dashboardVisibleTo, type DashboardViewer } from '../dashboards/dashboards.service';
 import { DomainsService } from '../domains/domains.service';
 import { IncidentHub, errorText } from '../incidents/incident-hub';
 import { EmailQuotaExceededError } from '../mail/email-quota.service';
@@ -47,7 +47,7 @@ export interface SubscriptionSendResult {
     error: string | null;
 }
 
-const incidentKey = (id: number) => `dashboard_subscription:${id}`;
+const incidentKey = dashboardSubscriptionIncidentKey;
 
 /** Qué manda un envío: un tablero (v0.1.493: los informes se retiraron, ADR-S118). */
 export interface SubscriptionTarget {
@@ -273,7 +273,11 @@ export class DashboardSubscriptionsService {
         const target = row.target;
         const noun = 'tablero';
         if (row.trashed) return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: 'El tablero está en la papelera.' });
-        if (!sub.enabled) return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: 'El envío está pausado.' });
+        if (!sub.enabled) {
+            // Pausado por un cambio ajeno del tablero (H1): el motivo queda a la vista.
+            const why = sub.lastError === SUBSCRIPTION_PAUSED_BY_EDIT ? SUBSCRIPTION_PAUSED_BY_EDIT : 'El envío está pausado.';
+            return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: why });
+        }
         if (row.readOnly) {
             // ADR-S09: impaga o archivada = solo-lectura; lo programado no corre.
             return this.finish(tenantId, sub, { status: 'skipped', sent_to: [], error: 'La empresa está en solo-lectura: los envíos programados están detenidos.' });

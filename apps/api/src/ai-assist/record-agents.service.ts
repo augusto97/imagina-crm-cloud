@@ -62,9 +62,10 @@ export interface AgentLimits {
  * EDITAR los registros (el agente cambia cosas: la persona no puede pedir
  * sobre lo que ella misma no podría cambiar); en lote, además, acciones
  * masivas (`bulk_actions`). El agente sigue trabajando con el acceso VIGENTE
- * de su dueño, sus listas y sus herramientas (ADR-S71): pedirlo no le da más
- * acceso a nadie — es lo mismo que una automatización que lo llama cuando
- * alguien edita un registro.
+ * de su dueño, sus listas y sus herramientas (ADR-S71) y, como lo pidió una
+ * persona (`created_by`), TAMBIÉN dentro de lo que ella ve y puede cambiar
+ * (SEC H2, `AgentRunScope.requester`): pedirlo con texto libre no le abre a
+ * nadie registros ni campos que su rol no ve.
  *
  * El lote crea las corridas por TANDAS (`AI_AGENT_BATCH_PARALLEL` a la vez):
  * cuando una termina se crea la siguiente, mientras queden corridas del día

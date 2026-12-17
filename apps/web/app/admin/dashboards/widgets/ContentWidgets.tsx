@@ -1,5 +1,6 @@
 import { adminImageSrc } from '@/admin/template-editor-core/ImageBlockForm';
 import { __ } from '@/lib/i18n';
+import { sanitizeHref } from '@/lib/safeHref';
 import type { WidgetSpec } from '@/types/dashboard';
 
 import { SimpleText } from './SimpleText';
@@ -59,7 +60,8 @@ export function ImageWidget({ widget }: { widget: WidgetSpec }): JSX.Element {
     }
     const alt = typeof cfg.alt === 'string' ? cfg.alt : '';
     const fit = cfg.fit === 'contain' ? ('contain' as const) : ('cover' as const);
-    const linkUrl = typeof cfg.link_url === 'string' && cfg.link_url !== '' ? cfg.link_url : undefined;
+    // SEC — también se ve en el enlace público del tablero: un `javascript:` queda inerte.
+    const linkUrl = typeof cfg.link_url === 'string' && cfg.link_url.trim() !== '' ? sanitizeHref(cfg.link_url) : undefined;
     // La imagen llena el card — el usuario la dimensiona por resize del grid.
     const img = (
         <img

@@ -209,6 +209,10 @@ export const shopDeliveryMethodSchema = z.object({
 });
 export type ShopDeliveryMethod = z.infer<typeof shopDeliveryMethodSchema>;
 
+/** SEC (M3) — El stock de un pedido sin confirmar (WhatsApp, transferencia, contra entrega): 2 días; como mucho 30. */
+export const SHOP_OFFLINE_HOLD_HOURS_DEFAULT = 48;
+export const SHOP_OFFLINE_HOLD_HOURS_MAX = 720;
+
 export const SHOP_TRANSFER_DEFAULT = 'Transfiere el total a nuestra cuenta y envíanos el comprobante por WhatsApp o correo. Despachamos apenas confirmemos el pago.';
 export const SHOP_COD_DEFAULT = 'Pagas cuando recibes el pedido.';
 
@@ -246,6 +250,13 @@ export const shopPaymentsSchema = z.object({
         })
         .catch({ enabled: false, connection_id: null, hold_minutes: 30 })
         .prefault({}),
+    /**
+     * SEC (M3) — Cuántas horas queda apartado el stock de un pedido por
+     * WhatsApp, transferencia o contra entrega que el equipo todavía no
+     * confirma (sigue «Nuevo» y sin pagar). Pasado ese tiempo se cancela solo
+     * y el stock vuelve: un pedido falso no deja la tienda agotada. 0 = sin límite.
+     */
+    offline_hold_hours: z.number().int().min(0).max(SHOP_OFFLINE_HOLD_HOURS_MAX).catch(SHOP_OFFLINE_HOLD_HOURS_DEFAULT).default(SHOP_OFFLINE_HOLD_HOURS_DEFAULT),
 });
 export type ShopPayments = z.infer<typeof shopPaymentsSchema>;
 

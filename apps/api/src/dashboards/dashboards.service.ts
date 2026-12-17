@@ -45,10 +45,11 @@ import {
     type WidgetSpec,
     DASHBOARD_MAX_WIDGETS,
 } from '@imagina-base/shared';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { AggregateService, MAX_GROUPS, type AggregateListContext } from '../aggregate/aggregate.service';
 import type { Tx } from '../db/client';
-import { dashboards } from '../db/schema';
+import { dashboardSubscriptions, dashboards, publicDashboards } from '../db/schema';
+import { IncidentHub } from '../incidents/incident-hub';
 import { FieldsService } from '../fields/fields.service';
 import type { RelatedScope } from '../records/related-scope';
 import { relativeDateRange } from '../records/query-builder';
@@ -72,6 +73,8 @@ const DASHBOARD_FILE_KEYS = ['file_id', 'image_file_id'] as const;
  */
 /** Espacio de versiones de la caché pública de un tablero (ver PublicCache). */
 export const publicDashboardCacheNs = (dashboardId: number): string => `pdash:${dashboardId}`;
+/** La fila del enlace público en la caché pública (token → tablero y quién publicó). */
+export const publicDashboardRowCacheKey = (token: string): string => `pdash:row:${token}`;
 
 const LIST_CONCURRENCY = 2;
 const CHUNKS_PER_LIST = 2;
@@ -90,6 +93,48 @@ const TOO_SLOW = 'El tablero tardó demasiado en calcularse: este widget quedó 
 const DEFAULT_TOP_N = 50;
 
 type Row = typeof dashboards.$inferSelect;
+
+/** Problema de un envío programado (la misma key que usa el servicio de envíos). */
+export const dashboardSubscriptionIncidentKey = (id: number): string => `dashboard_subscription:${id}`;
+
+export const SUBSCRIPTION_PAUSED_BY_EDIT = 'Se pausó porque otra persona cambió los gráficos del tablero. Revisa lo que muestra y vuelve a activarlo.';
+
+/** Lo que pasó afuera del tablero al cambiar lo que calcula (H1). */
+interface OutsideHandover {
+    reownedToken: string | null;
+    paused: Array<{ id: number; ownerId: number }>;
+}
+
+/** JSON con las claves ordenadas: el jsonb guardado no respeta el orden de las claves. */
+function stableJson(value: unknown): string {
+    if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+    if (value && typeof value === 'object') {
+        const obj = value as Record<string, unknown>;
+        return `{${Object.keys(obj)
+            .filter((k) => obj[k] !== undefined)
+            .sort()
+            .map((k) => `${JSON.stringify(k)}:${stableJson(obj[k])}`)
+            .join(',')}}`;
+    }
+    return JSON.stringify(value ?? null);
+}
+
+/** Lo que el tablero CALCULA: los widgets sin su lugar ni su título y los ajustes sin lo visual. */
+function dataShape(widgets: unknown, settings: unknown): string {
+    const ws = (Array.isArray(widgets) ? widgets : []).map((w) => {
+        if (!w || typeof w !== 'object') return w;
+        const { layout: _layout, title: _title, ...rest } = w as Record<string, unknown>;
+        return rest;
+    });
+    const { style: _style, page: _page, ...data } = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+    return stableJson({ ws, data });
+}
+
+/** ¿El guardado cambia lo que el tablero calcula? (mover o renombrar un widget, no). */
+function dataShapeChanged(prev: { widgets: unknown; settings: unknown }, patch: UpdateDashboardInput): boolean {
+    const next = dataShape(patch.widgets ?? prev.widgets, patch.settings ?? prev.settings);
+    return next !== dataShape(prev.widgets, prev.settings);
+}
 
 /** Quién mira: para filtrar por visibilidad (el backend SIEMPRE decide). */
 export interface DashboardViewer extends AclExtras {
@@ -135,6 +180,7 @@ export class DashboardsService {
         private readonly records: RecordsService,
         private readonly fields: FieldsService,
         @Optional() private readonly publicCache?: PublicCacheService,
+        @Optional() private readonly incidents?: IncidentHub,
     ) {}
 
     /** El tablero cambió: lo que su enlace público tenía calculado deja de valer. */
@@ -196,6 +242,8 @@ export class DashboardsService {
 
     async update(tenantId: number, id: number, viewer: DashboardViewer, patch: UpdateDashboardInput): Promise<Dashboard> {
         await this.assertCanManage(tenantId, id, viewer);
+        let outside: OutsideHandover = { reownedToken: null, paused: [] };
+        let dashName = '';
         const [row] = await this.tenantDb.withTenant(tenantId, async (tx) => {
             if (patch.widgets !== undefined && patch.widgets.length > DASHBOARD_MAX_WIDGETS) {
                 // Un tablero de antes del tope se puede editar, pero no crecer.
@@ -211,13 +259,17 @@ export class DashboardsService {
             // tablero no se revisan): sólo archivos propios o visibles.
             if (patch.widgets !== undefined || patch.settings !== undefined) {
                 const [prev] = await tx
-                    .select({ widgets: dashboards.widgets, settings: dashboards.settings })
+                    .select({ widgets: dashboards.widgets, settings: dashboards.settings, name: dashboards.name })
                     .from(dashboards)
                     .where(and(eq(dashboards.tenantId, tenantId), eq(dashboards.id, id)))
                     .limit(1);
                 const had = new Set(fileIdsUnder([prev?.widgets ?? [], prev?.settings ?? {}], DASHBOARD_FILE_KEYS));
                 const wanted = fileIdsUnder([patch.widgets ?? [], patch.settings ?? {}], DASHBOARD_FILE_KEYS).filter((f) => !had.has(f));
                 await assertAttachable(tx, tenantId, viewer as FileActor, wanted);
+                if (prev && dataShapeChanged(prev, patch)) {
+                    outside = await this.answerForOutside(tx, tenantId, id, viewer);
+                    dashName = prev.name;
+                }
             }
             if (patch.is_default) await clearDefault(tx, tenantId);
             return tx
@@ -237,8 +289,57 @@ export class DashboardsService {
                 .returning();
         });
         if (!row) throw notFound(id);
+        // El enlace cambió de dueño: la fila guardada en la caché pública (con
+        // quien publicó antes) no puede seguir calculando con su acceso.
+        if (outside.reownedToken) this.publicCache?.invalidate(publicDashboardRowCacheKey(outside.reownedToken));
+        for (const sub of outside.paused) {
+            this.incidents?.report({
+                tenantId,
+                key: dashboardSubscriptionIncidentKey(sub.id),
+                source: 'dashboard',
+                sourceId: id,
+                ownerId: sub.ownerId,
+                title: 'Se pausó el envío programado de un tablero',
+                message: `Otra persona cambió los gráficos del tablero «${dashName}». Revisa lo que muestra y vuelve a activar el envío si todo está bien.`,
+            });
+        }
         this.changed(id);
         return toDashboard(row);
+    }
+
+    /**
+     * SEC (H1) — El enlace público y los envíos programados calculan los datos
+     * con el acceso de quien los creó. Si otra persona cambia lo que el
+     * tablero CALCULA, no puede usar ese acceso para ver lo que ella no ve
+     * (un widget sobre una lista oculta leído por la URL pública o el correo).
+     * La misma regla de los agentes de IA: quien guarda, responde.
+     *  - El enlace público pasa a quien edita (sus datos, con SU acceso).
+     *  - Los envíos programados de OTRAS personas se pausan con el motivo (y
+     *    un Problema para su dueño): no se re-asignan porque sus destinatarios
+     *    (externos incluidos) los eligió el dueño, no quien edita; mandarles
+     *    datos de quien edita sin que lo sepa sería otra fuga. El dueño revisa
+     *    y lo vuelve a activar.
+     */
+    private async answerForOutside(tx: Tx, tenantId: number, id: number, editor: DashboardViewer): Promise<OutsideHandover> {
+        const now = new Date();
+        const [moved] = await tx
+            .update(publicDashboards)
+            .set({ publishedBy: editor.userId, updatedAt: now })
+            .where(and(eq(publicDashboards.tenantId, tenantId), eq(publicDashboards.dashboardId, id), ne(publicDashboards.publishedBy, editor.userId)))
+            .returning({ token: publicDashboards.token });
+        const paused = await tx
+            .update(dashboardSubscriptions)
+            .set({ enabled: false, lastStatus: 'skipped', lastError: SUBSCRIPTION_PAUSED_BY_EDIT, updatedAt: now })
+            .where(
+                and(
+                    eq(dashboardSubscriptions.tenantId, tenantId),
+                    eq(dashboardSubscriptions.dashboardId, id),
+                    eq(dashboardSubscriptions.enabled, true),
+                    ne(dashboardSubscriptions.ownerId, editor.userId),
+                ),
+            )
+            .returning({ id: dashboardSubscriptions.id, ownerId: dashboardSubscriptions.ownerId });
+        return { reownedToken: moved?.token ?? null, paused };
     }
 
     /**

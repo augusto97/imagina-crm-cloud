@@ -10,6 +10,7 @@ import { api } from '@/cloud/session';
 import { ApiError } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
 import { __ } from '@/lib/i18n';
+import { sanitizeHref } from '@/lib/safeHref';
 
 /**
  * Form del inspector para el bloque IMAGEN — compartido entre el
@@ -440,7 +441,8 @@ export function ImageBlockView({
     const alt = typeof config.alt === 'string' ? config.alt : '';
     const height = typeof config.height === 'number' && config.height > 0 ? config.height : undefined;
     const fit = config.fit === 'contain' ? 'contain' : 'cover';
-    const linkUrl = typeof config.link_url === 'string' && config.link_url !== '' ? config.link_url : undefined;
+    // SEC — la imagen también sale en el portal: un `javascript:` queda inerte.
+    const linkUrl = typeof config.link_url === 'string' && config.link_url.trim() !== '' ? sanitizeHref(config.link_url) : undefined;
 
     if (src === undefined) {
         return (

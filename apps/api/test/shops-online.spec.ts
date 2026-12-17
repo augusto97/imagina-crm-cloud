@@ -569,4 +569,56 @@ describe('v0.1.413 — tienda con pago en línea (Postgres + Redis reales, Merca
         const book = await place({ lines: [{ product_id: product.libro!, qty: 1 }] });
         expect(book!.pay_url).not.toBeNull();
     });
+
+    it('SEC (M3) — transferencia, WhatsApp o contra entrega: el stock de un pedido sin confirmar vuelve solo; uno confirmado, no', async () => {
+        await setStock(product.taza!, 5);
+        const ordersSlug = (await shopsSvc.get(tenantId, shopId)).orders!.list_slug;
+        // Un pedido falso se lleva todo el stock…
+        const fake = await place({ payment_method: 'transfer', lines: [{ product_id: product.taza!, qty: 5 }] });
+        expect(await stockOf(product.taza!)).toBe(0);
+        let row = await rowOf(fake!.order_token);
+        expect(row.expiresAt).not.toBeNull();
+        expect(Math.abs(row.expiresAt!.getTime() - (Date.now() + 48 * 3600_000))).toBeLessThan(5 * 60_000);
+        await expect(place({ payment_method: 'transfer', lines: [{ product_id: product.taza!, qty: 1 }] })).rejects.toMatchObject({ response: { code: 'shop_cart_changed' } });
+        // …pero nadie lo confirmó a tiempo: se cancela y el stock vuelve.
+        await expireNow(fake!.order_token);
+        await ordersSvc.expireDue();
+        row = await rowOf(fake!.order_token);
+        expect(row).toMatchObject({ paymentStatus: 'vencido', stockState: 'returned' });
+        expect(row.cancelledAt).not.toBeNull();
+        expect(await stockOf(product.taza!)).toBe(5);
+        expect(await recordField(row.recordId!, config.orders.fields.status)).toBe('cancelado');
+        expect((await publicSvc.order(token, fake!.order_token))!.payment_note).toContain('no se confirmó a tiempo');
+
+        // Uno que el equipo ya pasó a «En preparación» no vence (y deja de tener plazo).
+        const real = await place({ payment_method: 'transfer', lines: [{ product_id: product.taza!, qty: 2 }] });
+        const realRow = await rowOf(real!.order_token);
+        await recordsSvc.update(tenantId, admin, ordersSlug, realRow.recordId!, { data: { [`f${config.orders.fields.status}`]: 'en_preparacion' } } as never);
+        await expireNow(real!.order_token);
+        await ordersSvc.expireDue();
+        row = await rowOf(real!.order_token);
+        expect(row).toMatchObject({ paymentStatus: 'pendiente', stockState: 'taken', cancelledAt: null, expiresAt: null });
+        expect(await stockOf(product.taza!)).toBe(3);
+
+        // Con «sin límite», el pedido no vence.
+        const saved = (await shopsSvc.update(tenantId, shopId, { config: { ...config, payments: { ...config.payments, offline_hold_hours: 0 } } as never })).dto;
+        expect(saved.config.payments.offline_hold_hours).toBe(0);
+        const forever = await place({ payment_method: 'transfer', lines: [{ product_id: product.taza!, qty: 1 }] });
+        expect((await rowOf(forever!.order_token)).expiresAt).toBeNull();
+    });
+
+    it('SEC (M3) — la verificación anti-robots encendida sin llaves abre un Problema (y se cierra al volver las llaves)', async () => {
+        const saved = (await shopsSvc.update(tenantId, shopId, { config: { ...config, checkout: { ...config.checkout, captcha: true } } as never })).dto;
+        expect(saved.config.checkout.captcha).toBe(true);
+        let keys: { provider: 'turnstile'; siteKey: string; secret: string } | null = null;
+        const captcha = { resolve: () => Promise.resolve(keys), verify: () => Promise.resolve({ ok: true }) };
+        const hub = { report: (i: { key: string; title: string; message: string }) => incidents.push(i), resolve: (_t: number, key: string) => resolved.push(key) } as unknown as IncidentHub;
+        const guarded = new ShopPublicService(pg.db, tenantDb, fieldsSvc, files, new ShopImagesService(tenantDb, files, null as never), ordersSvc, undefined, redis as never, captcha as never, undefined, collections, undefined, undefined, hub);
+        const placed = await guarded.placeOrder(token, order({ payment_method: 'transfer', lines: [{ product_id: product.libro!, qty: 1 }] }), { ip: nextIp(), userAgent: 'vitest' });
+        expect(placed).not.toBeNull();
+        expect(incidents).toEqual([expect.objectContaining({ key: `shop-captcha:${shopId}`, title: expect.stringContaining('no hay llaves') })]);
+        keys = { provider: 'turnstile', siteKey: 'site', secret: 'secret' };
+        await guarded.placeOrder(token, order({ payment_method: 'transfer', lines: [{ product_id: product.libro!, qty: 1 }], captcha: 'tok' }), { ip: nextIp(), userAgent: 'vitest' });
+        expect(resolved).toContain(`shop-captcha:${shopId}`);
+    });
 });
