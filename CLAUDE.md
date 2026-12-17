@@ -188,6 +188,12 @@ dashboards, Kanban, tabla, portal) se conserva y evoluciona aquí.
    que ya pasaron, y no usar subagentes para tareas chicas (cada uno carga su
    propio contexto). Al terminar una tanda, recordarle al usuario que el
    próximo pedido conviene en una conversación nueva.
+14. **Skill de integraciones** (`.claude/skills/imagina-base-integraciones/`,
+   pedido del usuario, 2026-12-17): para conectar Imagina Base con otra app se
+   usa esa skill, y si una versión cambia una vía de integración (API pública,
+   webhooks, conectores, automatizaciones que hablan afuera, páginas públicas,
+   MCP, n8n, sincronizaciones) la skill se actualiza en la misma versión (lo
+   vigila `integration-skill.spec.ts`) y se le manda al usuario el `.skill` nuevo.
 
 ## 7. Mapa de módulos (dónde vive cada cosa)
 

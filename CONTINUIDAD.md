@@ -187,6 +187,11 @@ Pasos (en este orden):
    y subir «Versión del documento» al final del archivo.
 5. **`CONTINUIDAD.md`**: entrada en §11 (Bitácora) y actualizar §10 si cambió
    el estado o los pendientes.
+   Si la versión cambió una vía de integración (API pública, webhooks,
+   conectores, automatizaciones que hablan afuera, páginas públicas, MCP, n8n,
+   sincronizaciones): actualizar la skill `.claude/skills/imagina-base-integraciones/`
+   (§8 de su SKILL.md), correr `apps/api/test/integration-skill.spec.ts` y,
+   tras fusionar, re-empaquetarla y mandarle el `.skill` al usuario.
 6. Commit (conventional commits en español: `feat(área): …`, `fix(área): …`).
    El mensaje termina con las líneas de atribución que indique la sesión
    (hasta ahora: `Co-Authored-By: …` + `Claude-Session: …`). **Nunca** poner el
@@ -452,6 +457,15 @@ es el resumen anterior, que se mantiene por compatibilidad:
 ---
 
 ## 10. Estado actual e hilos abiertos
+
+**Skill de integraciones (2026-12-17, sin release)**: `.claude/skills/imagina-base-integraciones/`
+es la guía para conectar Imagina Base con otra app (API REST, webhooks de
+eventos, automatizaciones con webhook de entrada y de salida, conectores de
+catálogo, sincronizaciones nativas, embebidos, n8n, MCP y cómo construir un
+conector nativo). Se mantiene al día en cada versión que toque una vía de
+integración (ritual §4 paso 5 y `CLAUDE.md` §6 regla 14); la vigila
+`apps/api/test/integration-skill.spec.ts`. El usuario la instala en su perfil
+con el `.skill` que se le manda (para usarla desde otros proyectos).
 
 **Análisis de ClickUp (2026-12-15, sin release)**: se recorrió la cuenta de
 ClickUp del usuario en solo lectura y quedó `docs/analisis-clickup.md`
@@ -1791,6 +1805,18 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-17 · sin versión — skill de integraciones** — Pedido del usuario:
+  «crea una skill para integrar esta app con otras aplicaciones… y trata de
+  mantenerla actualizada». Quedó en `.claude/skills/imagina-base-integraciones/`:
+  SKILL.md (reglas de oro, cómo elegir la vía, flujo de trabajo, eficiencia,
+  problemas comunes, mantenimiento) y referencias (API REST, webhooks de eventos
+  con firma comprobable, automatizaciones, embebidos y canales, sincronizaciones
+  + n8n + MCP, conectores nativos), más `scripts/mapa-campos.mjs`. Se verificó
+  contra la API real (forma de las respuestas: un registro suelto viene sin
+  sobre `data`; errores por slug; «Sin repetidos» como red contra duplicados).
+  `integration-skill.spec.ts` falla si una ruta del token, un evento, una clave
+  del catálogo, un límite o la firma cambian sin la skill. No cambia la app (sin
+  `VERSION`).
 - **2026-12-16 · v0.1.511 (función nueva, A18b)** — Pedido del usuario («2.
   hazlo»): el tiempo en cada estado, que ya mostraban la ficha y el kanban
   (v0.1.506), llega a tableros y tabla (ADR-S119, addendum). **Tableros**:
