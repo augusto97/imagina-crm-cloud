@@ -1,3 +1,5 @@
+// Primero, antes que todo: el tamaño del pool de hilos de libuv (ver el archivo).
+import './threadpool';
 import 'reflect-metadata';
 import fastifyCompress from '@fastify/compress';
 import fastifyMultipart from '@fastify/multipart';
@@ -10,14 +12,14 @@ import { AppModule } from './app.module';
 import { isBlockedCrossSite, isFormBodyOnOperatorRoute, ownOriginOf } from './common/cross-site';
 import { ApiExceptionFilter } from './common/http-exception.filter';
 import { registerRequestInputHooks } from './common/request-input';
-import { isHealthProbe, rateLimitMaxFor } from './common/rate-limit-policy';
+import { isRateLimitExempt, RATE_LIMIT_CACHE_SIZE, rateLimitKeyFor, rateLimitMaxFor } from './common/rate-limit-policy';
 import { routePath } from './common/route-path';
 import { registerShopSiteRoutes } from './shop/shop-site.routes';
 import { ShopSiteService } from './shop/shop-site.service';
-import { rateKeyForIp } from './common/client-ip';
 import { FILE_IMPORT_CONTENT_TYPE } from '@imagina-base/shared';
 import { loadEnv } from './config/env';
 import { buildTrustProxy } from './common/trust-proxy';
+import { httpServerTimeouts, listenHost } from './common/http-server';
 import { recordServerError } from './observability/diagnostics';
 import { RedisIoAdapter } from './realtime/redis-io.adapter';
 import { processRole } from './redis/queue-runtime';
@@ -49,6 +51,8 @@ async function bootstrap(): Promise<void> {
             // direcciones de Cloudflare cuando Plataforma → Dominios dice que
             // la dirección rápida pasa por ahí (o `TRUST_PROXY=…,cloudflare`).
             trustProxy: buildTrustProxy(env.TRUST_PROXY),
+            // Topes de tiempo (slowloris): ver common/http-server.ts.
+            ...httpServerTimeouts(env),
         }),
         // rawBody: para verificar la firma de los webhooks de pago (ADR-S12)
         // sobre el cuerpo exacto recibido, no el re-serializado.
@@ -59,15 +63,19 @@ async function bootstrap(): Promise<void> {
     // rutas sensibles (login/registro/reset/portal) para frenar fuerza bruta,
     // credential stuffing y el DoS de CPU del verify argon2. Store en memoria
     // (por nodo) → no acopla la disponibilidad del login a Redis.
-    // Qué límite le toca a cada ruta: `common/rate-limit-policy.ts`.
+    // Qué límite le toca a cada ruta, en qué bolsa cuenta y qué no se limita:
+    // `common/rate-limit-policy.ts`.
     await app.register(fastifyRateLimit, {
         global: true,
         max: (req) => rateLimitMaxFor(req, env),
         timeWindow: '1 minute',
-        // Una red IPv6 (/64) cuenta como un solo visitante: rotar direcciones dentro del bloque no esquiva el límite.
-        keyGenerator: (req) => rateKeyForIp(req.ip),
-        // No limitar los health probes (evita 429/503 espurios del monitoreo).
-        allowList: (req) => isHealthProbe(req),
+        cache: RATE_LIMIT_CACHE_SIZE,
+        // Una red IPv6 (/64) cuenta como un solo visitante: rotar direcciones dentro
+        // del bloque no esquiva el límite. Cada clase de ruta (login, OAuth, avisos,
+        // salud, el resto) cuenta en su propia bolsa.
+        keyGenerator: (req) => rateLimitKeyFor(req),
+        // Las sondas de salud de esta máquina, la de «vivo» y el `ask` de Caddy.
+        allowList: (req) => isRateLimitExempt(req),
     });
 
     // Compresión de respuestas (gzip/deflate/brotli). Las respuestas JSON del
@@ -251,8 +259,10 @@ async function bootstrap(): Promise<void> {
         return;
     }
 
-    await app.listen({ port: env.PORT, host: '0.0.0.0' });
-    Logger.log(`API escuchando en http://localhost:${env.PORT}/api/v1${role === 'api' ? ' (los trabajos en segundo plano corren en otro proceso)' : ''}`, 'Bootstrap');
+    // En producción sólo 127.0.0.1 (el proxy de esta máquina): ver common/http-server.ts.
+    const host = listenHost(env);
+    await app.listen({ port: env.PORT, host });
+    Logger.log(`API escuchando en http://${host}:${env.PORT}/api/v1${role === 'api' ? ' (los trabajos en segundo plano corren en otro proceso)' : ''}`, 'Bootstrap');
 }
 
 /** Puerto de salud del proceso de trabajos (lo pone la unidad de systemd). */

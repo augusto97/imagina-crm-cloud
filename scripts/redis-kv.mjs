@@ -105,9 +105,12 @@ async function open(raw) {
     return c;
 }
 
-const [mode, url, arg] = process.argv.slice(2);
+const [mode, rawUrl, arg] = process.argv.slice(2);
+// `-` = la dirección viene en REDIS_URL: así su contraseña no queda a la vista
+// de cualquier usuario del servidor en `ps` (auditoría 2026-12).
+const url = rawUrl === '-' ? process.env.REDIS_URL : rawUrl;
 if (!mode || !url) {
-    console.error('uso: redis-kv.mjs ping|dump|load <url> [patrón|archivo]');
+    console.error('uso: redis-kv.mjs ping|dump|load <url|-> [patrón|archivo]');
     process.exit(2);
 }
 let client;

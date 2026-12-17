@@ -5,7 +5,7 @@ import { shopProductPath, type Field, type ShopConfig } from '@imagina-base/shar
 import Fastify, { type FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import IORedis from 'ioredis';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActivityRepository } from '../src/activity/activity.repository';
 import { ActivityService } from '../src/activity/activity.service';
 import { AuditService } from '../src/audit/audit.service';
@@ -41,6 +41,7 @@ import { ShopPublicService } from '../src/shop/shop-public.service';
 import { ShopCouponsService } from '../src/shop/shop-coupons.service';
 import { ShopService } from '../src/shop/shop.service';
 import { ShopPageAssets } from '../src/shop/shop-page-assets';
+import { PublicCache } from '../src/public-cache/public-cache';
 import { PLATFORM_ROBOTS_TXT, ShopSiteService, siteHeadFor } from '../src/shop/shop-site.service';
 import { registerShopSiteRoutes } from '../src/shop/shop-site.routes';
 import { TenantDb } from '../src/tenancy/tenant-db.service';
@@ -251,6 +252,24 @@ describe('v0.1.423 — tienda con dominio propio y Google (Postgres + Redis real
         const platform = await domains.listForPlatform();
         const row = platform.domains.find((d) => d.domain === DOMAIN);
         expect(row).toMatchObject({ kind: 'shop', shop_id: shopId, shop_name: 'Tienda Acme' });
+    });
+
+    it('auditoría 2026-12: un Host inventado no consulta la base ni ocupa la caché de las páginas públicas', async () => {
+        const cache = new PublicCache({ maxEntries: 50, concurrency: 2, maxQueue: 10, queueTimeoutMs: 1000 });
+        const gated = new ShopSiteService(publicSvc, domains, new ShopPageAssets(loadEnv({ APP_BASE_URL: 'https://app.test' })), cache as never);
+        const lookups = vi.spyOn(domains, 'resolveShopHost');
+        try {
+            for (let i = 0; i < 20; i++) expect(await gated.shopForHost(`inventado-${i}.example.com`)).toBeNull();
+            expect(await gated.shopForHost('app.test')).toBeNull();
+            expect(lookups).not.toHaveBeenCalled();
+            expect(cache.stats().entries).toBe(0);
+            // El dominio verificado de la tienda sí se resuelve (y queda guardado).
+            expect(await gated.shopForHost(DOMAIN.toUpperCase())).toMatchObject({ shopId, domain: DOMAIN });
+            expect(lookups).toHaveBeenCalledTimes(1);
+            expect(cache.stats().entries).toBe(1);
+        } finally {
+            lookups.mockRestore();
+        }
     });
 
     it('en su dominio: inicio y producto con todo lo que lee Google; dirección vieja → 301; producto que no está → 410', async () => {

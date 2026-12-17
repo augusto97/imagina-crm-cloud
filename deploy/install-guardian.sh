@@ -305,7 +305,12 @@ api_dropin() {
     printf '%s\n' \
         '# Actualizar y restaurar una copia lanzan scripts que reinician este servicio:' \
         '# con KillMode=process no mueren con él (y el health-check con vuelta atrás corre).' \
-        'KillMode=process'
+        'KillMode=process' \
+        '# Lo que crea la app (copias, archivos subidos) es sólo de su usuario; deploy.sh' \
+        '# deja legible la carpeta web/ de cada versión (la sirve el servidor web).' \
+        'UMask=0077' \
+        '# Pool de hilos de libuv (argon2, DNS, compresión): ver apps/api/src/threadpool.ts.' \
+        'Environment=UV_THREADPOOL_SIZE=16'
 }
 if [ "$WORKER_ENABLED" = 1 ]; then
     sed -e "s#@USER@#$APP_USER#g" -e "s#@WORKDIR@#$APP_WORKDIR#g" -e "s#@ENVFILE@#$ENV_FILE#g" \

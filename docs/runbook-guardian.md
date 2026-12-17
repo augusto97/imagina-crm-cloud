@@ -120,7 +120,9 @@ renueva. Si no lo encuentra usa uno propio y el navegador avisa «no es seguro»
   enseguida pasa al usuario `imagina-rescue` (sin permisos; systemd además le
   pone `ProtectSystem=strict` y sólo puede escribir en su carpeta).
 - Clave con hash scrypt; cookie `HttpOnly`, `Secure`, `SameSite=Strict`, 2 h;
-  token en cada formulario; 5 claves equivocadas bloquean esa IP 15 minutos.
+  token en cada formulario; 5 claves equivocadas bloquean esa IP (en IPv6, su
+  red /64) 15 minutos. No hay bloqueo para todos: nadie puede dejarte afuera
+  probando claves desde muchas IPs. «Salir» invalida la cookie en el servidor.
 - **Cada vez que alguien entra te llega un correo** («Entraron a la página de
   rescate del servidor», con la IP). Si no fuiste tú: `imagina-rescate clave`.
 - Sin JavaScript; CSP `default-src 'none'`; no se indexa.

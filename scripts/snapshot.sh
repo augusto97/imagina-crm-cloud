@@ -41,6 +41,9 @@
 #                           (default imagina-base-prod-postgres-1). Redis NO
 #                           necesita CLI: va por redis-kv.mjs (Node puro).
 set -euo pipefail
+# Auditoría 2026-12 — La copia lleva TODOS los datos (y el .env con los
+# secretos): todo lo que se crea aquí es sólo del usuario que la hace.
+umask 077
 
 BASE_PATH="${BASE_PATH:-}"
 ENV_FILE="${ENV_FILE:-${BASE_PATH:+$BASE_PATH/shared/.env.production}}"
@@ -65,6 +68,27 @@ if [[ -z "${DATABASE_URL:-}" && -n "$ENV_FILE" && -f "$ENV_FILE" ]]; then
     load_env_file "$ENV_FILE"
 fi
 : "${DATABASE_URL:?Falta DATABASE_URL (o BASE_PATH con shared/.env.production)}"
+# Auditoría 2026-12 — La contraseña de la base NO va en la línea de comandos:
+# `ps` muestra los argumentos de cada proceso a cualquier usuario del servidor.
+# Viaja en PGPASSWORD (lo leen pg_dump/psql) y la dirección queda sin ella.
+# Sin node o con una dirección que no se entiende, queda como vino.
+split_db_password() {
+    [[ -n "${PGPASSWORD:-}" ]] && return 0
+    command -v node >/dev/null 2>&1 || return 0
+    local out
+    out="$(DATABASE_URL="$DATABASE_URL" node -e '
+        try {
+            const u = new URL(process.env.DATABASE_URL);
+            const pw = decodeURIComponent(u.password);
+            if (!pw || /[\r\n]/.test(pw)) process.exit(1);
+            u.password = "";
+            process.stdout.write(u.toString() + "\n" + pw);
+        } catch { process.exit(1); }
+    ' 2>/dev/null)" || return 0
+    export PGPASSWORD="${out#*$'\n'}"
+    DATABASE_URL="${out%%$'\n'*}"
+}
+split_db_password
 REDIS_URL="${REDIS_URL:-redis://localhost:6379}"
 UPLOADS_DIR="${UPLOADS_DIR:-${BASE_PATH:+$BASE_PATH/shared/uploads}}"
 BACKUP_DIR="${1:-${BACKUP_DIR:-${BASE_PATH:+$BASE_PATH/shared/backups}}}"
@@ -87,8 +111,9 @@ if command -v pg_dump >/dev/null 2>&1; then
     psql_cmd() { psql "$@"; }
 elif docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
     # Dentro del contenedor 127.0.0.1 ES Postgres: la misma DATABASE_URL sirve.
-    pg_dump_cmd() { docker exec -i "$PG_CONTAINER" pg_dump "$@"; }
-    psql_cmd() { docker exec -i "$PG_CONTAINER" psql "$@"; }
+    # `-e PGPASSWORD` (sin valor) pasa la del entorno sin escribirla en la línea.
+    pg_dump_cmd() { docker exec -i -e PGPASSWORD "$PG_CONTAINER" pg_dump "$@"; }
+    psql_cmd() { docker exec -i -e PGPASSWORD "$PG_CONTAINER" psql "$@"; }
 else
     echo "✗ no hay pg_dump en el PATH ni contenedor '$PG_CONTAINER' (setéa PG_CONTAINER)" >&2
     exit 1
@@ -97,7 +122,8 @@ fi
 # depende de redis-cli, que falta en muchos hosts (y en el runner de CI).
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REDIS_KV="$HERE/redis-kv.mjs"
-redis_kv() { node "$REDIS_KV" "$@"; }
+# La dirección (con su contraseña) va por el entorno, no en la línea (`-`).
+redis_kv() { local mode="$1"; shift; REDIS_URL="$REDIS_URL" node "$REDIS_KV" "$mode" - "$@"; }
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 NAME="imagina-snapshot-${STAMP}-v${APP_VERSION}"
@@ -133,12 +159,12 @@ fi
 
 # 3. Claves platform:* de Redis → JSON {clave: valor-string}.
 REDIS_INCLUDED=false
-if redis_kv ping "$REDIS_URL" >/dev/null 2>&1; then
+if redis_kv ping >/dev/null 2>&1; then
     echo "  · redis (platform:*)"
-    redis_kv dump "$REDIS_URL" 'platform:*' > "$PARTS/redis-platform.json"
+    redis_kv dump 'platform:*' > "$PARTS/redis-platform.json"
     REDIS_INCLUDED=true
 else
-    echo "  · redis: no accesible ($REDIS_URL) — se omite (sólo afecta SMTP de plataforma)"
+    echo "  · redis: no accesible — se omite (sólo afecta SMTP de plataforma)"
     printf '{}\n' > "$PARTS/redis-platform.json"
 fi
 

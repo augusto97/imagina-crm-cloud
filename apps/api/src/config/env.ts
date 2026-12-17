@@ -8,6 +8,21 @@ const boolFromString = z
 const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3001),
+    /**
+     * En qué dirección escucha el API. Vacío = `127.0.0.1` en producción (el
+     * nginx/Caddy de la misma máquina es el único que le habla: el puerto no
+     * queda abierto a internet aunque el firewall lo deje pasar) y `0.0.0.0`
+     * en desarrollo. Ver `common/http-server.ts`.
+     */
+    HOST: z.string().trim().default(''),
+    /**
+     * Topes de tiempo del servidor HTTP (ms). Fastify los trae en 0 (sin
+     * tope): una conexión que manda el pedido gota a gota («slowloris») la
+     * tenía abierta para siempre. Ver `common/http-server.ts`.
+     */
+    HTTP_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(0).default(300_000),
+    HTTP_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(0).default(120_000),
+    HTTP_KEEP_ALIVE_TIMEOUT_MS: z.coerce.number().int().min(1).default(72_000),
     DATABASE_URL: z
         .string()
         .url()

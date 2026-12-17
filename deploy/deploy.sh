@@ -85,6 +85,18 @@ if [ -d "${PREV_WEB}" ] && [ -d "${RELEASE_DIR}/web/assets" ] && [ "$(readlink -
         || echo "  (aviso: no se pudieron copiar los archivos anteriores)"
 fi
 
+echo "→ permisos de lectura de la app web (web/)"
+# Auditoría 2026-12 — El servicio crea sus archivos con UMask=0077 (sólo su
+# usuario los lee): la carpeta de la versión nueva nace 700 y los archivos que
+# se generan aquí (descubrimiento OAuth) 600. nginx/Caddy corren con otro
+# usuario y sirven web/: se le deja el paso a la carpeta y la lectura de web/.
+# Lo demás (shared/, la configuración, las copias) sigue cerrado.
+chmod a+x "${BASE_PATH}/releases" 2>/dev/null || true
+chmod 755 "${RELEASE_DIR}" 2>/dev/null || true
+if [ -d "${RELEASE_DIR}/web" ]; then
+    chmod -R a+rX "${RELEASE_DIR}/web" 2>/dev/null || echo "  (aviso: no se pudieron ajustar los permisos de web/)"
+fi
+
 echo "→ FLIP atómico: current → ${RELEASE_DIR}"
 ln -sfn "${RELEASE_DIR}" "${CURRENT}"
 

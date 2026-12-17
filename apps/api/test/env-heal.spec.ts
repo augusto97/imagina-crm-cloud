@@ -92,7 +92,7 @@ describe('deploy/env-heal.sh', () => {
     });
 
     it('ya completo: el archivo queda byte a byte igual', () => {
-        const full = 'NODE_ENV=production\r\nSECRETS_KEY=a\r\nFILES_SIGNING_SECRET=b\r\n';
+        const full = 'NODE_ENV=production\r\nSECRETS_KEY=a\r\nFILES_SIGNING_SECRET=b\r\nHOST=127.0.0.1\r\n';
         const { out, text } = run(full);
         expect(text).toBe(full);
         expect(out).toContain('completa');
@@ -106,6 +106,15 @@ describe('deploy/env-heal.sh', () => {
         expect(env.SECRETS_KEY).toMatch(/^[0-9a-f]{96}$/);
     });
 
+    it('auditoría 2026-12: sin HOST agrega HOST=127.0.0.1 (el API no queda abierto a internet); uno puesto a mano se respeta', () => {
+        const { out, text } = run(MINIMAL);
+        expect(parse(text).HOST).toBe('127.0.0.1');
+        expect(out).toContain('HOST=127.0.0.1');
+        const kept = run('NODE_ENV=production\nSECRETS_KEY=a\nFILES_SIGNING_SECRET=b\nHOST=0.0.0.0\n');
+        expect(parse(kept.text).HOST).toBe('0.0.0.0');
+        expect(kept.text.match(/^HOST=/gm)).toHaveLength(1);
+    });
+
     it('sin archivo: avisa y no falla (el deploy sigue)', () => {
         const out = execFileSync('bash', [SCRIPT, '/no/existe/.env.production'], { encoding: 'utf8' });
         expect(out).toContain('aviso');
@@ -113,7 +122,14 @@ describe('deploy/env-heal.sh', () => {
 });
 
 describe('serverConfigStatus (Plataforma → Diagnóstico)', () => {
-    const base = { NODE_ENV: 'production' as const, SECRETS_KEY: 'k', FILES_SIGNING_SECRET: 's', COOKIE_SECURE: false, APP_BASE_URL: 'https://base.example.com' };
+    const base = {
+        NODE_ENV: 'production' as const,
+        SECRETS_KEY: 'k',
+        FILES_SIGNING_SECRET: 's',
+        COOKIE_SECURE: false,
+        APP_BASE_URL: 'https://base.example.com',
+        REDIS_URL: 'redis://:clave@127.0.0.1:6379',
+    };
 
     it('un servidor bien configurado pasa todo', () => {
         const s = serverConfigStatus(base, true);
@@ -126,6 +142,20 @@ describe('serverConfigStatus (Plataforma → Diagnóstico)', () => {
         const bad = s.checks.filter((c) => !c.ok).map((c) => c.key);
         expect(bad).toEqual(['production', 'secrets_key', 'files_signing_secret']);
         expect(s.node_env).toBe('development');
+    });
+
+    it('auditoría 2026-12: Redis sin contraseña se marca en producción (en desarrollo no)', () => {
+        const bad = (REDIS_URL: string, NODE_ENV: 'production' | 'development' = 'production') =>
+            serverConfigStatus({ ...base, NODE_ENV, REDIS_URL }, true)
+                .checks.filter((c) => !c.ok)
+                .map((c) => c.key);
+        expect(bad('redis://127.0.0.1:6379')).toEqual(['redis_password']);
+        expect(bad('redis://default@127.0.0.1:6379')).toEqual(['redis_password']);
+        expect(bad('no es una url')).toEqual(['redis_password']);
+        expect(bad('redis://:s3cr%40to@127.0.0.1:6379/0')).toEqual([]);
+        expect(bad('redis://imagina:clave@127.0.0.1:6379')).toEqual([]);
+        expect(bad('rediss://redis.example.com:6380?password=clave')).toEqual([]);
+        expect(bad('redis://localhost:6379', 'development')).not.toContain('redis_password');
     });
 
     it('cookies sin Secure y una dirección http se marcan', () => {

@@ -19,7 +19,7 @@ import {
     siteProbeSchema,
     type TenantDomain,
 } from '@imagina-base/shared';
-import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db } from '../db/client';
 import { shops, tenants } from '../db/schema';
@@ -58,6 +58,12 @@ export interface ShopHost {
     domain: string;
 }
 
+/** Cada cuánto se relee la lista de dominios de las tiendas (otros servidores la cambian). */
+const SHOP_DOMAINS_TTL_MS = 60_000;
+/** Cuánto se recuerda que un dominio por el que preguntó Caddy no es de nadie. */
+const UNSERVABLE_TTL_MS = 30_000;
+const UNSERVABLE_MAX = 10_000;
+
 @Injectable()
 export class DomainsService {
     constructor(
@@ -68,6 +74,16 @@ export class DomainsService {
         @Optional() private readonly mail?: MailService,
         @Optional() private readonly auth?: AuthService,
     ) {}
+
+    /**
+     * Auditoría 2026-12 — Los dominios verificados de las tiendas, en memoria
+     * (ver `isShopDomain`), y los que Caddy preguntó y no son de nadie, unos
+     * segundos (ver `isServableDomain`).
+     */
+    private shopDomains: { hosts: Set<string>; at: number } | null = null;
+    private shopDomainsLoad: Promise<Set<string>> | null = null;
+    private shopDomainsGen = 0;
+    private readonly unservable = new Map<string, number>();
 
     /**
      * v0.1.450 (ADR-S108) — AuthService no puede depender de este servicio
@@ -292,9 +308,72 @@ export class DomainsService {
         const host = this.normalizeHost(rawDomain);
         if (!host) return false;
         if (host === this.targetHost() || host === this.baseDomain()) return true;
+        // Auditoría 2026-12 — Caddy pregunta en CADA conexión TLS con un nombre
+        // que no tiene certificado: cualquiera puede mandar miles de nombres
+        // inventados. El «no» se recuerda unos segundos (y se olvida al
+        // verificar ese dominio en este servidor).
+        const until = this.unservable.get(host);
+        if (until !== undefined) {
+            if (until > Date.now()) return false;
+            this.unservable.delete(host);
+        }
         const resolved = await this.resolveHost(host);
         if (resolved.tenant !== null) return true;
-        return (await this.resolveShopHost(host)) !== null;
+        if ((await this.resolveShopHost(host)) !== null) return true;
+        if (this.unservable.size >= UNSERVABLE_MAX) {
+            const oldest = this.unservable.keys().next().value;
+            if (oldest !== undefined) this.unservable.delete(oldest);
+        }
+        this.unservable.set(host, Date.now() + UNSERVABLE_TTL_MS);
+        return false;
+    }
+
+    /**
+     * Auditoría 2026-12 — ¿El host es el dominio verificado de alguna tienda?
+     * Sin ir a la base en cada pedido: la lista (pocas filas) se guarda en
+     * memoria y se relee cada minuto, o apenas se verifica o se quita un
+     * dominio en este servidor (`forgetShopDomains`). Cada `/` de la app pasa
+     * por aquí con el Host que mande el visitante: un Host inventado ya no
+     * consulta la base ni ocupa la caché de las páginas públicas.
+     */
+    async isShopDomain(rawHost: string | undefined): Promise<boolean> {
+        const host = this.normalizeHost(rawHost);
+        if (!host) return false;
+        return (await this.shopDomainSet()).has(host);
+    }
+
+    /** Se verificó o se quitó el dominio de una tienda: la lista se relee en el próximo pedido. */
+    forgetShopDomains(): void {
+        this.shopDomainsGen++;
+        this.shopDomains = null;
+        this.shopDomainsLoad = null;
+    }
+
+    private async shopDomainSet(): Promise<Set<string>> {
+        const cur = this.shopDomains;
+        if (cur && Date.now() - cur.at < SHOP_DOMAINS_TTL_MS) return cur.hosts;
+        // Una sola lectura a la vez, la compartan los pedidos que lleguen.
+        this.shopDomainsLoad ??= this.loadShopDomains();
+        try {
+            return await this.shopDomainsLoad;
+        } catch (err) {
+            // La base no contestó: la lista anterior sirve mientras tanto.
+            if (cur) return cur.hosts;
+            throw err;
+        }
+    }
+
+    private async loadShopDomains(): Promise<Set<string>> {
+        const gen = this.shopDomainsGen;
+        try {
+            const rows = await this.db.select({ domain: shops.customDomain }).from(shops).where(isNotNull(shops.customDomain));
+            const hosts = new Set(rows.map((r) => (r.domain ?? '').toLowerCase()).filter((d) => d !== ''));
+            // Si mientras tanto cambió un dominio, esta lectura ya es vieja: no se guarda.
+            if (gen === this.shopDomainsGen) this.shopDomains = { hosts, at: Date.now() };
+            return hosts;
+        } finally {
+            if (gen === this.shopDomainsGen) this.shopDomainsLoad = null;
+        }
     }
 
     // ── v0.1.423: el dominio propio de una TIENDA ───────────────────────────
@@ -307,6 +386,7 @@ export class DomainsService {
     async resolveShopHost(rawHost: string | undefined): Promise<ShopHost | null> {
         const host = this.normalizeHost(rawHost);
         if (!host || host === this.targetHost() || host === this.baseDomain()) return null;
+        if (!(await this.isShopDomain(host))) return null;
         const [row] = await this.db
             .select({
                 id: shops.id,
@@ -424,6 +504,8 @@ export class DomainsService {
             delete settings[claimKey('app')];
             await tx.update(shops).set({ customDomain: claim.domain, settings, updatedAt: new Date() }).where(eq(shops.id, shopId));
         });
+        this.forgetShopDomains();
+        this.unservable.delete(claim.domain);
         await this.redis?.hdel(RETIRED_KEY, claim.domain).catch(() => undefined);
         await this.forgetShopServing(shopId, claim.domain);
         await this.notifyOperators({ type: 'verified', tenantId, kind: 'shop', shopName: row.name, domain: claim.domain });
@@ -437,6 +519,7 @@ export class DomainsService {
         const settings = { ...(row.settings ?? {}) } as Record<string, unknown>;
         delete settings[claimKey('app')];
         await this.db.update(shops).set({ customDomain: null, settings, updatedAt: new Date() }).where(and(eq(shops.id, shopId), eq(shops.tenantId, tenantId)));
+        this.forgetShopDomains();
         if (row.domain) {
             await this.forgetShopServing(shopId, row.domain);
             const [tenant] = await this.db.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
@@ -651,6 +734,10 @@ export class DomainsService {
                 })
                 .where(eq(tenants.id, tenantId));
         });
+        // Pudo ser el dominio de una tienda (dejó de serlo) y Caddy pudo haber
+        // preguntado por él antes de verificarlo.
+        this.forgetShopDomains();
+        this.unservable.delete(claim.domain);
         // Vuelve a estar en uso: deja de figurar como "para sacar del servidor".
         await this.redis?.hdel(RETIRED_KEY, claim.domain).catch(() => undefined);
         await this.notifyOperators({ type: 'verified', tenantId, kind, domain: claim.domain });

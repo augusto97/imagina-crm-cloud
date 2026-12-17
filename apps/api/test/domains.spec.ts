@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../src/config/env';
 import { tenants } from '../src/db/schema';
 import { DomainsService } from '../src/domains/domains.service';
@@ -155,6 +155,24 @@ describe('DomainsService (Postgres real)', () => {
         expect(await domains.isServableDomain(`dom-${counter}.app.imaginabase.com`)).toBe(true);
         expect(await domains.isServableDomain('malicioso.example.com')).toBe(false);
         expect(await domains.isServableDomain(undefined)).toBe(false);
+    });
+
+    it('auditoría 2026-12: el «no» del ask de Caddy se recuerda unos segundos; verificar el dominio lo olvida', async () => {
+        const domain = `nuevo-${counter}.acme.com`;
+        const lookups = vi.spyOn(domains, 'resolveHost');
+        try {
+            // Mil conexiones TLS con el mismo nombre inventado: una sola consulta.
+            for (let i = 0; i < 5; i++) expect(await domains.isServableDomain(domain)).toBe(false);
+            expect(lookups).toHaveBeenCalledTimes(1);
+            // Un nombre distinto sí se consulta.
+            expect(await domains.isServableDomain(`otro-${counter}.acme.com`)).toBe(false);
+            expect(lookups).toHaveBeenCalledTimes(2);
+        } finally {
+            lookups.mockRestore();
+        }
+        // Al verificarlo en este servidor, el próximo ask ya dice que sí.
+        await activate(tenantId, domain);
+        expect(await domains.isServableDomain(domain)).toBe(true);
     });
 
     it('baseUrlFor: con dominio propio → https://dominio; sin él → APP_BASE_URL', async () => {
