@@ -115,6 +115,31 @@ describe('deploy/env-heal.sh', () => {
         expect(kept.text.match(/^HOST=/gm)).toHaveLength(1);
     });
 
+    it('SEC-48: la carpeta shared/ queda 700 en cada actualización (sin root); otra carpeta no se toca', () => {
+        const base = mkdtempSync(join(tmpdir(), 'ib-envheal-'));
+        dirs.push(base);
+        const shared = join(base, 'shared');
+        mkdirSync(shared);
+        chmodSync(shared, 0o755);
+        const file = join(shared, '.env.production');
+        writeFileSync(file, 'NODE_ENV=production\nSECRETS_KEY=a\nFILES_SIGNING_SECRET=b\nHOST=127.0.0.1\n');
+        chmodSync(file, 0o640);
+        const out = execFileSync('bash', [SCRIPT, file], { encoding: 'utf8' });
+        expect(statSync(shared).mode & 0o777).toBe(0o700);
+        expect(statSync(file).mode & 0o777).toBe(0o640);
+        expect(out).toContain('estaba en 755');
+        // Ya cerrada: no hay nada que decir.
+        expect(execFileSync('bash', [SCRIPT, file], { encoding: 'utf8' })).toContain('configuración de producción completa');
+        // Un archivo que no está en shared/: su carpeta no se toca.
+        const other = mkdtempSync(join(tmpdir(), 'ib-envheal-'));
+        dirs.push(other);
+        chmodSync(other, 0o755);
+        const f2 = join(other, '.env.production');
+        writeFileSync(f2, 'NODE_ENV=production\nSECRETS_KEY=a\nFILES_SIGNING_SECRET=b\nHOST=127.0.0.1\n');
+        execFileSync('bash', [SCRIPT, f2], { encoding: 'utf8' });
+        expect(statSync(other).mode & 0o777).toBe(0o755);
+    });
+
     it('sin archivo: avisa y no falla (el deploy sigue)', () => {
         const out = execFileSync('bash', [SCRIPT, '/no/existe/.env.production'], { encoding: 'utf8' });
         expect(out).toContain('aviso');

@@ -26,6 +26,12 @@
 #      habla) y su puerto no queda abierto a internet aunque el firewall lo
 #      deje pasar. Un HOST puesto a mano (0.0.0.0, si el proxy está en otra
 #      máquina) se respeta.
+#   4. La carpeta del archivo (shared/, SEC-48): si se llama `shared` y es de
+#      este usuario, queda 700. Guarda las claves, los archivos subidos y las
+#      copias, y ningún otro usuario del servidor la necesita (nginx/Caddy
+#      sirven web/ de la versión; el guardián y la restauración corren como
+#      root). Una instalación hecha a mano (el runbook de ServerAvatar) la dejó
+#      755: así se cierra sola en la próxima actualización, sin root.
 # Nunca imprime un secreto. Conserva dueño y permisos del archivo.
 set -u
 
@@ -120,6 +126,19 @@ if ! has_key HOST; then
         changed=1
     else
         echo "  (aviso: no se pudo agregar HOST=127.0.0.1)"
+    fi
+fi
+
+DIR="$(dirname "$FILE")"
+if [ "$(basename "$DIR")" = "shared" ] && [ -O "$DIR" ]; then
+    mode="$(stat -c '%a' "$DIR" 2>/dev/null || echo '')"
+    if [ -n "$mode" ] && [ "$mode" != "700" ]; then
+        if chmod 700 "$DIR" 2>/dev/null; then
+            echo "  + ${DIR} sólo para el usuario de la app (estaba en ${mode})"
+            changed=1
+        else
+            echo "  (aviso: no se pudo cerrar ${DIR})"
+        fi
     fi
 fi
 

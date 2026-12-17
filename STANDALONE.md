@@ -11691,7 +11691,8 @@ recursos, acceso prestado dentro de una empresa y endurecimiento.
 
 **Queda en manos del operador** (no lo puede hacer la auto-actualización):
 contraseña de Redis, firewall del 3001, volver a correr
-`install-guardian.sh` (UMask y pool de hilos en systemd),
-`chmod 700 shared/`, sacar al usuario de la app del grupo `docker` (con
+`install-guardian.sh` (UMask en systemd; el pool de hilos ya lo fija la
+app), sacar al usuario de la app del grupo `docker` (con
 cuidado: las copias lo usan), la clave de firma de releases y las llaves de
-captcha de la plataforma para el registro.
+captcha de la plataforma para el registro. (v0.1.515: `chmod 700 shared/` lo
+hace `env-heal.sh` en cada actualización, sin root.)
