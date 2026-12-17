@@ -23,6 +23,9 @@ Environment=IMAGINA_ROLE=worker
 Environment=IMAGINA_WORKER_PORT=@PORT@
 Environment=IMAGINA_CURRENT_DIR=@WORKDIR@
 ExecStart=@NODE@ dist/main.js
+# Lo que crea (copias de seguridad, archivos) es sólo del usuario de la app.
+UMask=0077
+Environment=UV_THREADPOOL_SIZE=16
 Restart=always
 RestartSec=3
 KillSignal=SIGTERM

@@ -180,8 +180,12 @@ export type AccountMailStatus = z.infer<typeof accountMailStatusSchema>;
  * de los formularios en modo desarrollo (en blanco), dejaba `/metrics` abierto
  * y no mandaba HSTS; sin los dos secretos, las credenciales quedan sin cifrar y
  * los enlaces firmados dejan de valer en cada reinicio.
+ *
+ * Auditoría 2026-12 — `redis_password`: en producción, `REDIS_URL` lleva
+ * contraseña (sin ella cualquier programa del servidor lee las sesiones y las
+ * colas, y las cambia).
  */
-export const SERVER_CONFIG_CHECKS = ['production', 'secrets_key', 'files_signing_secret', 'cookie_secure', 'app_base_url'] as const;
+export const SERVER_CONFIG_CHECKS = ['production', 'secrets_key', 'files_signing_secret', 'cookie_secure', 'app_base_url', 'redis_password'] as const;
 export type ServerConfigCheckKey = (typeof SERVER_CONFIG_CHECKS)[number];
 
 export const serverConfigStatusSchema = z.object({

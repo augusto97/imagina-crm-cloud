@@ -151,6 +151,8 @@ REDIS_PORT=$REDIS_PORT
 
 NODE_ENV=production
 PORT=3001
+# Sólo esta máquina: el nginx/Caddy de aquí es el único que le habla al API.
+HOST=127.0.0.1
 DATABASE_URL=postgres://imagina:$PG_PASS@127.0.0.1:$PG_PORT/imagina_base
 REDIS_URL=redis://:$REDIS_PASS@127.0.0.1:$REDIS_PORT
 SESSION_TTL_SECONDS=2592000
@@ -209,6 +211,9 @@ done
 
 say "Preparando la versión (migraciones + activación)"
 chown -R "$APP_USER:$APP_USER" "$BASE_PATH"
+# La configuración (secretos), las copias de seguridad y los archivos subidos:
+# sólo el usuario de la app (y root). El servidor web sirve current/web, no esto.
+chmod 700 "$BASE_PATH/shared"
 sudo -u "$APP_USER" env BASE_PATH="$BASE_PATH" RELEASE_DIR="$REL" bash "$REL/deploy/deploy.sh" >/dev/null
 
 say "Servicio"
@@ -220,7 +225,7 @@ systemctl enable imagina-api >/dev/null 2>&1
 systemctl restart imagina-api
 for _ in $(seq 1 45); do curl -fsS http://127.0.0.1:3001/api/v1/health/ready >/dev/null 2>&1 && break; sleep 2; done
 curl -fsS http://127.0.0.1:3001/api/v1/health/ready >/dev/null 2>&1 || die "El API no arrancó: journalctl -u imagina-api -n 80"
-ok "API corriendo en 127.0.0.1:3001"
+ok "API corriendo en 127.0.0.1:3001 (sólo esta máquina; el puerto no queda abierto a internet)"
 
 # Restaurar por consola (sin dominio o sin navegador).
 cat > /usr/local/bin/imagina-restore <<EOF

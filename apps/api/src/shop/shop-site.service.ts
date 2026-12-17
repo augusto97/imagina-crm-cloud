@@ -64,10 +64,20 @@ export class ShopSiteService {
         this.pcache = cache ?? NO_PUBLIC_CACHE;
     }
 
-    /** Host → tienda, guardado unos segundos (cada `/` de la app pasa por aquí). */
-    shopForHost(rawHost: string | undefined): Promise<ShopHost | null> {
+    /**
+     * Host → tienda, guardado unos segundos (cada `/` de la app pasa por aquí).
+     *
+     * Auditoría 2026-12 — El Host lo elige el visitante: antes cada uno
+     * inventado consultaba la base y quedaba guardado («no es una tienda») en
+     * la caché de las páginas públicas, que es una sola para todo (5.000
+     * entradas): miles de Hosts distintos la vaciaban de formularios y
+     * tiendas de verdad. Ahora sólo los dominios verificados de una tienda
+     * (lista en memoria, `DomainsService.isShopDomain`) llegan a la caché.
+     */
+    async shopForHost(rawHost: string | undefined): Promise<ShopHost | null> {
         const host = (rawHost ?? '').split(',')[0]!.trim().toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
-        if (!host || host === 'localhost' || /^[\d.]+$/.test(host) || host.includes('[')) return Promise.resolve(null);
+        if (!host || host === 'localhost' || /^[\d.]+$/.test(host) || host.includes('[')) return null;
+        if (!(await this.domains.isShopDomain(host))) return null;
         return this.pcache.getUngated(`shophost:${host}`, HOST_TTL_MS, () => this.domains.resolveShopHost(host), HOST_MISSING_TTL_MS);
     }
 
@@ -81,6 +91,7 @@ export class ShopSiteService {
 
     /** Lo que cambió (verificar, quitar): el host se vuelve a resolver en todos los servidores. */
     forget(...domains: Array<string | null | undefined>): void {
+        this.domains.forgetShopDomains();
         for (const d of domains) if (d) this.pcache.invalidate(`shophost:${d.toLowerCase()}`);
     }
 
