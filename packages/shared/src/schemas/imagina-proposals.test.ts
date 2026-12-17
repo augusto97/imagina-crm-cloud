@@ -10,6 +10,8 @@ import {
     proposalResult,
     proposalStatusLabel,
     proposalTemplateOptions,
+    proposalEventFromBody,
+    readProposalTriggerConfig,
 } from './imagina-proposals';
 
 describe('v0.1.512 (ADR-S120) — Imagina Proposals', () => {
@@ -76,5 +78,38 @@ describe('v0.1.512 (ADR-S120) — Imagina Proposals', () => {
             { id: 5, name: 'Web', currencies: [], placeholder_count: 0 },
         ]);
         expect(proposalTemplateOptions('nada')).toEqual([]);
+    });
+
+    it('v0.1.513 — lee un aviso de Proposals con su enlace público', () => {
+        const raw = JSON.stringify({
+            event: 'proposal.declined',
+            event_id: 'e-1',
+            timestamp: '2026-12-17T01:00:00+00:00',
+            data: {
+                proposal: { id: 64, document_number: 'PROP-0064', hash: 'abc', subject: 'X', status: 'declined', total: 7200, currency: 'USD', public_url: 'https://marca.com/propuesta/abc/' },
+                contact: { id: 3, email: 'ana@ejemplo.com' },
+                extra: { reason: 'Muy caro' },
+            },
+        });
+        const info = proposalEventFromBody(raw, 'https://misitio.com');
+        expect(info?.event).toBe('proposal.declined');
+        expect(info?.proposal.enlace).toBe('https://marca.com/propuesta/abc/');
+        expect(info?.proposal.estado_texto).toBe('Rechazada');
+        expect(info?.contact_email).toBe('ana@ejemplo.com');
+        expect(info?.reason).toBe('Muy caro');
+        // La prueba del panel, cobros u oportunidades: no se usan.
+        expect(proposalEventFromBody(JSON.stringify({ event: 'webhook.test', data: {} }), 'https://x.com')).toBeNull();
+        expect(proposalEventFromBody(JSON.stringify({ event: 'deal.won', data: { deal: {} } }), 'https://x.com')).toBeNull();
+        expect(proposalEventFromBody('nada', 'https://x.com')).toBeNull();
+    });
+
+    it('v0.1.513 — la config del disparador pide el campo con el id', () => {
+        expect(readProposalTriggerConfig({})).toBeNull();
+        expect(readProposalTriggerConfig({ match_field: 'id_propuesta', proposal_events: ['proposal.signed', 'otro'], connection_id: 4 })).toEqual({
+            connection_id: 4,
+            events: ['proposal.signed'],
+            match_field: 'id_propuesta',
+            status_field: null,
+        });
     });
 });

@@ -133,6 +133,9 @@ import {
     resolveTitleFieldId,
     readWebhookRecordConfig,
     WHATS_EVENT_TRIGGER,
+    PROPOSAL_EVENT_TRIGGER,
+    PROPOSAL_EVENT_LABELS,
+    readProposalTriggerConfig,
     readWhatsTriggerConfig,
     describeWhatsTrigger,
     type WebhookRecordConfig,
@@ -234,6 +237,7 @@ import {
     type FormEventInfo,
     type TriggerEvent,
     type WhatsEventJob,
+    type ProposalEventJob,
     watchedSlugs,
 } from './automation-dispatcher.service';
 import { evaluateCondition, explainCondition, type ConditionOptions } from './condition-evaluator';
@@ -1337,6 +1341,61 @@ export class AutomationEngine {
      * con `stop` (no hay registro, o hay varios y no se puede elegir) la corrida
      * queda con el motivo, sin acciones.
      */
+    async runProposalEvent(job: ProposalEventJob): Promise<number | null> {
+        const info = job.info;
+        const payload: Record<string, unknown> = { event: info.event, proposal: { ...info.proposal }, contact: { email: info.contact_email }, reason: info.reason };
+        const prep = await this.tenantDb.withTenant(job.tenantId, async (tx) => {
+            // SEC-34: empresa en solo-lectura (impaga/archivada) → no corre nada.
+            if ((await tenantIsReadOnly(tx, job.tenantId)) || (await planModuleOff(tx, job.tenantId, 'automations'))) return null;
+            const auto = await this.automations.findById(tx, job.tenantId, job.automationId);
+            if (!auto || !auto.isActive || auto.triggerType !== PROPOSAL_EVENT_TRIGGER || auto.listId !== job.listId) return null;
+            const cfg = readProposalTriggerConfig(auto.triggerConfig);
+            if (!cfg) return null;
+            const maps = await this.fieldMaps(tx, job.tenantId, auto.listId);
+            // La MISMA búsqueda que el webhook de entrada: el campo «Sin repetidos» con el id.
+            const rc: WebhookRecordConfig = { mode: 'update', match: { by: 'field', field: cfg.match_field }, matchKey: 'proposal.id', applyPayloadFields: false };
+            const lookup = await this.lookupWebhook(tx, job.tenantId, auto.listId, rc, payload);
+            return { auto, cfg, maps, lookup };
+        });
+        if (!prep) return null;
+        const { auto, cfg, maps, lookup } = prep;
+        const ctx: RunContext = { tenantId: job.tenantId, listId: auto.listId, recordId: null, data: {}, ...maps, payload };
+        ctx.propuesta = {
+            ...info.proposal,
+            evento: info.event,
+            evento_texto: PROPOSAL_EVENT_LABELS[info.event],
+            motivo: info.reason,
+            correo: info.contact_email,
+        };
+        const step = (status: ActionLogEntry['status'], message: string, details: Record<string, unknown> = {}): ActionLogEntry => ({ action: 'proposal_event', status, message, details });
+        const what = `${PROPOSAL_EVENT_LABELS[info.event]} · ${info.proposal.numero || `#${info.proposal.id}`}`;
+        if (lookup.kind !== 'found') {
+            const status = lookup.kind === 'error' ? 'failed' : 'cancelled';
+            return this.runOne(ctx, auto, { stop: { status, log: [step(status === 'failed' ? 'failed' : 'skipped', `${what}: ${lookup.message}`)] } });
+        }
+        ctx.recordId = lookup.record.id;
+        ctx.data = { ...lookup.record.data, ...(await this.derivedData(job.tenantId, auto.listId, lookup.record.id, maps)) };
+        if (!evaluateCondition(auto.triggerConfig.field_filters as ConditionData | undefined, this.accessor(ctx), this.condOpts(ctx))) return null;
+        const preLog: ActionLogEntry[] = [step('success', `${what}: ${lookup.message}`, { record_id: lookup.record.id })];
+        // El estado nuevo, antes de las acciones (así una condición o un aviso ya lo ven).
+        if (cfg.status_field) {
+            const field = ctx.fieldsBySlug.get(cfg.status_field);
+            let value: string | null = info.proposal.estado_texto;
+            if (field?.type === 'select') {
+                const options = (field.config as { options?: Array<{ value?: unknown; label?: unknown }> } | null)?.options ?? [];
+                const wanted = [info.proposal.estado, info.proposal.estado_texto].map((x) => x.toLowerCase());
+                const hit = options.find((o) => wanted.includes(String(o.value ?? '').toLowerCase()) || wanted.includes(String(o.label ?? '').toLowerCase()));
+                value = hit ? String(hit.value) : null;
+                if (!hit) preLog.push(step('skipped', `«${field.label}» no tiene una opción «${info.proposal.estado_texto}»: el estado no se guardó.`));
+            }
+            if (value !== null && field) {
+                const entry = await this.updateField(ctx, { values: { [cfg.status_field]: value } });
+                preLog.push({ ...entry, message: `Estado de la propuesta: ${entry.message}` });
+            }
+        }
+        return this.runOne(ctx, auto, { preLog });
+    }
+
     async runWhatsEvent(job: WhatsEventJob): Promise<number | null> {
         const prep = await this.tenantDb.withTenant(job.tenantId, async (tx) => {
             // SEC-34: empresa en solo-lectura (impaga/archivada) → no corre nada.
@@ -1985,6 +2044,12 @@ export class AutomationEngine {
             case 'whatsapp_message_received':
                 notes.push('En la prueba no llegó un mensaje real: las variables {{whatsapp.x}} quedan vacías.');
                 break;
+            case PROPOSAL_EVENT_TRIGGER: {
+                // v0.1.513 — «Cuando pasa algo en Proposals».
+                if (!readProposalTriggerConfig(cfg)) reasons.push('falta elegir el campo donde está el ID de la propuesta');
+                else notes.push('En la prueba no llegó un aviso real de Proposals: {{propuesta.x}} queda vacío.');
+                break;
+            }
             case WHATS_EVENT_TRIGGER: {
                 // v0.1.402 — «Cuando pasa algo en Whats».
                 const wc = readWhatsTriggerConfig(cfg);

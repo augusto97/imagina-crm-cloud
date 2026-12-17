@@ -2,9 +2,13 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FileSignature } from 'lucide-react';
 import {
+    PROPOSAL_EVENTS,
+    PROPOSAL_EVENT_LABELS,
     PROPOSAL_SAVE_FIELD_TYPES,
     PROPOSAL_SAVE_KEYS,
+    WEBHOOK_MATCH_FIELD_TYPES,
     type ProposalActionKind,
+    type ProposalEvent,
     type ProposalSaveKey,
     type ProposalTemplateOption,
 } from '@imagina-base/shared';
@@ -126,7 +130,8 @@ export function ProposalSaveFields({
         setCreating(key);
         setError(null);
         try {
-            const field = await createField.mutateAsync({ label: __(LABELS[key].newLabel), type: LABELS[key].newType });
+            // El id va «Sin repetidos»: con él los avisos de vuelta encuentran el registro.
+            const field = await createField.mutateAsync({ label: __(LABELS[key].newLabel), type: LABELS[key].newType, ...(key === 'save_proposal_id' ? { is_unique: true } : {}) });
             setKey(key, field.slug);
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
@@ -199,6 +204,116 @@ export function ProposalSaveFields({
                 })}
             </div>
             {error && <p className="imcrm-text-xs imcrm-text-destructive">{error}</p>}
+        </div>
+    );
+}
+
+/**
+ * v0.1.513 (ADR-S120, fase 2) — «Cuando pasa algo en Proposals»: de qué
+ * conexión, qué avisos, en qué campo está el id de la propuesta (lo llenó
+ * «Crear una propuesta») y, si se quiere, dónde dejar el estado nuevo.
+ */
+export function ProposalTriggerConfig({
+    config,
+    onChange,
+    fields,
+}: {
+    config: Record<string, unknown>;
+    onChange: (next: Record<string, unknown>) => void;
+    fields: FieldEntity[];
+}): JSX.Element {
+    const conns = useQuery({
+        queryKey: ['connections', 'imagina_proposals'],
+        queryFn: async () =>
+            ((await api.get<Array<{ id: number; name: string; integration_key: string | null }>>('/connections')).data ?? []).filter(
+                (c) => c.integration_key === 'imagina_proposals',
+            ),
+        retry: false,
+        staleTime: 60_000,
+    });
+    const set = (patch: Record<string, unknown>): void => {
+        const next = { ...config, ...patch };
+        for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
+        onChange(next);
+    };
+    const events = Array.isArray(config.proposal_events) ? (config.proposal_events as ProposalEvent[]) : [];
+    const chosen: readonly ProposalEvent[] = events.length === 0 ? PROPOSAL_EVENTS : events;
+    const matchFields = fields.filter((f) => (WEBHOOK_MATCH_FIELD_TYPES as readonly string[]).includes(f.type));
+    const statusFields = fields.filter((f) => f.type === 'text' || f.type === 'select');
+    const matchSlug = typeof config.match_field === 'string' ? config.match_field : '';
+    const match = fields.find((f) => f.slug === matchSlug);
+    return (
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-border-t imcrm-border-border imcrm-pt-3" data-testid="trigger-proposal-config">
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <Label className="imcrm-text-xs imcrm-text-muted-foreground">{__('Conexión')}</Label>
+                <Select
+                    value={typeof config.connection_id === 'number' ? String(config.connection_id) : ''}
+                    onChange={(e) => set({ connection_id: e.target.value === '' ? undefined : Number(e.target.value) })}
+                >
+                    <option value="">{__('Cualquiera')}</option>
+                    {(conns.data ?? []).map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                            {c.name}
+                        </option>
+                    ))}
+                </Select>
+                {!conns.isLoading && (conns.data ?? []).length === 0 && (
+                    <p className="imcrm-text-[11px] imcrm-text-destructive">{__('Todavía no conectaste Proposals: hazlo en Ajustes → Integraciones.')}</p>
+                )}
+            </div>
+            <fieldset className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+                <legend className="imcrm-mb-1 imcrm-text-sm imcrm-font-medium">{__('Qué la dispara')}</legend>
+                {PROPOSAL_EVENTS.map((ev) => (
+                    <label key={ev} className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm">
+                        <input
+                            type="checkbox"
+                            checked={chosen.includes(ev)}
+                            onChange={(e) => {
+                                const next = e.target.checked ? [...new Set([...chosen, ev])] : chosen.filter((x) => x !== ev);
+                                if (next.length === 0) return;
+                                set({ proposal_events: next.length === PROPOSAL_EVENTS.length ? undefined : PROPOSAL_EVENTS.filter((x) => next.includes(x)) });
+                            }}
+                            data-proposal-event={ev}
+                        />
+                        {__(PROPOSAL_EVENT_LABELS[ev])}
+                    </label>
+                ))}
+            </fieldset>
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <Label className="imcrm-text-xs imcrm-text-muted-foreground">
+                    {__('Campo con el ID de la propuesta')} <span className="imcrm-text-destructive">*</span>
+                </Label>
+                <Select value={matchSlug} onChange={(e) => set({ match_field: e.target.value === '' ? undefined : e.target.value })} data-testid="trigger-proposal-match">
+                    <option value="">{__('(elige el campo)')}</option>
+                    {matchFields.map((f) => (
+                        <option key={f.id} value={f.slug}>
+                            {f.label}
+                        </option>
+                    ))}
+                </Select>
+                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                    {__('El que guardó «Crear una propuesta». Así el aviso encuentra su registro en esta lista.')}
+                </p>
+                {match && !match.is_unique && match.type !== 'autonumber' && (
+                    <p className="imcrm-text-[11px] imcrm-text-destructive">
+                        {__('Ese campo tiene que ser «Sin repetidos» (en su configuración): si no, no se sabe a qué registro va el aviso.')}
+                    </p>
+                )}
+            </div>
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <Label className="imcrm-text-xs imcrm-text-muted-foreground">{__('Guardar el estado nuevo en')}</Label>
+                <Select value={typeof config.status_field === 'string' ? config.status_field : ''} onChange={(e) => set({ status_field: e.target.value === '' ? undefined : e.target.value })}>
+                    <option value="">{__('(no guardar)')}</option>
+                    {statusFields.map((f) => (
+                        <option key={f.id} value={f.slug}>
+                            {f.label}
+                        </option>
+                    ))}
+                </Select>
+                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                    {__('En una selección, va a la opción que se llame igual («Aceptada», «Firmada», «Pagada»…).')}
+                </p>
+            </div>
         </div>
     );
 }

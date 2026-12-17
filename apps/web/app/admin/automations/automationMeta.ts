@@ -43,6 +43,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 
+import { PROPOSAL_EVENT_LABELS, readProposalTriggerConfig } from '@imagina-base/shared';
 import { ADD_COMMENT_ACTION, STOP_UNLESS_ACTION, describeStopUnless, readAddCommentConfig, readStopUnlessRules } from '@imagina-base/shared';
 import { ASSIGN_MODE_LABELS, ON_ERROR_EXEMPT_ACTIONS, describeAskAi, describeOnError, describeSwitch, readAskAiConfig, readOnError, readSwitchConfig, describeFileTrigger, describeRecordMatchesTrigger, readAssignRoundRobinConfig, readCopyRecordConfig, readFileAddedConfig, readNotifyInAppConfig, readRecordMatchesConfig } from '@imagina-base/shared';
 import { APPROVAL_STATUS_LABELS, SUBSCRIPTION_EVENT_LABELS, requestSignatureSummary, signatureTriggerSummary, describeCommentTrigger, readCommentTriggerConfig, readFindRecordsConfig, readUpsertRecordConfig, type SubscriptionEvent, describeWait, describeWaitApproval, describeWebhookRecord, describeWhatsTrigger, readWhatsTriggerConfig, readApprovalTriggerResults, readWebhookRecordConfig, scheduleParts } from '@imagina-base/shared';
@@ -113,6 +114,12 @@ export const TRIGGER_META: Record<string, StepMeta> = {
         icon: Radio,
         title: 'Pasa algo en Whats',
         description: 'Dispara cuando Whats avisa del estado de un mensaje, un contacto nuevo o dado de baja, una conversación, una calificación, un clic o un formulario.',
+    },
+    // v0.1.513 (ADR-S120) — un aviso de Proposals (enviada, vista, aceptada, firmada, pagada…).
+    proposal_event: {
+        icon: FileSignature,
+        title: 'Pasa algo en Proposals',
+        description: 'Dispara cuando una propuesta creada desde esta lista se envía, el cliente la ve, la acepta, la firma o la rechaza, vence o se paga.',
     },
     payment_received: {
         icon: BadgeDollarSign,
@@ -484,6 +491,11 @@ export function summarizeTrigger(
         }
         case 'whatsapp_message_received':
             return __('Cuando llega un mensaje de WhatsApp');
+        case 'proposal_event': {
+            const pc = readProposalTriggerConfig(config);
+            if (!pc || pc.events.length === 0 || pc.events.length > 2) return __('Cuando pasa algo con una propuesta');
+            return sprintf(__('Cuando una propuesta: %s'), pc.events.map((e) => __(PROPOSAL_EVENT_LABELS[e]).toLowerCase()).join(` ${__('o')} `));
+        }
         case 'whats_event': {
             const wc = readWhatsTriggerConfig(config);
             return wc ? describeWhatsTrigger(wc) : __('Cuando pasa algo en Whats');

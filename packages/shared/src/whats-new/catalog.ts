@@ -26,21 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.481-tableros-miniaturas-plantillas',
-        version: '0.1.481',
-        date: '2026-12-03',
-        kind: 'improvement',
-        title: 'Tableros con miniatura y plantillas que nacen como un informe',
-        summary:
-            'En Tableros cada uno se ve con una miniatura de cómo está armado. Y las plantillas (Embudo de ventas, Cartera, Soporte, Proyecto y más) nacen ordenadas en secciones, con una descripción en cada widget y sin espacios vacíos.',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- Las plantillas nuevas usan la barra segmentada donde se lee mejor (por ejemplo, «Por origen»).',
-            '- Tus tableros de antes no cambian de armado: si quieres secciones, agrega bloques de **Título** al editar.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.482-pulido-estabilidad',
         version: '0.1.482',
         date: '2026-12-03',
@@ -520,6 +505,30 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             ],
         },
         action: { label: 'Ir a Integraciones', href: '/settings?s=conectores' },
+        audience: { roles: ['admin', 'manager'] },
+    },
+    {
+        key: 'v0.1.513-propuestas-avisos',
+        version: '0.1.513',
+        date: '2026-12-17',
+        kind: 'feature',
+        title: 'Tus registros se enteran de lo que pasa con cada propuesta',
+        summary: 'Cuando el cliente ve, acepta, firma, rechaza o paga una propuesta de Proposals, el registro se actualiza solo y puede disparar una automatización: por ejemplo, pasar la oportunidad a «Ganada» o avisarle al vendedor.',
+        media: {
+            slides: [
+                {
+                    title: 'El aviso llega solo',
+                    text: 'Al conectar Proposals, la app se suscribe a sus avisos. No tienes que configurar nada en tu WordPress.',
+                    illustration: 'auto-webhook-entrante',
+                },
+                {
+                    title: 'Una automatización que reacciona',
+                    text: 'Elige «Cuando pasa algo en Proposals», el campo con el ID de la propuesta y dónde dejar el estado. Después, lo que quieras: cambiar la etapa, avisar por WhatsApp, crear una tarea.',
+                    illustration: 'auto-disparadores',
+                },
+            ],
+        },
+        action: { label: 'Ir a mis listas', href: '/lists' },
         audience: { roles: ['admin', 'manager'] },
     },
 ];

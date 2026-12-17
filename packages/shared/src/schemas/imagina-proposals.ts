@@ -196,3 +196,102 @@ export function proposalTemplateOptions(body: string): ProposalTemplateOption[] 
     }
     return out;
 }
+
+// ─────────────── v0.1.513 — Avisos de vuelta (fase 2 de ADR-S120) ───────────────
+
+/**
+ * Disparador «Cuando pasa algo en Proposals»: Proposals avisa (webhook firmado
+ * que la app registra sola al conectar) y la automatización corre sobre el
+ * registro que tiene el id de esa propuesta en el campo elegido.
+ */
+export const PROPOSAL_EVENT_TRIGGER = 'proposal_event';
+
+export const PROPOSAL_EVENTS = [
+    'proposal.sent',
+    'proposal.viewed',
+    'proposal.accepted',
+    'proposal.signed',
+    'proposal.declined',
+    'proposal.expired',
+    'proposal.payment.paid',
+] as const;
+export type ProposalEvent = (typeof PROPOSAL_EVENTS)[number];
+
+export const PROPOSAL_EVENT_LABELS: Record<ProposalEvent, string> = {
+    'proposal.sent': 'Se envió',
+    'proposal.viewed': 'El cliente la vio',
+    'proposal.accepted': 'El cliente la aceptó',
+    'proposal.signed': 'El cliente la firmó',
+    'proposal.declined': 'El cliente la rechazó',
+    'proposal.expired': 'Venció',
+    'proposal.payment.paid': 'Se pagó',
+};
+
+export function isProposalEvent(v: unknown): v is ProposalEvent {
+    return typeof v === 'string' && (PROPOSAL_EVENTS as readonly string[]).includes(v);
+}
+
+export interface ProposalTriggerConfig {
+    /** De qué conexión (null = de cualquiera de la empresa). */
+    connection_id: number | null;
+    /** Qué avisos la disparan (vacío = todos). */
+    events: ProposalEvent[];
+    /** El campo del registro con el id de la propuesta (lo llenó «Crear una propuesta»). */
+    match_field: string;
+    /** Opcional: dónde dejar el estado nuevo antes de correr las acciones. */
+    status_field: string | null;
+}
+
+/** `null` si falta el campo donde buscar el registro (sin él no se sabe a cuál va el aviso). */
+export function readProposalTriggerConfig(raw: unknown): ProposalTriggerConfig | null {
+    const c = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    const match = typeof c.match_field === 'string' ? c.match_field.trim() : '';
+    if (match === '') return null;
+    const conn = Number(c.connection_id);
+    const events = Array.isArray(c.proposal_events) ? c.proposal_events.filter(isProposalEvent) : [];
+    const status = typeof c.status_field === 'string' && c.status_field.trim() !== '' ? c.status_field.trim() : null;
+    return { connection_id: Number.isInteger(conn) && conn > 0 ? conn : null, events, match_field: match, status_field: status };
+}
+
+/** Lo que llega en un aviso de Proposals, ya leído. */
+export interface ProposalEventInfo {
+    event: ProposalEvent;
+    event_id: string;
+    proposal: ProposalResult;
+    contact_email: string;
+    /** El motivo de un rechazo («» si no lo dijo). */
+    reason: string;
+}
+
+/**
+ * Lee el sobre de un aviso: `{ event, event_id, timestamp, data: { proposal,
+ * contact?, extra? } }`. `null` si no es un evento de propuesta que se use aquí
+ * (los de cobros, contratos u oportunidades, o la prueba `webhook.test`).
+ */
+export function proposalEventFromBody(raw: string, siteUrl: string): ProposalEventInfo | null {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(raw);
+    } catch {
+        return null;
+    }
+    if (!parsed || typeof parsed !== 'object') return null;
+    const env = parsed as Record<string, unknown>;
+    if (!isProposalEvent(env.event)) return null;
+    const data = env.data && typeof env.data === 'object' ? (env.data as Record<string, unknown>) : {};
+    const p = data.proposal && typeof data.proposal === 'object' ? (data.proposal as Record<string, unknown>) : null;
+    if (!p) return null;
+    const result = proposalResult(JSON.stringify({ data: p }), siteUrl);
+    if (!result) return null;
+    // El aviso trae la dirección pública ya armada (con el dominio de la marca, si tiene).
+    if (typeof p.public_url === 'string' && /^https?:\/\//i.test(p.public_url)) result.enlace = p.public_url;
+    const contact = data.contact && typeof data.contact === 'object' ? (data.contact as Record<string, unknown>) : {};
+    const extra = data.extra && typeof data.extra === 'object' ? (data.extra as Record<string, unknown>) : {};
+    return {
+        event: env.event,
+        event_id: typeof env.event_id === 'string' ? env.event_id : '',
+        proposal: result,
+        contact_email: typeof contact.email === 'string' ? contact.email : '',
+        reason: typeof extra.reason === 'string' ? extra.reason : '',
+    };
+}

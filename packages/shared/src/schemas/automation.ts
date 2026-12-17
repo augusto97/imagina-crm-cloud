@@ -5,6 +5,7 @@ import { filterOperatorSchema } from './filter';
 import { RESPONSE_NAME_RE, waitConfigProblem } from './automation-flow';
 import { APPROVAL_RESULTS, waitApprovalProblem } from './approvals';
 import { WHATS_EVENT_TRIGGER, readWhatsTriggerConfig } from './whats-triggers';
+import { PROPOSAL_EVENT_TRIGGER, readProposalTriggerConfig } from './imagina-proposals';
 import { automationRecordActionIssues, recordActionResponseName } from './automation-records';
 import { REQUEST_SIGNATURE_ACTION, requestSignatureIssues } from './signature-automations';
 import { automationExtraActionIssues, automationExtraTriggerIssues, extraActionResponseName } from './automation-extras';
@@ -798,6 +799,10 @@ export function automationConfigIssues(input: {
         out.push({ path: 'trigger_config.checklist_name', message: 'Escribe el nombre del checklist que dispara la automatización.' });
     }
     // v0.1.402 — «Cuando pasa algo en Whats» sin evento no dispararía nunca.
+    // v0.1.513 — «Cuando pasa algo en Proposals» sin el campo con el id no sabría a qué registro va.
+    if (input.trigger_type === PROPOSAL_EVENT_TRIGGER && readProposalTriggerConfig(cfg) === null) {
+        out.push({ path: 'trigger_config.match_field', message: 'Elige el campo donde está el ID de la propuesta.' });
+    }
     if (input.trigger_type === WHATS_EVENT_TRIGGER && readWhatsTriggerConfig(cfg) === null) {
         out.push({ path: 'trigger_config.whats_event', message: 'Elige qué evento de Whats dispara la automatización.' });
     }

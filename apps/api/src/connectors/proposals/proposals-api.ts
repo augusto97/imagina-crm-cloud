@@ -173,6 +173,8 @@ export function checkProposalsResponse(status: number, body: string, actionKey =
                   ? 'crear o buscar contactos'
                   : actionKey === 'templates'
                     ? 'ver las plantillas'
+                    : actionKey === 'webhooks'
+                      ? 'registrar avisos (webhooks: permiso «Administrar webhooks»)'
                     : 'crear propuestas';
         return `El usuario conectado no tiene permiso para ${what} en Proposals. Dale ese permiso a su rol (Proposals → Configuración → Permisos).${said}`;
     }
@@ -199,4 +201,23 @@ export function checkProposalsResponse(status: number, body: string, actionKey =
     if (status === 409) return `Proposals no dejó hacerlo ahora.${said}`;
     if (status >= 500) return `Proposals respondió con un error del sitio (HTTP ${status}). Prueba de nuevo en un rato.`;
     return `Proposals respondió HTTP ${status}.${said}`;
+}
+
+/**
+ * v0.1.513 — Registrar los avisos en Proposals (`POST /webhooks`, permiso
+ * `imp_manage_webhooks`). El secreto lo ponemos NOSOTROS (el plugin lo acepta),
+ * así no dependemos de leerlo de la respuesta: con él se verifica
+ * `X-Imp-Signature` de cada aviso.
+ */
+export function proposalsWebhookCreateRequest(creds: IntegrationCreds, targetUrl: string, name: string, events: readonly string[], secret: string): IntegrationRequest {
+    return {
+        url: wpUrl(creds, route('/webhooks')),
+        method: 'POST',
+        headers: wpHeaders(creds, true),
+        body: JSON.stringify({ name: name.slice(0, 120), target_url: targetUrl, events, secret, transport: 'generic' }),
+    };
+}
+
+export function proposalsWebhookDeleteRequest(creds: IntegrationCreds, id: number): IntegrationRequest {
+    return { url: wpUrl(creds, route(`/webhooks/${id}`)), method: 'DELETE', headers: wpHeaders(creds) };
 }

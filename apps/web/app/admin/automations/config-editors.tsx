@@ -19,7 +19,7 @@ import { WhatsappActionConfig, WhatsappTriggerConfig } from './WhatsappActionCon
 import { WhatsEventTriggerConfig } from './WhatsEventTriggerConfig';
 import { SmsActionConfig } from './SmsActionConfig';
 import { TeamsChannelField, TeamsChatStatus } from './TeamsChannelField';
-import { ProposalSaveFields, ProposalTemplatePicker } from './ProposalActionExtras';
+import { ProposalSaveFields, ProposalTemplatePicker, ProposalTriggerConfig } from './ProposalActionExtras';
 import { SubscriptionPlanPicker, SubscriptionTriggerConfig } from './SubscriptionAutomationParts';
 import { RequestSignatureConfig, SignatureTriggerConfig } from './SignatureAutomationParts';
 import { SubscriptionFieldsEditor } from '@/cloud/components/subscriptions/SubscriptionFieldsEditor';
@@ -224,6 +224,10 @@ export function cleanTriggerConfig(c: TriggerConfig): TriggerConfig {
     if (typeof c.connection_id === 'number' && c.connection_id > 0) out.connection_id = c.connection_id;
     // v0.1.402 — «Cuando pasa algo en Whats»: el evento, sus sub-opciones, el campo del teléfono y qué hacer si no está.
     if (typeof c.whats_event === 'string' && c.whats_event !== '') out.whats_event = c.whats_event;
+    // v0.1.513 — «Cuando pasa algo en Proposals»: qué avisos, el campo con el id y dónde dejar el estado.
+    if (Array.isArray(c.proposal_events) && (c.proposal_events as unknown[]).length > 0) out.proposal_events = c.proposal_events;
+    if (typeof c.match_field === 'string' && c.match_field !== '') out.match_field = c.match_field;
+    if (typeof c.status_field === 'string' && c.status_field !== '') out.status_field = c.status_field;
     for (const k of ['statuses', 'conversation_events', 'form_events'] as const) {
         if (Array.isArray(c[k]) && (c[k] as unknown[]).length > 0) out[k] = c[k];
     }
@@ -281,6 +285,8 @@ export function helpForTrigger(triggerType: string): string {
             return __('Se ejecuta cuando cambia una suscripción de Mercado Pago de un registro de esta lista: el cliente autorizó la tarjeta, se cobró una cuota, se rechazó un cobro (Mercado Pago lo reintenta), entró en mora, se venció (pasaron los días de gracia), se pausó o se canceló. Sirve para agradecer el pago, avisar al cliente que actualice su tarjeta o suspender el servicio. Puedes usar {{suscripcion.evento}}, {{suscripcion.estado}}, {{suscripcion.monto}}, {{suscripcion.proximo_cobro}} y {{suscripcion.motivo}}.');
         case 'payment_received':
             return __('Se ejecuta cuando un cliente paga un link de cobro (Mercado Pago o Wompi) creado desde un registro de esta lista. La app lo confirma con el proveedor antes de disparar. En las acciones puedes usar {{pago.monto_pagado}}, {{pago.metodo}}, {{pago.fecha}} y {{pago.link}}.');
+        case 'proposal_event':
+            return __('Se ejecuta cuando Proposals avisa que pasó algo con una propuesta: se envió, el cliente la vio, la aceptó, la firmó o la rechazó, venció o se pagó. La app busca en esta lista el registro que tiene el ID de esa propuesta (el que guardó «Crear una propuesta») y, si eliges un campo, le deja el estado nuevo. En las acciones puedes usar {{propuesta.estado_texto}}, {{propuesta.evento_texto}}, {{propuesta.numero}}, {{propuesta.enlace}}, {{propuesta.total}} y {{propuesta.motivo}} (si la rechazó).');
         case 'whats_event':
             return __('Se ejecuta cuando Whats avisa que pasó algo: cambió el estado de un mensaje que enviaste, se creó o se dio de baja un contacto, empezó, se asignó o se resolvió una conversación, calificaron la atención, hicieron clic en un enlace o enviaron un formulario de Whats. La app busca en esta lista el registro con el teléfono del contacto y, si no está, lo crea o deja la corrida cancelada (tú eliges). En las acciones puedes usar {{whatsapp.evento}}, {{whatsapp.de}}, {{whatsapp.nombre}} y lo que trae cada aviso como {{payload.x}}.');
         case 'record_matches':
@@ -403,6 +409,7 @@ export function TriggerConfigEditor({
             {triggerType === 'file_added' && <FileAddedTriggerConfig config={config} onChange={onChange} fields={fields} />}
             {triggerType === 'whatsapp_message_received' && <WhatsappTriggerConfig config={config} onChange={onChange} />}
             {triggerType === 'whats_event' && <WhatsEventTriggerConfig config={config} onChange={onChange} fields={fields} />}
+            {triggerType === 'proposal_event' && <ProposalTriggerConfig config={config} onChange={onChange} fields={fields} />}
             {triggerType === 'subscription_event' && <SubscriptionTriggerConfig config={config} onChange={onChange} />}
             {triggerType === 'signature_event' && <SignatureTriggerConfig config={config} onChange={onChange} />}
         </div>

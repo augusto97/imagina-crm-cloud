@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import type { BookingEventInfo, ChecklistCompletedInfo, CommentEventInfo, EmailEventInfo, SignatureEventInfo, SlaEventInfo, SubscriptionEventInfo, WebhookEvent, WhatsappEventInfo } from '@imagina-base/shared';
+import type { BookingEventInfo, ChecklistCompletedInfo, CommentEventInfo, EmailEventInfo, SignatureEventInfo, SlaEventInfo, SubscriptionEventInfo, WebhookEvent, WhatsappEventInfo, ProposalEventInfo } from '@imagina-base/shared';
 import { randomUUID } from 'node:crypto';
 import type { JobsOptions, Queue } from 'bullmq';
 import { and, eq, isNull } from 'drizzle-orm';
@@ -265,6 +265,18 @@ export interface WhatsEventJob {
     /** El primer paso del historial («Se encontró por teléfono…», «Se creó el registro…»). */
     note?: string;
     stop?: { status: 'cancelled' | 'failed'; message: string };
+}
+
+/**
+ * v0.1.513 (ADR-S120, fase 2) — Un aviso de Proposals para UNA automatización
+ * «Cuando pasa algo en Proposals» (job 'proposal-event'). El registro se busca
+ * al correr, por el campo con el id de la propuesta.
+ */
+export interface ProposalEventJob {
+    tenantId: number;
+    automationId: number;
+    listId: number;
+    info: ProposalEventInfo;
 }
 
 /** Lo que devuelve el worker al procesar un evento: las corridas que abrió. */
@@ -563,6 +575,15 @@ export class AutomationDispatcher {
         if (!this.queue) return false;
         this.addFair('whats-event', data).catch((err) => {
             this.lost(data.tenantId, data.listId, data.automationId, 'el aviso de Whats', err);
+        });
+        return true;
+    }
+
+    /** v0.1.513 — encola un aviso de Proposals (job 'proposal-event'); false si no hay cola. */
+    dispatchProposalEvent(data: ProposalEventJob): boolean {
+        if (!this.queue) return false;
+        this.addFair('proposal-event', data).catch((err) => {
+            this.lost(data.tenantId, data.listId, data.automationId, 'el aviso de Proposals', err);
         });
         return true;
     }
