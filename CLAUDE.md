@@ -298,4 +298,5 @@ futuro, se agrega aquí en UNA línea.
 - La auto-actualización no toca nginx/Caddy/systemd/`.env`: las correcciones viajan dentro de la app (v0.1.186, 227).
 - Una pestaña abierta pide chunks de la versión anterior: `deploy.sh` copia sus assets (14 días); sin eso, 404 → recarga sola (v0.1.501).
 - Los servicios corren con `UMask=0077`: lo que sirve nginx/Caddy (`web/`) lo deja legible `deploy.sh` (v0.1.514).
+- En los workflows (`set -o pipefail`) nada de `x | grep -q`: grep sale antes y `x` falla con «write error» al azar → leer a una variable y `grep -q … <<<"$VAR"` (v0.1.517).
 - La poda de versiones viejas la hace la versión nueva al arrancar (el `restart` mata a `finalize.sh`) (v0.1.278). La carpeta del WAL de Postgres necesita dueño postgres (v0.1.337).
