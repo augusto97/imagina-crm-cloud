@@ -475,9 +475,17 @@ visual y las plantillas conservando el editor y el modelo v3 (como se hizo con
 los tableros, ADR-S116/S117): lenguaje nuevo (menos cajas, tipografía,
 vacíos discretos, cabecera según el tipo), 3-4 estilos de verdad con ajustes,
 panel lateral y secciones prediseñadas en el editor, plantillas rehechas y
-nuevas. Primer paso propuesto: una MAQUETA con 2-3 direcciones sobre los
-mismos registros (escritorio y celular) para que elija antes de programar.
-Descartado: pulir lo que hay (A) y un lienzo libre tipo Canva (C).
+nuevas. Descartado: pulir lo que hay y un lienzo libre tipo Canva. El usuario
+pidió la maqueta: https://claude.ai/artifact/HyvcPoXwFSnPNkaB7sb5AM (lienzo
+con 3 direcciones × negocio y ticket en escritorio + cliente en el celular):
+**A · Limpia** (sin cajas, tipografía, panel de datos a la derecha con
+líneas finas, cifras separadas por filetes, vacíos plegados en «N campos
+vacíos»), **B · Ejecutiva** (fondo gris, cabecera con acciones, ruta de
+etapas con flechas, franja de cifras, 3 columnas: propiedades agrupadas
+plegables · pestañas con el trabajo · vinculados en tarjetas) y **C ·
+Destacada** (portada oscura con el acento: título grande, la cifra que
+importa, etapas y chips; debajo tarjetas suaves sin borde, letra de títulos
+Plus Jakarta Sans). ESPERA que elija una (o mezcle) para planear las fases.
 
 **Auditoría de seguridad IV (2026-12-17) — v0.1.514, ADR-S121 (SEC-46..49)**:
 pedido «que ni la fuerza bruta pueda afectarla». Hecho en la app: freno de
