@@ -300,8 +300,12 @@ jobs:
           mkdir -p "$OUT/integrations/n8n"
           cp integrations/n8n/package.json "$OUT/integrations/n8n/package.json"
           N8N_TGZ=$(ls integrations/n8n/n8n-nodes-imagina-base-*.tgz | head -1)
-          tar -tzf "$N8N_TGZ" | grep -q 'package/dist/nodes/ImaginaBase/ImaginaBase.node.js'
-          tar -tzf "$N8N_TGZ" | grep -q 'package/dist/nodes/ImaginaBaseTrigger/ImaginaBaseTrigger.node.js'
+          # v0.1.517 — el listado se lee ENTERO a una variable: `tar | grep -q`
+          # con pipefail falla al azar («tar: stdout: write error») si grep sale
+          # antes de que tar termine de escribir.
+          N8N_LIST=$(tar -tzf "$N8N_TGZ")
+          grep -q 'package/dist/nodes/ImaginaBase/ImaginaBase.node.js' <<<"$N8N_LIST"
+          grep -q 'package/dist/nodes/ImaginaBaseTrigger/ImaginaBaseTrigger.node.js' <<<"$N8N_LIST"
           cp "$N8N_TGZ" "$OUT/integrations/n8n/n8n-nodes-imagina-base.tgz"
           cp "$N8N_TGZ" dist-release/
 
@@ -333,7 +337,8 @@ jobs:
           OUT=bundle
           sh scripts/sign-wordpress-plugin.sh "$OUT/integrations/wordpress-plugin/imagina-base-connector"
           ( cd "$OUT/integrations/wordpress-plugin" && zip -qr "../../../dist-release/check-plugin.zip" imagina-base-connector )
-          unzip -l dist-release/check-plugin.zip | grep -q 'imagina-base-connector/imagina-base-connector.php'
+          PLUGIN_LIST=$(unzip -l dist-release/check-plugin.zip)
+          grep -q 'imagina-base-connector/imagina-base-connector.php' <<<"$PLUGIN_LIST"
           # Se borra: un segundo .zip en el release confundiría al actualizador de
           # los servidores que todavía eligen «el primer .zip» (antes de v0.1.334).
           rm -f dist-release/check-plugin.zip

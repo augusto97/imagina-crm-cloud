@@ -1850,6 +1850,13 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-20 · v0.1.517 (arreglo del release, sin versión nueva)** — El
+  primer intento de publicar la v0.1.517 falló en «Armar bundle autocontenido»
+  con `tar: stdout: write error`: `tar -tzf … | grep -q` con `pipefail` falla
+  al azar si grep sale antes de que tar termine (pasaba por suerte). Se relanzó
+  el trabajo fallido para publicar y se cambió `release.yml` para leer el
+  listado (del paquete de n8n y del zip del complemento) a una variable antes
+  de buscar. Trampa nueva en `CLAUDE.md` §8.
 - **2026-12-20 · v0.1.517 (función nueva: estilos de la ficha, ADR-S122)** —
   Pedido: «quiero… diseños más bonitos y profesionales» → análisis → maqueta
   con tres direcciones → «me gustan todas, déjalas como estilos que cada lista
