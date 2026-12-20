@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import type { LayoutBlock, RecordLayoutV3 } from '@imagina-base/shared';
+import type { LayoutBlock, RecordLayoutV3, RecordStyle } from '@imagina-base/shared';
 
 import type { CatalogContext } from './blockCatalog';
 import { catalogEntry, fieldBlockFor } from './blockCatalog';
@@ -107,6 +107,9 @@ export interface EditorApi {
      * «Propiedades» elegidas o, si no, como bloque de campo debajo de lo elegido.
      */
     addField: (fieldId: number) => void;
+    /** v0.1.517 (ADR-S122) — el estilo de la ficha (de la lista; el portal no lo tiene). */
+    recordStyle: RecordStyle;
+    setRecordStyle: (style: RecordStyle) => void;
 }
 
 export const EditorContext = createContext<EditorApi | null>(null);

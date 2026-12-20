@@ -8934,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.179.0 (Auditoría de seguridad IV — ADR-S121)
+**Versión del documento:** 1.180.0 (Estilos de la ficha diseñada — ADR-S122)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11696,3 +11696,55 @@ app), sacar al usuario de la app del grupo `docker` (con
 cuidado: las copias lo usan), la clave de firma de releases y las llaves de
 captcha de la plataforma para el registro. (v0.1.515: `chmod 700 shared/` lo
 hace `env-heal.sh` en cada actualización, sin root.)
+
+### ADR-S122 — Estilos de la ficha diseñada: Limpia, Ejecutiva, Destacada y Clásico (v0.1.517)
+
+**Pedido** (2026-12-20): «quiero hacer la ficha diseñada de los registros que
+pueda hacer diseños más bonitos y profesionales… los que hay actualmente no me
+gustan». Se analizó: el modelo v3 (ADR-S26: cabecera, páginas, secciones,
+columnas, bloques) y el editor alcanzan; lo feo era la capa visual (cajas con
+borde dentro de cajas, títulos de bloque chicos, chips sueltos, mucho campo
+vacío). Se hizo una maqueta con tres direcciones y el usuario respondió «me
+gustan todas, déjalas como estilos que cada lista elige».
+
+**Decisión.**
+1. **El estilo es de la lista, no del diseño**: `settings.record_layout_style`
+   (`clean` | `executive` | `spotlight` | `classic`, schema
+   `recordStyleSchema` en `shared/schemas/record-style.ts`, lector
+   `readRecordStyle`, por defecto `clean`). El mismo diseño v3 se dibuja con
+   cualquiera de los cuatro: cambiar de estilo no toca qué va en cada lugar.
+   El editor lo guarda en el mismo PATCH que el v3; Apariencia de la lista lo
+   cambia solo.
+2. **Migración 0148**: las listas que ya tenían su propio diseño guardado (v3
+   o `crm_template_id='custom'`) quedan en `classic` — nadie ve cambiar una
+   ficha que armó a mano. Las demás (plantillas integradas) estrenan Limpia.
+3. **Los estilos fijan su geometría**: `resolveTheme(theme, style)` devuelve
+   `style`; Limpia (radio 10, espacio 24, plano), Ejecutiva (12, 16, con
+   borde), Destacada (18, 16, tarjetas suaves). Esquinas/espacio/tarjetas del
+   tema siguen valiendo sólo en Clásico; el acento vale en todos. El dibujo
+   vive en CSS (`[data-lay-style]` en la raíz, variables `--lay-accent` y
+   `--lay-gap`), así la ficha, la ventana flotante y el lienzo del editor
+   comparten las mismas reglas.
+4. **Cabecera por estilo** (`LayoutHeader`): Limpia sin caja (miga + título
+   grande + etapas en línea), Ejecutiva en tarjeta con iniciales/foto y etapas
+   en chevrones, Destacada con portada oscura del color de la lista (o la
+   imagen de portada), etapas en barra y **cifra destacada**
+   (`header.figure_field_id`: sin definir = el primer chip numérico, `null` =
+   ninguna, número = ese campo; sale de los chips para no repetirse). Las
+   secciones con tono se dibujan como banda propia de cada estilo.
+5. **Campos vacíos plegados** en los estilos nuevos: «N campos vacíos» cuando
+   hay al menos 2 vacíos y queda alguno lleno. Nunca se pliegan los
+   obligatorios, los botones, las casillas, ni lo que estaba lleno al abrir o
+   se llenó después (no desaparece lo que se está editando). En el editor no
+   se pliega nada.
+6. **Fuente**: Destacada usa Poppins en títulos (auto-alojada: la CSP no
+   permite fuentes externas), inyectada una vez con `useLayoutFonts`.
+7. **El portal del cliente sigue en Clásico** (`resolveTheme` toma `classic`
+   por defecto): sus estilos son otra fase.
+8. **Asistente/MCP**: `propose_configure_record_layout` acepta `style`; sólo
+   cambiar el estilo no es destructivo. El diseño a medida acepta
+   `header.figure_field`. `get_list_schema` informa el estilo.
+
+**Pendiente (fases siguientes)**: recomponer las plantillas integradas pensando
+en cada estilo, estilos para el portal, y evitar que la cifra destacada repita
+un KPI que ya está en el cuerpo.

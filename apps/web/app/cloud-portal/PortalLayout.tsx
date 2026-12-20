@@ -4,7 +4,7 @@ import { jsonbKeyForField, type PortalBoot, type RecordLayoutV3 } from '@imagina
 
 import { LayoutContext, type LayoutCtx } from '@/admin/records/layout/LayoutContext';
 import { PortalButtonsContext, type PortalButtonsValue } from '@/admin/records/buttons/ButtonFieldControl';
-import { resolveTheme } from '@/admin/records/layout/layoutTheme';
+import { layoutRootProps, resolveTheme } from '@/admin/records/layout/layoutTheme';
 import { LayoutBody } from '@/admin/records/layout/RecordLayoutView';
 import { portalApi } from '@/cloud-portal/portalClient';
 import { WidgetDataOverrideContext, widgetErrorOf, type WidgetDataOverride } from '@/hooks/useDashboards';
@@ -122,7 +122,7 @@ export function PortalLayout({ boot, layout }: { boot: PortalBoot; layout: Recor
         <LayoutContext.Provider value={ctx}>
             <PortalButtonsContext.Provider value={buttons}>
             <WidgetDataOverrideContext.Provider value={override}>
-                <div className="imcrm-lay-root imcrm-flex imcrm-flex-col" style={{ gap: theme.gap }} data-testid="imcrm-portal-layout">
+                <div className="imcrm-lay-root imcrm-flex imcrm-flex-col" {...layoutRootProps(theme)} data-testid="imcrm-portal-layout">
                     {save.saving && (
                         <span className="imcrm-self-end imcrm-text-xs imcrm-text-muted-foreground" aria-live="polite">
                             Guardando…

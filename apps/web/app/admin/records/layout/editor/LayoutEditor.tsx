@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, LayoutTemplate, Loader2, Monitor, Redo2, RotateCcw, Smartphone, Undo2 } from 'lucide-react';
-import type { RecordLayoutV3 } from '@imagina-base/shared';
+import { readRecordStyle, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
 
 import { RecordSelector } from '@/admin/lists/template-editor/RecordSelector';
 import { HowItWorksLink } from '@/admin/help/HowItWorksLink';
@@ -23,7 +23,7 @@ import type { ListSummary } from '@/types/list';
 import type { RecordEntity } from '@/types/record';
 
 import { LayoutContext, type LayoutCtx } from '../LayoutContext';
-import { resolveTheme } from '../layoutTheme';
+import { resolveTheme, useLayoutFonts } from '../layoutTheme';
 import { useLayoutData } from '../useLayoutData';
 import type { LayoutOrigin } from '../useRecordLayout';
 import type { CatalogContext } from './blockCatalog';
@@ -63,6 +63,11 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
     const history = useLayoutHistory(initial);
     const { layout, commit, undo, redo } = history;
     const [saved, setSaved] = useState<RecordLayoutV3>(initial);
+    // v0.1.517 (ADR-S122) — el estilo es de la lista: se guarda junto al diseño.
+    const initialStyle: RecordStyle = portal ? 'classic' : readRecordStyle(list.settings as Record<string, unknown> | undefined);
+    const [recordStyle, setRecordStyle] = useState<RecordStyle>(initialStyle);
+    const [savedStyle, setSavedStyle] = useState<RecordStyle>(initialStyle);
+    useLayoutFonts(recordStyle);
     const [selection, setSelection] = useState<Selection>(null);
     const [pageId, setPageId] = useState<string>(initial.pages[0]!.id);
     const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
@@ -73,7 +78,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
     const boot = getBootData();
     const confirm = useConfirm();
 
-    const dirty = useMemo(() => JSON.stringify(layout) !== JSON.stringify(saved), [layout, saved]);
+    const dirty = useMemo(() => JSON.stringify(layout) !== JSON.stringify(saved) || recordStyle !== savedStyle, [layout, saved, recordStyle, savedStyle]);
     // v0.1.237 — galería de plantillas del portal (`?plantillas=1` la abre al entrar).
     const [params, setParams] = useSearchParams();
     const [galleryOpen, setGalleryOpen] = useState(portal && params.get('plantillas') === '1');
@@ -92,8 +97,8 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
     );
     const actions = useEditorActions(layout, commit, setSelection, catalog, activePage, selection);
     const api = useMemo<EditorApi>(
-        () => ({ layout, commit, selection, select: setSelection, pageId: activePage, catalog, ...actions }),
-        [layout, commit, selection, activePage, catalog, actions],
+        () => ({ layout, commit, selection, select: setSelection, pageId: activePage, catalog, ...actions, recordStyle, setRecordStyle }),
+        [layout, commit, selection, activePage, catalog, actions, recordStyle],
     );
 
     // Datos de gráficos y vinculados de la plantilla EN EDICIÓN (sin guardar).
@@ -110,7 +115,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
         errors: {},
         lockedReasons: {},
         canEdit: false,
-        theme: resolveTheme(layout.theme),
+        theme: resolveTheme(layout.theme, recordStyle),
         currentUserId: boot.user.id,
         isAdmin: boot.user.capabilities.workspace_admin === true,
         data: query.data,
@@ -127,12 +132,13 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
         const settings: Record<string, unknown> = portal
             ? // La plantilla anterior ya quedó convertida en este diseño.
               { portal_layout_v3: layout, portal_template: null }
-            : { record_layout: 'crm', record_layout_v3: layout };
+            : { record_layout: 'crm', record_layout_v3: layout, record_layout_style: recordStyle };
         update.mutate(
             { settings },
             {
                 onSuccess: () => {
                     setSaved(layout);
+                    setSavedStyle(recordStyle);
                     toast.success(
                         __('Diseño guardado'),
                         portal ? __('Tus clientes ya ven su portal así.') : __('La ficha ya se ve así para todo el equipo.'),
@@ -141,7 +147,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
                 onError: (err) => toast.error(__('No se pudo guardar'), err instanceof ApiError || err instanceof Error ? err.message : undefined),
             },
         );
-    }, [update, layout, toast, portal]);
+    }, [update, layout, toast, portal, recordStyle]);
 
     const resetToAuto = async (): Promise<void> => {
         const ok = await confirm({

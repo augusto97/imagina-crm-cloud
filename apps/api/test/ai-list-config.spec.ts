@@ -453,6 +453,44 @@ describe('Asistente/MCP: portal, ficha y brechas de la auditoría (v0.1.195)', (
         expect(json(onTemplate).error).toContain('plantilla integrada');
     });
 
+    it('v0.1.517 — estilo de la ficha: se propone solo (sin tocar el diseño), junto a un diseño y con la cifra destacada', async () => {
+        // Clientes quedó en la integrada «contact» y sin estilo guardado: Limpia.
+        expect((json(await call('get_list_schema', { list: 'clientes' })).record_layout as Record<string, unknown>).style).toBe('clean');
+        const only = json(await call('propose_configure_record_layout', { list: 'clientes', layout: 'crm', style: 'executive' }));
+        const proposal = only.proposal as { destructive: boolean; preview: { changes: Array<{ label: string; from: string | null; to: string }> } };
+        expect(proposal.destructive).toBe(false);
+        expect(proposal.preview.changes).toEqual([{ label: 'Estilo', from: 'Limpia', to: 'Ejecutiva' }]);
+        await apply(only.proposal_id);
+        const s = (await lists.get(tenantId, 'clientes')).settings as Record<string, unknown>;
+        expect(s.record_layout_style).toBe('executive');
+        // Lo demás de la ficha queda como estaba.
+        expect(s.crm_template_id).toBe('contact');
+        expect(s.record_layout).toBe('crm');
+        expect((json(await call('get_list_schema', { list: 'clientes' })).record_layout as Record<string, unknown>).style).toBe('executive');
+
+        // Lo que no aplica, con su motivo.
+        expect(json(await call('propose_configure_record_layout', { list: 'clientes', layout: 'crm', style: 'executive' })).error).toContain('ya usa el estilo «Ejecutiva»');
+        expect(isError(await call('propose_configure_record_layout', { list: 'clientes', layout: 'classic', style: 'clean' }))).toBe(true);
+        expect(isError(await call('propose_configure_record_layout', { list: 'clientes', layout: 'crm', style: 'neon' }))).toBe(true);
+
+        // Con un diseño: el estilo y la cifra de la portada en la misma propuesta.
+        const design = { header: { figure_field: 'monto' }, pages: [{ name: 'Resumen', sections: [{ columns: [{ blocks: [{ type: 'fields', fields: ['numero', 'monto'] }] }] }] }] };
+        const withDesign = json(await call('propose_configure_record_layout', { list: 'facturas', layout: 'crm', style: 'spotlight', design }));
+        expect((withDesign.proposal as typeof proposal).preview.changes).toEqual(expect.arrayContaining([{ label: 'Estilo', from: null, to: 'Destacada' }]));
+        await apply(withDesign.proposal_id);
+        const f = (await lists.get(tenantId, 'facturas')).settings as Record<string, unknown> & { record_layout_v3: { header: { figure_field_id?: number } } };
+        const monto = (await fields.listByListId(tenantId, (await lists.get(tenantId, 'facturas')).id)).find((x) => x.slug === 'monto')!;
+        expect(f.record_layout_style).toBe('spotlight');
+        expect(f.record_layout_v3.header.figure_field_id).toBe(monto.id);
+        // La cifra tiene que ser un número.
+        const badFigure = await call('propose_configure_record_layout', {
+            list: 'facturas',
+            layout: 'crm',
+            design: { header: { figure_field: 'numero' }, pages: design.pages },
+        });
+        expect(isError(badFigure)).toBe(true);
+    });
+
     it('automatizaciones: pausar por nombre, reemplazar acciones con validación de slugs, borrar; y leer ejecuciones', async () => {
         const created = json(await call('propose_create_automation', {
             list: 'clientes',

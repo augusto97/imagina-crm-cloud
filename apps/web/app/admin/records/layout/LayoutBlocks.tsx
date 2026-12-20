@@ -6,6 +6,7 @@ import {
     Briefcase,
     Building2,
     Calendar,
+    Check,
     ChevronDown,
     CircleCheck,
     CircleUser,
@@ -40,6 +41,7 @@ import {
     type LayoutBlock,
     type ListFeatureKey,
     type LayoutDataSource,
+    type RecordStyle,
 } from '@imagina-base/shared';
 
 // v0.1.501 — el motor de gráficos (~120 KB) baja sólo si la ficha tiene un gráfico.
@@ -63,7 +65,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useRelationPaths } from '@/hooks/useRelationPaths';
 import { blockStyleClass, blockStyleCss, readBlockStyle } from '@/lib/blockStyle';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
-import { __ } from '@/lib/i18n';
+import { __, _n, sprintf } from '@/lib/i18n';
 import { sanitizeHref } from '@/lib/safeHref';
 import { useTheme } from '@/lib/theme';
 import { useIsGuest } from '@/lib/guest';
@@ -219,25 +221,21 @@ export function LayoutBlockView({
             </div>
         );
     }
+    const look = ctx.theme.style;
     return (
         <section
             data-block={block.type}
             data-testid={testId}
             className={cn(
-                'imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-overflow-hidden',
+                'imcrm-lay-card imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-overflow-hidden',
                 fill && 'imcrm-flex-1',
-                !styled && surfaceClass(ctx.theme.surface),
+                !styled && (look === 'spotlight' ? 'imcrm-lay-soft' : surfaceClass(ctx.theme.surface)),
                 blockStyleClass(style),
             )}
-            style={{ borderRadius: ctx.theme.radius, ...(styled ? blockStyleCss(style, { dark }) : {}) }}
+            style={{ borderRadius: look === 'clean' ? undefined : ctx.theme.radius, ...(styled ? blockStyleCss(style, { dark }) : {}) }}
         >
             {title !== null && (
-                <header
-                    className={cn(
-                        'imcrm-group/head imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-px-4 imcrm-pt-3.5',
-                        open ? 'imcrm-pb-1.5' : 'imcrm-pb-3.5',
-                    )}
-                >
+                <header className={cn('imcrm-group/head imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2', headPad(look, open))}>
                     {collapsible ? (
                         <button
                             type="button"
@@ -245,7 +243,7 @@ export function LayoutBlockView({
                             className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-2 imcrm-text-left"
                             aria-expanded={open}
                         >
-                            <BlockTitle text={title} icon={Icon} />
+                            <BlockTitle text={title} icon={Icon} look={look} />
                             <ChevronDown
                                 className={cn(
                                     'imcrm-ml-auto imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-muted-foreground imcrm-opacity-0 imcrm-transition group-hover/head:imcrm-opacity-100',
@@ -254,11 +252,11 @@ export function LayoutBlockView({
                             />
                         </button>
                     ) : (
-                        <BlockTitle text={title} icon={Icon} />
+                        <BlockTitle text={title} icon={Icon} look={look} />
                     )}
                 </header>
             )}
-            {open && <div className={cn('imcrm-min-w-0 imcrm-flex-1', padFor(block))}>{body}</div>}
+            {open && <div className={cn('imcrm-min-w-0 imcrm-flex-1', padFor(block, look, title !== null))}>{body}</div>}
         </section>
     );
 }
@@ -277,7 +275,28 @@ function isEmptyActionButton(block: LayoutBlock, ctx: ReturnType<typeof useLayou
     return value === null || value === undefined || value === '';
 }
 
-function BlockTitle({ text, icon: Icon }: { text: string; icon?: LucideIcon | null }): JSX.Element {
+function BlockTitle({ text, icon: Icon, look = 'classic' }: { text: string; icon?: LucideIcon | null; look?: RecordStyle }): JSX.Element {
+    // v0.1.517 — «Limpia»: versalitas chicas; «Destacada»: ícono en un círculo
+    // y la letra de títulos; «Ejecutiva» y «Clásico»: el de siempre.
+    if (look === 'clean') {
+        return (
+            <h3 className="imcrm-lay-blocktitle imcrm-min-w-0 imcrm-truncate imcrm-text-[11.5px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-[0.06em] imcrm-text-muted-foreground">
+                {text}
+            </h3>
+        );
+    }
+    if (look === 'spotlight') {
+        return (
+            <h3 className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-2.5 imcrm-text-[15px] imcrm-font-bold imcrm-tracking-tight imcrm-text-foreground">
+                {Icon && (
+                    <span className="imcrm-flex imcrm-h-[30px] imcrm-w-[30px] imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-full imcrm-bg-card imcrm-shadow-imcrm-sm" style={{ color: 'var(--lay-accent)' }}>
+                        <Icon className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
+                    </span>
+                )}
+                <span className="imcrm-lay-heading imcrm-truncate">{text}</span>
+            </h3>
+        );
+    }
     return (
         <h3 className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-2 imcrm-text-[13px] imcrm-font-semibold imcrm-tracking-tight imcrm-text-foreground">
             {Icon && <Icon className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />}
@@ -286,9 +305,40 @@ function BlockTitle({ text, icon: Icon }: { text: string; icon?: LucideIcon | nu
     );
 }
 
-/** Relleno interno según el tipo (las filas de campos llevan el suyo). */
-function padFor(block: LayoutBlock): string {
-    if (block.type === 'fields' || block.type === 'files') return 'imcrm-px-2 imcrm-pb-2';
+/** Relleno del encabezado de una tarjeta según el estilo. */
+function headPad(look: RecordStyle, open: boolean): string {
+    switch (look) {
+        case 'clean':
+            return cn('imcrm-px-2', open ? 'imcrm-pb-1.5' : 'imcrm-pb-0');
+        case 'executive':
+            return cn('imcrm-px-4 imcrm-py-3', open && 'imcrm-border-b imcrm-border-border/80');
+        case 'spotlight':
+            return cn('imcrm-px-5 imcrm-pt-4', open ? 'imcrm-pb-2' : 'imcrm-pb-4');
+        default:
+            return cn('imcrm-px-4 imcrm-pt-3.5', open ? 'imcrm-pb-1.5' : 'imcrm-pb-3.5');
+    }
+}
+
+/** Relleno interno según el tipo (las filas de campos llevan el suyo) y el estilo. */
+function padFor(block: LayoutBlock, look: RecordStyle = 'classic', titled = true): string {
+    const props = block.type === 'fields' || block.type === 'files';
+    if (look === 'clean') {
+        if (props) return '';
+        if (block.type === 'field') return 'imcrm-py-1';
+        return titled ? 'imcrm-px-2 imcrm-pb-1' : 'imcrm-px-2 imcrm-py-1';
+    }
+    if (look === 'executive') {
+        if (props) return 'imcrm-px-2 imcrm-py-2';
+        if (block.type === 'related') return '';
+        return 'imcrm-p-4';
+    }
+    if (look === 'spotlight') {
+        if (props) return 'imcrm-px-3 imcrm-pb-3 imcrm-pt-1';
+        if (block.type === 'related') return 'imcrm-px-2 imcrm-pb-2';
+        if (block.type === 'field') return 'imcrm-px-5 imcrm-py-4';
+        return titled ? 'imcrm-px-5 imcrm-pb-5 imcrm-pt-1' : 'imcrm-p-5';
+    }
+    if (props) return 'imcrm-px-2 imcrm-pb-2';
     if (block.type === 'related') return 'imcrm-pt-1';
     if (block.type === 'description') return 'imcrm-px-4 imcrm-pb-4 imcrm-pt-3.5';
     if (block.type === 'field') return 'imcrm-p-4';
@@ -595,13 +645,25 @@ export function FieldsBlock({ ids, layout, columns }: { ids: number[]; layout: s
     const all = ids.map((id) => ctx.fieldsById.get(id)).filter((f): f is FieldEntity => f !== undefined);
     // A7 — los campos ocultos por su condición aparecen en cuanto se cumple.
     const list = all.filter((f) => !conditionHidden.has(f.id));
+    // v0.1.517 (ADR-S122) — en los estilos nuevos, los campos vacíos se pliegan
+    // en «N campos vacíos» (lo que se ve es lo que el registro TIENE). Se decide
+    // con lo que tenía al abrirse: vaciar un campo mientras se edita no lo
+    // esconde, y uno que se llena (aquí u otra persona) aparece.
+    const [filledAtOpen] = useState(() => new Set(list.filter((f) => !isBlankValue(ctx.values[f.slug])).map((f) => f.id)));
+    const [showEmpty, setShowEmpty] = useState(false);
     if (all.length > 0 && list.length === 0) return <></>;
     if (list.length === 0) return <p className="imcrm-px-2 imcrm-py-2 imcrm-text-sm imcrm-text-muted-foreground">{__('Sin campos en este bloque.')}</p>;
     const cols = layout === 'grid' ? Math.max(1, Math.min(3, columns)) : 1;
+    const keep = (f: FieldEntity): boolean =>
+        f.is_required === true || f.type === 'button' || f.type === 'checkbox' || filledAtOpen.has(f.id) || !isBlankValue(ctx.values[f.slug]);
+    const kept = list.filter(keep);
+    const emptyCount = list.length - kept.length;
+    const fold = ctx.theme.style !== 'classic' && ctx.preview !== true && kept.length > 0 && emptyCount >= 2;
+    const shown = fold && !showEmpty ? kept : list;
     return (
         <div className={cn('imcrm-props', layout === 'stacked' && 'imcrm-props-stacked')}>
             <div className="imcrm-props-grid" data-cols={String(cols)}>
-                {list.map((f) =>
+                {shown.map((f) =>
                     f.type === 'button' ? (
                         <ButtonPropRow key={f.id} field={f} />
                     ) : // En el portal, lo que el cliente no puede editar se ve como dato,
@@ -635,8 +697,31 @@ export function FieldsBlock({ ids, layout, columns }: { ids: number[]; layout: s
                     ),
                 )}
             </div>
+            {fold && (
+                <button
+                    type="button"
+                    onClick={() => setShowEmpty((v) => !v)}
+                    className="imcrm-mx-2 imcrm-mt-1 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-px-1 imcrm-py-0.5 imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground imcrm-transition-colors hover:imcrm-text-foreground"
+                    aria-expanded={showEmpty}
+                    data-testid="imcrm-props-empty-toggle"
+                >
+                    <ChevronDown className={cn('imcrm-h-3.5 imcrm-w-3.5 imcrm-transition-transform', !showEmpty && 'imcrm--rotate-90')} aria-hidden />
+                    {showEmpty
+                        ? __('Ocultar los campos vacíos')
+                        : sprintf(
+                              /* translators: %d: cantidad de campos vacíos */
+                              _n('%d campo vacío', '%d campos vacíos', emptyCount),
+                              emptyCount,
+                          )}
+                </button>
+            )}
         </div>
     );
+}
+
+/** Un valor que no dice nada (sin dato). */
+function isBlankValue(v: unknown): boolean {
+    return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 }
 
 /**
@@ -739,7 +824,20 @@ function MissingField(): JSX.Element {
 }
 
 /** Etapas de un select, clickeables: la forma más clara de mostrar un proceso. */
-export function StagesBlock({ fieldId, compact = false }: { fieldId: number; compact?: boolean }): JSX.Element | null {
+export function StagesBlock({
+    fieldId,
+    compact = false,
+    variant,
+}: {
+    fieldId: number;
+    compact?: boolean;
+    /**
+     * v0.1.517 (ADR-S122) — la forma: la de siempre, una línea fina
+     * («Limpia», «Destacada»), la ruta con flechas («Ejecutiva») o los
+     * segmentos claros sobre la portada oscura. Sin indicar, la del estilo.
+     */
+    variant?: 'classic' | 'line' | 'chevron' | 'hero';
+}): JSX.Element | null {
     const ctx = useLayoutCtx();
     const field = ctx.fieldsById.get(fieldId);
     if (!field || field.type !== 'select') return null;
@@ -747,6 +845,111 @@ export function StagesBlock({ fieldId, compact = false }: { fieldId: number; com
     const current = ctx.values[field.slug];
     const idx = opts.findIndex((o) => o.value === current);
     const editable = fieldEditable(ctx, field);
+    const style = ctx.theme.style;
+    const shape = variant ?? (style === 'executive' ? 'chevron' : style === 'classic' ? 'classic' : 'line');
+    const accent = ctx.theme.accent;
+    const pick = (active: boolean, value: string): void => ctx.setValue(field.slug, active ? null : value);
+    const titleOf = (label: string): string => (editable ? `${__('Pasar a')} ${label}` : label);
+
+    if (shape === 'chevron') {
+        const ink = accent.startsWith('#') ? '#fff' : 'hsl(var(--imcrm-primary-foreground))';
+        return (
+            <nav aria-label={field.label} className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto" data-stages="chevron">
+                <ol className="imcrm-flex imcrm-w-full imcrm-min-w-max">
+                    {opts.map((o, i) => {
+                        const done = idx >= 0 && i < idx;
+                        const active = i === idx;
+                        const first = i === 0;
+                        return (
+                            <li key={o.value} className="imcrm-min-w-[112px] imcrm-flex-1" style={first ? undefined : { marginLeft: -9 }}>
+                                <button
+                                    type="button"
+                                    disabled={!editable}
+                                    onClick={() => pick(active, o.value)}
+                                    className={cn(
+                                        'imcrm-flex imcrm-h-9 imcrm-w-full imcrm-items-center imcrm-justify-center imcrm-gap-1.5 imcrm-pr-4 imcrm-text-[12.5px] imcrm-transition-[filter]',
+                                        first ? 'imcrm-pl-3' : 'imcrm-pl-6',
+                                        editable && 'hover:imcrm-brightness-95',
+                                        active ? 'imcrm-font-semibold' : done ? 'imcrm-font-medium' : 'imcrm-text-muted-foreground',
+                                    )}
+                                    style={{
+                                        clipPath: first
+                                            ? 'polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)'
+                                            : 'polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)',
+                                        borderRadius: first ? '8px 0 0 8px' : undefined,
+                                        background: active ? accent : done ? `color-mix(in srgb, ${accent} 16%, hsl(var(--imcrm-card)))` : 'hsl(var(--imcrm-muted))',
+                                        color: active ? ink : done ? `color-mix(in srgb, ${accent} 70%, hsl(var(--imcrm-foreground)))` : undefined,
+                                    }}
+                                    aria-current={active ? 'step' : undefined}
+                                    title={titleOf(o.label)}
+                                >
+                                    {done && <Check className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />}
+                                    <span className="imcrm-truncate">{o.label}</span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ol>
+            </nav>
+        );
+    }
+
+    if (shape === 'line' || shape === 'hero') {
+        const hero = shape === 'hero';
+        const thick = hero || style === 'spotlight';
+        return (
+            <nav aria-label={field.label} className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto" data-stages={shape}>
+                <ol className="imcrm-flex imcrm-w-full imcrm-min-w-max imcrm-gap-1.5">
+                    {opts.map((o, i) => {
+                        const done = idx >= 0 && i < idx;
+                        const active = i === idx;
+                        const bar = hero
+                            ? active
+                                ? '#fff'
+                                : done
+                                  ? `color-mix(in srgb, ${accent} 40%, #fff)`
+                                  : 'rgba(255,255,255,.18)'
+                            : done || active
+                              ? accent
+                              : 'hsl(var(--imcrm-muted))';
+                        const label = hero
+                            ? { color: active ? '#fff' : done ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.55)' }
+                            : active
+                              ? { color: `color-mix(in srgb, ${accent} 78%, hsl(var(--imcrm-foreground)))` }
+                              : undefined;
+                        return (
+                            <li key={o.value} className="imcrm-min-w-[76px] imcrm-flex-1">
+                                <button
+                                    type="button"
+                                    disabled={!editable}
+                                    onClick={() => pick(active, o.value)}
+                                    className={cn(
+                                        'imcrm-flex imcrm-w-full imcrm-flex-col imcrm-items-start imcrm-gap-1.5 imcrm-rounded-md imcrm-px-1 imcrm-py-1 imcrm-text-left imcrm-transition-colors',
+                                        editable && (hero ? 'hover:imcrm-bg-white/10' : 'hover:imcrm-bg-accent/60'),
+                                    )}
+                                    aria-current={active ? 'step' : undefined}
+                                    title={titleOf(o.label)}
+                                >
+                                    <span className={cn('imcrm-w-full imcrm-rounded-full imcrm-transition-colors', thick ? 'imcrm-h-1.5' : 'imcrm-h-1')} style={{ background: bar, opacity: !hero && done ? 0.55 : 1 }} />
+                                    <span
+                                        className={cn(
+                                            'imcrm-truncate imcrm-text-xs',
+                                            active ? 'imcrm-font-semibold' : 'imcrm-font-medium',
+                                            !hero && !active && 'imcrm-text-muted-foreground',
+                                        )}
+                                        style={label}
+                                    >
+                                        {o.label}
+                                    </span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ol>
+            </nav>
+        );
+    }
+
     return (
         <nav aria-label={field.label} className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto imcrm-rounded-lg">
             <ol className="imcrm-flex imcrm-w-full imcrm-min-w-max imcrm-gap-1">
@@ -758,7 +961,7 @@ export function StagesBlock({ fieldId, compact = false }: { fieldId: number; com
                             <button
                                 type="button"
                                 disabled={!editable}
-                                onClick={() => ctx.setValue(field.slug, active ? null : o.value)}
+                                onClick={() => pick(active, o.value)}
                                 className={cn(
                                     'imcrm-group/stage imcrm-flex imcrm-w-full imcrm-flex-col imcrm-items-start imcrm-gap-1 imcrm-rounded-md imcrm-px-2.5 imcrm-text-left imcrm-transition-colors',
                                     compact ? 'imcrm-py-1.5' : 'imcrm-py-2',
@@ -766,11 +969,11 @@ export function StagesBlock({ fieldId, compact = false }: { fieldId: number; com
                                     active && 'imcrm-bg-card imcrm-shadow-imcrm-sm imcrm-ring-1 imcrm-ring-border',
                                 )}
                                 aria-current={active ? 'step' : undefined}
-                                title={editable ? `${__('Pasar a')} ${o.label}` : o.label}
+                                title={titleOf(o.label)}
                             >
                                 <span
                                     className="imcrm-h-1.5 imcrm-w-full imcrm-rounded-full imcrm-transition-colors"
-                                    style={{ background: done || active ? ctx.theme.accent : 'hsl(var(--imcrm-muted))', opacity: done ? 0.55 : 1 }}
+                                    style={{ background: done || active ? accent : 'hsl(var(--imcrm-muted))', opacity: done ? 0.55 : 1 }}
                                 />
                                 <span
                                     className={cn(

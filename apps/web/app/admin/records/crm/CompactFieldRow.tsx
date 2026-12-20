@@ -192,7 +192,7 @@ export function CompactFieldRow({
 
     if (property) {
         return (
-            <div className="imcrm-prop" data-prop={field.slug}>
+            <div className="imcrm-prop" data-prop={field.slug} data-type={field.type}>
                 <div className={cn('imcrm-prop-row imcrm-group imcrm-rounded-md imcrm-px-2 imcrm-py-1.5 imcrm-transition-colors hover:imcrm-bg-accent/50', editing && 'imcrm-bg-accent/40')}>
                     <div className="imcrm-flex imcrm-min-w-0 imcrm-items-start imcrm-gap-1">
                         <label

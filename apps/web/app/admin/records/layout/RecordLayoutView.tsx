@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, Loader2, Paintbrush, Trash2 } from 'lucide-react';
-import { readUnplacedFieldsOpen, unplacedLayoutFields, type AutoLayoutFlavor, type LayoutSection, type RecordLayoutV3 } from '@imagina-base/shared';
+import { readRecordStyle, readUnplacedFieldsOpen, unplacedLayoutFields, type AutoLayoutFlavor, type LayoutSection, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
 
 import { useContainerWidth } from '@/admin/dashboards/widgets/useContainerWidth';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ import { LayoutBlockView } from './LayoutBlocks';
 import { LayoutContext, useConditionHiddenIds, useLayoutCtx, useLayoutFeatures, type LayoutCtx } from './LayoutContext';
 import { designRecordHref, layoutHasConversation, readUnplacedOpenPref, writeUnplacedOpenPref } from './recordModalMode';
 import { LayoutHeader } from './LayoutHeader';
-import { resolveTheme, tint } from './layoutTheme';
+import { layoutRootProps, resolveTheme, tint, useLayoutFonts } from './layoutTheme';
 import { planSection } from './sectionPlan';
 import { useLayoutData } from './useLayoutData';
 import { useRecordAutosave } from './useRecordAutosave';
@@ -114,7 +114,9 @@ export function RecordLayoutView({
         [storeRules, fields, save.values, managedLocks, readonlyIds],
     );
     const fieldsById = useMemo(() => new Map(fields.map((f) => [f.id, f])), [fields]);
-    const theme = resolveTheme(layout?.theme);
+    // v0.1.517 (ADR-S122) — el estilo es de la lista, no del diseño.
+    const theme = resolveTheme(layout?.theme, readRecordStyle(list.settings as Record<string, unknown> | undefined));
+    useLayoutFonts(theme.style);
 
     // v0.1.470 — lo que la ventana flotante necesita saber de la ficha.
     useEffect(() => {
@@ -152,7 +154,7 @@ export function RecordLayoutView({
     return (
         <LayoutContext.Provider value={ctx}>
             <WidgetDataOverrideContext.Provider value={override}>
-                <div className="imcrm-lay-root imcrm-flex imcrm-flex-col" style={{ gap: theme.gap }} data-testid="imcrm-record-layout">
+                <div className="imcrm-lay-root imcrm-flex imcrm-flex-col" {...layoutRootProps(theme)} data-testid="imcrm-record-layout">
                     {!embedded && (
                     <Toolbar
                         list={list}
@@ -392,7 +394,7 @@ export function LayoutBody({ layout, pageId: controlled, onPageChange, renderHea
     const location = useLocation();
     const pageId = controlled ?? params.get('tab');
     const page = layout.pages.find((p) => p.id === pageId) ?? layout.pages[0]!;
-    const gap = resolveTheme(layout.theme).gap;
+    const { gap, style } = useLayoutCtx().theme;
     // v0.1.233 — un diseño puede no llevar cabecera (el portal anterior no la tenía).
     const header = (layout.header as { hidden?: unknown }).hidden === true ? null : <LayoutHeader header={layout.header} />;
     const goTo = (id: string): void => {
@@ -407,7 +409,18 @@ export function LayoutBody({ layout, pageId: controlled, onPageChange, renderHea
         <>
             {renderHeader ? renderHeader(header) : header}
             {layout.pages.length > 1 && (
-                <nav className="imcrm-flex imcrm-gap-1 imcrm-overflow-x-auto imcrm-border-b imcrm-border-border" style={{ overflowY: 'hidden' }} aria-label={__('Secciones de la ficha')}>
+                <nav
+                    className={cn(
+                        'imcrm-lay-tabs imcrm-flex imcrm-gap-1 imcrm-overflow-x-auto',
+                        style === 'executive'
+                            ? 'imcrm-self-start imcrm-max-w-full imcrm-rounded-[10px] imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-1'
+                            : style === 'spotlight'
+                              ? 'imcrm-max-w-full imcrm-gap-1.5'
+                              : 'imcrm-border-b imcrm-border-border',
+                    )}
+                    style={{ overflowY: 'hidden' }}
+                    aria-label={__('Secciones de la ficha')}
+                >
                     {layout.pages.map((p) => {
                         const active = p.id === page.id;
                         return (
@@ -415,12 +428,7 @@ export function LayoutBody({ layout, pageId: controlled, onPageChange, renderHea
                                 key={p.id}
                                 type="button"
                                 onClick={() => goTo(p.id)}
-                                className={cn(
-                                    'imcrm--mb-px imcrm-whitespace-nowrap imcrm-border-b-2 imcrm-px-3 imcrm-py-2 imcrm-text-sm imcrm-transition-colors',
-                                    active
-                                        ? 'imcrm-border-primary imcrm-font-semibold imcrm-text-foreground'
-                                        : 'imcrm-border-transparent imcrm-text-muted-foreground hover:imcrm-text-foreground',
-                                )}
+                                className={tabClass(style, active)}
                                 aria-current={active ? 'page' : undefined}
                             >
                                 {p.name}
@@ -437,9 +445,27 @@ export function LayoutBody({ layout, pageId: controlled, onPageChange, renderHea
     );
 }
 
+/** Una pestaña de la ficha según el estilo (subrayado, segmentos o píldoras). */
+function tabClass(style: RecordStyle, active: boolean): string {
+    const base = 'imcrm-whitespace-nowrap imcrm-text-sm imcrm-transition-colors';
+    if (style === 'executive')
+        return cn(base, 'imcrm-rounded-md imcrm-px-3 imcrm-py-1.5', active ? 'imcrm-bg-muted imcrm-font-semibold imcrm-text-foreground' : 'imcrm-text-muted-foreground hover:imcrm-text-foreground');
+    if (style === 'spotlight')
+        return cn(
+            base,
+            'imcrm-rounded-full imcrm-px-3.5 imcrm-py-1.5 imcrm-font-medium',
+            active ? 'imcrm-lay-tab-on imcrm-text-white' : 'imcrm-bg-muted/70 imcrm-text-muted-foreground hover:imcrm-text-foreground',
+        );
+    return cn(
+        base,
+        'imcrm--mb-px imcrm-border-b-2 imcrm-px-3 imcrm-py-2',
+        active ? 'imcrm-border-primary imcrm-font-semibold imcrm-text-foreground' : 'imcrm-border-transparent imcrm-text-muted-foreground hover:imcrm-text-foreground',
+    );
+}
+
 export function SectionView({ section, gap }: { section: LayoutSection; gap: number }): JSX.Element | null {
     const [ref, width] = useContainerWidth<HTMLDivElement>();
-    const accent = useLayoutCtx().theme.accent;
+    const { accent, style } = useLayoutCtx().theme;
     if (section.blocks.every((col) => col.length === 0)) return null;
     // v0.1.234 — el reparto se decide con el ancho que HAY (ver sectionPlan).
     const plan = planSection(section, width, gap);
@@ -450,7 +476,11 @@ export function SectionView({ section, gap }: { section: LayoutSection; gap: num
               ? { gap, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }
               : { gap };
     return (
-        <section className="imcrm-flex imcrm-flex-col imcrm-gap-2" style={sectionStyle(section, accent)}>
+        <section
+            className="imcrm-lay-section imcrm-flex imcrm-flex-col imcrm-gap-2"
+            style={sectionStyle(section, accent, style)}
+            data-tone={toneOf(section, style)}
+        >
             {section.title && <SectionTitle text={section.title} />}
             <div ref={ref} className="imcrm-lay-grid" style={gridStyle} data-section-mode={plan.mode}>
                 {plan.columns.map((w, i) => (
@@ -478,9 +508,12 @@ export function SectionView({ section, gap }: { section: LayoutSection; gap: num
  * con transparencia — así se ve igual de bien en claro y en oscuro (un hex
  * claro fijo encendería la ficha en modo oscuro).
  */
-export function sectionStyle(section: LayoutSection, accent?: string): CSSProperties | undefined {
+export function sectionStyle(section: LayoutSection, accent?: string, style: RecordStyle = 'classic'): CSSProperties | undefined {
     const bg = typeof section.style?.bg === 'string' ? section.style.bg : undefined;
     if (bg) return { background: bg, padding: 16, borderRadius: 14 };
+    // v0.1.517 — en los estilos nuevos la banda la dibuja el CSS del estilo
+    // (franja con líneas finas, tarjeta de cifras o nada): ver `toneOf`.
+    if (style !== 'classic') return undefined;
     const tone = section.style?.tone;
     if (tone === 'accent' && accent) {
         return {
@@ -496,8 +529,14 @@ export function sectionStyle(section: LayoutSection, accent?: string): CSSProper
     return undefined;
 }
 
+/** La banda de una sección en los estilos nuevos (el CSS la dibuja por `data-tone`). */
+export function toneOf(section: LayoutSection, style: RecordStyle): 'band' | undefined {
+    if (style === 'classic' || typeof section.style?.bg === 'string') return undefined;
+    return section.style?.tone === 'accent' || section.style?.tone === 'muted' ? 'band' : undefined;
+}
+
 export function SectionTitle({ text }: { text: string }): JSX.Element {
-    return <h2 className="imcrm-text-sm imcrm-font-semibold imcrm-tracking-tight imcrm-text-foreground">{text}</h2>;
+    return <h2 className="imcrm-lay-section-title imcrm-text-sm imcrm-font-semibold imcrm-tracking-tight imcrm-text-foreground">{text}</h2>;
 }
 
 function Toolbar({

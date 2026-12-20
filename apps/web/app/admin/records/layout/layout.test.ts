@@ -4,6 +4,7 @@ import type { FieldEntity } from '@/types/field';
 
 import { daysFromToday, pctOf, relativeLabel } from './FieldDisplay';
 import { fieldEditable, type LayoutCtx } from './LayoutContext';
+import { isFigureField, pickHeaderFigure } from './LayoutHeader';
 import { resolveTheme } from './layoutTheme';
 
 const field = (type: FieldEntity['type'], config: Record<string, unknown> = {}): FieldEntity =>
@@ -45,7 +46,33 @@ describe('ficha v3 — formas de mostrar y tema', () => {
             radius: 18,
             gap: 24,
             surface: 'outlined',
+            style: 'classic',
         });
+    });
+
+    it('v0.1.517 — los estilos nuevos fijan esquinas, aire y superficie; el acento vale en todos', () => {
+        const theme = { preset: 'corporate' as const, accent: '#111111', density: 'spacious' as const, radius: 'xl' as const, surface: 'cards' as const };
+        expect(resolveTheme(theme, 'clean')).toEqual({ accent: '#111111', radius: 10, gap: 24, surface: 'flat', style: 'clean' });
+        expect(resolveTheme(theme, 'executive')).toEqual({ accent: '#111111', radius: 12, gap: 16, surface: 'outlined', style: 'executive' });
+        expect(resolveTheme({ preset: 'fresh' }, 'spotlight')).toMatchObject({ accent: '#0f9f6e', radius: 18, style: 'spotlight' });
+        // Sin estilo (el portal), el Clásico de siempre.
+        expect(resolveTheme(theme).style).toBe('classic');
+        expect(resolveTheme(theme, 'classic').radius).toBe(18);
+    });
+
+    it('v0.1.517 — la cifra de la portada: la elegida, la primera numérica de la cabecera o ninguna', () => {
+        const f = (id: number, type: FieldEntity['type']): FieldEntity => ({ ...field(type), id, slug: `f${id}` }) as FieldEntity;
+        const estado = f(1, 'select');
+        const monto = f(2, 'currency');
+        const prob = f(3, 'percent');
+        const byId = new Map([estado, monto, prob].map((x) => [x.id, x]));
+        const header = (figure?: number | null) => ({ subtitle_field_ids: [], chip_field_ids: [1, 3, 2], show_meta: true, ...(figure !== undefined ? { figure_field_id: figure } : {}) }) as never;
+        expect(pickHeaderFigure(header(), [estado, prob, monto], byId)).toBe(prob);
+        expect(pickHeaderFigure(header(2), [estado, prob, monto], byId)).toBe(monto);
+        expect(pickHeaderFigure(header(null), [estado, prob, monto], byId)).toBeNull();
+        expect(pickHeaderFigure(header(), [estado], byId)).toBeNull();
+        expect(isFigureField(estado)).toBe(false);
+        expect(isFigureField(monto)).toBe(true);
     });
 });
 
