@@ -98,6 +98,9 @@ import {
     type LayoutFieldLite,
     type RecordLayoutV3,
     recordLayoutSchema,
+    recordStyleSchema,
+    readRecordStyle,
+    type RecordStyle,
     timeBucketSchema,
     updateAutomationSchema,
     updateFieldSchema,
@@ -777,7 +780,18 @@ type Payload =
     // APLICAR (se relee la lista), así una propuesta vieja no pisa lo
     // que otra persona cambió entre proponer y aplicar.
     | { kind: 'configure_portal'; listId: number; listSlug: string; portal: Record<string, unknown> | null; v3: RecordLayoutV3 | null }
-    | { kind: 'configure_record_layout'; listId: number; listSlug: string; layout: 'classic' | 'crm'; templateId: string | null; custom: CrmCustomConfig | null; v3?: RecordLayoutV3 | null }
+    | {
+          kind: 'configure_record_layout';
+          listId: number;
+          listSlug: string;
+          layout: 'classic' | 'crm';
+          templateId: string | null;
+          custom: CrmCustomConfig | null;
+          v3?: RecordLayoutV3 | null;
+          /** v0.1.517 (ADR-S122) — el estilo de la ficha; `styleOnly` lo cambia sin tocar el diseño. */
+          style?: RecordStyle;
+          styleOnly?: boolean;
+      }
     | { kind: 'update_automation'; listId: number; listSlug: string; automationId: number; patch: UpdateAutomationInput }
     | { kind: 'delete_automation'; listId: number; listSlug: string; automationId: number }
     | { kind: 'update_view'; listId: number; listSlug: string; viewId: number; patch: UpdateViewInput }
@@ -849,9 +863,12 @@ const CAPABILITY_BY_KIND: Record<StructureKind, Capability> = {
     configure_payment_columns: 'manage_fields',
 };
 
+/** v0.1.517 — los nombres de los estilos de la ficha, como los ve la persona. */
+const RECORD_STYLE_NAMES: Record<RecordStyle, string> = { clean: 'Limpia', executive: 'Ejecutiva', spotlight: 'Destacada', classic: 'Clásico' };
+
 /** Claves de `settings` que cada propuesta de configuración PISA; el resto se conserva. */
 const PORTAL_SETTING_KEYS = ['portal', 'portal_template', 'portal_layout_v3'] as const;
-const LAYOUT_SETTING_KEYS = ['record_layout', 'crm_template_id', 'crm_template_custom', 'record_layout_v3'] as const;
+const LAYOUT_SETTING_KEYS = ['record_layout', 'crm_template_id', 'crm_template_custom', 'record_layout_v3', 'record_layout_style'] as const;
 
 /**
  * Herramientas de ESTRUCTURA del asistente (fase 1, ADR-S21): leer el
@@ -1091,6 +1108,11 @@ export class StructureTools implements AiProposalApplier {
                     .boolean()
                     .optional()
                     .describe('Cómo empieza «Otros campos»: false (lo de fábrica) plegada, true abierta. Mismas reglas que show_unplaced_fields.'),
+                style: recordStyleSchema
+                    .optional()
+                    .describe(
+                        'Sólo con crm: el ESTILO de la ficha (cómo se ve, no qué muestra; vale para cualquier diseño o plantilla). clean = «Limpia» (sin cajas, líneas finas; el de fábrica), executive = «Ejecutiva» (tarjetas con borde, etapas en flechas), spotlight = «Destacada» (portada oscura con la cifra clave), classic = «Clásico» (el anterior, con theme.preset). Mándalo solo, con layout crm, para cambiar el estilo sin tocar el diseño.',
+                    ),
             }),
             run: (ctx, input) => this.proposeConfigureRecordLayout(ctx, input as ConfigureLayoutSpec),
         });
@@ -1475,10 +1497,13 @@ export class StructureTools implements AiProposalApplier {
                               }).map((f) => f.slug),
                           }
                         : {};
+                    // v0.1.517 (ADR-S122) — el estilo con que se dibuja la ficha diseñada.
+                    const style = layout.layout === 'crm' ? { style: readRecordStyle(settings) } : {};
                     return v3
-                        ? { layout: layout.layout, template: 'design', design: describeRecordLayoutV3(v3, fields.map((f) => ({ id: f.id, slug: f.slug, label: f.label, type: f.type }))), ...unplaced }
+                        ? { layout: layout.layout, ...style, template: 'design', design: describeRecordLayoutV3(v3, fields.map((f) => ({ id: f.id, slug: f.slug, label: f.label, type: f.type }))), ...unplaced }
                         : {
                               layout: layout.layout,
+                              ...style,
                               template: layout.layout === 'crm' ? layout.template : null,
                               custom_blocks: layout.layout === 'crm' && layout.template === 'custom' ? describeCrmConfig(layout.custom) : [],
                               ...unplaced,
@@ -2907,7 +2932,17 @@ export class StructureTools implements AiProposalApplier {
             }
         };
 
+        // v0.1.517 (ADR-S122) — el estilo: sólo él, o junto con lo demás.
+        const currentStyle = readRecordStyle(settings);
+        const styleChange = (): void => {
+            if (input.style !== undefined && (input.style !== currentStyle || current.layout !== 'crm')) {
+                changes.push({ label: 'Estilo', from: current.layout === 'crm' ? RECORD_STYLE_NAMES[currentStyle] : null, to: RECORD_STYLE_NAMES[input.style] });
+            }
+        };
+        const styleOnly = input.style !== undefined && !input.design && input.template === undefined && input.custom === undefined && !flagsGiven;
+
         if (input.layout === 'classic') {
+            if (input.style !== undefined) throw new AiToolError('`style` sólo aplica a la ficha diseñada (layout crm).');
             if (input.design || input.custom) throw new AiToolError('`design` y `custom` sólo aplican con layout crm.');
             if (flagsGiven) throw new AiToolError('`show_unplaced_fields` y `unplaced_fields_open` sólo aplican a una ficha diseñada propia.');
             if (current.layout === 'classic') throw new AiToolError('La ficha ya usa el formulario clásico.');
@@ -2922,6 +2957,10 @@ export class StructureTools implements AiProposalApplier {
             if (current.layout !== 'crm') changes.push({ label: 'Ficha', from: layoutLabel(current.layout), to: layoutLabel('crm') });
             changes.push({ label: 'Diseño', from: hasDesign ? 'Diseño propio' : current.layout === 'crm' ? crmTemplateLabel(current.template) : null, to: `${v3.pages.length} pestaña(s): ${v3.pages.map((p) => p.name).join(', ')}` });
             flagChanges(null);
+            styleChange();
+        } else if (styleOnly && current.layout === 'crm') {
+            styleChange();
+            if (changes.length === 0) throw new AiToolError(`La ficha ya usa el estilo «${RECORD_STYLE_NAMES[currentStyle]}».`);
         } else if (flagsGiven && input.template === undefined && input.custom === undefined) {
             // v0.1.470 — sólo «Otros campos», sin tocar el diseño.
             const own = readRecordLayoutV3(settings) ?? (current.layout === 'crm' && current.template === 'custom' && current.custom ? migrateCrmV2ToV3(current.custom as never, lite as never) : null);
@@ -2931,6 +2970,7 @@ export class StructureTools implements AiProposalApplier {
             v3 = withFlags(own);
             templateId = 'custom';
             flagChanges(own);
+            styleChange();
             if (changes.length === 0) throw new AiToolError('La ficha ya está así.');
         } else {
             templateId = input.template ?? (current.layout === 'crm' && !hasDesign ? current.template : 'auto');
@@ -2956,6 +2996,7 @@ export class StructureTools implements AiProposalApplier {
                 changes.push({ label: 'Plantilla', from: hasDesign ? 'Diseño propio' : current.layout === 'crm' ? crmTemplateLabel(current.template) : null, to: crmTemplateLabel(templateId) });
             }
             if (hasDesign && templateId !== 'custom') warnings.push('El diseño hecho en el editor se reemplaza por la plantilla integrada.');
+            styleChange();
             if (changes.length === 0) throw new AiToolError(`La ficha ya usa la plantilla ${crmTemplateLabel(templateId)}.`);
         }
         return this.saveProposal(ctx, {
@@ -2964,10 +3005,20 @@ export class StructureTools implements AiProposalApplier {
             summary: `${changes.map((c) => `${c.label.toLowerCase()}: ${c.to}`).join('; ')}.${warnings.length ? ` ${warnings.join(' ')}` : ''}`,
             // Pisar un diseño hecho a mano en el editor es irreversible desde aquí
             // (cambiar sólo «Otros campos» no lo pisa).
-            destructive: hasDesign && input.layout === 'crm' && !(flagsGiven && !input.design && input.template === undefined && input.custom === undefined),
+            destructive: hasDesign && input.layout === 'crm' && !((flagsGiven || styleOnly) && !input.design && input.template === undefined && input.custom === undefined),
             listSlug: list.slug,
             preview: { changes, blocks },
-            payload: { kind: 'configure_record_layout', listId: list.id, listSlug: list.slug, layout: input.layout, templateId, custom, v3 },
+            payload: {
+                kind: 'configure_record_layout',
+                listId: list.id,
+                listSlug: list.slug,
+                layout: input.layout,
+                templateId,
+                custom,
+                v3,
+                ...(input.style !== undefined ? { style: input.style } : {}),
+                ...(styleOnly && current.layout === 'crm' ? { styleOnly: true } : {}),
+            },
         });
     }
 
@@ -3593,7 +3644,19 @@ export class StructureTools implements AiProposalApplier {
                 };
             }
             case 'configure_record_layout': {
+                if (payload.styleOnly && payload.style) {
+                    const list = await this.mergeSettings(ctx.tenantId, payload.listId, LAYOUT_SETTING_KEYS, { record_layout_style: payload.style });
+                    return {
+                        message: `La ficha de «${list.name}» ahora usa el estilo «${RECORD_STYLE_NAMES[payload.style]}».`,
+                        links: [
+                            { label: 'Ver la lista', href: `/lists/${list.slug}/records` },
+                            { label: 'Apariencia de la lista', href: `/lists/${list.slug}/edit?s=apariencia` },
+                        ],
+                        warnings: [],
+                    };
+                }
                 const values: Record<string, unknown> = { record_layout: payload.layout };
+                if (payload.style) values.record_layout_style = payload.style;
                 if (payload.layout === 'crm') {
                     values.crm_template_id = payload.templateId ?? 'auto';
                     if (payload.custom) values.crm_template_custom = payload.custom;
@@ -5345,6 +5408,7 @@ interface ConfigurePortalSpec {
 
 interface ConfigureLayoutSpec {
     design?: RecordDesignSpec;
+    style?: RecordStyle;
     show_unplaced_fields?: boolean;
     unplaced_fields_open?: boolean;
     list: string;

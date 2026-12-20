@@ -245,6 +245,12 @@ export const layoutHeaderSchema = z
         chip_field_ids: z.array(idSchema).max(8).default([]),
         /** Un select mostrado como ETAPAS bajo la cabecera (clickeable). */
         stages_field_id: idSchema.nullable().optional(),
+        /**
+         * v0.1.517 — La cifra clave que el estilo «Destacada» pone en grande en
+         * la portada (el valor del negocio). Sin definir: la primera propiedad
+         * numérica de la cabecera; null: ninguna.
+         */
+        figure_field_id: idSchema.nullable().optional(),
         cover: z
             .object({
                 kind: z.enum(['none', 'color', 'gradient', 'image']).default('gradient'),

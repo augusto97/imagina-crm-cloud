@@ -26,22 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.484-tableros-estilos',
-        version: '0.1.484',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Tres estilos nuevos para tus tableros: Estudio, Nocturno e Informe',
-        summary:
-            'Con un clic cambias cómo se ve el tablero completo: Estudio (claro, cifras grandes y curvas con el período anterior punteado), Nocturno (oscuro, con brillo) o Informe (una hoja con títulos con serifa y lo importante resaltado).',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- Se elige al editar el tablero, con el botón **Estilo**.',
-            '- Los datos, los filtros y los permisos no cambian. El enlace público se ve con el mismo estilo.',
-            '- Un widget que pintaste a mano conserva su diseño.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.485-widgets-formas',
         version: '0.1.485',
         date: '2026-12-03',
@@ -532,5 +516,25 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             '- En la tienda, un pedido por WhatsApp, transferencia o contra entrega que nadie confirma en 48 horas se cancela solo y devuelve el stock. Lo cambias en **Pago y entrega**.',
         ].join('\n'),
         action: { label: 'Ir a Seguridad', href: '/settings?s=seguridad' },
+    },
+    {
+        key: 'v0.1.517-ficha-estilos',
+        version: '0.1.517',
+        date: '2026-12-20',
+        kind: 'feature',
+        title: 'Tres estilos nuevos para la ficha de tus registros',
+        summary:
+            'Elige cómo se ve la ficha de cada lista: Limpia (sin cajas, el dato manda), Ejecutiva (tarjetas y etapas en flechas) o Destacada (portada oscura con la cifra clave). Está en Configurar lista → Apariencia.',
+        media: { illustration: 'ficha-estilos' },
+        body: [
+            '- El estilo cambia cómo se ve la ficha, no lo que muestra: vale para la plantilla que uses y para un diseño hecho en el editor.',
+            '- **Limpia** es el de toda lista nueva y el de las que usan una plantilla. Las fichas que ya diseñaste a mano siguen en **Clásico**, como las dejaste.',
+            '- En Limpia, Ejecutiva y Destacada los campos vacíos se pliegan en **N campos vacíos**: la ficha muestra lo que el registro tiene y con un toque ves el resto.',
+            '- En **Destacada** eliges la cifra que va en grande en la portada (el valor del negocio, por ejemplo) desde el editor: toca la cabecera y busca **Cifra destacada**.',
+            '- También lo eliges en el editor de la ficha, en **Tema de la ficha → Estilo**.',
+        ].join('\n'),
+        action: { label: 'Ir a mis listas', href: '/lists' },
+        audience: { roles: ['admin', 'manager'] },
+        featured: true,
     },
 ];

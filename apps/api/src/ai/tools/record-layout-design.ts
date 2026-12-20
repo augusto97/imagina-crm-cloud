@@ -137,6 +137,9 @@ export const recordDesignSpec = z.object({
             subtitle_fields: z.array(slug).max(4).optional(),
             chip_fields: z.array(slug).max(8).optional().describe('Propiedades clave como chips editables'),
             stages_field: slug.optional().describe('Un select mostrado como etapas bajo la cabecera'),
+            figure_field: slug
+                .optional()
+                .describe('Estilo «Destacada»: la cifra (moneda o número) que va en grande en la portada; sin indicar, la primera numérica de chip_fields'),
             cover: z.enum(['gradient', 'color', 'none']).optional(),
             avatar: z.enum(['initials', 'none']).optional(),
             hidden: z.boolean().optional().describe('Sin cabecera (sólo el contenido)'),
@@ -484,6 +487,9 @@ export function buildRecordLayoutV3(spec: RecordDesignSpec, ctx: DesignContext):
         subtitle_field_ids: (h.subtitle_fields ?? []).map((s) => ownField(s, 'header.subtitle_fields').id),
         chip_field_ids: (h.chip_fields ?? []).map((s) => ownField(s, 'header.chip_fields').id),
         stages_field_id: h.stages_field ? ownField(h.stages_field, 'header.stages_field', ['select']).id : null,
+        ...(h.figure_field
+            ? { figure_field_id: ownField(h.figure_field, 'header.figure_field', ['currency', 'number', 'percent', 'rollup', 'computed', 'duration', 'time_tracked']).id }
+            : {}),
         cover: { kind: h.cover ?? 'gradient' },
         avatar: { kind: h.avatar ?? 'initials' },
         // Al cliente no le sirve "creado por / actualizado".

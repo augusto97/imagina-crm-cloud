@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { readRecordLayoutV3 } from '@imagina-base/shared';
+import { useState } from 'react';
+import { readRecordLayoutV3, readRecordStyle, type RecordStyle } from '@imagina-base/shared';
 import { Link } from 'react-router';
 import { Check, LayoutDashboard, Loader2, SlidersHorizontal, Sparkles, UserSquare2 } from 'lucide-react';
 
@@ -9,8 +10,9 @@ import { useToast } from '@/components/ui/toast';
 import { useUpdateList } from '@/hooks/useLists';
 import { recordsKeys } from '@/hooks/useRecords';
 import { CRM_TEMPLATES, CUSTOM_TEMPLATE_ID, DEFAULT_TEMPLATE_ID } from '@/lib/crmTemplates';
-import { __ } from '@/lib/i18n';
+import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { RecordStylePicker, RECORD_STYLE_LABEL } from '@/admin/records/layout/RecordStylePicker';
 import type { ListSummary } from '@/types/list';
 
 interface AppearancePanelProps {
@@ -43,6 +45,23 @@ export function AppearancePanel({ list }: AppearancePanelProps): JSX.Element {
     const hasDesign = readRecordLayoutV3(list.settings) !== null;
     const currentTemplateId = hasDesign ? CUSTOM_TEMPLATE_ID : settings.crm_template_id ?? DEFAULT_TEMPLATE_ID;
     const confirm = useConfirm();
+    // v0.1.517 (ADR-S122) — el estilo de la ficha; se marca al tocarlo (optimista).
+    const savedStyle = readRecordStyle(list.settings as Record<string, unknown> | undefined);
+    const [pendingStyle, setPendingStyle] = useState<RecordStyle | null>(null);
+    const currentStyle = pendingStyle ?? savedStyle;
+
+    const setStyle = async (next: RecordStyle): Promise<void> => {
+        if (next === currentStyle) return;
+        setPendingStyle(next);
+        try {
+            await update.mutateAsync({ settings: { record_layout_style: next } });
+            toast.success(sprintf(__('Estilo «%s» aplicado'), RECORD_STYLE_LABEL[next]));
+        } catch (err) {
+            if (err instanceof Error) toast.error(__('No se pudo cambiar el estilo'), err.message);
+        } finally {
+            setPendingStyle(null);
+        }
+    };
 
     const setLayout = async (next: RecordLayout): Promise<void> => {
         if (next === currentLayout) return;
@@ -121,12 +140,24 @@ export function AppearancePanel({ list }: AppearancePanelProps): JSX.Element {
                 </div>
 
                 {currentLayout === 'crm' && (
+                    <div className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-muted/20 imcrm-p-4" data-tour="list-record-style">
+                        <div>
+                            <h4 className="imcrm-text-sm imcrm-font-semibold">{__('Estilo')}</h4>
+                            <p className="imcrm-text-xs imcrm-text-muted-foreground">
+                                {__('Cómo se ve la ficha: la cabecera, las tarjetas, las etapas y las propiedades. Cambia el aspecto, no lo que muestra; vale también para un diseño hecho en el editor.')}
+                            </p>
+                        </div>
+                        <RecordStylePicker value={currentStyle} onChange={(s) => void setStyle(s)} disabled={update.isPending && pendingStyle === null} />
+                    </div>
+                )}
+
+                {currentLayout === 'crm' && (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-muted/20 imcrm-p-4">
                         <div>
                             <h4 className="imcrm-text-sm imcrm-font-semibold">{__('Plantilla')}</h4>
                             <p className="imcrm-text-xs imcrm-text-muted-foreground">
                                 {__(
-                                    'Todas se arman solas con tus campos y relaciones; cambia la composición y el estilo. Si quieres retocarla, abre el editor: arranca desde la que elegiste.',
+                                    'Todas se arman solas con tus campos y relaciones; cambia qué va en cada lugar. Si quieres retocarla, abre el editor: arranca desde la que elegiste.',
                                 )}
                             </p>
                         </div>

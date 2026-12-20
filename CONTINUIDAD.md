@@ -458,6 +458,20 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Estilos de la ficha diseñada (2026-12-20) — v0.1.517, ADR-S122**: el
+usuario dijo que los diseños actuales «no me gustan»; se analizó (el editor y
+el modelo v3 alcanzan, lo feo era la capa visual), se hizo la maqueta con tres
+direcciones (https://claude.ai/artifact/HyvcPoXwFSnPNkaB7sb5AM) y respondió
+«me gustan todas, déjalas como estilos que cada lista elige». Hecho: cada lista
+elige **Limpia** (por defecto), **Ejecutiva**, **Destacada** o **Clásico** (la
+de antes) en Apariencia o en el editor (Tema de la ficha → Estilo); las listas
+que ya tenían diseño propio quedaron en Clásico (migración 0148). Destacada
+usa Poppins (no Plus Jakarta Sans: la CSP no deja fuentes externas y sólo hay
+fuentes auto-alojadas). **Fases siguientes (sin pedir aún)**: plantillas
+integradas recompuestas para cada estilo, panel lateral de datos fijo y
+secciones prediseñadas en el editor, estilos para el portal del cliente (hoy
+siempre Clásico), y que la cifra destacada no repita un KPI del cuerpo.
+
 **Auditoría de seguridad IV (2026-12-17) — v0.1.514, ADR-S121 (SEC-46..49)**:
 pedido «que ni la fuerza bruta pueda afectarla». Hecho en la app: freno de
 intentos sin bloquear cuentas ajenas, compuerta de argon2, 2FA obligatorio en
@@ -1836,6 +1850,42 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-20 · v0.1.517 (función nueva: estilos de la ficha, ADR-S122)** —
+  Pedido: «quiero… diseños más bonitos y profesionales» → análisis → maqueta
+  con tres direcciones → «me gustan todas, déjalas como estilos que cada lista
+  elige». **Qué**: `settings.record_layout_style` (`clean` | `executive` |
+  `spotlight` | `classic`, `shared/schemas/record-style.ts`, por defecto
+  `clean`); migración **0148** pone `classic` a las listas con diseño propio
+  guardado. `resolveTheme(theme, style)` fija radio/espacio/superficie de los
+  estilos nuevos (el acento vale en todos; esquinas/espacio/tarjetas sólo en
+  Clásico); la raíz lleva `data-lay-style` + `--lay-accent`/`--lay-gap` y el
+  dibujo vive en `globals.css`. `LayoutHeader` reescrito: Limpia (miga, título
+  grande, etapas en línea), Ejecutiva (tarjeta con iniciales/foto, etapas en
+  chevrones, chips en franja), Destacada (portada oscura o imagen, Poppins,
+  **cifra destacada** `header.figure_field_id`: auto = primer chip numérico,
+  `null` = ninguna). `StagesBlock` con variantes; bloques sin caja en Limpia y
+  tarjetas suaves en Destacada; bandas de tono por estilo; propiedades en
+  mosaico en Destacada; «N campos vacíos» (pliega sólo si hay ≥2 vacíos y uno
+  lleno; nunca obligatorios, botones, casillas ni lo lleno al abrir; no en el
+  editor). **Dónde se elige**: Apariencia de la lista (caja «Estilo»,
+  `data-tour="list-record-style"`) y el editor (`RecordStylePicker`, cifra
+  destacada en Cabecera). Portal sigue en Clásico. Asistente/MCP: `style` en
+  `propose_configure_record_layout` (sólo estilo = no destructivo),
+  `header.figure_field` en el diseño a medida, `get_list_schema` lo informa (la
+  skill de integraciones no cambia: no lista parámetros). Ayuda: guía
+  `record-design` con el paso del estilo; novedad `v0.1.517-ficha-estilos` con
+  ilustración nueva `ficha-estilos` (se quitó la más vieja para dejar 30).
+  **Pruebas**: shared 1322/1322 (nuevo `record-style.test`); web layout 29,
+  ayuda/aprende/novedades/listas/recorridos 98; `ai-list-config.spec` 25/25
+  (caso nuevo del estilo); typecheck api/web, build y presupuesto del bundle
+  (app 790/830 KB). E2E en escritorio (los 4 estilos en Oportunidades,
+  Tickets y Clientes), celular 390, modo oscuro, ventana flotante, editor
+  (elegir Destacada + cifra Monto + Ctrl+S → la ficha muestra la cifra) y
+  plegado (4 vacíos, 8 → 12 propiedades). Migración verificada con filas de
+  prueba (v3 guardado → classic; v3 nulo, plantilla integrada y vacío → Limpia;
+  estilo existente se respeta). Arreglos en el camino: título cortado de
+  Ejecutiva en el celular (sin tile <480 px) y etiquetas truncadas (ahora se
+  parten). **Queda**: las fases del §10.
 - **2026-12-17 · v0.1.516 (cambio menor)** — Al usuario le llegó el aviso
   «Redis puede borrar datos cuando se llena» (ya se había arreglado por consola
   el 2026-11-14: lo más probable es que el panel de ServerAvatar lo haya

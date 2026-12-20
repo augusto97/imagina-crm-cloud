@@ -8,7 +8,8 @@ import { cn } from '@/lib/utils';
 
 import { LayoutBlockView } from '../LayoutBlocks';
 import { useLayoutCtx } from '../LayoutContext';
-import { LayoutBody, SectionTitle, sectionStyle } from '../RecordLayoutView';
+import { LayoutBody, SectionTitle, sectionStyle, toneOf } from '../RecordLayoutView';
+import { layoutRootProps } from '../layoutTheme';
 import { BLOCK_CATALOG, CATEGORY_LABEL, blockIcon, blockLabel, type CatalogCategory } from './blockCatalog';
 import { isLayoutDrag, readDrag, useEditor, writeDrag } from './editorState';
 import {
@@ -31,9 +32,12 @@ import {
  */
 export function EditorCanvas({ onPageChange }: { onPageChange: (id: string) => void }): JSX.Element {
     const ed = useEditor();
+    const root = layoutRootProps(useLayoutCtx().theme);
     return (
         <div
             className="imcrm-lay-root imcrm-flex imcrm-flex-col imcrm-gap-4"
+            data-lay-style={root['data-lay-style']}
+            style={{ ...root.style, gap: undefined }}
             onClick={(e) => {
                 if (e.target === e.currentTarget) ed.select({ kind: 'page' });
             }}
@@ -90,14 +94,15 @@ function SectionChrome({ section, gap }: { section: LayoutSection; gap: number }
     const ed = useEditor();
     const selected = ed.selection?.kind === 'section' && ed.selection.id === section.id;
     const empty = section.blocks.every((c) => c.length === 0);
-    const accent = useLayoutCtx().theme.accent;
+    const { accent, style } = useLayoutCtx().theme;
     return (
         <section
+            data-tone={toneOf(section, style)}
             className={cn(
-                'imcrm-group/s imcrm-relative imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-[14px] imcrm-outline imcrm-outline-2 imcrm-outline-offset-4 imcrm-transition-[outline-color]',
+                'imcrm-lay-section imcrm-group/s imcrm-relative imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-[14px] imcrm-outline imcrm-outline-2 imcrm-outline-offset-4 imcrm-transition-[outline-color]',
                 selected ? 'imcrm-outline-primary' : 'imcrm-outline-dashed imcrm-outline-transparent hover:imcrm-outline-border',
             )}
-            style={sectionStyle(section, accent)}
+            style={sectionStyle(section, accent, style)}
             data-testid="editor-section"
             onClick={(e) => {
                 if (e.target === e.currentTarget) ed.select({ kind: 'section', id: section.id });

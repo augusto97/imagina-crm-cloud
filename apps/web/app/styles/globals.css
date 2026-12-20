@@ -1513,6 +1513,183 @@ body.imcrm-grid-selecting {
 }
 
 /*
+ * v0.1.517 (ADR-S122) — Estilos de la ficha diseñada. La raíz lleva
+ * `data-lay-style` (clean | executive | spotlight | classic) y las variables
+ * `--lay-accent` y `--lay-gap`. Los colores salen de los tokens del tema o del
+ * acento mezclado (color-mix): se ven bien en claro y en oscuro.
+ */
+.imcrm-lay-heading {
+    font-family: 'Poppins', var(--imcrm-font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+.imcrm-lay-root[data-lay-style='clean'] .imcrm-lay-heading,
+.imcrm-lay-root[data-lay-style='executive'] .imcrm-lay-heading {
+    font-family: inherit;
+}
+
+/* Títulos: grande y apretado en «Limpia», sobrio en «Ejecutiva», con la letra
+ * de títulos y en blanco sobre la portada en «Destacada». */
+.imcrm-lay-root[data-lay-style='clean'] .imcrm-lay-title {
+    font-size: 2rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+.imcrm-lay-root[data-lay-style='executive'] .imcrm-lay-title {
+    font-size: 1.5rem;
+    font-weight: 650;
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-lay-hero .imcrm-lay-title {
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+}
+.imcrm-lay-hero .imcrm-lay-title:hover {
+    border-color: rgba(255, 255, 255, 0.35);
+}
+.imcrm-lay-hero .imcrm-lay-title:focus {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.55);
+}
+.imcrm-lay-hero .imcrm-lay-title::placeholder {
+    color: rgba(255, 255, 255, 0.55);
+}
+.imcrm-lay-hero .imcrm-lay-meta {
+    display: none;
+}
+@container imcrm-lay (min-width: 640px) {
+    .imcrm-lay-hero .imcrm-lay-meta {
+        display: block;
+    }
+}
+@container imcrm-lay (max-width: 479px) {
+    .imcrm-lay-root[data-lay-style] .imcrm-lay-title {
+        font-size: 1.4rem;
+    }
+    .imcrm-lay-root[data-lay-style='spotlight'] .imcrm-lay-hero .imcrm-lay-title {
+        font-size: 1.6rem;
+    }
+}
+
+/* Títulos de sección. */
+.imcrm-lay-root[data-lay-style='clean'] .imcrm-lay-section-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: hsl(var(--imcrm-muted-foreground));
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-lay-section-title {
+    font-family: 'Poppins', var(--imcrm-font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+/* «Ejecutiva»: la página gris y las tarjetas blancas con borde. */
+.imcrm-lay-root[data-lay-style='executive'] {
+    background: hsl(var(--imcrm-muted) / 0.55);
+    padding: 16px;
+    border-radius: 16px;
+}
+[data-imcrm-theme='dark'] .imcrm-lay-root[data-lay-style='executive'] {
+    background: hsl(var(--imcrm-background));
+    box-shadow: inset 0 0 0 1px hsl(var(--imcrm-border) / 0.6);
+}
+
+@media (max-width: 640px) {
+    .imcrm-lay-root[data-lay-style='executive'] {
+        padding: 8px;
+        border-radius: 12px;
+    }
+}
+/* En el teléfono el título (un input, no parte renglón) necesita el ancho. */
+@container imcrm-lay (max-width: 479px) {
+    .imcrm-lay-exec-avatar {
+        display: none;
+    }
+}
+/* Las etiquetas de las propiedades parten renglón en vez de cortarse
+ * («Último cont…»): en los estilos nuevos se lee la etiqueta entera. */
+.imcrm-lay-root:not([data-lay-style='classic']) .imcrm-prop label > .imcrm-truncate {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+    overflow-wrap: break-word;
+    hyphens: auto;
+}
+
+/* «Destacada»: tarjetas suaves (sin borde), teñidas apenas con el acento. */
+.imcrm-lay-soft {
+    background: color-mix(in srgb, var(--lay-accent, hsl(var(--imcrm-primary))) 5%, hsl(var(--imcrm-muted) / 0.72));
+}
+.imcrm-lay-tab-on {
+    background: color-mix(in srgb, var(--lay-accent) 42%, #031318);
+}
+
+/* Columnas: en «Limpia», una línea fina entre columnas (la columna de al lado
+ * se lee como un riel de propiedades). Sólo con las columnas lado a lado. */
+@container imcrm-lay (min-width: 760px) {
+    .imcrm-lay-root[data-lay-style='clean'] .imcrm-lay-grid:not([data-section-mode='stack']):not([data-section-mode='pairs']) > .imcrm-lay-col + .imcrm-lay-col {
+        border-left: 1px solid hsl(var(--imcrm-border));
+        margin-left: calc(var(--lay-gap, 24px) / -2);
+        padding-left: calc(var(--lay-gap, 24px) / 2);
+    }
+}
+
+/* Secciones con banda (`tone`): en «Limpia», una franja entre líneas finas;
+ * en «Ejecutiva», una sola tarjeta (las cifras sin caja propia, separadas por
+ * líneas); en «Destacada», cada bloque en su tarjeta suave (sin banda). */
+.imcrm-lay-root[data-lay-style='clean'] .imcrm-lay-section[data-tone='band'] {
+    border-top: 1px solid hsl(var(--imcrm-border));
+    border-bottom: 1px solid hsl(var(--imcrm-border));
+    padding: 16px 0;
+}
+.imcrm-lay-root[data-lay-style='executive'] .imcrm-lay-section[data-tone='band'] {
+    background: hsl(var(--imcrm-card));
+    border: 1px solid hsl(var(--imcrm-border));
+    border-radius: 12px;
+    padding: 16px;
+}
+.imcrm-lay-root[data-lay-style='executive'] .imcrm-lay-section[data-tone='band'] .imcrm-lay-card {
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+}
+@container imcrm-lay (min-width: 760px) {
+    .imcrm-lay-root[data-lay-style='executive'] .imcrm-lay-section[data-tone='band'] .imcrm-lay-grid:not([data-section-mode='stack']):not([data-section-mode='pairs']) > .imcrm-lay-col + .imcrm-lay-col {
+        border-left: 1px solid hsl(var(--imcrm-border));
+        margin-left: calc(var(--lay-gap, 16px) / -2);
+        padding-left: calc(var(--lay-gap, 16px) / 2);
+    }
+}
+
+/* Propiedades: apiladas (etiqueta arriba) en «Ejecutiva»; mosaicos blancos de
+ * dos columnas en «Destacada» (los textos largos ocupan la fila entera). */
+.imcrm-lay-root[data-lay-style='executive'] .imcrm-prop-row,
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-prop-row {
+    grid-template-columns: minmax(0, 1fr);
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-props:not(.imcrm-props-stacked) .imcrm-props-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+    gap: 8px;
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-props-stacked .imcrm-props-grid {
+    row-gap: 8px;
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-lay-soft .imcrm-prop {
+    background: hsl(var(--imcrm-card));
+    border-radius: 11px;
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-prop[data-type='long_text'],
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-prop[data-type='file'],
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-prop[data-type='relation'] {
+    grid-column: 1 / -1;
+}
+.imcrm-lay-root[data-lay-style='spotlight'] .imcrm-lay-soft .imcrm-prop-row:hover {
+    background: transparent;
+}
+
+/*
  * v0.1.286 — piso de contraste para TEXTO (auditoría de navegación):
  *  - `text-destructive` usa la tinta de texto del rojo (en oscuro el base
  *    quedaba en 4.1-4.3:1 sobre el fondo);

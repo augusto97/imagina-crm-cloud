@@ -11,11 +11,13 @@ import {
 import { BlockStyleEditor } from '@/admin/template-editor-core/BlockStyleEditor';
 import { Select } from '@/components/ui/select';
 import { hasBlockStyle, readBlockStyle } from '@/lib/blockStyle';
-import { __ } from '@/lib/i18n';
+import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 import { useLayoutCtx } from '../LayoutContext';
 import { resolveTheme } from '../layoutTheme';
+import { RecordStylePicker, RECORD_STYLE_LABEL } from '../RecordStylePicker';
+import { isFigureField } from '../LayoutHeader';
 import {
     ButtonForm,
     ChartForm,
@@ -355,6 +357,25 @@ function HeaderInspector(): JSX.Element {
                 <Row label={__('Etapas')} hint={__('Un campo de selección como pasos clickeables bajo la cabecera.')}>
                     <FieldSelect fields={ctx.fields} value={h.stages_field_id ?? undefined} onChange={(id) => set({ stages_field_id: id ?? null }, 'stages')} allow={(f) => f.type === 'select'} emptyLabel={__('Sin etapas')} />
                 </Row>
+                {ctx.mode !== 'portal' && ed.recordStyle === 'spotlight' && (
+                    <Row label={__('Cifra destacada')} hint={__('En el estilo «Destacada», la cifra que va en grande en la portada.')}>
+                        <Select
+                            value={h.figure_field_id === null ? 'none' : String(h.figure_field_id ?? '')}
+                            onChange={(e) => set({ figure_field_id: e.target.value === '' ? undefined : e.target.value === 'none' ? null : Number(e.target.value) }, 'figure')}
+                            className="imcrm-h-8 imcrm-text-sm"
+                            aria-label={__('Cifra destacada')}
+                            data-testid="header-figure"
+                        >
+                            <option value="">{__('Automática (la primera cifra de las propiedades clave)')}</option>
+                            <option value="none">{__('Ninguna')}</option>
+                            {ctx.fields.filter(isFigureField).map((f) => (
+                                <option key={f.id} value={f.id}>
+                                    {f.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </Row>
+                )}
                 {ctx.mode !== 'portal' && <Toggle label={__('Mostrar creado y actualizado')} checked={h.show_meta !== false} onChange={(v) => set({ show_meta: v }, 'meta')} />}
             </Group>
             <Group title={__('Portada')}>
@@ -421,6 +442,9 @@ const PRESET_LABEL: Record<string, string> = {
 function ThemeInspector(): JSX.Element {
     const ed = useEditor();
     const theme = ed.layout.theme ?? { preset: 'default' as const };
+    const portal = ed.catalog.target === 'portal';
+    // v0.1.517 — las variantes y los ajustes finos son del estilo «Clásico».
+    const classic = portal || ed.recordStyle === 'classic';
     const set = (patch: Partial<LayoutTheme>, key: string): void => {
         const next = { ...theme, ...patch } as Record<string, unknown>;
         for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
@@ -434,7 +458,15 @@ function ThemeInspector(): JSX.Element {
                     ? __('Elige un bloque, una sección o la cabecera en el portal para ajustarlos. Aquí se define el aspecto general.')
                     : __('Elige un bloque, una sección o la cabecera en la ficha para ajustarlos. Aquí se define el aspecto general.')}
             </p>
-            <Group title={__('Estilo')}>
+            {!portal && (
+                <Group title={__('Estilo')}>
+                    <div data-tour="record-style-picker">
+                        <RecordStylePicker compact value={ed.recordStyle} onChange={ed.setRecordStyle} />
+                    </div>
+                </Group>
+            )}
+            {classic && (
+            <Group title={portal ? __('Estilo') : __('Variante')}>
                 <div className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-1.5">
                     {LAYOUT_THEME_PRESETS.map((p) => {
                         const r = resolveTheme({ preset: p });
@@ -455,12 +487,24 @@ function ThemeInspector(): JSX.Element {
                     })}
                 </div>
             </Group>
+            )}
             {ed.catalog.target === 'portal' && <PortalPageGroup />}
             {ed.catalog.target !== 'portal' && <UnplacedFieldsGroup />}
             <Group title={__('Ajustes')}>
                 <Row label={__('Color de acento')}>
                     <ColorField value={theme.accent ?? null} noneLabel={__('El de la empresa')} onChange={(v) => set({ accent: v }, 'accent')} />
                 </Row>
+                {!classic && (
+                    <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
+                        {sprintf(
+                            /* translators: %s: nombre del estilo */
+                            __('Las esquinas, el espacio y las tarjetas los define el estilo «%s». Elige «Clásico» para ajustarlos a mano.'),
+                            RECORD_STYLE_LABEL[ed.recordStyle],
+                        )}
+                    </p>
+                )}
+                {classic && (
+                <>
                 <Row label={__('Esquinas')}>
                     <Select value={theme.radius ?? ''} onChange={(e) => set({ radius: (e.target.value || undefined) as LayoutTheme['radius'] }, 'radius')} className="imcrm-h-8 imcrm-text-sm">
                         <option value="">{__('Las del estilo')}</option>
@@ -497,6 +541,8 @@ function ThemeInspector(): JSX.Element {
                         ariaLabel={__('Aspecto de los bloques')}
                     />
                 </Row>
+                </>
+                )}
             </Group>
         </>
     );

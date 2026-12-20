@@ -152,6 +152,7 @@ export * from './templates/record-layout-suggest';
 export * from './templates/record-layout-integrated';
 export * from './templates/record-layout-data-blocks';
 export * from './schemas/record-layout-unplaced';
+export * from './schemas/record-style';
 export * from './schemas/layout-hints';
 export * from './templates/portal-layout';
 export * from './templates/portal-templates';

@@ -203,11 +203,11 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 `lib/cloud/client.ts`), shapes y lógica pura compartida en
 `packages/shared/src/` (`schemas/`, `field-types/`, `templates/`, `help/`,
 `whats-new/`…). Migraciones: `apps/api/src/db/migrations/NNNN_*.sql` +
-`meta/_journal.json` (última: **0147**).
+`meta/_journal.json` (última: **0148**).
 
 | Área | Módulos API | Front | ADR |
 |---|---|---|---|
-| Listas, campos, registros | `lists` `fields` `records` `views` `slugs` `saved-filters` `record-view` `record-templates` `trash` `duplicates` | `admin/lists` `admin/records` | S02 S19 S25 S46 S51 S52 S55 S59 S106 S110 S115 |
+| Listas, campos, registros | `lists` `fields` `records` `views` `slugs` `saved-filters` `record-view` `record-templates` `trash` `duplicates` | `admin/lists` `admin/records` | S02 S19 S25 S46 S51 S52 S55 S59 S106 S110 S115 S122 |
 | Dentro del registro | `comments` `activity` `checklists` `time-tracking` `approvals` `recurrences` `buttons` | `admin/records` `admin/comments` `admin/approvals` | S49 S58 S63 S64 |
 | Vistas especiales | `workload` `gantt` (calendario y kanban en `records`) | `admin/records` | S53 S56 S57 S62 |
 | Consultas y agregados | `aggregate` (QueryBuilder en `records`) | — | S32 S33 |

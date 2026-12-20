@@ -1037,6 +1037,13 @@
       "when": 1784300170000,
       "tag": "0147_timesheets",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1784400170000,
+      "tag": "0148_record_layout_style",
+      "breakpoints": true
     }
   ]
 }
