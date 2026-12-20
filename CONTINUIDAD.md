@@ -458,6 +458,27 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Ficha diseñada más bonita y profesional (2026-12-20, análisis sin release,
+ESPERA RESPUESTA)**: el usuario: «los diseños actuales no me gustan… no sé si
+es el editor, sus capacidades o los diseños por defecto… deberían
+reconstruirse; analiza qué podemos hacer». Diagnóstico (capturas de las cinco
+plantillas integradas con listas de ejemplo): el editor (ADR-S26) NO es el
+problema de fondo; lo son el lenguaje visual con que se dibuja (todo es una
+tarjeta con borde y sombra, los vacíos —«—», «Agregar…», «Escribe algo»—
+ocupan más que los datos, títulos de sección en tres estilos distintos,
+etiquetas cortadas, cabecera tipo «perfil» igual para todo, cifra grande de
+moneda sin su símbolo), unos «estilos» que sólo cambian acento, esquinas,
+espacio y superficie (`layoutTheme.ts`), la falta de un panel lateral de
+datos fijo y que el estilo por bloque usa colores fijos que dejan el diseño
+en manos de quien no es diseñador. Recomendado (opción B): rehacer la capa
+visual y las plantillas conservando el editor y el modelo v3 (como se hizo con
+los tableros, ADR-S116/S117): lenguaje nuevo (menos cajas, tipografía,
+vacíos discretos, cabecera según el tipo), 3-4 estilos de verdad con ajustes,
+panel lateral y secciones prediseñadas en el editor, plantillas rehechas y
+nuevas. Primer paso propuesto: una MAQUETA con 2-3 direcciones sobre los
+mismos registros (escritorio y celular) para que elija antes de programar.
+Descartado: pulir lo que hay (A) y un lienzo libre tipo Canva (C).
+
 **Auditoría de seguridad IV (2026-12-17) — v0.1.514, ADR-S121 (SEC-46..49)**:
 pedido «que ni la fuerza bruta pueda afectarla». Hecho en la app: freno de
 intentos sin bloquear cuentas ajenas, compuerta de argon2, 2FA obligatorio en
