@@ -26,6 +26,7 @@ import { AutomationEditorListContext } from './config-editors';
 import { MergeTagInput } from './MergeTagInput';
 import { WhatsAbilitiesNotice, WhatsActionFields, WhatsActionTest, whatsActionDescription } from './WhatsActionFields';
 import { labelMergeTags, readVariables, selectedTemplate } from '@/cloud/components/whatsapp/whatsappHelpers';
+import { TagText } from './TagText';
 
 /**
  * D3 — Editor de las acciones de WhatsApp oficial: «Enviar plantilla de
@@ -198,12 +199,12 @@ function WebWhatsappActionConfig({ spec, onChange, fields }: { spec: ActionSpec;
                         <MergeTagInput value={str(values.url)} onChange={(next) => setValues({ url: next })} fields={fields} placeholder="https://… o {{pdf.link}}" data-testid="imcrm-whatsapp-action-media" />
                         {badUrl && <p className="imcrm-text-xs imcrm-text-destructive">{__('El enlace tiene que empezar con https://')}</p>}
                         <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                            {__('Un enlace público a un PDF, una imagen, un audio o un video: Whats lo descarga al enviar. Puedes usar el PDF generado en una acción anterior ({{pdf.link}}).')}
+                            <TagText>{__('Un enlace público a un PDF, una imagen, un audio o un video: Whats lo descarga al enviar. Puedes usar el PDF generado en una acción anterior ({{pdf.link}}).')}</TagText>
                         </p>
                     </div>
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                         <Label className="imcrm-text-xs imcrm-text-muted-foreground">{__('Texto que lo acompaña (opcional)')}</Label>
-                        <MergeTagInput value={str(values.caption)} onChange={(next) => setValues({ caption: next })} fields={fields} rows={2} autoGrow data-testid="imcrm-whatsapp-action-caption" />
+                        <MergeTagInput value={str(values.caption)} onChange={(next) => setValues({ caption: next })} fields={fields} rows={2} use="text" data-testid="imcrm-whatsapp-action-caption" />
                     </div>
                 </>
             ) : (
@@ -212,7 +213,7 @@ function WebWhatsappActionConfig({ spec, onChange, fields }: { spec: ActionSpec;
                         {__('Mensaje')}
                         <span className="imcrm-text-destructive"> *</span>
                     </Label>
-                    <MergeTagInput value={str(values.message)} onChange={(next) => setValues({ message: next })} fields={fields} rows={3} autoGrow data-testid="imcrm-whatsapp-action-text" />
+                    <MergeTagInput value={str(values.message)} onChange={(next) => setValues({ message: next })} fields={fields} rows={3} use="text" data-testid="imcrm-whatsapp-action-text" />
                     <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
                         {__('Sale tal cual, sin plantillas que aprobar. Puedes usar *negrita* y _cursiva_ como en WhatsApp.')}
                     </p>
@@ -240,7 +241,7 @@ function TextFields({ values, fields, setValues }: { values: Values; fields: Fie
                     {__('Mensaje')}
                     <span className="imcrm-text-destructive"> *</span>
                 </Label>
-                <MergeTagInput value={str(values.text)} onChange={(next) => setValues({ text: next })} fields={fields} rows={3} autoGrow data-testid="imcrm-whatsapp-action-text" />
+                <MergeTagInput value={str(values.text)} onChange={(next) => setValues({ text: next })} fields={fields} rows={3} use="text" data-testid="imcrm-whatsapp-action-text" />
             </div>
             <label className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xs">
                 <input type="checkbox" checked={str(values.preview_url) === 'true'} onChange={(e) => setValues({ preview_url: e.target.checked ? 'true' : 'false' })} />
@@ -340,6 +341,7 @@ function TemplateFields({
                                 value={variables[v.key] ?? ''}
                                 onChange={(next) => setValues({ variables: { ...variables, [v.key]: next } })}
                                 fields={fields}
+                                use="text"
                                 placeholder={v.example ? sprintf(/* translators: %s: ejemplo */ __('Por ejemplo: %s'), v.example) : ''}
                                 data-testid={`imcrm-whatsapp-var-${v.key}`}
                             />
@@ -370,7 +372,7 @@ function TemplateFields({
                         />
                     )}
                     <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                        {__('Tiene que ser un enlace público: Meta lo descarga al enviar. Puedes usar el enlace de un PDF generado en una acción anterior ({{pdf.link}}).')}
+                        <TagText>{__('Tiene que ser un enlace público: Meta lo descarga al enviar. Puedes usar el enlace de un PDF generado en una acción anterior ({{pdf.link}}).')}</TagText>
                     </p>
                 </div>
             )}

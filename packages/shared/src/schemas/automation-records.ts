@@ -194,7 +194,7 @@ export function automationRecordActionIssues(type: string, cfg: Record<string, u
             out.push({ path: `${at}.config.match_field`, message: 'Elige el campo «Sin repetidos» con el que se busca el registro.' });
         }
         if (u.matchValue.trim() === '') {
-            out.push({ path: `${at}.config.match_value`, message: 'Escribe con qué dato se busca el registro (por ejemplo {{correo}}).' });
+            out.push({ path: `${at}.config.match_value`, message: 'Escribe con qué dato se busca el registro (por ejemplo, el campo Correo).' });
         }
         if (u.mode !== 'create_only' && Object.keys(u.values).length === 0) {
             out.push({ path: `${at}.config.values`, message: 'Elige al menos un campo para escribir en el registro.' });

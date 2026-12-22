@@ -26,22 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.492-informes-a-tableros',
-        version: '0.1.492',
-        date: '2026-12-05',
-        kind: 'improvement',
-        title: 'Los informes ahora son tableros (y el tablero se descarga en Excel)',
-        summary:
-            'Juntamos todo en un solo lugar: cada informe que tenías es ahora un tablero con estilo Informe, con sus mismos datos, su período y sus envíos por correo. Y cualquier tablero se descarga en Excel, con una hoja por gráfico.',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- Ahora tus informes tienen todo lo del tablero: tamaños, estilos, formas de los gráficos y ayuda de la IA.',
-            '- **«…» → Descargar Excel**: una portada y una hoja por gráfico, con sus números.',
-            '- Los enlaces viejos de tus informes llevan a su tablero.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.493-tablero-como-informe',
         version: '0.1.493',
         date: '2026-12-05',
@@ -564,5 +548,25 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             'Tus automatizaciones son las mismas y corren igual: sólo cambió cómo se ven y se editan.',
         ].join('\n'),
         action: { label: 'Conocer el editor', href: '/automations', tour: 'automation-basics' },
+    },
+    {
+        key: 'v0.1.524-editor-de-correos',
+        version: '0.1.524',
+        date: '2026-12-22',
+        kind: 'improvement',
+        title: 'Escribe sobre el correo, sin códigos',
+        summary:
+            'El editor de correos es nuevo: cambias el asunto y los textos directamente sobre el correo, y los datos de cada registro se ven con su nombre («Cliente», «Monto») en vez de códigos.',
+        media: { illustration: 'correo-hero' },
+        body: [
+            '- **Doble clic y escribe**: en un título, un texto o un botón, con negrita, listas, enlaces y colores ahí mismo.',
+            '- **El «+» entre dos bloques** inserta justo ahí. Y hay **secciones listas**: encabezado con logo, pasos, datos del registro, llamada a la acción…',
+            '- **Cuatro plantillas nuevas**: avance de un pedido, propuesta, recordatorio de cita y pedir una reseña.',
+            '- **Datos con nombre**: en toda la automatización, toca **{ } Campo** o escribe **{{** y las primeras letras. Toca la etiqueta para elegir cómo se escribe: la fecha en palabras, el monto con su moneda.',
+            '- **El panel de cada paso** se ordenó: el paso de correo parece un correo, y lo que casi no se cambia queda en renglones que se abren.',
+            '',
+            'Tus automatizaciones y tus correos son los mismos: se envían igual que antes.',
+        ].join('\n'),
+        action: { label: 'Ver las automatizaciones', href: '/automations' },
     },
 ];

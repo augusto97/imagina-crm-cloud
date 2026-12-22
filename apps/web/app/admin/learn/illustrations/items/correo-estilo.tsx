@@ -58,7 +58,7 @@ export default function CorreoEstilo(): JSX.Element {
         <Stage label="En «Estilo general» se cambia el color de acento y la fuente de los títulos: el botón, la banda, los enlaces y los títulos del correo cambian a la vez." tint="amber">
             <Keyframes css={CSS} />
             <div style={{ position: 'absolute', inset: 0, fontSize: 10, lineHeight: 1.25 }}>
-                <At x={16} y={20} w={172} h={260} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 11, boxShadow: '0 14px 34px -16px rgba(15,23,42,.45)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <At x={292} y={20} w={172} h={260} style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 12, padding: 11, boxShadow: '0 14px 34px -16px rgba(15,23,42,.45)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <T size={10} weight={700}>
                         Estilo general
                     </T>
@@ -121,7 +121,7 @@ export default function CorreoEstilo(): JSX.Element {
                     </span>
                 </At>
 
-                <At x={206} y={20} w={258} h={260} style={{ borderRadius: 12, background: C.muted, border: `1px solid ${C.border}`, padding: 12 }}>
+                <At x={16} y={20} w={258} h={260} style={{ borderRadius: 12, background: C.muted, border: `1px solid ${C.border}`, padding: 12 }}>
                     <div style={{ position: 'relative', height: '100%', boxShadow: '0 8px 20px -10px rgba(15,23,42,.4)', borderRadius: 8 }}>
                         {LOOKS.map((l, i) => (
                             <div key={l.font} data-a="" style={{ position: 'absolute', inset: 0, opacity: i === 2 ? 1 : 0, animationName: `cs-l${i}` }}>

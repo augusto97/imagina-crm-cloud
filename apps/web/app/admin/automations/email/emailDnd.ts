@@ -55,11 +55,11 @@ function lineAt(boxes: Array<{ box: Box }>, index: number, area: Box): { top: nu
 }
 
 export function resolveDrop(design: EmailDesign, src: DragSource, x: number, y: number, g: DropGeometry): DropResolution | null {
-    const type = src.kind === 'new' ? src.type : findBlock(design, src.id)?.type;
-    if (!type) return null;
+    const type = src.kind === 'section' ? null : src.kind === 'new' ? src.type : findBlock(design, src.id)?.type;
+    if (type === undefined) return null;
 
     // 1) Dentro de una columna (sólo los bloques simples entran en columnas).
-    if (isInnerType(type)) {
+    if (type && isInnerType(type)) {
         const col = g.columns.find((c) => inside(c.box, x, y) && !(src.kind === 'move' && src.id === c.parentId));
         if (col) {
             const target: DropTarget = { parentId: col.parentId, columnIndex: col.columnIndex, index: indexFor(col.blocks, y) };
@@ -74,4 +74,52 @@ export function resolveDrop(design: EmailDesign, src: DragSource, x: number, y: 
     const target: DropTarget = { parentId: null, columnIndex: null, index: indexFor(g.top, y) };
     if (!canDrop(design, src, target) || isNoopDrop(design, src, target)) return null;
     return { target, line: lineAt(g.top, target.index, g.sheet) };
+}
+
+/** Hasta dónde del límite entre dos bloques aparece el «+» (px). */
+export const GAP_REACH = 14;
+
+/**
+ * v0.1.524 — El punto de inserción más cercano al puntero: el borde entre dos
+ * bloques (o el de arriba y el de abajo del correo). Dentro de una columna, el
+ * borde de SUS bloques. Lejos de todo borde, nada (el «+» no aparece).
+ */
+export function nearestGap(design: EmailDesign, x: number, y: number, g: DropGeometry, reach = GAP_REACH): DropResolution | null {
+    const pick = (boxes: Array<{ box: Box }>, area: Box): { index: number; line: DropResolution['line']; dist: number } | null => {
+        let best: { index: number; line: DropResolution['line']; dist: number } | null = null;
+        for (let index = 0; index <= boxes.length; index++) {
+            const line = lineAt(boxes, index, area);
+            const dist = Math.abs(line.top - y);
+            if (dist <= reach && (!best || dist < best.dist)) best = { index, line, dist };
+        }
+        return best;
+    };
+    if (g.top.length === 0 || x < g.sheet.left || x > g.sheet.right) return null;
+    const top = pick(g.top, g.sheet);
+    const col = g.columns.find((c) => inside(c.box, x, y));
+    if (col && col.blocks.length > 0) {
+        const hit = pick(col.blocks, col.box);
+        const target: DropTarget = { parentId: col.parentId, columnIndex: col.columnIndex, index: hit?.index ?? 0 };
+        // Pegado al borde de la fila gana el primer nivel: si no, no habría cómo insertar encima o debajo de las columnas.
+        if (hit && !(top && top.dist < hit.dist) && canDrop(design, { kind: 'new', type: 'text' }, target)) return { target, line: hit.line };
+    }
+    if (!top) return null;
+    const target: DropTarget = { parentId: null, columnIndex: null, index: top.index };
+    return canDrop(design, { kind: 'new', type: 'text' }, target) ? { target, line: top.line } : null;
+}
+
+/** El «+» del bloque elegido: justo debajo de él (en el celular no hay puntero que pase por encima). */
+export function gapBelow(design: EmailDesign, id: string, g: DropGeometry): DropResolution | null {
+    const top = g.top.findIndex((b) => b.id === id);
+    if (top >= 0) {
+        const target: DropTarget = { parentId: null, columnIndex: null, index: top + 1 };
+        return canDrop(design, { kind: 'new', type: 'text' }, target) ? { target, line: lineAt(g.top, top + 1, g.sheet) } : null;
+    }
+    for (const col of g.columns) {
+        const i = col.blocks.findIndex((b) => b.id === id);
+        if (i < 0) continue;
+        const target: DropTarget = { parentId: col.parentId, columnIndex: col.columnIndex, index: i + 1 };
+        return canDrop(design, { kind: 'new', type: 'text' }, target) ? { target, line: lineAt(col.blocks, i + 1, col.box) } : null;
+    }
+    return null;
 }

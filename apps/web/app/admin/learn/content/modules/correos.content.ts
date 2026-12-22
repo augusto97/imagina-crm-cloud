@@ -23,8 +23,8 @@ export const articles: LearnArticle[] = [
                     'Abre la lista (por ejemplo **Facturas**) y toca **Automatizaciones** arriba, junto al nombre.',
                     'Abre una automatización o crea una con **En blanco** o **Desde plantilla**, y elige el disparador en la tarjeta de inicio (**Empieza cuando**).',
                     'Toca **Agregar un paso** (o el **+** de una conexión) y elige **Enviar email**.',
-                    'Completa **Para** y **Asunto**. Debajo de cada cuadro aparecen los **Campos** de la lista: tócalos para insertar la variable, o abre **+3** para ver el resto.',
-                    'En **Contenido** elige el formato. Para un correo con diseño, toca **Diseño visual**: se abre el editor con las plantillas.',
+                    'Completa **Para** y **Asunto**. Toca **{ }** a la derecha de cada cuadro para insertar un campo de la lista (o escribe {{ y su nombre). Toca una etiqueta ya puesta para elegir cómo se escribe.',
+                    'Debajo del asunto elige el formato. Para un correo con diseño, toca **Diseño visual**: se abre el editor con las plantillas.',
                     'Toca **Enviarme una prueba**, revisa el correo en tu bandeja y, si te gusta, toca **Guardar** arriba de todo.',
                 ],
             },
@@ -32,14 +32,15 @@ export const articles: LearnArticle[] = [
             {
                 t: 'settings',
                 rows: [
-                    { name: 'Para', what: 'Uno o varios correos separados por coma. Acepta variables: un campo Email como {{email}}, el correo de un campo Persona como {{responsable.email}} o direcciones fijas.', tip: 'Hasta 25 destinatarios por correo.' },
+                    { name: 'Para', what: 'Uno o varios correos separados por coma. Escribe direcciones fijas o toca **{ }** para insertar un campo Correo o el correo de una persona del registro.', tip: 'Hasta 25 destinatarios por correo.' },
                     { name: 'Asunto', what: 'Con variables: «Tu cuenta de cobro {{numero}} vence el {{vencimiento}}».' },
-                    { name: 'Contenido', what: 'El cuerpo del correo, en uno de tres formatos: **Diseño visual**, **Texto** o **HTML**.' },
-                    { name: 'Texto de vista previa', what: 'Sólo en diseño visual: la línea que se lee junto al asunto en la bandeja de entrada, antes de abrir el correo.', tip: 'Úsala para el dato clave: «Vence el viernes · $ 1.250.000».' },
-                    { name: 'Agregar la firma al final del correo', what: 'Pega al final la firma de la persona que elijas en **Firma de**. Cada quien escribe la suya en Ajustes.' },
+                    { name: 'El mensaje', what: 'El cuerpo del correo, en uno de tres formatos: **Diseño visual**, **Texto** o **HTML**.' },
+                    { name: 'Texto de vista previa', what: 'Dentro del diseño visual, debajo del asunto: la línea que se lee en la bandeja de entrada antes de abrir el correo.', tip: 'Úsala para el dato clave: «Vence el viernes · $ 1.250.000».' },
+                    { name: 'Firma', what: 'Pega al final la firma de la persona que elijas. Cada quien escribe la suya en Ajustes.' },
                     { name: 'Adjuntar PDF', what: 'Marca hasta cinco plantillas de documento de la lista (cuenta de cobro, cotización). Se arman con los datos del registro en el momento del envío.' },
                     { name: 'Enviarme una prueba', what: 'Manda el correo **sólo a tu dirección**, con los datos del último registro de la lista y con los adjuntos.' },
-                    { name: 'Avanzado: remitente, Cc, Cco', what: '**Nombre remitente** (el nombre que se lee en la bandeja), **Cc** y **Cco**, separados por coma y con variables.' },
+                    { name: 'Cc / Cco', what: 'A la derecha de **Para**. Uno o varios correos separados por coma, también con campos.' },
+                    { name: 'Remitente', what: 'El nombre que se lee en la bandeja y la dirección desde la que sale. Si no lo cambias, los de la empresa.' },
                     { name: 'Pestaña «Sólo si…»', what: 'Que este paso sólo corra si se cumple algo, por ejemplo «Estado es Pendiente».' },
                 ],
             },
@@ -55,7 +56,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'callout',
                 tone: 'info',
-                md: 'Si el contenido está vacío y eliges **Diseño visual**, el editor abre directo en **Elige una plantilla**. Si ya diseñaste el correo, el botón dice **Editar diseño** y muestra cuántos bloques tiene.',
+                md: 'Si todavía no hay diseño y eliges **Diseño visual**, el editor abre directo en las plantillas. Si ya lo diseñaste, lo ves ahí mismo en chico: toca **Editar diseño** para cambiarlo.',
             },
             { t: 'demo', key: 'correo-demo-plantilla', caption: 'Agregar «Enviar email», pasar a diseño visual, partir de una plantilla y revisarla con una factura real y en el celular.', fallback: 'correo-editor' },
             { t: 'h', text: 'Variables útiles en un correo' },
@@ -100,7 +101,7 @@ export const articles: LearnArticle[] = [
         blocks: [
             {
                 t: 'p',
-                md: 'El **editor visual** se abre a pantalla completa desde la acción **Enviar email**, con el formato **Diseño visual**. Tiene tres partes: a la izquierda los bloques y los ajustes del correo, al centro **el correo real** tal como va a salir, y a la derecha los ajustes del bloque que elijas. No escribes código: cada cosa que agregas se ve al instante.',
+                md: 'El **editor visual** se abre a pantalla completa desde la acción **Enviar email**, con el formato **Diseño visual**. Tiene tres partes: a la izquierda lo que puedes agregar (bloques y **secciones listas**) y la estructura; al centro **el correo real**, con su asunto y su texto de vista previa arriba, que se editan ahí mismo; y a la derecha el **Estilo general** o, si eliges un bloque, sus ajustes. No escribes código: cada cosa que agregas se ve al instante.',
             },
             { t: 'anim', key: 'correo-editor', caption: 'Se arrastra el bloque «Botón» al correo, cae donde marca la línea, y a la derecha se escribe su texto y su enlace.' },
             { t: 'h', text: 'Empezar desde una plantilla' },
@@ -114,10 +115,14 @@ export const articles: LearnArticle[] = [
                     { name: 'En blanco', what: 'Una hoja vacía para armar desde cero.' },
                     { name: 'Mensaje simple', what: 'Título, texto y la firma. El correo de todos los días.' },
                     { name: 'Aviso con botón', what: 'Banda de color con el título, el mensaje y un botón de acción.' },
-                    { name: 'Notificación con datos', what: 'Un resumen con los datos del registro en una tabla prolija.' },
+                    { name: 'Notificación con datos', what: 'Avisa que algo cambió, con los datos del registro en una tabla y el enlace a la ficha.' },
+                    { name: 'Avance de un pedido', what: 'Tres pasos con el punto en el que va, y el resumen debajo.' },
+                    { name: 'Propuesta o cotización', what: 'El resumen de la propuesta y un botón para aceptarla.' },
                     { name: 'Recordatorio de pago', what: 'Concepto, monto y el botón para pagar con {{pago.link}}.', tip: 'Va después de la acción «Crear link de pago», que es la que llena {{pago.concepto}}, {{pago.monto}} y {{pago.link}}.' },
-                    { name: 'Bienvenida', what: 'Imagen de cabecera, saludo, tres pasos en columnas y un botón.' },
-                    { name: 'Novedades', what: 'Título, una imagen y dos noticias lado a lado.' },
+                    { name: 'Recordatorio de cita', what: 'La fecha en grande, dónde es y un botón para confirmar.' },
+                    { name: 'Bienvenida', what: 'Una banda de bienvenida, tres pasos en columnas y un botón.' },
+                    { name: 'Gracias y tu opinión', what: 'Agradece y pide una reseña.' },
+                    { name: 'Novedades', what: 'Una noticia principal y dos más cortas lado a lado.' },
                 ],
             },
             { t: 'h', text: 'Los bloques' },
@@ -139,6 +144,8 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'En la pestaña **Agregar**, **arrastra** un bloque al correo y suéltalo donde marca la línea, o **haz clic** en él para agregarlo debajo del bloque elegido.',
+                    'Pasa el mouse entre dos bloques y toca **+** para insertar justo ahí. Debajo de los bloques están las **Secciones listas**: varios bloques ya armados con tus campos.',
+                    'Haz **doble clic** en un título, un texto o un botón para escribir sobre el correo. Con **{ } Variable** insertas un campo donde está el cursor.',
                     'Toca un bloque en la vista previa para elegirlo. Arriba del bloque aparece una barra con subir, bajar, duplicar y eliminar.',
                     'A la derecha edita sus ajustes en dos pestañas: **Contenido** (textos, enlace, imagen, campos) y **Estilo** (fuente, espaciado, borde, fondo).',
                     'En la pestaña **Estructura** ves el orden del correo de arriba hacia abajo: arrastra los bloques para cambiarlos de lugar, también entre columnas.',
@@ -164,7 +171,8 @@ export const articles: LearnArticle[] = [
             {
                 t: 'keys',
                 items: [
-                    { keys: ['Ctrl', 'Z'], what: 'Deshacer' },
+                    { keys: ['Enter'], what: 'Escribir en el bloque elegido' },
+                    { keys: ['Ctrl', 'Z'], what: 'Deshacer (también el asunto)' },
                     { keys: ['Ctrl', 'Shift', 'Z'], what: 'Rehacer' },
                     { keys: ['Supr'], what: 'Eliminar el bloque elegido' },
                     { keys: ['Ctrl', 'D'], what: 'Duplicar el bloque elegido' },
@@ -175,7 +183,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'callout',
                 tone: 'tip',
-                md: 'En el teléfono el editor se organiza en pestañas: **Bloques**, **Vista previa** y **Editar**. Ahí no se arrastra: tocas un bloque para agregarlo debajo del elegido.',
+                md: 'En el teléfono ves el correo a pantalla completa y abajo están **Agregar**, **Estructura** y **Estilo general**. Ahí no se arrastra: tocas un bloque para agregarlo debajo del elegido. Para escribir, toca el texto una vez para elegirlo y otra para editarlo.',
             },
             {
                 t: 'example',
@@ -214,7 +222,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Estilo general' },
             {
                 t: 'p',
-                md: 'En la columna izquierda toca **Estilo general**. Las opciones están agrupadas en secciones que se pliegan: **Colores**, **Texto**, **Hoja** y **Modo oscuro**.',
+                md: 'Con ningún bloque elegido, **Estilo general** está a la derecha; si elegiste uno, toca **← Estilo general**. Las opciones están agrupadas en secciones que se pliegan: **Colores**, **Texto**, **Hoja** y **Modo oscuro**.',
             },
             {
                 t: 'settings',
@@ -302,8 +310,8 @@ export const articles: LearnArticle[] = [
                 t: 'settings',
                 rows: [
                     { name: 'Escritorio y Celular', what: 'El ícono de la pantalla muestra el correo al ancho de un computador; el del teléfono, al de un celular (375 px).' },
-                    { name: 'Ver las variables', what: 'Las variables se ven como etiquetas ({{nombre}}). Es el modo para editar: elegir, mover y arrastrar bloques.' },
-                    { name: 'Ver con datos de un registro', what: 'Reemplaza las variables con los datos de un registro de la lista: «Con los datos del registro #101373». Para seguir editando, vuelve a **Ver las variables**.' },
+                    { name: 'Variables', what: 'Las variables se ven como etiquetas con su nombre: «Cliente», «Monto». Es el modo para editar: elegir, escribir, mover y arrastrar bloques.' },
+                    { name: 'Con datos', what: 'Reemplaza las variables con los datos de un registro de la lista. Para seguir editando, vuelve a **Variables**.' },
                     { name: 'Sol y luna', what: 'Cambia la app entre claro y oscuro (tu pantalla), sin tocar el correo.' },
                 ],
             },
@@ -347,12 +355,12 @@ export const articles: LearnArticle[] = [
             {
                 t: 'example',
                 title: 'Una academia de idiomas en Ciudad de México',
-                md: 'Antes de activar el correo de «Tu clase de prueba está confirmada», la coordinadora lo revisó con **Ver con datos de un registro** y vio que la hora salía vacía para quien no había elegido horario. Agregó en la automatización la condición «Horario no está vacío» y lo probó en su celular con modo oscuro antes de guardarlo.',
+                md: 'Antes de activar el correo de «Tu clase de prueba está confirmada», la coordinadora lo revisó con **Con datos** y vio que la hora salía vacía para quien no había elegido horario. Agregó en la automatización la condición «Horario no está vacío» y lo probó en su celular con modo oscuro antes de guardarlo.',
             },
             {
                 t: 'faq',
                 items: [
-                    { q: 'En la vista con datos no puedo mover bloques', a: 'Es a propósito: con datos reales sólo se mira. Vuelve a **Ver las variables** para editar.' },
+                    { q: 'En la vista con datos no puedo mover bloques', a: 'Es a propósito: con datos reales sólo se mira. Vuelve a **Variables** para editar.' },
                     { q: '¿Qué registro usa la vista previa?', a: 'Uno de la lista, el mismo que usa **Enviarme una prueba**: el último que se creó.' },
                     { q: 'En Outlook las esquinas salen rectas', a: 'Outlook de Windows no dibuja esquinas redondeadas ni sombras. El resto del diseño se mantiene.' },
                 ],
@@ -428,7 +436,7 @@ export const articles: LearnArticle[] = [
                 t: 'faq',
                 items: [
                     { q: '¿La firma se usa en los correos que mando desde mi Gmail?', a: 'No. Es la firma de los correos que salen desde la app (las automatizaciones). La de tu Gmail se configura en Gmail.' },
-                    { q: '¿Puedo ver cómo queda en un correo?', a: 'Sí: en el editor del correo, con **Ver con datos de un registro**, o mandándote una prueba.' },
+                    { q: '¿Puedo ver cómo queda en un correo?', a: 'Sí: en el editor del correo, con **Con datos**, o mandándote una prueba.' },
                     { q: '¿Un administrador puede editar mi firma?', a: 'No: cada persona edita la suya desde su cuenta.' },
                 ],
             },

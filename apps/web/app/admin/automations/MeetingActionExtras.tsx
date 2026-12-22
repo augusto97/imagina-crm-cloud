@@ -15,6 +15,7 @@ import { useCreateField } from '@/hooks/useFields';
 import { __, sprintf } from '@/lib/i18n';
 import type { FieldEntity } from '@/types/field';
 import type { ActionSpec } from '@/types/automation';
+import { TagText } from './TagText';
 
 /**
  * v0.1.366 — Lo que una acción de calendario hace con el registro: al crear o
@@ -80,11 +81,11 @@ export function MeetingSaveFields({
                 {cancel ? __('Al cancelar, vaciar en el registro') : __('Guardar en el registro')}
             </p>
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                {cancel
+                <TagText>{cancel
                     ? __('Los campos donde guardaste el enlace y el id de la reunión quedan vacíos, así se ve que ya no hay reunión.')
-                    : __('Guarda el id para poder reprogramar o cancelar la reunión después desde otra automatización. En un paso siguiente (un WhatsApp o un correo) el enlace es {{reunion.enlace}} y el id {{reunion.id}}.')}
+                    : __('Guarda el id para poder reprogramar o cancelar la reunión después desde otra automatización. En un paso siguiente (un WhatsApp o un correo) el enlace es {{reunion.enlace}} y el id {{reunion.id}}.')}</TagText>
             </p>
-            <div className="imcrm-grid imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 {MEETING_SAVE_KEYS.map((key) => {
                     const allowed = MEETING_SAVE_FIELD_TYPES[key];
                     const options = fields.filter((f) => allowed.includes(f.type));

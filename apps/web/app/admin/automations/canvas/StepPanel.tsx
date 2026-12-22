@@ -17,12 +17,13 @@ import type { ActionMeta, ActionSpec, TriggerConfig, TriggerMeta } from '@/types
 import type { FieldEntity } from '@/types/field';
 
 import { branchOf, excludedActionsAt, getNode, pathKey, type BranchKey, type NodePath } from '../actionsTree';
-import { ActionTypeSelect } from '../ActionTypeSelect';
+import { ActionTypeSelect, isTypeGone } from '../ActionTypeSelect';
 import { StepDetails } from '../AutomationTestPanel';
 import { actionConditionCount, triggerMetaFor } from '../automationMeta';
 import { ConditionEditor, type ConditionRule } from '../ConditionEditor';
 import { ActionConfigEditor, NO_CONDITION_ACTIONS, TriggerConfigEditor, helpForTrigger, useConditionFields } from '../config-editors';
 import { LoopItemProvider, StepScope } from '../flowContext';
+import { TagText } from '../TagText';
 import { TriggerOptions } from '../TriggerOptions';
 import { connectorKeyOf, iconOf, StepTile } from './pieces';
 import { stepPreview, toneOf, triggerPreview, type PreviewContext, type Tone } from './stepPreview';
@@ -34,6 +35,9 @@ import './canvas.css';
  * inicio), sin ventana encima del flujo. «Ajustes», «Sólo si…» y «Si falla»
  * van en pestañas —antes eran plegables al pie que nadie abría— y debajo de los
  * ajustes se ve cómo queda con un registro real.
+ *
+ * v0.1.524 — el tipo de paso se cambia desde el encabezado y las acciones van
+ * en un solo menú: lo primero que se lee es el título y, abajo, sus ajustes.
  */
 
 // ─────────────────────────── El marco, común a los cuatro paneles ───────────────────────────
@@ -92,7 +96,8 @@ export function PanelHead({
     onClose,
     phone = false,
 }: {
-    kicker?: string;
+    /** Qué es, en chico: un texto, o el selector del tipo de paso. */
+    kicker?: React.ReactNode;
     title: string;
     tile?: React.ReactNode;
     actions?: React.ReactNode;
@@ -111,7 +116,7 @@ export function PanelHead({
                 <span className="afx imcrm-inline-flex imcrm-shrink-0">{tile}</span>
             )}
             <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col">
-                {kicker && <span className="imcrm-truncate imcrm-text-xs imcrm-text-muted-foreground">{kicker}</span>}
+                {typeof kicker === 'string' ? <span className="imcrm-truncate imcrm-text-xs imcrm-leading-5 imcrm-text-muted-foreground">{kicker}</span> : kicker}
                 <h2 className="imcrm-line-clamp-2 imcrm-text-[15px] imcrm-font-semibold imcrm-leading-snug" title={title}>
                     {title}
                 </h2>
@@ -228,6 +233,10 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
     const dots: Record<StepTab, boolean> = { settings: false, condition: actionConditionCount(spec) > 0, error: readOnError(spec.on_error).mode !== 'stop' };
     const ids = useId();
     const off = spec.disabled === true;
+    // Lo que cuelga de una condición o una repetición no se puede pasar a otro tipo.
+    const exclude = [...new Set([...CONTAINERS, ...excludedActionsAt(seqPath)])];
+    const fixedType = CONTAINERS.includes(spec.type);
+    const gone = !fixedType && isTypeGone(spec, p.catalog, exclude);
     const panel = (t: StepTab, children: React.ReactNode): JSX.Element => (
         // Las tres quedan montadas: una fila a medio escribir no se pierde al mirar otra pestaña.
         <div
@@ -236,7 +245,7 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
             hidden={t !== tab}
             data-testid={`imcrm-step-pane-${t}`}
         >
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-p-4">{children}</div>
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-px-3.5 imcrm-py-4">{children}</div>
         </div>
     );
 
@@ -248,18 +257,12 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
                 <>
                     <PanelHead
                         phone={phone}
-                        kicker={preview.kind}
+                        kicker={fixedType || gone ? preview.kind : <ActionTypeSelect kicker={preview.kind} spec={spec} actionsCatalog={p.catalog} onChange={p.onChange} exclude={exclude} />}
                         title={preview.title}
                         tile={<StepTile tone={toneOf(spec.type)} icon={iconOf(spec)} logo={connectorKeyOf(spec, p.catalog)} size={34} />}
                         onClose={p.onClose}
                         actions={
                             <>
-                                <PanelButton label={__('Duplicar el paso')} phone={phone} onClick={p.onDuplicate} data-testid="imcrm-step-duplicate">
-                                    <Copy className="imcrm-h-4 imcrm-w-4" />
-                                </PanelButton>
-                                <PanelButton label={__('Quitar el paso')} phone={phone} onClick={p.onRemove} className="hover:imcrm-text-destructive" data-testid="imcrm-step-remove">
-                                    <Trash2 className="imcrm-h-4 imcrm-w-4" />
-                                </PanelButton>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <PanelButton label={__('Más acciones del paso')} phone={phone} data-testid="imcrm-step-more">
@@ -267,6 +270,9 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
                                         </PanelButton>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onSelect={p.onDuplicate} data-testid="imcrm-step-duplicate">
+                                            <Copy className="imcrm-mr-2 imcrm-h-4 imcrm-w-4" /> {__('Duplicar')}
+                                        </DropdownMenuItem>
                                         <DropdownMenuItem disabled={index === 0} onSelect={() => p.onMove(-1)}>
                                             <ArrowUp className="imcrm-mr-2 imcrm-h-4 imcrm-w-4" /> {__('Subir')}
                                         </DropdownMenuItem>
@@ -276,6 +282,9 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem onSelect={p.onToggleDisabled}>
                                             <Power className="imcrm-mr-2 imcrm-h-4 imcrm-w-4" /> {off ? __('Encender este paso') : __('Apagar este paso')}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={p.onRemove} className="imcrm-text-destructive focus:imcrm-text-destructive" data-testid="imcrm-step-remove">
+                                            <Trash2 className="imcrm-mr-2 imcrm-h-4 imcrm-w-4" /> {__('Quitar')}
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
@@ -300,7 +309,8 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
                         'settings',
                         <>
                             <IssuesBox issues={p.issues} />
-                            <StepSettings spec={spec} onChange={p.onChange} catalog={p.catalog} fields={p.ctx.fields} exclude={excludedActionsAt(seqPath)} />
+                            {gone && <ActionTypeSelect spec={spec} actionsCatalog={p.catalog} onChange={p.onChange} exclude={exclude} />}
+                            <StepSettings spec={spec} onChange={p.onChange} fields={p.ctx.fields} />
                             <NoteEditor note={spec.note} onChange={(note) => p.onChange(withNote(spec, note))} ask={askNote} onAsked={onNoteAsked} visible={tab === 'settings'} />
                             {PREVIEWED.has(spec.type) && !off && p.issues.length === 0 && (
                                 <StepExample
@@ -418,16 +428,11 @@ const CONTAINERS = ['if_else', 'switch', 'for_each_linked'];
 function StepSettings({
     spec,
     onChange,
-    catalog,
     fields,
-    exclude,
 }: {
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
-    catalog: ActionMeta[];
     fields: FieldEntity[];
-    /** Lo que no se puede elegir en esta posición (dentro de una repetición…). */
-    exclude: string[];
 }): JSX.Element {
     const condFields = useConditionFields(fields);
     if (spec.type === 'if_else') {
@@ -441,7 +446,6 @@ function StepSettings({
         );
     }
     const editor = <ActionConfigEditor section="settings" spec={spec} onChange={onChange} fields={fields} />;
-    if (spec.type === 'switch') return editor;
     if (spec.type === 'for_each_linked') {
         return (
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
@@ -452,12 +456,7 @@ function StepSettings({
             </div>
         );
     }
-    return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
-            <ActionTypeSelect spec={spec} actionsCatalog={catalog} onChange={onChange} exclude={[...new Set([...CONTAINERS, ...exclude])]} />
-            {editor}
-        </div>
-    );
+    return editor;
 }
 
 // ─────────────────────────── La nota para el equipo ───────────────────────────
@@ -585,7 +584,9 @@ function StepExample({
     triggerConfig: TriggerConfig;
     fields: FieldEntity[];
 }): JSX.Element | null {
-    const [pref, setPref] = usePref<'open' | 'closed'>('imcrm-auto-step-preview', 'open', ['open', 'closed']);
+    // Un correo ya muestra arriba su diseño: con datos reales, a pedido.
+    const mail = getNode(actions, path)?.type === 'send_email';
+    const [pref, setPref] = usePref<'open' | 'closed'>(mail ? 'imcrm-auto-email-preview' : 'imcrm-auto-step-preview', mail ? 'closed' : 'open', ['open', 'closed']);
     const open = pref === 'open';
     const key = pathKey(path);
     const root = Number(path[0]);
@@ -702,7 +703,7 @@ export function TriggerPanel(p: TriggerPanelProps): JSX.Element {
                     </Select>
                 </div>
                 {help !== '' && (
-                    <p className="imcrm-rounded-lg imcrm-border imcrm-border-info/20 imcrm-bg-info/5 imcrm-p-3 imcrm-text-xs imcrm-leading-relaxed imcrm-text-foreground">{help}</p>
+                    <p className="imcrm-rounded-lg imcrm-border imcrm-border-info/20 imcrm-bg-info/5 imcrm-p-3 imcrm-text-xs imcrm-leading-relaxed imcrm-text-foreground"><TagText>{help}</TagText></p>
                 )}
                 <TriggerConfigEditor triggerType={p.triggerType} config={p.triggerConfig} onChange={p.onConfigChange} fields={p.fields} />
             </div>

@@ -32,7 +32,7 @@ export function SubscriptionPlanPicker({ connectionId, value, onChange }: { conn
     const known = plans.some((p) => p.id === current);
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1" data-testid="imcrm-subscription-plan-picker">
-            <Select value={value} onChange={(e) => onChange(e.target.value)}>
+            <Select aria-label={__('Plan')} value={value} onChange={(e) => onChange(e.target.value)}>
                 <option value="">{__('(elige un plan)')}</option>
                 {plans.map((p) => (
                     <option key={p.id} value={String(p.id)}>
@@ -45,7 +45,7 @@ export function SubscriptionPlanPicker({ connectionId, value, onChange }: { conn
             {!q.isLoading && plans.length === 0 && (
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
                     {__('Esta conexión todavía no tiene planes: créalos en')}{' '}
-                    <Link to={`/settings/collections/${connectionId}`} className="imcrm-text-primary hover:imcrm-underline" target="_blank" rel="noopener noreferrer">
+                    <Link to={`/settings/collections/${connectionId}`} className="imcrm-text-primary imcrm-underline" target="_blank" rel="noopener noreferrer">
                         {__('Cobros → Suscripciones')}
                     </Link>
                     .

@@ -20,7 +20,7 @@ const CSS = `
 
 function V({ children }: { children: string }): JSX.Element {
     return (
-        <span style={{ display: 'inline-flex', alignItems: 'center', height: 13, padding: '0 4px', borderRadius: 4, background: tone('violet', 0.14), color: tone('violet'), fontSize: 7.5, fontWeight: 700, verticalAlign: 'middle' }}>{`{{${children}}}`}</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', height: 13, padding: '0 4px', borderRadius: 4, background: tone('violet', 0.14), color: tone('violet'), fontSize: 7.5, fontWeight: 700, verticalAlign: 'middle' }}>{children}</span>
     );
 }
 
@@ -49,9 +49,9 @@ function Desktop({ data }: { data: boolean }): JSX.Element {
                 </T>
             </div>
             <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <span style={{ fontSize: 12, fontWeight: 800, color: ink, lineHeight: 1.3 }}>Hola {data ? 'Ana Restrepo' : <V>nombre</V>}, tu factura vence pronto</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: ink, lineHeight: 1.3 }}>Hola {data ? 'Ana Restrepo' : <V>Nombre</V>}, tu factura vence pronto</span>
                 <span style={{ fontSize: 8, color: soft, lineHeight: 1.5 }}>
-                    La factura {data ? <b style={{ color: ink }}>FAC-1043</b> : <V>numero</V>} por {data ? <b style={{ color: ink }}>$ 1.250.000</b> : <V>monto</V>} vence el {data ? <b style={{ color: ink }}>15/11/2026</b> : <V>vencimiento</V>}.
+                    La factura {data ? <b style={{ color: ink }}>FAC-1043</b> : <V>Número</V>} por {data ? <b style={{ color: ink }}>$ 1.250.000</b> : <V>Monto</V>} vence el {data ? <b style={{ color: ink }}>15/11/2026</b> : <V>Vencimiento</V>}.
                 </span>
                 <span style={{ alignSelf: 'center', padding: '6px 16px', borderRadius: 6, background: BRAND, color: '#fff', fontSize: 8.5, fontWeight: 700 }}>Pagar ahora</span>
             </div>
@@ -95,10 +95,10 @@ export default function CorreoVista(): JSX.Element {
                             anim="cv-seg1"
                             opts={[
                                 <T key="a" size={7} weight={600}>
-                                    Ver las variables
+                                    Variables
                                 </T>,
                                 <T key="b" size={7} weight={600}>
-                                    Datos de un registro
+                                    Con datos
                                 </T>,
                             ]}
                         />

@@ -11,11 +11,13 @@ import {
     FIND_OPERATORS,
     FIND_RECORDS_DEFAULT_LIMIT,
     FIND_RECORDS_DEFAULT_NAME,
+    FIND_RECORDS_OUTPUTS,
     FIND_RECORDS_MAX,
     RESPONSE_NAME_RE,
     UPSERT_MODE_LABELS,
     UPSERT_MODES,
     UPSERT_RECORD_DEFAULT_NAME,
+    UPSERT_RECORD_OUTPUTS,
     findOperatorIsNullary,
     isFindableFieldType,
     readCommentTriggerConfig,
@@ -38,6 +40,7 @@ import type { FieldEntity } from '@/types/field';
 
 import { FieldValueInput, readValueRows, useAutomationListId, valueRowsToConfig, type ValueRow } from './config-editors';
 import { MergeTagInput } from './MergeTagInput';
+import { TagPills } from './TagText';
 
 /**
  * v0.1.444 — Editores de «Buscar registros», «Crear o actualizar un registro»
@@ -92,7 +95,7 @@ export function ResultName({
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
     fallback: string;
-    outputs: string[];
+    outputs: ReadonlyArray<{ key: string; label: string }>;
 }): JSX.Element {
     const raw = typeof spec.config.response_name === 'string' ? spec.config.response_name : '';
     const name = raw.trim() === '' ? fallback : raw.trim();
@@ -119,13 +122,7 @@ export function ResultName({
                     {__('Usa minúsculas, números y guiones bajos, empezando con una letra (máximo 40).')}
                 </span>
             ) : (
-                <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-1">
-                    {outputs.map((o) => (
-                        <code key={o} className="imcrm-rounded imcrm-bg-card imcrm-px-1.5 imcrm-py-0.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">
-                            {`{{respuestas.${name}.${o}}}`}
-                        </code>
-                    ))}
-                </div>
+                <TagPills tags={outputs.map((o) => ({ tag: `respuestas.${name}.${o.key}`, label: __(o.label) }))} />
             )}
         </div>
     );
@@ -162,12 +159,12 @@ function operatorsFor(type: string | undefined): FindOperator[] {
 
 function valueHint(field: FieldEntity | undefined): string {
     if (!field) return __('Valor o variable');
-    if (field.type === 'relation') return __('Id del registro vinculado, ej. {{record.id}}');
+    if (field.type === 'relation') return __('El ID del registro vinculado');
     if (field.type === 'select' || field.type === 'multi_select') return __('La opción (su nombre) o una variable');
     if (field.type === 'checkbox') return __('Sí o No');
-    if (field.type === 'date' || field.type === 'datetime') return __('AAAA-MM-DD o {{campo}}');
-    if (field.type === 'phone') return __('{{telefono}} — con o sin indicativo');
-    return __('{{campo}} o un valor');
+    if (field.type === 'date' || field.type === 'datetime') return __('AAAA-MM-DD o un campo');
+    if (field.type === 'phone') return __('Un teléfono o un campo, con o sin indicativo');
+    return __('Un valor o un campo');
 }
 
 /** «Buscar registros» en esta lista u otra. */
@@ -292,7 +289,7 @@ export function FindRecordsConfig({ spec, onChange, fields }: EditorProps): JSX.
                 {__('El texto se compara sin mayúsculas ni espacios de más y el teléfono con o sin indicativo. Si una variable llega vacía, esa condición no busca «vacío»: con «Todas» no encuentra nada y con «Alguna» se ignora.')}
             </p>
 
-            <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                     <Label className="imcrm-text-xs">{__('Ordenar por')}</Label>
                     <div className="imcrm-flex imcrm-gap-1.5">
@@ -344,7 +341,7 @@ export function FindRecordsConfig({ spec, onChange, fields }: EditorProps): JSX.
                 </Select>
             </div>
 
-            <ResultName spec={spec} onChange={onChange} fallback={FIND_RECORDS_DEFAULT_NAME} outputs={['cantidad', 'primero.id', 'primero.titulo', 'ids']} />
+            <ResultName spec={spec} onChange={onChange} fallback={FIND_RECORDS_DEFAULT_NAME} outputs={FIND_RECORDS_OUTPUTS} />
         </div>
     );
 }
@@ -423,7 +420,7 @@ export function UpsertRecordConfig({ spec, onChange, fields }: EditorProps): JSX
                     value={cfg.matchValue}
                     onChange={(v) => set({ match_value: v === '' ? undefined : v })}
                     fields={fields}
-                    placeholder={cfg.match.by === 'record_id' ? __('{{respuestas.busqueda.primero.id}} o {{payload.id}}') : __('{{correo}}, {{payload.nit}}…')}
+                    placeholder={cfg.match.by === 'record_id' ? __('El ID del registro') : __('El dato con que se busca')}
                     aria-label={__('Con este dato')}
                 />
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
@@ -491,7 +488,7 @@ export function UpsertRecordConfig({ spec, onChange, fields }: EditorProps): JSX
                 {__('Un valor que llega vacío no borra lo que el registro ya tiene. Si no cambia nada, no se escribe (ni dispara otras automatizaciones).')}
             </p>
 
-            <ResultName spec={spec} onChange={onChange} fallback={UPSERT_RECORD_DEFAULT_NAME} outputs={['id', 'titulo', 'accion']} />
+            <ResultName spec={spec} onChange={onChange} fallback={UPSERT_RECORD_DEFAULT_NAME} outputs={UPSERT_RECORD_OUTPUTS.map((o) => (o.key === 'accion' ? { ...o, label: 'Qué hizo' } : o))} />
         </div>
     );
 }

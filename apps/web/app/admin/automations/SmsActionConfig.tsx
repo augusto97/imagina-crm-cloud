@@ -101,7 +101,7 @@ export function SmsActionConfig({
                     {__('Mensaje')}
                     <span className="imcrm-text-destructive"> *</span>
                 </Label>
-                <MergeTagInput value={message} onChange={(next) => setValues({ message: next })} fields={fields} rows={3} autoGrow data-testid="imcrm-sms-action-message" />
+                <MergeTagInput value={message} onChange={(next) => setValues({ message: next })} fields={fields} rows={3} use="text" data-testid="imcrm-sms-action-message" />
                 <SmsCounter text={message} stripAccents={strip} onStripAccents={(next) => setValues({ strip_accents: next ? 'true' : 'false' })} hasVariables={hasMergeTags(message)} />
             </div>
 

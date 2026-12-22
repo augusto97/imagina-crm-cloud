@@ -13,19 +13,22 @@ export function ViewSwitch<T extends string>({
     options,
     onChange,
     testId,
+    fill = false,
 }: {
     label: string;
     value: T;
     options: Array<{ value: T; label: string; icon?: LucideIcon }>;
     onChange: (next: T) => void;
     testId?: string;
+    /** Ocupa todo el ancho y reparte los botones por igual (un panel angosto). */
+    fill?: boolean;
 }): JSX.Element {
     return (
         <div
             role="group"
             aria-label={label}
             data-testid={testId}
-            className="imcrm-inline-flex imcrm-shrink-0 imcrm-gap-0.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-p-0.5"
+            className={cn('imcrm-shrink-0 imcrm-gap-0.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-p-0.5', fill ? 'imcrm-flex imcrm-w-full' : 'imcrm-inline-flex')}
         >
             {options.map((o) => {
                 const active = o.value === value;
@@ -38,6 +41,7 @@ export function ViewSwitch<T extends string>({
                         data-value={o.value}
                         className={cn(
                             'imcrm-inline-flex imcrm-h-7 imcrm-items-center imcrm-gap-1.5 imcrm-rounded imcrm-px-2.5 imcrm-text-xs imcrm-font-medium imcrm-transition-colors',
+                            fill && 'imcrm-min-w-0 imcrm-flex-1 imcrm-justify-center',
                             active
                                 ? 'imcrm-bg-card imcrm-text-foreground imcrm-shadow-imcrm-sm imcrm-ring-1 imcrm-ring-border'
                                 : 'imcrm-text-muted-foreground hover:imcrm-text-foreground',

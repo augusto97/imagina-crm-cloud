@@ -223,7 +223,7 @@ export function ReplyEmailActionConfig({
                     onChange={(v) => set('body', v)}
                     fields={fields}
                     rows={5}
-                    autoGrow
+                    use="text"
                     extraTags={sections}
                     placeholder={__('Hola {{cliente.nombre}}, recibimos tu mensaje…')}
                     aria-label={__('Respuesta')}
@@ -236,6 +236,7 @@ export function ReplyEmailActionConfig({
                     value={subject}
                     onChange={(v) => set('subject', v)}
                     fields={fields}
+                    use="text"
                     extraTags={sections}
                     placeholder={__('Re: el asunto del ticket, con su número')}
                     aria-label={__('Asunto')}
@@ -246,7 +247,7 @@ export function ReplyEmailActionConfig({
             </div>
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                 <Label>{__('Con copia (opcional)')}</Label>
-                <MergeTagInput value={cc} onChange={(v) => set('cc', v)} fields={fields} placeholder="soporte@empresa.com" aria-label={__('Con copia')} />
+                <MergeTagInput value={cc} onChange={(v) => set('cc', v)} fields={fields} use="email" placeholder="soporte@empresa.com" aria-label={__('Con copia')} />
             </div>
         </div>
     );

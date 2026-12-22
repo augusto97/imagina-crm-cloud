@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emailDesignSchema } from '@imagina-base/shared';
 
-import { resolveDrop, type DropGeometry } from './emailDnd';
+import { gapBelow, nearestGap, resolveDrop, type DropGeometry } from './emailDnd';
 
 const design = emailDesignSchema.parse({
     blocks: [
@@ -48,5 +48,32 @@ describe('resolveDrop', () => {
         expect(resolveDrop(design, { kind: 'move', id: 'a' }, 300, 10, geo)).toBeNull();
         expect(resolveDrop(design, { kind: 'move', id: 'x' }, 100, 70, geo)).toBeNull();
         expect(resolveDrop(design, { kind: 'move', id: 'x' }, 450, 100, geo)?.target).toEqual({ parentId: 'cols', columnIndex: 1, index: 0 });
+    });
+});
+
+describe('el «+» entre bloques', () => {
+    it('aparece sólo cerca de un borde, con su lugar exacto', () => {
+        expect(nearestGap(design, 300, 25, geo)).toBeNull();
+        expect(nearestGap(design, 300, 4, geo)?.target).toEqual({ parentId: null, columnIndex: null, index: 0 });
+        expect(nearestGap(design, 300, 262, geo)?.target).toEqual({ parentId: null, columnIndex: null, index: 3 });
+        expect(nearestGap(design, 700, 4, geo)).toBeNull();
+    });
+
+    it('dentro de una columna inserta en la columna; pegado al borde de la fila, afuera', () => {
+        expect(nearestGap(design, 100, 118, geo)?.target).toEqual({ parentId: 'cols', columnIndex: 0, index: 1 });
+        expect(nearestGap(design, 100, 61, geo)?.target).toEqual({ parentId: 'cols', columnIndex: 0, index: 0 });
+        expect(nearestGap(design, 100, 52, geo)?.target).toEqual({ parentId: null, columnIndex: null, index: 1 });
+        // Una columna vacía no tiene bordes: se llena arrastrando o desde su panel.
+        expect(nearestGap(design, 450, 150, geo)).toBeNull();
+    });
+
+    it('el del bloque elegido va justo debajo', () => {
+        expect(gapBelow(design, 'a', geo)).toEqual({ target: { parentId: null, columnIndex: null, index: 1 }, line: { top: 50, left: 0, width: 600 } });
+        expect(gapBelow(design, 'x', geo)?.target).toEqual({ parentId: 'cols', columnIndex: 0, index: 1 });
+        expect(gapBelow(design, 'nada', geo)).toBeNull();
+    });
+
+    it('una sección arrastrada cae siempre en el primer nivel, aunque pase sobre una columna', () => {
+        expect(resolveDrop(design, { kind: 'section', key: 'cta', count: 3 }, 450, 100, geo)?.target).toEqual({ parentId: null, columnIndex: null, index: 1 });
     });
 });

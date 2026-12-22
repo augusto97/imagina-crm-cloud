@@ -237,18 +237,25 @@ export interface DropTarget {
     index: number;
 }
 
-export type DragSource = { kind: 'new'; type: EmailBlockType } | { kind: 'move'; id: string };
+export type DragSource =
+    | { kind: 'new'; type: EmailBlockType }
+    | { kind: 'move'; id: string }
+    /** v0.1.524 — una sección lista: varios bloques que entran juntos (`count`). */
+    | { kind: 'section'; key: string; count: number };
 
 export function isInnerType(type: EmailBlockType): type is EmailInnerBlockType {
     return (INNER_BLOCK_TYPES as readonly string[]).includes(type);
 }
 
 function sourceType(design: EmailDesign, src: DragSource): EmailBlockType | null {
+    if (src.kind === 'section') return null;
     return src.kind === 'new' ? src.type : (findBlock(design, src.id)?.type ?? null);
 }
 
 /** ¿Se puede soltar ahí? (columnas sólo aceptan bloques simples; topes de cantidad). */
 export function canDrop(design: EmailDesign, src: DragSource, target: DropTarget): boolean {
+    // Una sección va siempre en el primer nivel (puede traer columnas).
+    if (src.kind === 'section') return target.parentId === null && design.blocks.length + src.count <= EMAIL_DESIGN_MAX_BLOCKS;
     const type = sourceType(design, src);
     if (!type) return false;
     const from = src.kind === 'move' ? locate(design, src.id) : null;
@@ -308,6 +315,25 @@ export function insertAt(design: EmailDesign, type: EmailBlockType, target: Drop
     return { design: insertIn(design, block, target), id: block.id };
 }
 
+/** v0.1.524 — Varios bloques juntos (una sección lista) en el lugar exacto: un solo paso de deshacer. */
+export function insertBlocksAt(design: EmailDesign, blocks: EmailBlock[], target: DropTarget): { design: EmailDesign; id: string | null } {
+    if (blocks.length === 0 || !canDrop(design, { kind: 'section', key: '', count: blocks.length }, target)) return { design, id: null };
+    const next = [...design.blocks];
+    next.splice(Math.max(0, Math.min(target.index, next.length)), 0, ...blocks);
+    return { design: { ...design, blocks: next }, id: blocks[0]!.id };
+}
+
+/** Dónde entra algo nuevo con un clic: debajo del bloque elegido (o de su fila de columnas) o al final. */
+export function targetAfter(design: EmailDesign, id: string | null, type: EmailBlockType | null): DropTarget {
+    const loc = id ? locate(design, id) : null;
+    if (loc && loc.parentId !== null) {
+        if (type && isInnerType(type)) return { parentId: loc.parentId, columnIndex: loc.columnIndex, index: loc.index + 1 };
+        const row = locate(design, loc.parentId);
+        return { parentId: null, columnIndex: null, index: (row?.index ?? design.blocks.length - 1) + 1 };
+    }
+    return { parentId: null, columnIndex: null, index: loc ? loc.index + 1 : design.blocks.length };
+}
+
 /**
  * Mueve un bloque existente. El índice del destino se cuenta sobre la lista
  * ORIGINAL (como lo marca la línea al arrastrar): si sale de la misma lista y
@@ -349,7 +375,7 @@ export const EMAIL_BLOCK_HINTS: Record<EmailBlockType, string> = {
     image: 'Un logo, una foto o un banner.',
     divider: 'Una línea fina para separar secciones.',
     spacer: 'Aire entre bloques.',
-    fields: 'Los campos del registro en una tabla prolija.',
+    fields: 'Los campos del registro en una tabla ordenada.',
     signature: 'Tu firma, donde quieras ubicarla.',
     html: 'Pega tu propio HTML (para expertos).',
     columns: 'Dos o tres columnas que se apilan en el celular.',

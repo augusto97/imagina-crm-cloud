@@ -454,7 +454,6 @@ function OpenUrlEditor({
                 onChange={(url) => onChange({ ...action, url })}
                 fields={fields}
                 rows={1}
-                autoGrow
                 tagContext="document"
                 placeholder="https://wa.me/{{telefono}}?text=Hola {{nombre}}"
                 aria-label={__('Enlace')}

@@ -404,7 +404,7 @@ export function FontSelect({
                 <PopoverTrigger asChild>
                     <button
                         type="button"
-                        aria-label={label}
+                        aria-label={`${label}: ${def ? def.label : (inheritLabel ?? __('Automática'))}`}
                         data-testid="font-select"
                         className="imcrm-flex imcrm-h-8 imcrm-w-full imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-card imcrm-px-2 imcrm-text-left imcrm-text-sm hover:imcrm-border-input/80"
                     >

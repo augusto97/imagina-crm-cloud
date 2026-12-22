@@ -45,6 +45,7 @@ import { insideFail } from './actionsTree';
 import { useStepPath, useStepVariables } from './flowContext';
 import { MergeTagInput } from './MergeTagInput';
 import { ResultName } from './RecordActionsConfig';
+import { TagPills, TagText } from './TagText';
 
 /**
  * v0.1.460 — Los editores de «Según el valor de…» (`switch`), «Preguntarle a
@@ -387,7 +388,7 @@ export function AskAiConfig({ spec, onChange, fields }: { spec: ActionSpec; onCh
                     onChange={(v) => set({ instruction: v })}
                     fields={fields}
                     rows={3}
-                    autoGrow
+                    use="text"
                     placeholder={__('Por ejemplo: «Clasifica la prioridad de este ticket según el mensaje del cliente».')}
                     aria-label={__('Qué le pides a la IA')}
                 />
@@ -402,7 +403,7 @@ export function AskAiConfig({ spec, onChange, fields }: { spec: ActionSpec; onCh
                 </span>
             </label>
 
-            <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                     <Label className="imcrm-text-xs">{__('Qué tiene que responder')}</Label>
                     <Select value={c.output} onChange={(e) => set({ output: e.target.value as AskAiOutput })} className="imcrm-h-8" aria-label={__('Qué tiene que responder')} data-testid="ask-ai-output">
@@ -574,7 +575,7 @@ export function AskAiConfig({ spec, onChange, fields }: { spec: ActionSpec; onCh
                 </Select>
             </div>
 
-            <ResultName spec={spec} onChange={onChange} fallback="ia" outputs={askAiVariables(spec.config).map((v) => v.key.split('.').slice(2).join('.'))} />
+            <ResultName spec={spec} onChange={onChange} fallback="ia" outputs={askAiVariables(spec.config).map((v) => ({ key: v.key.split('.').slice(2).join('.'), label: v.label }))} />
 
             <p className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-info/20 imcrm-bg-info/5 imcrm-p-2 imcrm-text-[11px] imcrm-leading-snug imcrm-text-foreground/80">
                 <Sparkles className="imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-info" />
@@ -636,16 +637,16 @@ export function OnErrorEditor({
                 ))}
             </Select>
             <p className="imcrm-text-xs imcrm-leading-snug imcrm-text-muted-foreground">
-                {cfg.mode === 'stop'
+                <TagText>{cfg.mode === 'stop'
                     ? __('La automatización se detiene aquí y queda «Falló» en el historial (y en Problemas).')
                     : cfg.mode === 'continue'
                       ? __('Sigue con los pasos siguientes; la corrida queda «Con errores» y no abre un problema.')
                       : cfg.mode === 'retry'
                         ? __('Lo vuelve a intentar con esperas que crecen (3 s, 10 s, 30 s). Si sale bien, sigue como si nada.')
-                        : __('Corre estos pasos en vez de detenerse (por ejemplo, avisarle al responsable). Puedes usar {{error.mensaje}} y {{error.paso}}.')}
+                        : __('Corre estos pasos en vez de detenerse (por ejemplo, avisarle al responsable). Puedes usar {{error.mensaje}} y {{error.paso}}.')}</TagText>
             </p>
             {cfg.mode === 'retry' && (
-                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+                <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                         <Label className="imcrm-text-xs">{__('Cuántas veces')}</Label>
                         <Select value={cfg.retries} onChange={(e) => write({ ...cfg, retries: Number(e.target.value) })} className="imcrm-h-8" aria-label={__('Cuántas veces reintentar')} data-testid="on-error-retries">
@@ -674,11 +675,7 @@ export function OnErrorEditor({
                         <Badge variant="destructive" dot>
                             {__('Si falla')}
                         </Badge>
-                        {ERROR_VARIABLES.map((v) => (
-                            <code key={v.key} className="imcrm-rounded imcrm-bg-card imcrm-px-1.5 imcrm-py-0.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground" title={__(v.label)}>
-                                {`{{${v.key}}}`}
-                            </code>
-                        ))}
+                        <TagPills tags={ERROR_VARIABLES.map((v) => ({ tag: v.key, label: __(v.label) }))} />
                     </div>
                     <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se agregan en el flujo, en su propio camino.')}</p>
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2">

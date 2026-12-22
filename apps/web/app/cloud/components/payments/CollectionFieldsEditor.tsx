@@ -92,7 +92,7 @@ export function CollectionFieldsEditor({
                     const value = choices[role];
                     const compatible = fields.filter((f) => (COLLECTION_FIELD_TYPES[role] as readonly string[]).includes(f.type));
                     return (
-                        <label key={role} className="imcrm-grid imcrm-gap-1 sm:imcrm-grid-cols-[11rem_1fr] sm:imcrm-items-center">
+                        <label key={role} className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] imcrm-items-center imcrm-gap-1">
                             <span className="imcrm-text-xs">
                                 <span className="imcrm-font-medium imcrm-text-foreground">{__(COLLECTION_FIELD_LABELS[role])}</span>
                                 <span className="imcrm-block imcrm-text-[11px] imcrm-text-muted-foreground">{__(ROLE_HINTS[role])}</span>

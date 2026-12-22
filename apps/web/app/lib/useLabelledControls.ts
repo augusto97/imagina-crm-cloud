@@ -24,5 +24,5 @@ export function useLabelledControls<T extends HTMLElement>(): { ref: RefObject<T
             if (!isLabelled(el)) el.setAttribute('aria-labelledby', labelId);
         });
     });
-    return { ref, labelId, focusFirst: () => ref.current?.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea')?.focus() };
+    return { ref, labelId, focusFirst: () => ref.current?.querySelector<HTMLElement>('input:not([type="hidden"]),select,textarea,[contenteditable="true"]')?.focus() };
 }

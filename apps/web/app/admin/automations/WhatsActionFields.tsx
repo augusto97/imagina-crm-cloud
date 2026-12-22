@@ -30,6 +30,7 @@ import type { FieldEntity } from '@/types/field';
 
 import { AutomationEditorListContext } from './config-editors';
 import { MergeTagInput } from './MergeTagInput';
+import { TagPills } from './TagText';
 
 /**
  * v0.1.401 — Los datos de las acciones de Whats que no son «Enviar mensaje» ni
@@ -119,17 +120,8 @@ export function WhatsActionFields({
             ))}
             {outputs.length > 0 && (
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground" data-testid="imcrm-whats-outputs">
-                    {__('Deja para los pasos siguientes:')}{' '}
-                    {outputs.map((o, i) => {
-                        const tag = `whats.${o}`;
-                        const label = WHATS_ACTION_MERGE_TAGS.find((t) => t.tag === tag)?.label ?? o;
-                        return (
-                            <span key={o}>
-                                {i > 0 ? ', ' : ''}
-                                <code className="imcrm-rounded imcrm-bg-muted imcrm-px-1">{`{{${tag}}}`}</code> ({__(label)})
-                            </span>
-                        );
-                    })}
+                    {__('Deja para los pasos siguientes:')}
+                    <TagPills className="imcrm-mt-1" tags={outputs.map((o) => ({ tag: `whats.${o}`, label: __(WHATS_ACTION_MERGE_TAGS.find((t) => t.tag === `whats.${o}`)?.label ?? o) }))} />
                 </p>
             )}
         </div>
@@ -215,7 +207,7 @@ function WhatsParamField({
                 onChange={(next) => setValues({ [param.key]: next })}
                 fields={fields}
                 rows={long ? 3 : undefined}
-                autoGrow={long}
+                use={long ? 'text' : 'raw'}
                 data-testid={`imcrm-whats-input-${param.key}`}
             />
         </FieldShell>

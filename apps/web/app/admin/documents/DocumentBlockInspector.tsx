@@ -117,7 +117,7 @@ export function DocumentBlockInspector(p: DocInspectorProps): JSX.Element {
     );
 }
 
-function tagInput(p: DocInspectorProps, value: string, onChange: (v: string) => void, opts: { placeholder?: string; autoGrow?: boolean } = {}): JSX.Element {
+function tagInput(p: DocInspectorProps, value: string, onChange: (v: string) => void, opts: { placeholder?: string; tall?: boolean } = {}): JSX.Element {
     return (
         <MergeTagInput
             value={value}
@@ -126,7 +126,7 @@ function tagInput(p: DocInspectorProps, value: string, onChange: (v: string) => 
             tagContext="document"
             extraTags={p.extraTags}
             placeholder={opts.placeholder}
-            {...(opts.autoGrow ? { rows: 2, autoGrow: true } : {})}
+            {...(opts.tall ? { rows: 2 } : {})}
         />
     );
 }
@@ -165,7 +165,7 @@ function contentFor(p: DocInspectorProps): React.ReactNode {
                         </Field>
                     )}
                     <Field label={__('Quién emite')} hint={__('Un dato por renglón: el primero va en negrita (nombre, NIT o C.C., dirección, teléfono).')}>
-                        {tagInput(p, block.company, (v) => onPatch({ company: v }), { autoGrow: true })}
+                        {tagInput(p, block.company, (v) => onPatch({ company: v }), { tall: true })}
                     </Field>
                     <Field label={__('Título del documento')}>{tagInput(p, block.title, (v) => onPatch({ title: v }))}</Field>
                     <Field label={__('Número')} hint={__('Por ejemplo «N.º {{record.id}}» o el campo con el consecutivo.')}>
