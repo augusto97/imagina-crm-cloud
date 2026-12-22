@@ -2,6 +2,8 @@ import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useR
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router';
 import { CloudApiError } from '@/lib/cloud/client';
+import { isUnavailableError, SESSION_QUERY_RETRY } from '@/lib/cloud/transientRetry';
+import { ServerUnavailable } from '@/components/ServerUnavailable';
 import { portalApi } from '@/cloud-portal/portalClient';
 import { PortalConsentGate } from '@/cloud-portal/PortalConsent';
 import { setPortalAccount } from '@/portal/portalAccount';
@@ -149,7 +151,7 @@ function PortalPage(): JSX.Element {
     const boot = useQuery({
         queryKey: ['portal-me', cuenta],
         queryFn: () => portalApi.portalMe(),
-        retry: false,
+        ...SESSION_QUERY_RETRY,
         enabled: !loggedOut,
     });
     // El chunk del portal se baja EN PARALELO con /portal/me (no después).
@@ -179,7 +181,10 @@ function PortalPage(): JSX.Element {
     }
     // v0.1.154 — el enlace vence a las 24 h y la sesión a los 30 días de
     // inactividad: en vez de un cartel muerto, el cliente pide uno nuevo aquí.
-    if (boot.isError && !stale) return <RequestAccessScreen />;
+    if (boot.isError && !boot.data && isUnavailableError(boot.error)) {
+        return <ServerUnavailable retrying={boot.isFetching} onRetry={() => void refetchBoot()} />;
+    }
+    if (boot.isError && !stale && !isUnavailableError(boot.error)) return <RequestAccessScreen />;
     if (!boot.data) return <Centered>Cargando tu portal…</Centered>;
 
     return (

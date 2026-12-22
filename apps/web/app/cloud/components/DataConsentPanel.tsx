@@ -258,6 +258,7 @@ export function DataConsentPanel(): JSX.Element | null {
                         <div key={i} className="imcrm-flex imcrm-items-start imcrm-gap-2">
                             <span className="imcrm-mt-2 imcrm-w-5 imcrm-shrink-0 imcrm-text-right imcrm-text-xs imcrm-text-muted-foreground">{i + 1}.</span>
                             <Textarea
+                                aria-label={__('Finalidad')}
                                 rows={2}
                                 value={p}
                                 onChange={(e) => set({ purposes: draft.purposes.map((x, j) => (j === i ? e.target.value : x)) })}
@@ -317,6 +318,7 @@ export function DataConsentPanel(): JSX.Element | null {
                         </div>
                         <Textarea
                             ref={templateRef}
+                            aria-label={__('Texto de la autorización')}
                             rows={18}
                             value={template}
                             onChange={(e) => set({ template: e.target.value })}

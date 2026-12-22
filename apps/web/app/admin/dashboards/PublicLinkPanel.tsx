@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { usePublicDashboard, useRegeneratePublicDashboard, useUpdatePublicDashboard } from '@/hooks/useDashboardSharing';
 import { ApiError } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
@@ -33,10 +34,10 @@ function CopyButton({ value, label, testId }: { value: string; label: string; te
             className="imcrm-shrink-0 imcrm-gap-1.5"
             data-testid={testId}
             onClick={() => {
-                void navigator.clipboard?.writeText(value).then(() => {
+                void copyText(value).then(() => {
                     setDone(true);
                     window.setTimeout(() => setDone(false), 1500);
-                });
+                }, () => undefined);
             }}
         >
             {done ? <Check className="imcrm-h-3.5 imcrm-w-3.5" /> : <Copy className="imcrm-h-3.5 imcrm-w-3.5" />}

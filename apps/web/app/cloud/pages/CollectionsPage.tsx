@@ -152,7 +152,7 @@ export function CollectionsPage(): JSX.Element {
                                     <th className="imcrm-px-4 imcrm-py-2 imcrm-font-medium">{__('Estado')}</th>
                                     <th className="imcrm-px-4 imcrm-py-2 imcrm-font-medium">{__('Medio')}</th>
                                     <th className="imcrm-px-4 imcrm-py-2 imcrm-font-medium">{__('Creado')}</th>
-                                    <th className="imcrm-px-4 imcrm-py-2" />
+                                    <th className="imcrm-px-4 imcrm-py-2"><span className="imcrm-sr-only">{__('Acciones')}</span></th>
                                 </tr>
                             </thead>
                             <tbody>

@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 import { LEGAL_QUERY_KEY, PlatformLegalCard } from './PlatformLegalCard';
@@ -281,10 +282,10 @@ function CopyField({ value, testId }: { value: string; testId?: string }): JSX.E
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                    void navigator.clipboard?.writeText(value).then(() => {
+                    void copyText(value).then(() => {
                         setCopied(true);
                         setTimeout(() => setCopied(false), 1500);
-                    });
+                    }, () => undefined);
                 }}
             >
                 {copied ? <Check className="imcrm-h-3.5 imcrm-w-3.5" /> : <Copy className="imcrm-h-3.5 imcrm-w-3.5" />}

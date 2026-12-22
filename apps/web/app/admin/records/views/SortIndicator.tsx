@@ -17,7 +17,14 @@ export function SortIndicator({
     // El estado de sort ya está expuesto al SR vía aria-sort en el <th>;
     // los iconos solo son decorativos.
     if (dir === null) {
-        return <ArrowUpDown className="imcrm-h-3 imcrm-w-3 imcrm-opacity-30" aria-hidden="true" />;
+        // Sin orden no ocupa lugar: siempre a la vista recortaba el título de
+        // las columnas angostas («Cierre e…»). Aparece al pasar el mouse.
+        return (
+            <ArrowUpDown
+                className="imcrm-hidden imcrm-h-3 imcrm-w-3 imcrm-shrink-0 imcrm-opacity-60 group-hover/th:imcrm-block group-focus-within/th:imcrm-block"
+                aria-hidden="true"
+            />
+        );
     }
     return (
         <span className="imcrm-flex imcrm-items-center imcrm-gap-0.5" aria-hidden="true">

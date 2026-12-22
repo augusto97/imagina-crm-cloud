@@ -10,6 +10,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
@@ -61,7 +62,7 @@ export function ApiTokensCard(): JSX.Element {
 
     const copy = async (text: string, key: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(key);
             setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
         } catch {
@@ -76,8 +77,8 @@ export function ApiTokensCard(): JSX.Element {
 
     return (
         <section className="imcrm-flex imcrm-max-w-3xl imcrm-flex-col imcrm-gap-4" data-testid="imcrm-api-card" data-tour="settings-api">
-            <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-3">
-                <div>
+            <div className="imcrm-flex imcrm-flex-wrap imcrm-items-start imcrm-justify-between imcrm-gap-3">
+                <div className="imcrm-min-w-0 imcrm-flex-1 imcrm-basis-64">
                     <h2 className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-base imcrm-font-semibold">
                         <Braces className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
                         {__('Conectar programas por la API')}
@@ -95,7 +96,7 @@ export function ApiTokensCard(): JSX.Element {
 
             <div className="imcrm-grid imcrm-gap-3 sm:imcrm-grid-cols-2">
                 <CopyField label={__('Dirección de la API')} value={base} copied={copied === 'base'} onCopy={() => void copy(base, 'base')} testId="imcrm-api-base" />
-                <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
                     <span className="imcrm-text-xs imcrm-font-medium">{__('Documento OpenAPI')}</span>
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
                         <code className="imcrm-min-w-0 imcrm-flex-1 imcrm-select-all imcrm-truncate imcrm-rounded-md imcrm-bg-background imcrm-px-2 imcrm-py-1.5 imcrm-font-mono imcrm-text-xs imcrm-ring-1 imcrm-ring-border" data-testid="imcrm-api-openapi">
@@ -257,7 +258,7 @@ export function ApiTokensCard(): JSX.Element {
 
 export function CopyField({ label, value, copied, onCopy, testId }: { label: string; value: string; copied: boolean; onCopy: () => void; testId: string }): JSX.Element {
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+        <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
             <span className="imcrm-text-xs imcrm-font-medium">{label}</span>
             <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
                 <code className="imcrm-min-w-0 imcrm-flex-1 imcrm-select-all imcrm-truncate imcrm-rounded-md imcrm-bg-background imcrm-px-2 imcrm-py-1.5 imcrm-font-mono imcrm-text-xs imcrm-ring-1 imcrm-ring-border" data-testid={testId}>

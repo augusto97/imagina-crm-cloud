@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 export const DRIVE_STATUS_KEY = ['backups-drive'] as const;
@@ -295,7 +296,7 @@ export function BackupsDrivePanel(): JSX.Element | null {
                                 <span className="imcrm-font-mono imcrm-text-2xl imcrm-font-semibold imcrm-tracking-widest" data-testid="drive-user-code">
                                     {pending.user_code}
                                 </span>
-                                <Button size="sm" variant="ghost" className="imcrm-h-7 imcrm-px-2" title="Copiar el código" onClick={() => void navigator.clipboard?.writeText(pending.user_code ?? '')}>
+                                <Button size="sm" variant="ghost" className="imcrm-h-7 imcrm-px-2" title="Copiar el código" onClick={() => void copyText(pending.user_code ?? '').catch(() => undefined)}>
                                     <Copy className="imcrm-h-3.5 imcrm-w-3.5" />
                                 </Button>
                             </div>
@@ -553,7 +554,7 @@ function RemoteList({
                                 <th className="imcrm-py-1 imcrm-pr-3 imcrm-font-medium">Servidor</th>
                                 <th className="imcrm-py-1 imcrm-pr-3 imcrm-font-medium">Versión</th>
                                 <th className="imcrm-py-1 imcrm-pr-3 imcrm-font-medium">Tamaño</th>
-                                <th className="imcrm-py-1 imcrm-font-medium"></th>
+                                <th className="imcrm-py-1 imcrm-font-medium"><span className="imcrm-sr-only">Acciones</span></th>
                             </tr>
                         </thead>
                         <tbody>

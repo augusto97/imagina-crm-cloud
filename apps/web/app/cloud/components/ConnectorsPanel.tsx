@@ -39,6 +39,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 /**
@@ -917,9 +918,10 @@ function OAuthConfigFields({
                         size="sm"
                         variant="outline"
                         onClick={() => {
-                            void navigator.clipboard.writeText(redirectUri);
-                            setCopied(true);
-                            window.setTimeout(() => setCopied(false), 1500);
+                            void copyText(redirectUri).then(() => {
+                                setCopied(true);
+                                window.setTimeout(() => setCopied(false), 1500);
+                            }, () => undefined);
                         }}
                     >
                         <Copy className="imcrm-h-4 imcrm-w-4" />

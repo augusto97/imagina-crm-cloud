@@ -33,6 +33,7 @@ import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { useListGroups } from '@/hooks/useListGroups';
 import { useLists } from '@/hooks/useLists';
 import { useIsSuperadmin } from '@/hooks/usePlatform';
+import { copyText } from '@/lib/copyText';
 import { dashboardColor, dashboardIcon } from '@/lib/dashboardIcon';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { DEFAULT_DASHBOARD_ICON, DEFAULT_LIST_ICON, listColor, listIcon, type ListIconComponent } from '@/lib/listIcons';
@@ -431,6 +432,7 @@ export function GlobalCommandPalette({
                         ref={listRef}
                         id="imcrm-palette-list"
                         role="listbox"
+                        aria-label={__('Resultados')}
                         className="imcrm-max-h-[min(60vh,28rem)] imcrm-overflow-y-auto imcrm-py-2"
                     >
                         {commands.length === 0 ? (
@@ -441,8 +443,8 @@ export function GlobalCommandPalette({
                             (() => {
                                 let globalIndex = -1;
                                 return grouped.map(([section, items]) => (
-                                    <section key={section} className="imcrm-mb-2 last:imcrm-mb-0" aria-label={section}>
-                                        <p className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-px-4 imcrm-py-1 imcrm-text-[10px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-wider imcrm-text-muted-foreground">
+                                    <div key={section} role="group" className="imcrm-mb-2 last:imcrm-mb-0" aria-label={section}>
+                                        <p role="presentation" className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-px-4 imcrm-py-1 imcrm-text-[10px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-wider imcrm-text-muted-foreground">
                                             {section === __('Recientes') && <Clock className="imcrm-h-3 imcrm-w-3" aria-hidden />}
                                             {section}
                                         </p>
@@ -488,7 +490,7 @@ export function GlobalCommandPalette({
                                                 </button>
                                             );
                                         })}
-                                    </section>
+                                    </div>
                                 ));
                             })()
                         )}
@@ -537,12 +539,10 @@ function RowActions({ href }: { href: string }): JSX.Element {
     };
     const btn = 'imcrm-inline-flex imcrm-h-6 imcrm-w-6 imcrm-items-center imcrm-justify-center imcrm-rounded imcrm-text-muted-foreground hover:imcrm-bg-background hover:imcrm-text-foreground';
     return (
-        <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5">
+        // Atajos para el mouse dentro de la opción: el lector de pantalla y el teclado eligen la opción entera.
+        <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5" aria-hidden>
             <span
-                role="button"
-                tabIndex={-1}
                 title={__('Abrir en una pestaña nueva')}
-                aria-label={__('Abrir en una pestaña nueva')}
                 className={btn}
                 onClick={(e) => {
                     stop(e);
@@ -552,14 +552,11 @@ function RowActions({ href }: { href: string }): JSX.Element {
                 <ExternalLink className="imcrm-h-3.5 imcrm-w-3.5" />
             </span>
             <span
-                role="button"
-                tabIndex={-1}
                 title={copied ? __('Copiado') : __('Copiar enlace')}
-                aria-label={__('Copiar enlace')}
                 className={btn}
                 onClick={(e) => {
                     stop(e);
-                    void navigator.clipboard.writeText(url).then(() => setCopied(true), () => undefined);
+                    void copyText(url).then(() => setCopied(true), () => undefined);
                 }}
             >
                 <Copy className="imcrm-h-3.5 imcrm-w-3.5" />

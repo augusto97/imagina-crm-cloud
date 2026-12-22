@@ -107,7 +107,7 @@ function BrandEditor({ initial }: { initial: PlatformBrand }): JSX.Element {
                     <span className="imcrm-flex imcrm-h-9 imcrm-w-9 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-muted imcrm-ring-1 imcrm-ring-border">
                         <Palette className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
                     </span>
-                    <CardTitle>Marca de la plataforma</CardTitle>
+                    <CardTitle>Marca</CardTitle>
                 </div>
                 <CardDescription>
                     El nombre, el logo y el ícono con los que se presenta la app: en el inicio de sesión, en la
@@ -164,7 +164,7 @@ function BrandEditor({ initial }: { initial: PlatformBrand }): JSX.Element {
 
                 <section className="imcrm-space-y-3">
                     <div>
-                        <h3 className="imcrm-text-sm imcrm-font-semibold">Logo</h3>
+                        <h2 className="imcrm-text-sm imcrm-font-semibold">Logo</h2>
                         <p className="imcrm-text-xs imcrm-text-muted-foreground">
                             Horizontal, idealmente con fondo transparente (PNG o SVG). Se muestra en el inicio de
                             sesión.
@@ -218,7 +218,7 @@ function BrandEditor({ initial }: { initial: PlatformBrand }): JSX.Element {
 
                 <section className="imcrm-space-y-3">
                     <div>
-                        <h3 className="imcrm-text-sm imcrm-font-semibold">Ícono de la app</h3>
+                        <h2 className="imcrm-text-sm imcrm-font-semibold">Ícono de la app</h2>
                         <p className="imcrm-text-xs imcrm-text-muted-foreground">
                             Sube tu isotipo (el símbolo, cuadrado, de 512 × 512 px o más; PNG o SVG). La app lo arma como un
                             ícono de app con los colores de tu logo y genera sola todos los tamaños: el inicio del

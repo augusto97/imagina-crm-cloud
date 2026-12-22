@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useClearHookSecret, useHookCaptures, useHookSecret, useSetHookSecret, type HookCaptureEntity } from '@/hooks/useAutomations';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -341,10 +342,10 @@ function CopyButton({ text, label }: { text: string; label: string }): JSX.Eleme
             size="sm"
             className="imcrm-shrink-0 imcrm-gap-1.5"
             onClick={() => {
-                void navigator.clipboard?.writeText(text).then(() => {
+                void copyText(text).then(() => {
                     setCopied(true);
                     window.setTimeout(() => setCopied(false), 1500);
-                });
+                }, () => undefined);
             }}
         >
             {copied ? <Check className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden /> : <Copy className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />}
@@ -392,10 +393,10 @@ function WebhookTestPanel({ fields, rc }: { fields: FieldEntity[]; rc: WebhookRe
     const bySlug = new Map(fields.map((f) => [f.slug, f]));
 
     const copyTag = (tag: string): void => {
-        void navigator.clipboard?.writeText(tag).then(() => {
+        void copyText(tag).then(() => {
             setCopiedTag(tag);
             window.setTimeout(() => setCopiedTag(''), 1500);
-        });
+        }, () => undefined);
     };
 
     return (

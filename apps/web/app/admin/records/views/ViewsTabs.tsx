@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { copyText } from '@/lib/copyText';
 import { viewTypeColorClass } from '@/lib/viewTypeIcons';
 import { ArrowLeft, ArrowRight, Calendar, Columns3, Copy, GanttChart, CopyPlus, Download, Gauge, Grid3x3, LayoutGrid, Link2, Lock, MoreHorizontal, Pencil, Pin, PinOff, Plus, Save, Settings2, Share2, ShieldCheck, SlidersHorizontal, Star, Table, Trash2, Undo2 } from 'lucide-react';
 
@@ -164,7 +165,7 @@ export function ViewsTabs({
         const [path] = window.location.hash.slice(1).split('?');
         const url = `${window.location.origin}${window.location.pathname}#${path}?view=${view.id}`;
         try {
-            await navigator.clipboard.writeText(url);
+            await copyText(url);
             toast.success(__('Vínculo de la vista copiado'));
         } catch {
             toast.error(__('No se pudo copiar el vínculo'));
@@ -445,18 +446,17 @@ export function ViewsTabs({
                                     )}
                                     {onShare && (
                                         <div className="imcrm-p-1 imcrm-pt-1.5">
-                                            <button
-                                                type="button"
+                                            <DropdownMenuItem
                                                 data-testid="view-share-item"
-                                                onClick={() => {
+                                                onSelect={() => {
                                                     close();
                                                     onShare();
                                                 }}
-                                                className="imcrm-flex imcrm-w-full imcrm-items-center imcrm-justify-center imcrm-gap-2 imcrm-rounded-md imcrm-bg-primary imcrm-px-3 imcrm-py-1.5 imcrm-text-[13px] imcrm-font-medium imcrm-text-primary-foreground hover:imcrm-bg-primary/90"
+                                                className="imcrm-flex imcrm-w-full imcrm-items-center imcrm-justify-center imcrm-gap-2 imcrm-rounded-md imcrm-bg-primary imcrm-px-3 imcrm-py-1.5 imcrm-text-[13px] imcrm-font-medium imcrm-text-primary-foreground hover:imcrm-bg-primary/90 focus:imcrm-bg-primary/90 focus:imcrm-text-primary-foreground"
                                             >
                                                 <Share2 className="imcrm-h-3.5 imcrm-w-3.5" />
                                                 {__('Uso compartido y permisos')}
-                                            </button>
+                                            </DropdownMenuItem>
                                         </div>
                                     )}
                                 </>
@@ -759,11 +759,14 @@ function ViewTab({
                             data-testid="view-tab-menu"
                             className={cn(
                                 'imcrm-rounded imcrm-p-0.5 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground',
-                                // Visible en la activa, al pasar el mouse o con
-                                // el menú abierto; tenue en táctil.
+                                // Visible en la activa o con el menú abierto.
+                                // En las demás no reserva lugar (dejaba un
+                                // hueco vacío entre pestañas): en escritorio
+                                // aparece encima al pasar el mouse; en táctil
+                                // el menú sale manteniendo presionada la vista.
                                 active || menuOpen
                                     ? 'imcrm-opacity-100'
-                                    : 'imcrm-opacity-40 lg:imcrm-opacity-0 group-hover/tab:imcrm-opacity-100',
+                                    : 'imcrm-absolute imcrm-right-0 imcrm-bg-background imcrm-opacity-0 focus-visible:imcrm-opacity-100 group-hover/tab:imcrm-opacity-100',
                             )}
                             onClick={(e) => e.stopPropagation()}
                         >
@@ -833,6 +836,8 @@ function ToggleItem({
         <DropdownMenuItem
             data-testid={testId}
             data-checked={checked ? 'true' : 'false'}
+            role="menuitemcheckbox"
+            aria-checked={checked}
             disabled={disabled}
             title={hint}
             onSelect={(e) => {
@@ -843,8 +848,7 @@ function ToggleItem({
             <Icon className="imcrm-h-3.5 imcrm-w-3.5" />
             <span className="imcrm-flex-1">{label}</span>
             <span
-                role="switch"
-                aria-checked={checked}
+                aria-hidden
                 className={cn(
                     'imcrm-relative imcrm-ml-3 imcrm-inline-flex imcrm-h-4 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-rounded-full imcrm-transition-colors',
                     checked ? 'imcrm-bg-primary' : 'imcrm-bg-muted-foreground/30',

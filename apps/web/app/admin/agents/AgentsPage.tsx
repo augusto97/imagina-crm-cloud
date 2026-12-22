@@ -12,6 +12,7 @@ import {
 import { relativeTime } from '@/admin/activity/activityText';
 import { IconSquare } from '@/admin/lists/FolderBadge';
 import { Badge } from '@/components/ui/badge';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAiAgents } from '@/hooks/useAiAgents';
@@ -53,7 +54,7 @@ export function AgentsPage(): JSX.Element {
                     {__('Cargando…')}
                 </p>
             ) : agents.isError ? (
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar los agentes.')}</p>
+                <LoadError query={agents} title={__('No se pudieron cargar los agentes')} />
             ) : list.length > 0 ? (
                 <Card>
                     <ul className="imcrm-divide-y imcrm-divide-border" data-testid="agents-list">

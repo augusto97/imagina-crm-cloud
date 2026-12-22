@@ -5,14 +5,16 @@ import { Loader2 } from 'lucide-react';
 
 import { activeMembership, api as cloudApi, useSession } from '@/cloud/session';
 import { hydrateAdminBoot } from '@/cloud/adminBoot';
-import { useBranding } from '@/hooks/useBranding';
+import { useBranding, useFormatPending } from '@/hooks/useBranding';
 import { lazyWithReload } from '@/lib/lazyWithReload';
 import { LoginPage } from '@/cloud/pages/LoginPage';
 import { Button } from '@/components/ui/button';
 import { SuperadminWorkspaceSetup } from '@/cloud/components/SuperadminWorkspaceSetup';
 import { LockedWorkspaceScreen } from '@/cloud/components/LockedWorkspaceScreen';
 import { BootSplashDone } from '@/components/BootSplashDone';
+import { ServerUnavailable } from '@/components/ServerUnavailable';
 import { bootSplashVisible } from '@/lib/bootSplash';
+import { isUnavailableError, SESSION_QUERY_RETRY } from '@/lib/cloud/transientRetry';
 
 /**
  * v0.1.256 — La app (shell, listas, registros, realtime) se carga DESPUÉS del
@@ -117,18 +119,22 @@ export function AdminCloudApp(): JSX.Element {
     // Branding white-label del tenant: aplica `primary_color` a los tokens del
     // tema (una sola vez aquí; el Sidebar lee del mismo query cache).
     useBranding();
+    const formatPending = useFormatPending();
 
-    const me = useQuery({ queryKey: ['me'], queryFn: () => cloudApi.me(), retry: false });
+    const me = useQuery({ queryKey: ['me'], queryFn: () => cloudApi.me(), ...SESSION_QUERY_RETRY });
+    // El servidor no respondió (se está actualizando, se cortó internet): no
+    // se sabe si hay sesión, así que no se muestra el login.
+    const unavailable = me.isError && isUnavailableError(me.error);
 
     useEffect(() => {
         if (me.isSuccess) {
             setSession(me.data);
             markReady();
         }
-        if (me.isError) {
+        if (me.isError && !unavailable) {
             markReady();
         }
-    }, [me.isSuccess, me.isError, me.data, setSession, markReady]);
+    }, [me.isSuccess, me.isError, unavailable, me.data, setSession, markReady]);
 
     // Hidratar el boot del admin cuando hay usuario + workspace activo. Se
     // re-ejecuta al cambiar de workspace (switcher) para reapuntar el tenant,
@@ -147,6 +153,9 @@ export function AdminCloudApp(): JSX.Element {
         }
     }, [user, activeTenantId, memberships]);
 
+    if (unavailable && !user) {
+        return <ServerUnavailable retrying={me.isFetching} onRetry={() => void me.refetch()} />;
+    }
     if (!ready) return <LoadingScreen />;
     if (!user) {
         return (
@@ -172,7 +181,7 @@ export function AdminCloudApp(): JSX.Element {
             </>
         );
     }
-    if (!booted) return <LoadingScreen />;
+    if (!booted || formatPending) return <LoadingScreen />;
 
     // v0.1.338 (ADR-S87) — empresa PAUSADA (prueba terminada o plan vencido):
     // en vez de la app, elegir un plan, pagar y descargar los datos.

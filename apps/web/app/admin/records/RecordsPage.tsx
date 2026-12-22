@@ -6,12 +6,10 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ListFolderCrumb } from '@/admin/lists/ListFolderCrumb';
 import { isPaymentSyncList, mirrorGoneFieldId, mirrorSourceName, parseTeamGroupKey, readListFeatures, readMirrorListMarker, SCAN_SEARCH_FIELD_TYPES, type BulkStructureAction } from '@imagina-base/shared';
 import {
-    ArrowLeft,
     BookmarkPlus,
     ChevronDown,
     Download,
     FileUp,
-    Filter,
     Lightbulb,
     Loader2,
     MoreHorizontal,
@@ -24,6 +22,7 @@ import {
     Zap,
 } from 'lucide-react';
 
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -999,13 +998,7 @@ const applyView = (view: SavedViewEntity | null): void => {
 
     if (!list.data) {
         return (
-            <div className="imcrm-flex imcrm-flex-col imcrm-items-start imcrm-gap-3">
-                <Button variant="ghost" size="sm" onClick={() => navigate('/lists')} className="imcrm-gap-2">
-                    <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
-                    {__('Volver')}
-                </Button>
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('Lista no encontrada.')}</p>
-            </div>
+            <LoadError query={list} title={__('No se pudo cargar la lista')} goneTitle={__('Lista no encontrada')} back={{ to: '/lists', label: __('Volver a Listas') }} />
         );
     }
 
@@ -1084,10 +1077,10 @@ const applyView = (view: SavedViewEntity | null): void => {
                             variant="ghost"
                             size="sm"
                             onClick={() => setSuggestionsOpen(true)}
-                            className="imcrm-h-7 imcrm-gap-1.5 imcrm-rounded-full imcrm-border imcrm-border-primary/25 imcrm-bg-primary/[0.06] imcrm-px-2.5 imcrm-text-xs imcrm-font-medium imcrm-text-primary hover:imcrm-bg-primary/10 hover:imcrm-text-primary"
+                            className="imcrm-h-7 imcrm-gap-1.5 imcrm-rounded-full imcrm-border imcrm-border-primary/30 imcrm-px-2.5 imcrm-text-xs imcrm-font-medium imcrm-text-primary hover:imcrm-bg-primary/10 hover:imcrm-text-primary"
                             data-testid="list-suggestions-chip"
                             data-tour="records-suggestions"
-                            aria-label={sprintf(__('%s sugerencias para esta lista'), String(suggestionsNew))}
+                            aria-label={sprintf(__('Sugerencias: %s para esta lista'), String(suggestionsNew))}
                         >
                             <Lightbulb className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                             <span className="imcrm-hidden sm:imcrm-inline">{__('Sugerencias')}</span>
@@ -1234,18 +1227,13 @@ const applyView = (view: SavedViewEntity | null): void => {
                     />
 
                     {/*
-                      Fila 3 — toolbar compacta (~40px): a la izquierda el
-                      chip de la vista/filtro guardado activo ("Todos" si
-                      no hay) + los controles de Filtrar/Columnas/Agrupar
+                      Fila 3 — toolbar compacta (~40px): a la izquierda los
+                      controles de Filtrar/Columnas/Agrupar
                       (sm, h-8); a la derecha la búsqueda angosta y la
                       acción primaria "+ Nuevo registro" (sm).
                     */}
                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1">
                         <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
-                            <span className="imcrm-inline-flex imcrm-h-6 imcrm-items-center imcrm-gap-1 imcrm-rounded-full imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-2 imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground">
-                                <Filter aria-hidden className="imcrm-h-3 imcrm-w-3" />
-                                {activeView?.name ?? __('Todos')}
-                            </span>
                             <FiltersPanel
                                 listId={list.data?.id}
                                 fields={fields.data}
@@ -1813,13 +1801,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                             {__('Cargando registros…')}
                         </div>
                     ) : records.isError ? (
-                        <p className="imcrm-text-sm imcrm-text-destructive">
-                            {sprintf(
-                                /* translators: %s: error message */
-                                __('Error: %s'),
-                                (records.error as Error).message,
-                            )}
-                        </p>
+                        <LoadError query={records} title={__('No se pudieron cargar los registros')} />
                     ) : (
                         // Vistas importadas eagerly desde 0.57.11 — sin
                         // <Suspense> ni React.lazy. La complejidad de

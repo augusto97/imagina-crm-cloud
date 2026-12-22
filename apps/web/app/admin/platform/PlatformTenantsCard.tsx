@@ -137,7 +137,7 @@ function QuietSelect({
                 <span aria-hidden className={cn('imcrm-h-2 imcrm-w-2 imcrm-shrink-0 imcrm-rounded-full', dotClass)} />
             )}
             <select
-                className="imcrm-cursor-pointer imcrm-appearance-none imcrm-bg-transparent imcrm-pr-4 imcrm-text-sm imcrm-text-foreground focus:imcrm-outline-none disabled:imcrm-cursor-default"
+                className="imcrm-cursor-pointer imcrm-bg-transparent imcrm-bg-none imcrm-pr-4 imcrm-text-sm imcrm-text-foreground focus:imcrm-outline-none disabled:imcrm-cursor-default"
                 value={value}
                 disabled={disabled}
                 aria-label={ariaLabel}
@@ -237,7 +237,7 @@ export function PlatformTenantsCard(): JSX.Element {
                             <Building2 className="imcrm-h-4 imcrm-w-4" aria-hidden />
                         </span>
                         <div className="imcrm-min-w-0">
-                            <CardTitle>{__('Empresas (clientes)')}</CardTitle>
+                            <CardTitle>{__('Empresas')}</CardTitle>
                             <CardDescription>
                                 {__('Cada fila es una empresa. Cambiar el estado a "Impaga/Cancelada" deja la cuenta en solo-lectura (los datos nunca se secuestran).')}
                             </CardDescription>
@@ -293,7 +293,7 @@ export function PlatformTenantsCard(): JSX.Element {
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium">{__('Estado')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Uso')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium">{__('Alta')}</th>
-                                    <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium" />
+                                    <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium"><span className="imcrm-sr-only">{__('Acciones')}</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -764,7 +764,7 @@ function TenantSheet({ id, onClose }: { id: number | null; onClose: () => void }
                                 {/* C3 — invitados de afuera: su propio tope, no ocupan usuario. */}
                                 <UsageRow label={__('Invitados')} used={t.usage.guests ?? 0} limit={detail.data.limits.max_guests ?? null} />
                                 <UsageRow label={__('Automatizaciones')} used={t.usage.automations} limit={detail.data.limits.max_automations} />
-                                <UsageRow label={__('Storage')} used={formatMb(t.usage.storage_bytes)} limit={detail.data.limits.max_storage_mb} suffix=" MB" />
+                                <UsageRow label={__('Espacio')} used={formatMb(t.usage.storage_bytes)} limit={detail.data.limits.max_storage_mb} suffix=" MB" />
                                 {/* Correos por el SMTP de la PLATAFORMA (ADR-S18): es lo que
                                     le cuesta al operador. Con SMTP propio, la empresa no
                                     consume cuota y se muestra como ilimitado. */}

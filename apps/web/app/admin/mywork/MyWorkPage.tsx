@@ -4,6 +4,7 @@ import { AlarmClock, Bell, Bot, Check, CheckCircle2, ClipboardCheck, Clock, Eye,
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MyWorkChecklistItem, MyWorkComment, MyWorkItem, ReminderDto } from '@imagina-base/shared';
 
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
@@ -159,7 +160,7 @@ export function MyWorkPage(): JSX.Element {
                     {__('Cargando…')}
                 </p>
             ) : work.isError ? (
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar tu trabajo.')}</p>
+                <LoadError query={work} title={__('No se pudo cargar tu trabajo')} />
             ) : tab === 'assigned' ? (
                 counts.assigned === 0 ? (
                     <Empty

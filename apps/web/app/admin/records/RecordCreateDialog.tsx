@@ -295,7 +295,7 @@ export function RecordCreateDialog({
                                 {listName !== undefined && (
                                     <>
                                         {listName}
-                                        <span className="imcrm-mx-1.5 imcrm-text-muted-foreground/80">/</span>
+                                        <span className="imcrm-mx-1.5 imcrm-text-muted-foreground">/</span>
                                     </>
                                 )}
                                 {__('Nuevo registro')}
@@ -306,11 +306,6 @@ export function RecordCreateDialog({
                         <form onSubmit={handleSubmit} className="imcrm-flex imcrm-min-h-0 imcrm-flex-1 imcrm-flex-col">
                             {/* ——— Contenido con scroll propio ——— */}
                             <div className="imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-y-auto imcrm-px-4 imcrm-py-4 sm:imcrm-px-6 sm:imcrm-py-5">
-                                {/* Chip de tipo de entidad (como el chip "Tarea" de ClickUp). */}
-                                <span className="imcrm-inline-flex imcrm-w-fit imcrm-items-center imcrm-rounded-md imcrm-border imcrm-border-border imcrm-px-2 imcrm-py-0.5 imcrm-text-[11px] imcrm-font-medium imcrm-text-muted-foreground">
-                                    {__('Registro')}
-                                </span>
-
                                 {/* C6 — desde una plantilla: valores, subtareas y checklists de una vez. */}
                                 {(templates.data ?? []).length > 0 && (
                                     <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/30 imcrm-px-3 imcrm-py-2" data-testid="imcrm-create-template">
@@ -372,7 +367,9 @@ export function RecordCreateDialog({
                                 {/* Mismo layout de filas planas del drawer: icono
                                  * del tipo + label a la izquierda, editor a la
                                  * derecha, separadas solo por hairlines. */}
-                                <div className="imcrm-mt-4">
+                                {/* En el alta todos los campos se ven como la misma caja (los de
+                                    texto y fecha venían punteados y más bajos que las listas). */}
+                                <div className="imcrm-mt-4 [&_[data-empty-box]]:imcrm-min-h-[32px] [&_[data-empty-box]]:imcrm-rounded-md [&_[data-empty-box]]:imcrm-border-solid [&_[data-empty-box]]:imcrm-px-3">
                                     <RecordFieldsForm
                                         listId={listId}
                                         fields={fields}

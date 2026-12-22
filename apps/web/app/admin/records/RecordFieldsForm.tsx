@@ -67,6 +67,8 @@ interface RecordFieldsFormProps {
      * tienda). Se muestra de sólo lectura con el motivo.
      */
     lockedReasons?: Record<string, string>;
+    /** Sólo densidad `compact`: quien mira no puede escribir este registro. */
+    readOnly?: boolean;
     /**
      * Campos que ya se editan en otro lugar de la ficha (el TÍTULO grande):
      * no se repiten como fila — se veían dos veces ("Tarea" arriba y la fila
@@ -100,6 +102,7 @@ export function RecordFieldsForm({
     density = 'comfortable',
     showTypeIcon = false,
     lockedReasons,
+    readOnly = false,
     hiddenSlugs,
     history = null,
 }: RecordFieldsFormProps): JSX.Element {
@@ -141,6 +144,7 @@ export function RecordFieldsForm({
                         error={fieldErrors?.[field.slug]}
                         showTypeIcon={showTypeIcon}
                         lockedReason={lockedReasons?.[field.slug] ?? null}
+                        readOnly={readOnly}
                         history={
                             history && recordId !== undefined
                                 ? {

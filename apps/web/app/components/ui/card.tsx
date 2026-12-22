@@ -27,14 +27,50 @@ export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
 );
 CardHeader.displayName = 'CardHeader';
 
+/**
+ * Título de la sección que ya se lee arriba de las tarjetas (Ajustes y la
+ * consola de Plataforma). Una tarjeta que se llame igual no lo repite, y las
+ * demás bajan UN nivel de título (h1 de la sección → h2 de la tarjeta).
+ */
+const SectionTitleContext = React.createContext<string | null>(null);
+
+function textOf(node: React.ReactNode): string {
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(textOf).join('');
+    if (React.isValidElement<{ children?: React.ReactNode }>(node)) return textOf(node.props.children);
+    return '';
+}
+
+export function SectionPage({
+    title,
+    hint,
+    children,
+    ...props
+}: { title: string; hint: string } & Omit<React.HTMLAttributes<HTMLElement>, 'title'>): JSX.Element {
+    return (
+        <section {...props}>
+            <header className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <h1 className="imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight">{title}</h1>
+                <p className="imcrm-text-sm imcrm-text-muted-foreground">{hint}</p>
+            </header>
+            <SectionTitleContext.Provider value={title}>{children}</SectionTitleContext.Provider>
+        </section>
+    );
+}
+
 export const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
-    ({ className, ...props }, ref) => (
-        <h3
-            ref={ref}
-            className={cn('imcrm-text-base imcrm-font-semibold imcrm-tracking-tight', className)}
-            {...props}
-        />
-    ),
+    ({ className, ...props }, ref) => {
+        const section = React.useContext(SectionTitleContext);
+        if (section !== null && textOf(props.children).trim() === section) return null;
+        const Tag = section !== null ? 'h2' : 'h3';
+        return (
+            <Tag
+                ref={ref}
+                className={cn('imcrm-text-base imcrm-font-semibold imcrm-tracking-tight', className)}
+                {...props}
+            />
+        );
+    },
 );
 CardTitle.displayName = 'CardTitle';
 

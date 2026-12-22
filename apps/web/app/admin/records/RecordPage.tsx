@@ -45,6 +45,7 @@ import { titleFieldOf } from '@/lib/recordTitle';
 import { RecordMetaGrid } from '@/admin/records/RecordMetaGrid';
 import { RecordDuplicateBanner } from '@/admin/records/duplicates/DuplicateHints';
 import { Badge } from '@/components/ui/badge';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
@@ -217,31 +218,13 @@ export function RecordPage(): JSX.Element {
 
     if (!list.data) {
         return (
-            <div className="imcrm-flex imcrm-flex-col imcrm-items-start imcrm-gap-3">
-                <Button asChild variant="ghost" size="sm" className="imcrm-gap-2">
-                    <Link to="/lists">
-                        <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
-                        {__('Listas')}
-                    </Link>
-                </Button>
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('Lista no encontrada.')}</p>
-            </div>
+            <LoadError query={list} title={__('No se pudo cargar la lista')} goneTitle={__('Lista no encontrada')} back={{ to: '/lists', label: __('Volver a Listas') }} />
         );
     }
 
     if (!record.data) {
         return (
-            <div className="imcrm-flex imcrm-flex-col imcrm-items-start imcrm-gap-3">
-                <Button asChild variant="ghost" size="sm" className="imcrm-gap-2">
-                    <Link to={`/lists/${list.data.slug}/records`}>
-                        <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
-                        {list.data.name}
-                    </Link>
-                </Button>
-                <p className="imcrm-text-sm imcrm-text-destructive">
-                    {__('El registro no existe o fue eliminado.')}
-                </p>
-            </div>
+            <LoadError query={record} title={__('No se pudo cargar el registro')} goneTitle={__('El registro no existe o fue eliminado')} back={{ to: `/lists/${list.data.slug}/records`, label: list.data.name }} />
         );
     }
 
@@ -255,6 +238,7 @@ export function RecordPage(): JSX.Element {
     if (useCrmLayout && fields.data) {
         return (
             <StoreRulesContext.Provider value={storeRules}>
+            <h1 className="imcrm-sr-only">{recordTitleFor(fields.data, record.data.fields) ?? list.data.name}</h1>
             <ManagedFieldsContext.Provider value={managedLocks}>
             <FieldAccessContext.Provider value={readonlyIds}>
                 <RecordLayoutView
@@ -342,6 +326,7 @@ export function RecordPage(): JSX.Element {
                 el ancho. En una sola fila, a 1440px «Guardar cambios» se caía
                 a un segundo renglón y el #id quedaba flotando. */}
             <header className="imcrm-flex imcrm-flex-col imcrm-gap-2" data-testid="imcrm-record-page-header">
+                <h1 className="imcrm-sr-only">{title}</h1>
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-2">
                     <Button
                         asChild
@@ -372,7 +357,7 @@ export function RecordPage(): JSX.Element {
                             </RecordActionsMenu>
                         </div>
                         {(!storeRules || goneInSource) && !isGuest && (
-                            <Button
+                            <Button aria-label={goneInSource ? __('Quitar de la app') : __('Eliminar')}
                                 variant="ghost"
                                 size="sm"
                                 className="imcrm-gap-2 imcrm-text-destructive hover:imcrm-text-destructive"
@@ -470,7 +455,7 @@ export function RecordPage(): JSX.Element {
                             )}
                             {__('Campos')}
                             {fields.data && (
-                                <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground/70">
+                                <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground">
                                     {fields.data.length - (titleField ? 1 : 0)}
                                 </span>
                             )}
@@ -486,6 +471,7 @@ export function RecordPage(): JSX.Element {
                                 density="compact"
                                 showTypeIcon
                                 lockedReasons={lockedReasons}
+                                readOnly={!canEditRecords}
                                 hiddenSlugs={titleField ? [titleField.slug] : undefined}
                                 history={{
                                     canRestore: canEditRecords,

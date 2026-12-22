@@ -792,9 +792,9 @@ export class CloudClient {
     }
 
     // --- bitácora de acciones administrativas (v0.1.114) ---
-    getAuditLog(limit = 50): Promise<AuditFeed> {
+    getAuditLog(limit = 50, cursor?: string): Promise<AuditFeed> {
         return this.request('GET', '/workspaces/current/audit', {
-            query: { limit },
+            query: { limit, ...(cursor ? { cursor } : {}) },
             schema: auditFeedSchema,
         });
     }

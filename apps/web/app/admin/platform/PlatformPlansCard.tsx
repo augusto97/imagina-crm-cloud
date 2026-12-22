@@ -114,14 +114,14 @@ export function PlatformPlansCard(): JSX.Element {
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Usuarios')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Invitados')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Automat.')}</th>
-                                    <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Storage')}</th>
+                                    <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Espacio')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('Correos/mes')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('IA/mes')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('USD/mes')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium imcrm-text-right">{__('COP/mes')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium" title={__('Empresas cliente incluidas y valor por cada extra')}>{__('Agencias')}</th>
                                     <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium">{__('Incluye')}</th>
-                                    <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium" />
+                                    <th className="imcrm-px-2 imcrm-py-2 imcrm-font-medium"><span className="imcrm-sr-only">{__('Acciones')}</span></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -348,9 +348,11 @@ function PlanSheet({ open, plan, onClose }: { open: boolean; plan: PlatformPlan 
                                 <Input id="ps-aut" type="number" min={0} value={aut} onChange={(e) => setAut(e.target.value)} placeholder="∞" />
                             </div>
                             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-                                <Label htmlFor="ps-sto" className="imcrm-text-xs">{__('Storage (MB)')}</Label>
+                                <Label htmlFor="ps-sto" className="imcrm-text-xs">{__('Espacio (MB)')}</Label>
                                 <Input id="ps-sto" type="number" min={0} value={sto} onChange={(e) => setSto(e.target.value)} placeholder="∞" />
                             </div>
+                        </div>
+                        <div className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-3">
                             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                                 <Label htmlFor="ps-eml" className="imcrm-text-xs">{__('Correos / mes')}</Label>
                                 <Input id="ps-eml" type="number" min={0} value={eml} onChange={(e) => setEml(e.target.value)} placeholder="∞" />

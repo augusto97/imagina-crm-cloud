@@ -15,7 +15,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { StatTile } from '@/components/ui/stat-tile';
 import { usePlatformStats } from '@/hooks/usePlatform';
 import { __ } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
+import { SectionPage } from '@/components/ui/card';
 
 import { isPlatformTab, platformTabGroups, PLATFORM_TABS, type PlatformTabId } from './platformTabs';
 import { PlatformAiCard } from './PlatformAiCard';
@@ -127,10 +127,11 @@ export function PlatformPage(): JSX.Element {
     );
 
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-6">
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-6 sm:imcrm-pt-3">
             {isNarrow && !showIndex && <BackToIndex to="/platform" label={__('Plataforma')} className="-imcrm-mb-4" />}
-            {/* Header de operador */}
-            <header className={cn('imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-4', isNarrow && !showIndex && 'imcrm-hidden')}>
+            {/* Header de operador: sólo en el índice del celular. En cada
+                sección manda el título de la sección. */}
+            {showIndex && <header className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-4">
                 <span className="imcrm-flex imcrm-h-11 imcrm-w-11 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-muted/70 imcrm-text-foreground/60 imcrm-ring-1 imcrm-ring-border">
                     <ShieldCheck className="imcrm-h-5 imcrm-w-5" aria-hidden />
                 </span>
@@ -145,12 +146,7 @@ export function PlatformPage(): JSX.Element {
                         {__('Consola del operador — empresas, usuarios, planes y auditoría de soporte.')}
                     </p>
                 </div>
-            </header>
-
-            {/* KPIs del negocio — v0.1.252: sólo en Empresas (antes se repetían
-                arriba de CADA sección). v0.1.342: en el celular van DEBAJO del
-                índice, que es lo que se viene a buscar. */}
-            {!isNarrow && tab === 'tenants' && statsBlock}
+            </header>}
 
             {showIndex && (
                 <SectionIndex
@@ -167,15 +163,18 @@ export function PlatformPage(): JSX.Element {
             )}
             {showIndex && statsBlock}
 
-            {/* Celular: la sección elegida con su título y para qué sirve (en
-                escritorio lo marca el panel lateral y cada tarjeta trae su título). */}
-            {isNarrow && !showIndex && current && (
-                <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5" data-testid="platform-section" data-section={tab}>
-                    <h2 className="imcrm-text-lg imcrm-font-semibold imcrm-tracking-tight">{__(current.label)}</h2>
-                    <p className="imcrm-text-[13px] imcrm-text-muted-foreground">{__(current.hint)}</p>
-                </div>
-            )}
-
+            {!showIndex && current && (
+            <SectionPage
+                title={__(current.label)}
+                hint={__(current.hint)}
+                className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-5"
+                data-testid="platform-section"
+                data-section={tab}
+            >
+            {/* KPIs del negocio — v0.1.252: sólo en Empresas (antes se repetían
+                arriba de CADA sección). v0.1.342: en el celular van DEBAJO del
+                índice, que es lo que se viene a buscar. */}
+            {!isNarrow && tab === 'tenants' && statsBlock}
             {shown === 'tenants' && <PlatformTenantsCard />}
             {shown === 'users' && <PlatformUsersCard />}
             {shown === 'plans' && (
@@ -207,6 +206,8 @@ export function PlatformPage(): JSX.Element {
             {shown === 'updates' && <SystemUpdatesPanel />}
             {shown === 'backups' && <BackupsPanel />}
             {shown === 'transfers' && <PlatformTransfersCard />}
+            </SectionPage>
+            )}
         </div>
     );
 }

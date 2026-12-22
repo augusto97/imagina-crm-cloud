@@ -72,6 +72,29 @@ export function RecordAiSummaryCard({
     );
     const disabled = !gate.available || ask.isPending;
 
+    // Sin IA disponible, una sola línea con el porqué: la tarjeta entera con un
+    // botón apagado se repetía en cada registro sin servir de nada.
+    if (summary === null && gate.reason !== null) {
+        return (
+            <p className={cn('imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground', className)} data-testid="imcrm-ai-summary" data-state="off">
+                <Sparkles className="imcrm-mt-px imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />
+                <span className="imcrm-min-w-0">
+                    <span data-testid="imcrm-ai-summary-reason">
+                        {__('Resumen con IA:')} {gate.reason}
+                    </span>
+                    {gate.canConfigure && (
+                        <>
+                            {' '}
+                            <Link to="/settings?s=asistente" className="imcrm-font-medium imcrm-text-primary hover:imcrm-underline">
+                                {__('Configurar la IA')}
+                            </Link>
+                        </>
+                    )}
+                </span>
+            </p>
+        );
+    }
+
     if (summary === null || hidden) {
         return (
             <div className={frame} data-testid="imcrm-ai-summary" data-state="idle">
@@ -229,7 +252,7 @@ export function RecordAskAgentButton({ listId, recordId, compact = false }: { li
                     data-tour="record-ask-agent"
                 />
             ) : (
-                <Button variant="ghost" size="sm" className="imcrm-gap-2" onClick={() => setOpen(true)} data-testid="record-ask-agent" data-tour="record-ask-agent">
+                <Button aria-label={label} variant="ghost" size="sm" className="imcrm-gap-2" onClick={() => setOpen(true)} data-testid="record-ask-agent" data-tour="record-ask-agent">
                     <Bot className="imcrm-h-4 imcrm-w-4" />
                     <span className="imcrm-hidden sm:imcrm-inline">{label}</span>
                 </Button>

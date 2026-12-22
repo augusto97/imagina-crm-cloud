@@ -695,7 +695,8 @@ function RailItem({
         <Link
             to={to}
             title={hint ?? label}
-            aria-label={hint}
+            // El nombre incluye lo que se ve («Aprende»): quien usa la voz lo nombra así.
+            aria-label={hint && !hint.includes(label) ? `${label}: ${hint}` : hint}
             data-tour={tour}
             onMouseEnter={onPeek}
             onMouseLeave={onUnpeek}
@@ -838,7 +839,7 @@ function FavoritesSection({
                                     >
                                         <Icon className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0" style={color ? { color } : undefined} aria-hidden />
                                         <span className="imcrm-min-w-0 imcrm-truncate">{v.name}</span>
-                                        <span className="imcrm-ml-auto imcrm-max-w-[45%] imcrm-shrink-0 imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground/80">{v.list_name}</span>
+                                        <span className="imcrm-ml-auto imcrm-max-w-[45%] imcrm-shrink-0 imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground">{v.list_name}</span>
                                     </Link>
                                     <button
                                         type="button"

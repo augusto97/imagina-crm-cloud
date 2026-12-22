@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { fieldsKeys, useCreateField, useDeleteField, useFields, useReorderFields } from '@/hooks/useFields';
+import { copyText } from '@/lib/copyText';
 import { formulaDeleteWarning } from '@/lib/formulaDependents';
 import { showIfDeleteWarning } from '@/lib/fieldVisibility';
 import { useTrashedToast } from '@/hooks/useTrash';
@@ -184,14 +185,12 @@ export function FieldBuilder({ listId }: FieldBuilderProps): JSX.Element {
 
     /** "+ Crear campo de <tipo>": alta directa con el tipo del grupo (`image` = archivo de sólo imágenes). */
     const createOfType = async (kind: string): Promise<void> => {
-        const label =
-            kind === IMAGE_FIELD_KIND
-                ? __('Imagen nueva')
-                : sprintf(
-                      /* translators: %s: nombre del tipo de campo */
-                      __('%s nuevo'),
-                      typeLabels.get(kind) ?? kind,
-                  );
+        // «Aprobación», «Aprobación 2»…: un adjetivo fijo no concordaba con
+        // todos los tipos («Aprobación nuevo»).
+        const base = kind === IMAGE_FIELD_KIND ? __('Imagen') : typeLabels.get(kind) ?? kind;
+        const taken = new Set(all.map((f) => f.label));
+        let label = base;
+        for (let n = 2; taken.has(label); n++) label = `${base} ${n}`;
         const preset = fieldKindPreset(kind);
         try {
             const created = await createField.mutateAsync({ label, type: preset.type, config: preset.config });
@@ -285,7 +284,7 @@ export function FieldBuilder({ listId }: FieldBuilderProps): JSX.Element {
 
     const handleCopyId = async (field: FieldEntity): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(String(field.id));
+            await copyText(String(field.id));
             toast.success(__('ID de campo copiado'), `#${field.id}`);
         } catch {
             toast.error(__('No se pudo copiar al portapapeles'));
@@ -415,7 +414,7 @@ export function FieldBuilder({ listId }: FieldBuilderProps): JSX.Element {
                         <span className="imcrm-ml-auto imcrm-pl-2 imcrm-text-xs imcrm-text-muted-foreground">
                             {sprintf(
                                 /* translators: %d: cantidad de campos obligatorios */
-                                __('%d obligatorios'),
+                                requiredCount === 1 ? __('%d obligatorio') : __('%d obligatorios'),
                                 requiredCount,
                             )}
                         </span>
@@ -610,7 +609,7 @@ function TypeChip({
         >
             <Icon className="imcrm-h-3.5 imcrm-w-3.5" />
             {label}
-            <span className="imcrm-tabular-nums imcrm-opacity-70">{count}</span>
+            <span className="imcrm-tabular-nums">{count}</span>
         </button>
     );
 }

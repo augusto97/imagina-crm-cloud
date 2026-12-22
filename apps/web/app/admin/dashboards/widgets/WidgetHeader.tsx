@@ -34,7 +34,8 @@ export function WidgetHeader({
                 su texto y no se cortaba con «…»; el título deja lugar al botón
                 de descargar, que en el celular siempre se ve. */}
             <div className="imcrm-min-w-0 imcrm-max-w-full">
-                <h3 className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground [@media(hover:none)]:imcrm-pr-7" data-widget-title>
+                {/* En una tarjeta de medio ancho del celular el título ocupa dos renglones en vez de cortarse. */}
+                <h3 className="imcrm-line-clamp-2 imcrm-text-[14px] sm:imcrm-line-clamp-1 imcrm-font-semibold imcrm-leading-tight imcrm-text-foreground [@media(hover:none)]:imcrm-pr-7" data-widget-title>
                     {title}
                 </h3>
                 {subtitle != null && subtitle !== '' && (

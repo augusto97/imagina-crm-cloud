@@ -86,6 +86,9 @@ export const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDi
     <div
         className={cn(
             'imcrm-flex imcrm-shrink-0 imcrm-items-start imcrm-justify-between imcrm-gap-2 imcrm-border-b imcrm-border-border imcrm-px-5 imcrm-py-4',
+            // Con un solo bloque adentro (icono, título y cerrar) ocupa todo el ancho:
+            // si no, la X quedaba en la mitad de la cabecera.
+            '[&>:only-child]:imcrm-min-w-0 [&>:only-child]:imcrm-flex-1',
             className,
         )}
         {...props}

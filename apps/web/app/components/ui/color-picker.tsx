@@ -141,7 +141,7 @@ const PRESET_HSL: Record<PresetColor, [number, number, number]> = {
     sky: [200, 90, 50], blue: [217, 91, 60], indigo: [239, 84, 67], violet: [262, 83, 58],
     fuchsia: [292, 84, 60], pink: [330, 81, 60],
 };
-const INK = 'hsl(224 71% 10% / 0.88)';
+const INK = 'hsl(224 71% 8% / 0.95)';
 /** Luminancia WCAG aproximada de la tinta oscura sobre el chip. */
 const INK_LUMINANCE = 0.012;
 

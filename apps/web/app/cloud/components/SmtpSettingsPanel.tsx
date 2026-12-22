@@ -104,7 +104,7 @@ export function SmtpSettingsPanel(): JSX.Element | null {
                             <Mail className="imcrm-h-4 imcrm-w-4" aria-hidden />
                         </span>
                         <div>
-                            <CardTitle>Sistema · Correo (SMTP)</CardTitle>
+                            <CardTitle>Correo (SMTP)</CardTitle>
                             <CardDescription>
                                 Servidor de envío para recuperación de accesos, magic links y notificaciones (superadmin).
                             </CardDescription>

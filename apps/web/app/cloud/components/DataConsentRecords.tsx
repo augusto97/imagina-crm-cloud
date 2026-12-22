@@ -252,7 +252,7 @@ function ConsentRow({ consent: c, onWithdraw }: { consent: DataConsentRecordDto;
                     {c.ip ? ` · IP ${c.ip}` : ''}
                 </p>
                 {c.user_agent && (
-                    <p className="imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground/80" title={c.user_agent}>
+                    <p className="imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground" title={c.user_agent}>
                         {c.user_agent}
                     </p>
                 )}

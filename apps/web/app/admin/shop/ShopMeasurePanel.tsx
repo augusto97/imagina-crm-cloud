@@ -5,6 +5,7 @@ import { googleAdsIdFromSendTo, parseGoogleAdsSendTo, parseGoogleTagId, parseMet
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 import { PanelBody, SubSection, SwitchRow } from '../widgets/widgetUi';
@@ -58,10 +59,10 @@ export function ShopMeasurePanel({ shop, config, patch }: { shop: ShopDto; confi
     const hasOriginCols = typeof orderFields.source === 'number';
 
     const copy = (text: string): void => {
-        void navigator.clipboard?.writeText(text).then(() => {
+        void copyText(text).then(() => {
             setCopied(text);
             window.setTimeout(() => setCopied(null), 1500);
-        });
+        }, () => undefined);
     };
 
     return (

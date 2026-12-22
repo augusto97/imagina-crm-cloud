@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
@@ -52,7 +53,7 @@ export function PersonalTokensCard(): JSX.Element {
 
     const copy = async (text: string, key: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(key);
             setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
         } catch {

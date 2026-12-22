@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { HScrollGroup } from './hscrollGroup';
 
 /**
@@ -13,7 +14,9 @@ import type { HScrollGroup } from './hscrollGroup';
  * cada cuerpo y cada cabecera) y el eco de esas copias no vuelve a escribir
  * sobre lo que la persona está arrastrando.
  *
- * Se oculta solo cuando la tabla cabe completa (sin overflow horizontal).
+ * Se oculta solo cuando la tabla cabe completa (sin overflow horizontal) y en
+ * pantallas táctiles: ahí se desliza con el dedo, la barra nativa es flotante y
+ * de la tira sólo quedaba una raya de 1px tachando la última fila.
  * Montarlo como HERMANO del contenedor `overflow-x-auto`, dentro del mismo
  * flujo vertical que scrollea el `<main>`.
  *
@@ -30,6 +33,7 @@ export function StickyHScrollbar({
     group: HScrollGroup;
     retargetKey?: number;
 }): JSX.Element | null {
+    const touchOnly = useMediaQuery('(hover: none) and (pointer: coarse)');
     const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
     const [dims, setDims] = useState({ scrollWidth: 0, clientWidth: 0 });
 
@@ -60,7 +64,7 @@ export function StickyHScrollbar({
         return group.add(barEl);
     }, [barEl, group]);
 
-    if (dims.scrollWidth <= dims.clientWidth + 2) return null;
+    if (touchOnly || dims.scrollWidth <= dims.clientWidth + 2) return null;
 
     return (
         <div

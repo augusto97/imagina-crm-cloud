@@ -8,6 +8,7 @@ import {
     useEmailSignature,
     useUpdateEmailSignature,
 } from '@/hooks/useEmailSignature';
+import { CardTitle } from '@/components/ui/card';
 import { __ } from '@/lib/i18n';
 import { sanitizeHtml } from '@/lib/sanitize';
 import { ViewSwitch } from '@/components/ui/view-switch';
@@ -56,10 +57,8 @@ export function EmailSignatureCard(): JSX.Element {
     return (
         <section className="imcrm-flex imcrm-flex-col imcrm-gap-3">
             <div>
-                <h2 className="imcrm-text-base imcrm-font-semibold">
-                    {__('Firma de email')}
-                </h2>
-                <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground">
+                <CardTitle>{__('Firma de email')}</CardTitle>
+                <p className="imcrm-text-sm imcrm-text-muted-foreground">
                     {__(
                         'Tu firma aparece al final de los correos de las automatizaciones que tengan activada la opción «Agregar la firma al final del correo» (en la acción «Enviar email»). Puedes escribirla como en Gmail o pegar HTML.',
                     )}

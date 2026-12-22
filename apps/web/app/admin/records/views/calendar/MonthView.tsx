@@ -82,7 +82,7 @@ export function MonthView({
                         key={d}
                         className={cn(
                             'imcrm-px-2 imcrm-py-2 imcrm-text-center imcrm-text-[10px] imcrm-font-bold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground',
-                            isWeekend(d) && 'imcrm-text-muted-foreground/70',
+                            isWeekend(d) && 'imcrm-text-muted-foreground',
                         )}
                     >
                         {weekdayShortByIndex(weekdayOf(d))}
@@ -125,7 +125,7 @@ export function MonthView({
                                                     ? 'imcrm-bg-primary imcrm-text-primary-foreground'
                                                     : inMonth
                                                       ? 'imcrm-text-foreground'
-                                                      : 'imcrm-text-muted-foreground/70',
+                                                      : 'imcrm-text-muted-foreground',
                                             )}
                                         >
                                             {Number(day.slice(8, 10))}

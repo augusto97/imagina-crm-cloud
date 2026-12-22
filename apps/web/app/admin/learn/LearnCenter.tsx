@@ -127,7 +127,7 @@ function LearnSearch({ visible, autoFocus, big }: { visible: (m: LearnModuleMeta
                                 <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-0.5">
                                     <span className="imcrm-text-sm imcrm-font-medium">{h.article.title}</span>
                                     <span className="imcrm-text-xs imcrm-text-muted-foreground">{h.snippet ?? h.article.summary}</span>
-                                    <span className="imcrm-text-[11px] imcrm-text-muted-foreground/80">{h.module.title}</span>
+                                    <span className="imcrm-text-[11px] imcrm-text-muted-foreground">{h.module.title}</span>
                                 </span>
                             </button>
                         ))
@@ -189,7 +189,7 @@ function Home({ visible }: { visible: (m: LearnModuleMeta, a?: LearnArticleMeta)
                 data-testid="learn-ideas-banner"
             >
                 <span className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                    <span className="imcrm-inline-flex imcrm-w-fit imcrm-items-center imcrm-gap-1.5 imcrm-rounded-full imcrm-bg-amber-500/15 imcrm-px-2.5 imcrm-py-1 imcrm-text-xs imcrm-font-semibold imcrm-text-amber-700 dark:imcrm-text-amber-300">
+                    <span className="imcrm-inline-flex imcrm-w-fit imcrm-items-center imcrm-gap-1.5 imcrm-rounded-full imcrm-bg-amber-500/10 imcrm-px-2.5 imcrm-py-1 imcrm-text-xs imcrm-font-semibold imcrm-text-amber-700 dark:imcrm-text-amber-300">
                         <Lightbulb className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                         {__('Ideas para tu negocio')}
                     </span>

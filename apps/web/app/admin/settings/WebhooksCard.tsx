@@ -17,6 +17,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useLists } from '@/hooks/useLists';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
@@ -56,7 +57,7 @@ export function WebhooksCard(): JSX.Element {
     const invalidate = (): Promise<void> => qc.invalidateQueries({ queryKey: ['webhooks', tenantId] });
     const copy = async (text: string, key: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(key);
             setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
         } catch {

@@ -18,6 +18,7 @@ import { RecordUpdaterProvider } from '../EditableCell';
 import { useWrapText, WrapTextContext } from '../wrapText';
 import { RelationTitlesContext } from '../relationTitlesContext';
 import { useRelationTitlesForRows } from '@/hooks/useRelationTitles';
+import { LoadError } from '@/components/LoadError';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { formatDateStr, formatDateTimeStr } from '@/lib/tenantFormat';
 import { lookupDisplayField, rollupDisplayField } from '@/lib/throughFields';
@@ -1103,7 +1104,7 @@ function GroupBucketSection({
     const tableStyle: React.CSSProperties = {
         tableLayout: 'fixed',
         width: '100%',
-        minWidth: tableMinWidth(tableWidth, columns.length + 1, Boolean(onAddColumn)),
+        minWidth: tableMinWidth(tableWidth, Boolean(onAddColumn)),
     };
     // Ver TableView: sin `<colgroup>` la columna de la casilla se estira
     // con el sobrante. Se rinde en las DOS tablas (cabecera y cuerpo).
@@ -1129,7 +1130,6 @@ function GroupBucketSection({
             // por hairlines. OJO: tampoco usar `overflow-hidden` aquí —
             // rompe `position: sticky` de las celdas internas (crea un
             // containing block para el sticky que NO scrollea).
-            aria-expanded={isOpen}
         >
             <div ref={setGroupSentinelEl} aria-hidden className="imcrm-h-px imcrm--mb-px" />
             <GroupHeaderButton
@@ -1154,9 +1154,7 @@ function GroupBucketSection({
                             {__('Cargando…')}
                         </div>
                     ) : records.isError ? (
-                        <p className="imcrm-px-4 imcrm-py-3 imcrm-text-sm imcrm-text-destructive">
-                            {(records.error as Error).message}
-                        </p>
+                        <LoadError query={fallbackRecords} title={__('No se pudieron cargar los registros')} variant="bare" />
                     ) : (
                         <div className="imcrm-relative">
                         <RightEdgeFade show={overflowRight} />
@@ -1189,7 +1187,7 @@ function GroupBucketSection({
                                                 'imcrm-h-3.5 imcrm-w-3.5 imcrm-cursor-pointer imcrm-rounded-[3px] imcrm-border-input imcrm-accent-primary imcrm-transition-opacity',
                                                 allRecordsSelected || selectedIds.length > 0
                                                     ? 'imcrm-opacity-100'
-                                                    : 'imcrm-opacity-0 group-hover/head:imcrm-opacity-100 focus-visible:imcrm-opacity-100',
+                                                    : 'imcrm-opacity-0 group-hover/head:imcrm-opacity-100 focus-visible:imcrm-opacity-100 [@media(hover:none)]:imcrm-opacity-60',
                                             )}
                                             aria-label={__('Seleccionar todos en grupo')}
                                         />
@@ -1225,7 +1223,7 @@ function GroupBucketSection({
                                                     // `overflow-hidden` evita que el contenido de
                                                     // columnas angostas desborde al th vecino (el
                                                     // chevron quedaba solapado con el botón "+").
-                                                    'imcrm-group/th imcrm-relative imcrm-overflow-hidden imcrm-whitespace-nowrap imcrm-px-3 imcrm-py-2 imcrm-text-left imcrm-text-[12px] imcrm-font-medium imcrm-text-muted-foreground',
+                                                    'imcrm-group/th imcrm-relative imcrm-overflow-hidden imcrm-whitespace-nowrap imcrm-px-2 imcrm-py-2 imcrm-text-left imcrm-text-[12px] imcrm-font-medium imcrm-text-muted-foreground',
                                                     // Sticky cell necesita bg sólido para
                                                     // tapar las celdas al scrollear
                                                     // horizontal — canvas, no card.
@@ -1369,7 +1367,7 @@ function GroupBucketSection({
                                                         'imcrm-h-3.5 imcrm-w-3.5 imcrm-cursor-pointer imcrm-rounded-[3px] imcrm-border-input imcrm-accent-primary imcrm-transition-opacity',
                                                         isSelected || selectedIds.length > 0
                                                             ? 'imcrm-opacity-100'
-                                                            : 'imcrm-opacity-0 group-hover/row:imcrm-opacity-100 focus-visible:imcrm-opacity-100',
+                                                            : 'imcrm-opacity-0 group-hover/row:imcrm-opacity-100 focus-visible:imcrm-opacity-100 [@media(hover:none)]:imcrm-opacity-60',
                                                     )}
                                                     aria-label={sprintf(
                                                         /* translators: %d id */

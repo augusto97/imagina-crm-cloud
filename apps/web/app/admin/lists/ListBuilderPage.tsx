@@ -151,7 +151,7 @@ export function ListBuilderPage(): JSX.Element {
                 >
                     {__('Listas')}
                 </Link>
-                <span aria-hidden className="imcrm-shrink-0 imcrm-text-muted-foreground/60">
+                <span aria-hidden className="imcrm-shrink-0 imcrm-text-muted-foreground">
                     /
                 </span>
                 <Link
@@ -160,7 +160,7 @@ export function ListBuilderPage(): JSX.Element {
                 >
                     {data.name}
                 </Link>
-                <span aria-hidden className="imcrm-shrink-0 imcrm-text-muted-foreground/60">
+                <span aria-hidden className="imcrm-shrink-0 imcrm-text-muted-foreground">
                     /
                 </span>
                 <h1 className="imcrm-shrink-0 imcrm-text-sm imcrm-font-semibold imcrm-tracking-tight">

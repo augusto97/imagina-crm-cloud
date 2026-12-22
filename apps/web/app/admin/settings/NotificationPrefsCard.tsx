@@ -4,7 +4,7 @@ import { NOTIFICATION_KIND_LABELS, NOTIFICATION_KINDS, type NotificationKind } f
 import { InstallAppCard } from '@/admin/settings/InstallAppCard';
 import { PushDeviceCard } from '@/admin/settings/PushDeviceCard';
 import { activeMembership } from '@/cloud/session';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useNotificationPrefs, useUpdateNotificationPrefs } from '@/hooks/useNotifications';
@@ -38,8 +38,8 @@ export function NotificationPrefsCard(): JSX.Element {
     return (
         <section className="imcrm-flex imcrm-flex-col imcrm-gap-4" data-testid="notification-prefs" data-tour="notification-prefs">
             <div>
-                <h2 className="imcrm-text-base imcrm-font-semibold">{__('Avisos')}</h2>
-                <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground">
+                <CardTitle>{__('Avisos')}</CardTitle>
+                <p className="imcrm-text-sm imcrm-text-muted-foreground">
                     {__('Todo llega a la campana de la barra superior. Elige qué quieres recibir también por correo o como notificación en tus dispositivos, en esta empresa.')}
                 </p>
             </div>

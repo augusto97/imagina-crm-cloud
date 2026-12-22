@@ -19,6 +19,7 @@ const DashboardGrid = lazy(() =>
     import('@/admin/dashboards/DashboardGrid').then((m) => ({ default: m.DashboardGrid })),
 );
 import { Badge } from '@/components/ui/badge';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -445,15 +446,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
 
     if (!dashboard.data) {
         return (
-            <div className="imcrm-flex imcrm-flex-col imcrm-items-start imcrm-gap-3">
-                <Button asChild variant="ghost" size="sm" className="imcrm-gap-2">
-                    <Link to="/dashboards">
-                        <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
-                        {__('Volver a Tableros')}
-                    </Link>
-                </Button>
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('Tablero no encontrado.')}</p>
-            </div>
+            <LoadError query={dashboard} title={__('No se pudo cargar el tablero')} goneTitle={__('Tablero no encontrado')} back={{ to: '/dashboards', label: __('Volver a Tableros') }} />
         );
     }
 

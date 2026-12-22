@@ -6,6 +6,7 @@ import { formEstimateMinutes, type FormConfig, type FormLayout } from '@imagina-
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { IMAGE_MAX_SIDE } from '@/lib/imageResize';
 import { cn } from '@/lib/utils';
@@ -222,10 +223,10 @@ export function EditLinksSettings({ config, onChange, formId }: { config: FormCo
                                         size="sm"
                                         className="imcrm-h-6 imcrm-gap-1 imcrm-px-1.5 imcrm-text-[11px]"
                                         onClick={() => {
-                                            void navigator.clipboard?.writeText(token).then(() => {
+                                            void copyText(token).then(() => {
                                                 setCopied(true);
                                                 window.setTimeout(() => setCopied(false), 1500);
-                                            });
+                                            }, () => undefined);
                                         }}
                                     >
                                         <Copy className="imcrm-h-3 imcrm-w-3" />

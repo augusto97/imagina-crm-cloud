@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 /**
@@ -53,10 +54,10 @@ function CopyButton({ text, label }: { text: string; label: string }): JSX.Eleme
             variant="outline"
             size="sm"
             onClick={() => {
-                void navigator.clipboard.writeText(text).then(() => {
+                void copyText(text).then(() => {
                     setDone(true);
                     window.setTimeout(() => setDone(false), 1500);
-                });
+                }, () => undefined);
             }}
         >
             {done ? (

@@ -433,7 +433,7 @@ function colorVars(d: ShopDesign, p: Palette, accent: string): string {
         ['--s-field', p.card],
         ['--s-text', p.text],
         ['--s-text2', mixHex(p.text, p.card, 0.2)],
-        ['--s-muted', mixHex(p.text, p.card, 0.45)],
+        ['--s-muted', mixHex(p.text, p.card, 0.36)],
         ['--s-line', mixHex(p.text, p.card, p.dark ? 0.82 : 0.88)],
         ['--s-soft', mixHex(p.text, p.card, p.dark ? 0.9 : 0.95)],
         ['--s-noimg', mixHex(p.text, p.card, 0.7)],

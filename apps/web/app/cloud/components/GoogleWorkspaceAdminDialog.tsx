@@ -7,6 +7,7 @@ import { googleWorkspaceAdminMessage, googleWorkspaceAdminSteps, type GoogleWork
 import { useSession } from '@/cloud/session';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 
 /**
@@ -45,7 +46,7 @@ export function GoogleWorkspaceAdminDialog({ target, open, onClose, onConnect }:
     const copy = async (what: 'message' | 'id'): Promise<void> => {
         if (!h) return;
         try {
-            await navigator.clipboard.writeText(what === 'id' ? h.client_id : googleWorkspaceAdminMessage(h, appName(target)));
+            await copyText(what === 'id' ? h.client_id : googleWorkspaceAdminMessage(h, appName(target)));
             setCopied(what);
             window.setTimeout(() => setCopied(null), 2000);
         } catch {

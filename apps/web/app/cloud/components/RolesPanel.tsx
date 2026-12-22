@@ -221,7 +221,7 @@ function CapabilityList({
                     {g.items.map((it) => {
                         const on = have.has(it.capability);
                         return readOnly ? (
-                            <div key={it.capability} className={cn('imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-xs', !on && 'imcrm-text-muted-foreground/70 imcrm-line-through')}>
+                            <div key={it.capability} className={cn('imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-xs', !on && 'imcrm-text-muted-foreground imcrm-line-through')}>
                                 <Check className={cn('imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0', on ? 'imcrm-text-success' : 'imcrm-opacity-0')} aria-hidden />
                                 <span>{__(it.label)}</span>
                             </div>

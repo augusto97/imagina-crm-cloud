@@ -26,7 +26,9 @@ import { dayUnderPointer, useCalendarDrag, type DragPreview } from './useCalenda
 /** Alto de una hora en la grilla (px): 15 minutos = 12 px. */
 export const HOUR_PX = 48;
 const PX_PER_MIN = HOUR_PX / 60;
-const GUTTER = 56;
+/** Columna de las horas: «10:00 a. m.» necesita más lugar que «10:00». */
+const GUTTER_24H = 56;
+const GUTTER_12H = 72;
 const STRIP_LANE = 22;
 const STRIP_LANES = 3;
 
@@ -61,6 +63,7 @@ export function TimeGridView({
     const windowEnd = dayEndHour * 60;
     const height = (windowEnd - windowStart) * PX_PER_MIN;
     const cols = days.length;
+    const gutter = actions.h12 ? GUTTER_12H : GUTTER_24H;
     const bodyRef = useRef<HTMLDivElement>(null);
     const stickyTop = usePageStickyTop();
 
@@ -83,9 +86,9 @@ export function TimeGridView({
         const el = bodyRef.current;
         if (!el) return null;
         const r = el.getBoundingClientRect();
-        const colW = (r.width - GUTTER) / cols;
+        const colW = (r.width - gutter) / cols;
         if (colW <= 0) return null;
-        const ci = Math.max(0, Math.min(cols - 1, Math.floor((x - r.left - GUTTER) / colW)));
+        const ci = Math.max(0, Math.min(cols - 1, Math.floor((x - r.left - gutter) / colW)));
         const minute = Math.max(windowStart, Math.min(windowEnd, windowStart + (y - r.top) / PX_PER_MIN));
         return { day: days[ci]!, minute };
     };
@@ -119,7 +122,7 @@ export function TimeGridView({
 
     const ghost = ghostBlock(grid.preview, windowStart, windowEnd);
     const stripGhost = useMemo(() => stripGhostDays(stripDrag.preview), [stripDrag.preview]);
-    const gridTemplate = `${GUTTER}px repeat(${cols}, minmax(0, 1fr))`;
+    const gridTemplate = `${gutter}px repeat(${cols}, minmax(0, 1fr))`;
 
     return (
         <div className="imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-shadow-imcrm-sm" data-testid="imcrm-cal-timegrid">
@@ -157,7 +160,7 @@ export function TimeGridView({
                     })}
                 </div>
                 <div className="imcrm-relative imcrm-grid imcrm-border-t imcrm-border-border/60" style={{ gridTemplateColumns: gridTemplate }} data-testid="imcrm-cal-strip">
-                    <div className="imcrm-flex imcrm-items-start imcrm-justify-end imcrm-px-1.5 imcrm-pt-1 imcrm-text-[10px] imcrm-leading-tight imcrm-text-muted-foreground">
+                    <div className="imcrm-flex imcrm-items-center imcrm-justify-end imcrm-px-1.5 imcrm-text-right imcrm-text-[10px] imcrm-leading-tight imcrm-text-muted-foreground">
                         {__('Todo el día')}
                     </div>
                     {days.map((d, ci) => (
@@ -189,7 +192,7 @@ export function TimeGridView({
                             )}
                         </div>
                     ))}
-                    <div className="imcrm-pointer-events-none imcrm-absolute imcrm-inset-y-0 imcrm-right-0" style={{ left: GUTTER }}>
+                    <div className="imcrm-pointer-events-none imcrm-absolute imcrm-inset-y-0 imcrm-right-0" style={{ left: gutter }}>
                         {strip.bars.map((b) => {
                             const ev = b.event;
                             const locked = actions.lockedReason(ev, 'move');
@@ -248,8 +251,8 @@ export function TimeGridView({
                     {Array.from({ length: dayEndHour - dayStartHour }, (_, i) => (
                         <span
                             key={i}
-                            className="imcrm-absolute imcrm-right-1.5 imcrm-text-[10px] imcrm-tabular-nums imcrm-text-muted-foreground"
-                            style={{ top: i * HOUR_PX - (i === 0 ? 0 : 6) }}
+                            className="imcrm-absolute imcrm-right-1.5 imcrm-whitespace-nowrap imcrm-text-[10px] imcrm-tabular-nums imcrm-text-muted-foreground"
+                            style={{ top: i * HOUR_PX - (i === 0 ? -2 : 6) }}
                         >
                             {clockLabel((dayStartHour + i) * 60, actions.h12)}
                         </span>

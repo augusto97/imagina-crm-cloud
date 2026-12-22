@@ -7,6 +7,7 @@ import { RatingControl, type RatingIcon } from '@/components/fields/RatingContro
 import { OptionChip, renderCellValue } from '@/admin/records/renderCellValue';
 import { FieldValueDisplay } from '@/admin/records/crm/FieldValueDisplay';
 import { FormulaErrorBadge } from '@/components/fields/FormulaErrorBadge';
+import { copyText } from '@/lib/copyText';
 import { asDisplayField } from '@/lib/fieldTypeCatalog';
 import { isFormulaError } from '@/lib/formulaError';
 import { effectiveAffixes, withAffixes } from '@/lib/affixes';
@@ -62,7 +63,7 @@ export function FieldDisplay(props: FieldDisplayProps): JSX.Element {
         case 'big':
             return <BigValue {...props} />;
         case 'bar':
-            return <ProgressBar pct={pctOf(field, value, props.goal)} label={numberLabel(field, value, props)} accent={accent} />;
+            return <ProgressBar pct={pctOf(field, value, props.goal)} label={numberLabel(field, value, props)} accent={accent} name={field.label} />;
         case 'ring':
             return <Ring pct={pctOf(field, value, props.goal)} label={field.type === 'percent' ? '' : numberLabel(field, value, props)} accent={accent} />;
         case 'gauge':
@@ -199,14 +200,16 @@ function BigValue({ field, value, prefix, suffix, size = 'lg' }: FieldDisplayPro
     return <span className={cn(size === 'lg' ? 'imcrm-text-xl' : 'imcrm-text-base', 'imcrm-font-semibold imcrm-text-foreground')}>{renderCellValue(field, value)}</span>;
 }
 
-function ProgressBar({ pct, label, accent }: { pct: number; label: string; accent: string }): JSX.Element {
+function ProgressBar({ pct, label, accent, name }: { pct: number; label: string; accent: string; name: string }): JSX.Element {
+    // «40 %» y «40%» uno al lado del otro es el mismo dato dos veces.
+    const repeated = label.replace(/\s/g, '') === `${Math.round(pct)}%`;
     return (
         <div className="imcrm-flex imcrm-w-full imcrm-flex-col imcrm-gap-1.5">
             <div className="imcrm-flex imcrm-items-baseline imcrm-justify-between imcrm-gap-2">
                 <span className="imcrm-text-lg imcrm-font-semibold imcrm-tabular-nums imcrm-text-foreground">{label}</span>
-                <span className="imcrm-text-xs imcrm-font-medium imcrm-tabular-nums imcrm-text-muted-foreground">{Math.round(pct)}%</span>
+                {!repeated && <span className="imcrm-text-xs imcrm-font-medium imcrm-tabular-nums imcrm-text-muted-foreground">{Math.round(pct)}%</span>}
             </div>
-            <div className="imcrm-h-2 imcrm-w-full imcrm-overflow-hidden imcrm-rounded-full imcrm-bg-muted" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="imcrm-h-2 imcrm-w-full imcrm-overflow-hidden imcrm-rounded-full imcrm-bg-muted" role="progressbar" aria-label={name} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
                 <div className="imcrm-h-full imcrm-rounded-full imcrm-transition-[width] imcrm-duration-500" style={{ width: `${pct}%`, background: accent }} />
             </div>
         </div>
@@ -354,10 +357,10 @@ function CopyValue({ text }: { text: string }): JSX.Element {
                 className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
                 onClick={(e) => {
                     e.stopPropagation();
-                    void navigator.clipboard?.writeText(text).then(() => {
+                    void copyText(text).then(() => {
                         setDone(true);
                         window.setTimeout(() => setDone(false), 1400);
-                    });
+                    }, () => undefined);
                 }}
                 aria-label={__('Copiar')}
                 title={__('Copiar')}

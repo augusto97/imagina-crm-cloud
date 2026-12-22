@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { appBranding, resolveAppBarColor, type BrandingResponse } from '@imagina-base/shared';
 
@@ -7,7 +7,7 @@ import { applyFavicon } from '@/lib/favicon';
 import { setTitleAppName } from '@/lib/documentTitle';
 import { applyAppMeta, applyManifestScheme } from '@/lib/pwa/appMeta';
 import { rememberSplashColors, resolveThemeColor } from '@/lib/bootSplash';
-import { setTenantFormat } from '@/lib/tenantFormat';
+import { cacheTenantFormat, readCachedTenantFormat, setTenantFormat } from '@/lib/tenantFormat';
 import { useTheme, type ResolvedTheme } from '@/lib/theme';
 
 /**
@@ -235,11 +235,27 @@ export function useBrandingData() {
     // lo trae al bootear). Se publica como estado de módulo: los helpers de
     // formateo (formatNumber/formatDateStr…) son funciones puras llamadas en
     // render sin acceso a hooks. Tolerante a respuestas cacheadas sin format.
+    //
+    // Se publica ANTES de dibujar lo de abajo (no en un efecto): publicado
+    // después, lo que ya estaba en pantalla se quedaba con la fecha en crudo
+    // («2027-01-06»). Mientras llega, vale el último formato de esta empresa.
     const format = query.data?.format;
+    useMemo(() => setTenantFormat(format ?? readCachedTenantFormat(tenantId)), [format, tenantId]);
     useEffect(() => {
-        setTenantFormat(format ?? null);
-    }, [format]);
+        if (format && tenantId !== null) cacheTenantFormat(tenantId, format);
+    }, [format, tenantId]);
     return query;
+}
+
+/**
+ * ¿Todavía no se sabe cómo escribe esta empresa las fechas y los números? Sólo
+ * pasa la primera vez que se abre en este dispositivo; después vale lo guardado.
+ */
+export function useFormatPending(): boolean {
+    const tenantId = useSession((s) => s.activeTenantId);
+    const known = useMemo(() => readCachedTenantFormat(tenantId) !== null, [tenantId]);
+    const branding = useBrandingData();
+    return !known && branding.isLoading;
 }
 
 /**

@@ -458,6 +458,17 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Revisión general de la app (2026-12-22) — v0.1.519** — pedido: «has una
+revisión de todos los módulos… corregir y mejorar todo lo que veas mejorable».
+Se recorrió toda la app y la consola de plataforma (más de 100 pantallas en
+escritorio, celular y oscuro, más ~50 diálogos, portal y páginas públicas) con
+capturas, axe y errores de consola; detalle en §11. **Pregunta abierta al
+usuario**: ¿mostrar el símbolo de la moneda en las celdas y en el portal? (hoy
+sólo la cifra; no se cambió porque muchos campos pueden decir USD por defecto).
+Se revisaron también la vista de un invitado, el widget dentro de otro sitio y
+el asistente (con la IA simulada). **Sin probar**: servicios reales (Mercado
+Pago, correo, IA).
+
 **Mercado Pago al día con su documentación (2026-12-22) — v0.1.518** — al
 comparar nuestro código con la documentación oficial (para la skill de abajo)
 salieron cuatro diferencias y el usuario pidió corregirlas «en una versión
@@ -1869,6 +1880,27 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.519 (revisión general: fallos, accesibilidad y estética)**
+  — Pedido: «has una revisión de todos los módulos de la app…» y «también
+  detecta mejoras visuales o de funcionalidad». Sin migración ni endpoint nuevo.
+  **Fallos**: «Copiar» falla en voz alta y funciona sin HTTPS (`lib/copyText.ts`,
+  58 archivos); «No se pudo cargar» con reintento en ~13 pantallas
+  (`components/LoadError.tsx`) y pantalla propia si el servidor no responde
+  (`ServerUnavailable`, `transientRetry`); la lista pública sin columnas quedaba
+  en blanco, y al ordenar no salía la flecha; «Stock mínimo» se tomaba como
+  compra mínima en la tienda; el formato y la barra del celular cambiaban al
+  abrir (se recuerdan por empresa); los avisos de tope dicen el nombre del plan;
+  en oscuro los controles nativos salían claros (`color-scheme` estaba en `#root`);
+  un invitado (o rol) que sólo puede VER recibía la ficha con «Agregar…» y
+  lápices que al guardar fallaban (`readOnly` en `CompactFieldRow`).
+  **Accesibilidad**: contraste, nombres de botones que en el celular son sólo un
+  icono, títulos en orden, un `main` por página pública, casillas de la tabla
+  visibles al tacto. **Estética**: registro de actividad legible
+  (`auditActions.ts`), `fieldset` sin la sangría del navegador, etapas y ficha en
+  el celular, cabecera del editor de automatizaciones, «Editar plan», diálogo de
+  nuevo registro, listas ancladas, cifras de listas con marcador de carga.
+  **Arranque**: `/recuperar` se carga a pedido (login de 286 a 281 KB; tope 285).
+  Pruebas: shared 1.324, web completa, API de lo tocado y navegador.
 - **2026-12-22 · v0.1.518 (cambio menor: Mercado Pago según su documentación)**
   — Pedido: «sí, corrige esas cuatro diferencias en una versión pequeña».
   (1) El nombre de una suscripción se recorta a 60 caracteres (`mpReason`,

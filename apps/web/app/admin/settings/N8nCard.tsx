@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Workflow } from 'lucide-react';
 
 import { api } from '@/cloud/session';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 import { CopyField, Snippet } from './ApiTokensCard';
@@ -18,7 +19,7 @@ export function N8nCard(): JSX.Element {
     const [copied, setCopied] = useState<string | null>(null);
     const copy = async (text: string, key: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(key);
             setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
         } catch {

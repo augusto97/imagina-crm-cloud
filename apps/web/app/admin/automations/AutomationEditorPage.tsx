@@ -22,6 +22,7 @@ import {
 
 import { Badge } from '@/components/ui/badge';
 import { HowItWorksLink } from '@/admin/help/HowItWorksLink';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
@@ -180,7 +181,7 @@ export function AutomationEditorPage(): JSX.Element {
     }
 
     if (!list.data) {
-        return <NotFoundNote text={__('Lista no encontrada.')} backTo="/lists" />;
+        return <LoadError query={list} title={__('No se pudo cargar la lista')} goneTitle={__('Lista no encontrada')} back={{ to: '/lists', label: __('Volver a Listas') }} />;
     }
 
     if (editId !== undefined && automations.data !== undefined && editing === undefined) {
@@ -190,6 +191,10 @@ export function AutomationEditorPage(): JSX.Element {
                 backTo={`/lists/${list.data.slug}/automations`}
             />
         );
+    }
+
+    if (automations.isError && editing === undefined) {
+        return <LoadError query={automations} title={__('No se pudo cargar la automatización')} back={{ to: `/lists/${list.data.slug}/automations`, label: __('Volver a automatizaciones') }} />;
     }
 
     if (editId !== undefined && editing === undefined) {
@@ -636,37 +641,46 @@ function EditorBody({
                         <Link to={`/lists/${list.slug}/automations`} className="hover:imcrm-underline">
                             {__('Automatizaciones')}
                         </Link>
-                        <HowItWorksLink guideId="automation-basics" className="imcrm-ml-auto" />
+                        <HowItWorksLink guideId="automation-basics" className="imcrm-ml-auto" compactOnPhone />
                     </div>
 
                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-3">
-                        {/* El nombre ocupa su propia fila: con Probar, Historial,
-                            Versiones y Duplicar al lado quedaba recortado (antes en el
-                            celular se aplastaba a ~45px). */}
-                        <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-basis-full imcrm-flex-col imcrm-gap-0.5">
+                        {/* El nombre va con lo principal (encender y guardar); las
+                            herramientas, en la fila de abajo: todo junto empujaba
+                            «Guardar» a un segundo renglón. En el celular el nombre
+                            ocupa su propia fila. */}
+                        <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-basis-full imcrm-flex-col imcrm-gap-0.5 sm:imcrm-basis-0">
+                            <h1 className="imcrm-sr-only">{state.name.trim() || __('Nueva automatización')}</h1>
                             <input
                                 value={state.name}
                                 onChange={(e) => setState((s) => ({ ...s, name: e.target.value }))}
                                 placeholder={__('Nombre de la automatización')}
                                 aria-label={__('Nombre')}
-                                className="imcrm-w-full imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight imcrm-outline-none placeholder:imcrm-text-muted-foreground/50 focus:imcrm-ring-0"
+                                className="imcrm-w-full imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight imcrm-outline-none placeholder:imcrm-text-muted-foreground focus:imcrm-ring-0"
                             />
                             <input
                                 value={state.description}
                                 onChange={(e) => setState((s) => ({ ...s, description: e.target.value }))}
                                 placeholder={__('Agrega una descripción (opcional)…')}
                                 aria-label={__('Descripción')}
-                                className="imcrm-w-full imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-[13px] imcrm-text-muted-foreground imcrm-outline-none placeholder:imcrm-text-muted-foreground/40 focus:imcrm-ring-0"
+                                className="imcrm-w-full imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-[13px] imcrm-text-muted-foreground imcrm-outline-none placeholder:imcrm-text-muted-foreground focus:imcrm-ring-0"
                             />
                         </div>
 
-                        {/* v0.1.252 — envuelve en el celular (antes «Guardar» quedaba fuera de la pantalla). */}
-                        <div className="imcrm-flex imcrm-max-w-full imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
-                            <ModeSwitcher mode={mode} onChange={switchMode} />
+                        <div className="imcrm-flex imcrm-w-full imcrm-items-center imcrm-justify-between imcrm-gap-2 sm:imcrm-w-auto">
                             <ActiveTogglePill
                                 active={state.isActive}
                                 onChange={(next) => setState((s) => ({ ...s, isActive: next }))}
                             />
+                            <Button size="sm" onClick={handleSave} disabled={isPending} className="imcrm-gap-1.5" data-tour="automation-save">
+                                {isPending && <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" />}
+                                {isPending ? __('Guardando…') : __('Guardar')}
+                            </Button>
+                        </div>
+
+                        {/* v0.1.252 — envuelve en el celular. */}
+                        <div className="imcrm-flex imcrm-w-full imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
+                            <ModeSwitcher mode={mode} onChange={switchMode} />
                             {editing && editing.trigger_type === 'scheduled' && (
                                 <Button
                                     variant="outline"
@@ -753,15 +767,11 @@ function EditorBody({
                                     <span className="imcrm-hidden lg:imcrm-inline">{__('Duplicar')}</span>
                                 </Button>
                             )}
-                            <Button size="sm" onClick={handleSave} disabled={isPending} className="imcrm-gap-1.5" data-tour="automation-save">
-                                {isPending && <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" />}
-                                {isPending ? __('Guardando…') : __('Guardar')}
-                            </Button>
                         </div>
                     </div>
 
                     {dirty && !isPending && (
-                        <p className="imcrm-text-[11px] imcrm-font-medium imcrm-text-warning">
+                        <p className="imcrm-text-xs imcrm-font-medium imcrm-text-[hsl(var(--imcrm-warning-ink))]">
                             {__('Cambios sin guardar')}
                         </p>
                     )}
@@ -1119,15 +1129,6 @@ function FlowCard({
             <header
                 className="imcrm-group imcrm-flex imcrm-cursor-pointer imcrm-items-center imcrm-gap-3 imcrm-px-4 imcrm-py-3"
                 onClick={onToggle}
-                role="button"
-                tabIndex={0}
-                aria-expanded={expanded}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onToggle();
-                    }
-                }}
             >
                 <span
                     className={cn(
@@ -1149,7 +1150,17 @@ function FlowCard({
                             título, con la barra de botones, el título no se leía. */}
                         {badges && <span className="imcrm-flex imcrm-items-center imcrm-gap-1.5 sm:imcrm-hidden">{badges}</span>}
                     </span>
-                    <span className="imcrm-truncate imcrm-text-sm imcrm-font-medium">{title}</span>
+                    <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggle();
+                        }}
+                        className="imcrm-truncate imcrm-rounded-sm imcrm-text-left imcrm-text-sm imcrm-font-medium focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring"
+                    >
+                        {title}
+                    </button>
                 </div>
                 {badges && <span className="imcrm-hidden imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5 sm:imcrm-flex">{badges}</span>}
                 {toolbar && (

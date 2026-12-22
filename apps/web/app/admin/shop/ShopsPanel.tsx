@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 import { useEmbedOrigin } from '../forms/useEmbedOrigin';
@@ -58,7 +59,7 @@ export function ShopsPanel({ listId, listName, listSettings }: { listId: number;
         );
     };
     const copy = (url: string): void => {
-        void navigator.clipboard.writeText(url).then(
+        void copyText(url).then(
             () => toast.success(__('Enlace copiado')),
             () => toast.error(__('No se pudo copiar')),
         );

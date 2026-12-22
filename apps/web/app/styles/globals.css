@@ -373,7 +373,6 @@
         min-height: 100vh;
         min-height: 100dvh;
         @apply imcrm-bg-canvas imcrm-text-foreground imcrm-font-sans imcrm-tracking-tight imcrm-antialiased;
-        color-scheme: light;
         font-feature-settings:
             'cv02',
             'cv03',
@@ -381,6 +380,11 @@
             'cv11';
     }
 
+    /* En la raíz del documento, no en `#root`: puesto ahí le ganaba al del modo
+     * oscuro y las casillas, los calendarios y las barras nativas salían claras. */
+    :root {
+        color-scheme: light;
+    }
     [data-imcrm-theme='dark'] {
         color-scheme: dark;
     }
@@ -411,6 +415,16 @@
         margin: 0;
         padding: 0;
         list-style: none;
+    }
+    /* El navegador le pone aire propio al grupo de opciones (12 px a los lados):
+     * quedaba corrido respecto de los campos de arriba y de abajo. */
+    fieldset {
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+    }
+    legend {
+        padding: 0;
     }
     hr {
         height: 0;
@@ -560,9 +574,13 @@
  * y el highlight de "próximas ocurrencias" del modificador
  * `recurrence` que pasa el componente.
  * ─────────────────────────────────────────────────────────────── */
-.imcrm-rdp-imagina {
+/* Los colores van con más peso que `.rdp-root` (la hoja del calendario se carga
+   DESPUÉS, con su propio azul: las flechas y el día de hoy salían azul puro). */
+.imcrm-rdp-imagina.imcrm-rdp-imagina {
     --rdp-accent-color: hsl(var(--imcrm-primary));
     --rdp-accent-background-color: hsl(var(--imcrm-primary) / 0.1);
+}
+.imcrm-rdp-imagina {
     --rdp-day_button-height: 32px;
     --rdp-day_button-width: 32px;
     --rdp-day-height: 36px;
@@ -1006,6 +1024,11 @@ body.imcrm-template-editor-fullscreen .imcrm-template-editor-root {
  * agrupada) con cuerpo, cabecera y pie: una sola regla las cubre a todas
  * y no se puede volver a olvidar en un `<td>` nuevo.
  */
+.imcrm-records-table {
+    /* Sin esto el navegador separa las celdas 2px: la raya de cada fila salía
+       cortada en pedazos y el tinte de una fila coloreada, a cuadros. */
+    border-spacing: 0;
+}
 .imcrm-records-table tbody td {
     border-bottom: 1px solid hsl(var(--imcrm-border));
 }
@@ -1642,6 +1665,8 @@ body.imcrm-grid-selecting {
 .imcrm-lay-root[data-lay-style='clean'] .imcrm-lay-section[data-tone='band'] {
     border-top: 1px solid hsl(var(--imcrm-border));
     border-bottom: 1px solid hsl(var(--imcrm-border));
+    /* Recta: en el editor la sección lleva esquinas y las líneas se curvaban. */
+    border-radius: 0;
     padding: 16px 0;
 }
 .imcrm-lay-root[data-lay-style='executive'] .imcrm-lay-section[data-tone='band'] {

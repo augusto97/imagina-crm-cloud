@@ -46,7 +46,7 @@ export function EmptyState({
             </div>
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-                <h3 className="imcrm-text-sm imcrm-font-semibold imcrm-text-foreground">{title}</h3>
+                <h2 className="imcrm-text-sm imcrm-font-semibold imcrm-text-foreground">{title}</h2>
                 {description !== undefined && (
                     <p className="imcrm-max-w-sm imcrm-text-xs imcrm-text-muted-foreground imcrm-leading-relaxed">
                         {description}

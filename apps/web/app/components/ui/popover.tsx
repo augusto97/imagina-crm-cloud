@@ -26,6 +26,17 @@ function stopScrollLock(e: Event): void {
     e.stopPropagation();
 }
 
+/**
+ * Todo desplegable es un diálogo para el lector de pantalla y necesita nombre:
+ * si quien lo usa no lo puso, hereda el del botón que lo abre.
+ */
+function nameFromTrigger(node: HTMLElement): void {
+    if (!node.id || node.hasAttribute('aria-label') || node.hasAttribute('aria-labelledby')) return;
+    const trigger = Array.from(document.querySelectorAll('[aria-controls]')).find((el) => el.getAttribute('aria-controls') === node.id);
+    const name = (trigger?.getAttribute('aria-label') || trigger?.textContent || trigger?.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+    if (name) node.setAttribute('aria-label', name.slice(0, 80));
+}
+
 function useScrollableInModal<T extends HTMLElement>(
     forwarded: React.ForwardedRef<T>,
 ): (node: T | null) => void {
@@ -38,6 +49,7 @@ function useScrollableInModal<T extends HTMLElement>(
             }
             current.current = node;
             if (node) {
+                nameFromTrigger(node);
                 node.addEventListener('wheel', stopScrollLock, { passive: true });
                 node.addEventListener('touchmove', stopScrollLock, { passive: true });
             }

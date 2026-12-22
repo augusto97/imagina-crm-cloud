@@ -3,6 +3,7 @@ import type { GuidePhase, GuideValue, ProviderGuide } from '@imagina-base/shared
 import { AlertTriangle, Check, ChevronDown, Copy, ExternalLink, Lightbulb } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 /** Valor resuelto para un `GuideValue`: etiqueta + texto a copiar. */
@@ -217,10 +218,10 @@ function CopyValue({ item }: { item: ResolvedGuideValue }): JSX.Element {
                         variant="ghost"
                         className="imcrm-h-7 imcrm-shrink-0 imcrm-px-2"
                         onClick={() => {
-                            void navigator.clipboard?.writeText(item.value).then(() => {
+                            void copyText(item.value).then(() => {
                                 setCopied(true);
                                 setTimeout(() => setCopied(false), 1500);
-                            });
+                            }, () => undefined);
                         }}
                     >
                         {copied ? <Check className="imcrm-h-3.5 imcrm-w-3.5" /> : <Copy className="imcrm-h-3.5 imcrm-w-3.5" />}

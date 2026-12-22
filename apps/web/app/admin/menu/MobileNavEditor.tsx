@@ -111,7 +111,7 @@ export function MobileNavEditor(): JSX.Element {
 
             {/* Cuántos botones. */}
             <section className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                <h3 className="imcrm-text-[15px] imcrm-font-semibold">{__('Cantidad de botones')}</h3>
+                <h2 className="imcrm-text-[15px] imcrm-font-semibold">{__('Cantidad de botones')}</h2>
                 <div role="radiogroup" aria-label={__('Cantidad de botones')} className="imcrm-grid imcrm-grid-cols-4 imcrm-gap-1 imcrm-rounded-lg imcrm-bg-muted imcrm-p-1">
                     {[MOBILE_NAV_MIN_ITEMS + 1, 4, 5, MOBILE_NAV_MAX_ITEMS + 1].map((n) => {
                         const on = n === total;
@@ -140,7 +140,7 @@ export function MobileNavEditor(): JSX.Element {
 
             {/* Qué botones y en qué orden. */}
             <section className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                <h3 className="imcrm-text-[15px] imcrm-font-semibold">{__('Tus botones, en orden')}</h3>
+                <h2 className="imcrm-text-[15px] imcrm-font-semibold">{__('Tus botones, en orden')}</h2>
                 <ul className="imcrm-flex imcrm-flex-col imcrm-divide-y imcrm-divide-border imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card">
                     {tabs.map((tab, i) => (
                         <li key={tab.key} className="imcrm-flex imcrm-min-h-[52px] imcrm-items-center imcrm-gap-3 imcrm-px-3 imcrm-py-1.5" data-testid={`mobilenav-item-${tab.key}`}>
@@ -191,7 +191,7 @@ export function MobileNavEditor(): JSX.Element {
             {/* Agregar. */}
             <section className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="mobilenav-add">
                 <div>
-                    <h3 className="imcrm-text-[15px] imcrm-font-semibold">{__('Agregar un botón')}</h3>
+                    <h2 className="imcrm-text-[15px] imcrm-font-semibold">{__('Agregar un botón')}</h2>
                     {full && (
                         <p className="imcrm-mt-1 imcrm-text-[12px] imcrm-text-muted-foreground" data-testid="mobilenav-full">
                             {__('Tu barra está llena (6 botones con «Más»). Quita uno para agregar otro.')}
@@ -280,7 +280,7 @@ export function MobileNavEditor(): JSX.Element {
                 <section className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3.5" data-testid="mobilenav-team">
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
                         <Users className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" aria-hidden />
-                        <h3 className="imcrm-text-[15px] imcrm-font-semibold">{__('Para todo el equipo')}</h3>
+                        <h2 className="imcrm-text-[15px] imcrm-font-semibold">{__('Para todo el equipo')}</h2>
                     </div>
                     <p className="imcrm-text-[13px] imcrm-text-muted-foreground">
                         {__('Deja esta barra como la predeterminada de la empresa: la verá quien no eligió la suya. Cada persona puede cambiarla después.')}
@@ -371,7 +371,7 @@ function AddGroup({ label, hint, children }: { label: string; hint?: string; chi
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
             <div className="imcrm-px-1">
-                <h4 className="imcrm-text-[12px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground">{label}</h4>
+                <h3 className="imcrm-text-[12px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground">{label}</h3>
                 {hint && <p className="imcrm-text-[12px] imcrm-text-muted-foreground">{hint}</p>}
             </div>
             <ul className="imcrm-flex imcrm-flex-col imcrm-divide-y imcrm-divide-border imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card">{children}</ul>

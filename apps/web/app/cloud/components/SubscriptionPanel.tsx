@@ -160,7 +160,7 @@ function StatusCard({ info }: { info: SubscriptionInfo }): JSX.Element {
                     <ToneIcon className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0" aria-hidden />
                     <div>
                         <p className="imcrm-font-medium">{headline}</p>
-                        {detail && <p className="imcrm-mt-0.5 imcrm-opacity-90">{detail}</p>}
+                        {detail && <p className="imcrm-mt-0.5">{detail}</p>}
                     </div>
                 </div>
                 {info.manual_ends_at && (

@@ -4,6 +4,7 @@ import { AppWindow, CheckIcon, ChevronRight, Copy, Maximize2, PanelRight, type L
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -85,10 +86,10 @@ export function EmbedCodePicker({
     // La esquina del flotante y, en el botón, el lado del panel lateral.
     const showSide = mode === 'float' || open === 'side';
     const copy = (text: string, which: 'code' | 'attr'): void => {
-        void navigator.clipboard.writeText(text).then(() => {
+        void copyText(text).then(() => {
             setCopied(which);
             window.setTimeout(() => setCopied((c) => (c === which ? null : c)), 1600);
-        });
+        }, () => undefined);
     };
 
     const chooser = (
@@ -396,6 +397,7 @@ export function CodeBlock({ code, testId }: { code: string; testId: string }): J
             className="imcrm-max-h-44 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-break-all imcrm-rounded-lg imcrm-px-3 imcrm-py-2.5 imcrm-font-mono imcrm-text-[11.5px] imcrm-leading-relaxed"
             style={{ background: '#0f172a', color: '#e2e8f0' }}
             tabIndex={0}
+            role="region"
             aria-label={__('Código para insertar')}
             data-testid={testId}
             data-code={code}

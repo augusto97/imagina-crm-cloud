@@ -473,7 +473,7 @@ export function ChartForm({ block, set }: FormProps): JSX.Element {
                                 <NumberInput value={num(c.goal)} onChange={(v) => set({ goal: v })} min={0} />
                             </Row>
                             <Row label={__('Icono')}>
-                                <Select value={str(c.icon)} onChange={(e) => set({ icon: e.target.value || undefined })} className="imcrm-h-8 imcrm-text-sm">
+                                <Select aria-label={__('Icono')} value={str(c.icon)} onChange={(e) => set({ icon: e.target.value || undefined })} className="imcrm-h-8 imcrm-text-sm">
                                     <option value="">{__('Ninguno')}</option>
                                     {KPI_ICON_OPTIONS.map((o) => (
                                         <option key={o.value} value={o.value}>
@@ -729,7 +729,7 @@ export function ButtonForm({ block, set }: FormProps): JSX.Element {
                 <TextInput value={str(c.label)} onChange={(v) => set({ label: v })} />
             </Row>
             <Row label={__('Al hacer clic')}>
-                <Select value={action} onChange={(e) => set({ action: e.target.value })} className="imcrm-h-8 imcrm-text-sm">
+                <Select aria-label={__('Al hacer clic')} value={action} onChange={(e) => set({ action: e.target.value })} className="imcrm-h-8 imcrm-text-sm">
                     <option value="url">{__('Abrir un enlace')}</option>
                     <option value="mailto">{__('Escribir un correo')}</option>
                     <option value="tel">{__('Llamar')}</option>

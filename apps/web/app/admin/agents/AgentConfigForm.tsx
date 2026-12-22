@@ -66,7 +66,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
     return (
         <section className="imcrm-flex imcrm-flex-col imcrm-gap-2">
             <div>
-                <h3 className="imcrm-text-sm imcrm-font-semibold">{title}</h3>
+                <h2 className="imcrm-text-sm imcrm-font-semibold">{title}</h2>
                 {hint && <p className="imcrm-text-xs imcrm-text-muted-foreground">{hint}</p>}
             </div>
             {children}

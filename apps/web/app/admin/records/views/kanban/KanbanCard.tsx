@@ -160,7 +160,7 @@ function KanbanCardImpl({
 
             <div className={cn('imcrm-flex imcrm-flex-col', compact ? 'imcrm-gap-1 imcrm-px-2.5 imcrm-py-2 imcrm-pl-3' : 'imcrm-gap-2 imcrm-p-3 imcrm-pl-3.5')}>
                 <div className="imcrm-flex imcrm-items-start imcrm-gap-1.5">
-                    <h4
+                    <h3
                         className={cn(
                             'imcrm-flex-1 imcrm-font-semibold imcrm-leading-snug imcrm-text-foreground',
                             compact ? 'imcrm-line-clamp-1 imcrm-text-[13px]' : 'imcrm-line-clamp-2 imcrm-text-sm',
@@ -168,7 +168,7 @@ function KanbanCardImpl({
                         data-testid="imcrm-kanban-card-title"
                     >
                         {title}
-                    </h4>
+                    </h3>
                     {/* A8 — bloqueado por registros abiertos (viaja en el bundle). */}
                     {(record.blocked_by_open ?? 0) > 0 && (
                         <span
@@ -208,7 +208,7 @@ function KanbanCardImpl({
                         </span>
                     )}
                     {lockReason !== null && (
-                        <span title={lockReason} className="imcrm-mt-0.5 imcrm-shrink-0 imcrm-text-muted-foreground" aria-label={lockReason}>
+                        <span role="img" title={lockReason} className="imcrm-mt-0.5 imcrm-shrink-0 imcrm-text-muted-foreground" aria-label={lockReason}>
                             <Lock className="imcrm-h-3.5 imcrm-w-3.5" />
                         </span>
                     )}

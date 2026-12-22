@@ -4,6 +4,7 @@ import { AlertTriangle, CheckIcon, ChevronDown, Code2, Copy, ExternalLink, Globe
 
 import { IntegrationLogo } from '@/cloud/components/IntegrationLogo';
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -270,10 +271,10 @@ function LinkView({
     const text = shareMessage(kind, name, url);
     const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
     const copy = (): void => {
-        void navigator.clipboard.writeText(url).then(() => {
+        void copyText(url).then(() => {
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1600);
-        });
+        }, () => undefined);
     };
     return (
         <>

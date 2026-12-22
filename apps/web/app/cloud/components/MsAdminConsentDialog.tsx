@@ -7,6 +7,7 @@ import type { MsAdminConsentStatus } from '@imagina-base/shared';
 import { useSession } from '@/cloud/session';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
@@ -73,7 +74,7 @@ export function MsAdminConsentDialog({ target, open, onClose, onConnect }: { tar
     const copy = async (what: 'link' | 'message'): Promise<void> => {
         if (!url) return;
         try {
-            await navigator.clipboard.writeText(what === 'link' ? url : adminMessage(target, url));
+            await copyText(what === 'link' ? url : adminMessage(target, url));
             setCopied(what);
             window.setTimeout(() => setCopied(null), 2000);
         } catch {

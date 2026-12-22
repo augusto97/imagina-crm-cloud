@@ -684,7 +684,7 @@ export function TableView({
         tableLayout: 'fixed',
         width: '100%',
         // 28 = la columna de la casilla (va en el colgroup, no en TanStack).
-        minWidth: tableMinWidth(28 + table.getCenterTotalSize(), table.getVisibleLeafColumns().length + 1, Boolean(onAddColumn)),
+        minWidth: tableMinWidth(28 + table.getCenterTotalSize(), Boolean(onAddColumn)),
     };
     // v0.1.142 — `table-layout: fixed` + `width: 100%` reparte el espacio
     // sobrante ENTRE TODAS las columnas, así que la de la casilla se
@@ -761,7 +761,7 @@ export function TableView({
                                         'imcrm-h-3.5 imcrm-w-3.5 imcrm-cursor-pointer imcrm-rounded-[3px] imcrm-border-input imcrm-accent-primary imcrm-transition-opacity',
                                         allVisibleSelected || someVisibleSelected
                                             ? 'imcrm-opacity-100'
-                                            : 'imcrm-opacity-0 group-hover/head:imcrm-opacity-100 focus-visible:imcrm-opacity-100',
+                                            : 'imcrm-opacity-0 group-hover/head:imcrm-opacity-100 focus-visible:imcrm-opacity-100 [@media(hover:none)]:imcrm-opacity-60',
                                     )}
                                     aria-label={__('Seleccionar todos')}
                                 />
@@ -844,7 +844,9 @@ export function TableView({
                                                 : undefined
                                         }
                                         className={cn(
-                                            'imcrm-group/th imcrm-relative imcrm-whitespace-nowrap imcrm-px-3 imcrm-py-2 imcrm-text-left imcrm-text-[12px] imcrm-font-medium imcrm-text-muted-foreground',
+                                            // `px-2` como las celdas: el título queda justo
+                                            // encima de sus valores.
+                                            'imcrm-group/th imcrm-relative imcrm-whitespace-nowrap imcrm-px-2 imcrm-py-2 imcrm-text-left imcrm-text-[12px] imcrm-font-medium imcrm-text-muted-foreground',
                                             // Sticky cells necesitan bg sólido para
                                             // tapar las celdas que pasan por detrás
                                             // horizontalmente al scrollear.
@@ -856,11 +858,11 @@ export function TableView({
                                         <div className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-1">
                                             {isDraggable && (
                                                 <span
-                                                    className="imcrm-cursor-grab imcrm-text-muted-foreground/40 imcrm-opacity-0 imcrm-transition-opacity group-hover/th:imcrm-opacity-100 active:imcrm-cursor-grabbing"
+                                                    className="imcrm-absolute imcrm--left-0.5 imcrm-top-1/2 imcrm--translate-y-1/2 imcrm-cursor-grab imcrm-text-muted-foreground imcrm-opacity-0 imcrm-transition-opacity group-hover/th:imcrm-opacity-100 active:imcrm-cursor-grabbing"
                                                     aria-hidden
                                                     title={__('Arrastra para reordenar')}
                                                 >
-                                                    <GripVertical className="imcrm-h-3 imcrm-w-3" />
+                                                    <GripVertical className="imcrm-h-3 imcrm-w-2.5" />
                                                 </span>
                                             )}
                                             {fieldId !== null ? (
@@ -1063,7 +1065,7 @@ export function TableView({
                                         {spreadsheet && !isSelected && selectedIds.length === 0 && (
                                             <span
                                                 aria-hidden
-                                                className="imcrm-pointer-events-none imcrm-absolute imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground/70 group-hover/row:imcrm-opacity-0"
+                                                className="imcrm-pointer-events-none imcrm-absolute imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground group-hover/row:imcrm-opacity-0"
                                             >
                                                 {rowNumber}
                                             </span>
@@ -1082,7 +1084,8 @@ export function TableView({
                                                 'imcrm-h-3.5 imcrm-w-3.5 imcrm-cursor-pointer imcrm-rounded-[3px] imcrm-border-input imcrm-accent-primary imcrm-transition-opacity',
                                                 isSelected || selectedIds.length > 0
                                                     ? 'imcrm-opacity-100'
-                                                    : 'imcrm-opacity-0 group-hover/row:imcrm-opacity-100 focus-visible:imcrm-opacity-100',
+                                                    : // En pantallas táctiles no hay «pasar el mouse»: se ve siempre, suave.
+                                                      cn('imcrm-opacity-0 group-hover/row:imcrm-opacity-100 focus-visible:imcrm-opacity-100', !spreadsheet && '[@media(hover:none)]:imcrm-opacity-60'),
                                             )}
                                             aria-label={sprintf(
                                                 /* translators: %d: record ID */

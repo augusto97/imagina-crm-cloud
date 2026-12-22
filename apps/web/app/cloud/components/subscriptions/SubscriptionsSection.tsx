@@ -226,10 +226,10 @@ function SubscribersTable({ overview }: { overview: SubscriptionsOverview }): JS
         <section className="imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card">
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-border-b imcrm-border-border imcrm-px-4 imcrm-py-3">
                 <h3 className="imcrm-flex-1 imcrm-text-sm imcrm-font-semibold">{__('Suscriptores')}</h3>
-                <Select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="imcrm-w-auto" data-testid="imcrm-subscribers-filter">
+                <Select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="imcrm-w-auto imcrm-max-w-full" aria-label={__('Filtrar suscriptores')} data-testid="imcrm-subscribers-filter">
                     <option value="all">{__('Todas')}</option>
                     <option value="live">{__('Vivas')}</option>
-                    <option value="attention">{__('Para revisar (rechazos, mora, vencidas, por autorizar)')}</option>
+                    <option value="attention">{__('Para revisar')}</option>
                 </Select>
             </div>
             {rows.length === 0 ? (

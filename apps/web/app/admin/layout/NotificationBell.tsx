@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { Bell } from 'lucide-react';
 
 import { useNotifications } from '@/hooks/useNotifications';
@@ -19,6 +20,10 @@ export function NotificationBell(): JSX.Element {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const page = useNotifications(false);
     const unread = page.data?.unread ?? 0;
+
+    // Con «atrás» o un enlace se cambia de pantalla: el panel no queda abierto encima.
+    const { pathname } = useLocation();
+    useEffect(() => setOpen(false), [pathname]);
 
     useEffect(() => {
         if (!open) return;

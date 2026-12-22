@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, Copy, KeyRound, X } from 'lucide-reac
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -49,7 +50,7 @@ export function IntegrationPermissions({
     const copy = async (): Promise<void> => {
         const keys = granted !== null && missingAll.length > 0 ? missingAll : groups.flatMap((g) => g.permissions.map((p) => p.key));
         try {
-            await navigator.clipboard.writeText(keys.join(', '));
+            await copyText(keys.join(', '));
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1800);
         } catch {
@@ -157,7 +158,7 @@ function PermissionGroupRow({ group, has }: { group: IntegrationPermissionGroup;
                             {ok === true && <Check className="imcrm-h-3 imcrm-w-3" aria-label={__('La tiene')} />}
                             {ok === false && <X className="imcrm-h-3 imcrm-w-3" aria-label={__('Le falta')} />}
                             <code className="imcrm-font-mono imcrm-text-[11px]">{p.key}</code>
-                            <span className="imcrm-text-[11px] imcrm-opacity-80">· {p.label}</span>
+                            <span className="imcrm-text-[11px]">· {p.label}</span>
                         </li>
                     );
                 })}

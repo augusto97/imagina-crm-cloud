@@ -239,13 +239,15 @@ function DateCellEditorPopover({
                 className="imcrm-w-auto imcrm-max-w-[min(560px,calc(100vw-2rem))] imcrm-p-0"
                 onOpenAutoFocus={(e) => e.preventDefault()}
             >
-                <div className="imcrm-flex">
+                {/* En el celular los atajos van arriba en dos columnas: al lado
+                    del calendario no entraban y había que correr de costado. */}
+                <div className="imcrm-flex imcrm-flex-col sm:imcrm-flex-row">
                     <ShortcutsColumn
                         onPick={applyShortcut}
                         onClear={clear}
                         hasValue={pickedDate !== undefined}
                     />
-                    <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-2 imcrm-border-l imcrm-border-border imcrm-p-3">
+                    <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-p-3 sm:imcrm-border-l sm:imcrm-border-t-0">
                         {/* Entrada manual rápida (estilo ClickUp). */}
                         <Input
                             // En la tabla el foco va directo al cuadro (se escribe
@@ -390,7 +392,7 @@ interface ShortcutDef {
 const SHORTCUTS: ShortcutDef[] = [
     { id: 'today', label: __('Hoy'), hint: () => weekdayShort(new Date()) },
     { id: 'tomorrow', label: __('Mañana'), hint: () => weekdayShort(addDays(new Date(), 1)) },
-    { id: 'this_weekend', label: __('Este fin de semana'), hint: () => weekdayShort(nextWeekday(0)) },
+    { id: 'this_weekend', label: __('Este fin de semana'), hint: () => weekdayShort(nextWeekday(6)) },
     { id: 'next_week', label: __('Próxima semana'), hint: () => weekdayShort(nextMonday()) },
     { id: 'next_weekend', label: __('Próximo fin de semana'), hint: () => dayShort(nextWeekday(6, 7)) },
     { id: 'two_weeks', label: __('2 semanas'), hint: () => dayShort(addDays(new Date(), 14)) },
@@ -407,7 +409,7 @@ function ShortcutsColumn({
     hasValue: boolean;
 }): JSX.Element {
     return (
-        <div className="imcrm-flex imcrm-w-40 imcrm-shrink-0 imcrm-flex-col imcrm-gap-0.5 imcrm-p-2">
+        <div className="imcrm-grid imcrm-shrink-0 imcrm-grid-cols-2 imcrm-gap-0.5 imcrm-p-2 sm:imcrm-flex sm:imcrm-w-48 sm:imcrm-flex-col">
             {SHORTCUTS.map((s) => (
                 <button
                     key={s.id}

@@ -159,6 +159,12 @@ export class PublicListsService {
         return this.toAdmin(canonicalPublicSettings(list.settings.public, fieldRows), fieldRows);
     }
 
+    /** El nombre de la lista, para la bitácora (la URL puede traer sólo el id). */
+    async listRef(tenantId: number, idOrSlug: string): Promise<{ id: number; name: string }> {
+        const list = await this.lists.get(tenantId, idOrSlug);
+        return { id: list.id, name: list.name };
+    }
+
     async updateAdmin(
         tenantId: number,
         idOrSlug: string,

@@ -54,6 +54,11 @@ interface CompactFieldRowProps {
      * cambiar aquí (se muestra de sólo lectura, con el motivo). null = libre.
      */
     lockedReason?: string | null;
+    /**
+     * v0.1.519 — Quien mira no puede escribir el registro (un invitado que sólo
+     * ve, un rol de lectura): sólo el valor, sin cajas de «Agregar…» ni lápiz.
+     */
+    readOnly?: boolean;
     /** v0.1.233 — "Crear" opciones nuevas desde el selector (el portal no puede). */
     allowCreateOptions?: boolean;
     /**
@@ -99,6 +104,7 @@ export function CompactFieldRow({
     error,
     showTypeIcon = false,
     lockedReason = null,
+    readOnly = false,
     allowCreateOptions = true,
     variant = 'row',
     history = null,
@@ -132,14 +138,14 @@ export function CompactFieldRow({
 
     // Tipos read-only (computed / lookup / rollup): nunca editables. Y en
     // una lista de tienda, lo que se edita en WooCommerce (v0.1.213).
-    const isReadOnly = isDerivedFieldType(field.type) || lockedReason !== null;
+    const isReadOnly = isDerivedFieldType(field.type) || readOnly || lockedReason !== null;
 
     const baseControl = field.type === 'button' ? (
         // Campo «Botón»: se presiona (el registro lo trae el control).
         <div className="imcrm-flex imcrm-min-h-[24px] imcrm-items-center imcrm-py-0.5">
             <ButtonFieldControl field={field} listId={listId} recordId={recordId} size="md" />
         </div>
-    ) : field.type === 'ai' && lockedReason === null ? (
+    ) : field.type === 'ai' && lockedReason === null && !readOnly ? (
         <AiFieldValue field={field} value={value} listId={listId} recordId={recordId} />
     ) : isReadOnly ? (
         <div
@@ -446,10 +452,16 @@ function InlineControl({
             >
                 <button
                     type="button"
-                    className="imcrm-inline-flex imcrm-min-h-[24px] imcrm-w-full imcrm-items-center imcrm-rounded imcrm-py-0.5 imcrm-text-left imcrm-text-sm hover:imcrm-bg-accent/40"
+                    className={cn(
+                        'imcrm-inline-flex imcrm-min-h-[24px] imcrm-w-full imcrm-items-center imcrm-rounded imcrm-py-0.5 imcrm-text-left imcrm-text-sm hover:imcrm-bg-accent/40',
+                        // Vacía, la misma caja que el resto de los campos (antes un «—» suelto).
+                        isEmptyValue(value) && 'imcrm-border imcrm-border-dashed imcrm-border-input imcrm-px-2 hover:imcrm-border-primary/50',
+                    )}
+                    data-empty-box={isEmptyValue(value) ? '' : undefined}
+                    aria-label={isEmptyValue(value) ? `${__('Agregar')} ${field.label}` : undefined}
                     title={__('Editar fecha y recurrencia')}
                 >
-                    <FieldValueDisplay field={field} value={value} />
+                    {isEmptyValue(value) ? <span className="imcrm-text-muted-foreground">{__('Agregar…')}</span> : <FieldValueDisplay field={field} value={value} />}
                 </button>
             </DateCellEditor>
         );
@@ -611,6 +623,7 @@ function ReadButton({
                     // Vacío: que se note que ahí se escribe (antes era un «—» mudo).
                     empty && 'imcrm-border imcrm-border-dashed imcrm-border-input imcrm-px-2 hover:imcrm-border-primary/50',
                 )}
+                data-empty-box={empty ? '' : undefined}
             >
                 <span
                     className={cn(
@@ -620,7 +633,7 @@ function ReadButton({
                     )}
                 >
                     {empty ? (
-                        <span className="imcrm-text-muted-foreground/70">{__('Agregar…')}</span>
+                        <span className="imcrm-text-muted-foreground">{__('Agregar…')}</span>
                     ) : link ? (
                         <span className="imcrm-truncate">{link.text}</span>
                     ) : (

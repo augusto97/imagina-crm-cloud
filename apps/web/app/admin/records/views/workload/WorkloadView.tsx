@@ -20,6 +20,7 @@ import {
     type WorkloadZoom,
 } from '@imagina-base/shared';
 
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
@@ -474,7 +475,7 @@ export function WorkloadView({
             </div>
             <div className="imcrm-ml-auto imcrm-flex imcrm-items-center imcrm-gap-2">
                 {canEditView && (
-                    <Button variant="ghost" size="sm" className="imcrm-h-8 imcrm-gap-1.5" onClick={() => setSettingsOpen(true)} data-testid="workload-configure">
+                    <Button aria-label={__('Configurar carga')} variant="ghost" size="sm" className="imcrm-h-8 imcrm-gap-1.5" onClick={() => setSettingsOpen(true)} data-testid="workload-configure">
                         <Settings2 className="imcrm-h-4 imcrm-w-4" />
                         <span className="imcrm-hidden sm:imcrm-inline">{__('Configurar carga')}</span>
                     </Button>
@@ -514,7 +515,7 @@ export function WorkloadView({
         return (
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
                 {toolbar}
-                <p className="imcrm-text-sm imcrm-text-destructive">{(query.error as Error).message}</p>
+                <LoadError query={query} title={__('No se pudo cargar la carga de trabajo')} />
                 {settingsDialog}
             </div>
         );

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import {
-    AlertCircle,
     Calendar,
     ChevronDown,
     ChevronRight,
@@ -16,6 +15,7 @@ import {
     Sparkles,
 } from 'lucide-react';
 
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -185,8 +185,9 @@ export function ListsIndexPage(): JSX.Element {
             {/* v0.1.342 — en el celular estas cifras ocupaban toda la primera
                 pantalla antes de mostrar una sola lista: ahí no van. */}
             <div className="imcrm-hidden imcrm-grid-cols-2 imcrm-gap-3 md:imcrm-grid md:imcrm-grid-cols-4">
-                <StatTile icon={FileStack} label={__('Total')} value={stats.total} tone="cyan" />
+                <StatTile loading={lists.isLoading} icon={FileStack} label={__('Total')} value={stats.total} tone="cyan" />
                 <StatTile
+                    loading={lists.isLoading}
                     icon={Calendar}
                     label={__('Últimos 7 días')}
                     value={stats.last7d}
@@ -194,6 +195,7 @@ export function ListsIndexPage(): JSX.Element {
                     hint={stats.last7d === 1 ? __('1 lista actualizada') : sprintf(__('%d listas actualizadas'), stats.last7d)}
                 />
                 <StatTile
+                    loading={lists.isLoading}
                     icon={Folder}
                     label={__('Carpetas')}
                     value={stats.folders}
@@ -205,6 +207,7 @@ export function ListsIndexPage(): JSX.Element {
                     }
                 />
                 <StatTile
+                    loading={lists.isLoading}
                     icon={Pin}
                     label={__('Ancladas')}
                     value={stats.pinned}
@@ -214,12 +217,7 @@ export function ListsIndexPage(): JSX.Element {
             </div>
 
             {lists.isError && (
-                <div className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-destructive/30 imcrm-bg-destructive/5 imcrm-p-3.5 imcrm-text-sm imcrm-text-destructive">
-                    <AlertCircle className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0" />
-                    <span>
-                        {sprintf(__('No se pudieron cargar las listas: %s'), (lists.error as Error).message)}
-                    </span>
-                </div>
+                <LoadError query={lists} title={__('No se pudieron cargar las listas')} />
             )}
 
             {lists.isLoading ? (

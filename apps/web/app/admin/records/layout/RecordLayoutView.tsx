@@ -593,14 +593,14 @@ function Toolbar({
                         title={origin === 'auto' ? __('Diseño automático: personalízalo') : __('Diseñar esta ficha')}
                         data-tour="record-modal-design"
                     >
-                        <Link to={designRecordHref(list.slug, recordId, `${location.pathname}${location.search}`)} data-testid="imcrm-record-design">
+                        <Link aria-label={__('Diseñar esta ficha')} to={designRecordHref(list.slug, recordId, `${location.pathname}${location.search}`)} data-testid="imcrm-record-design">
                             <Paintbrush className="imcrm-h-4 imcrm-w-4" />
                             <span className="imcrm-hidden sm:imcrm-inline">{__('Diseñar esta ficha')}</span>
                         </Link>
                     </Button>
                 )}
                 {onDelete && (
-                    <Button
+                    <Button aria-label={deleteLabel ?? __('Eliminar')}
                         variant="ghost"
                         size="sm"
                         className="imcrm-gap-2 imcrm-text-destructive hover:imcrm-text-destructive"

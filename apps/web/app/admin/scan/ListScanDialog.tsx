@@ -253,7 +253,7 @@ export default function ListScanDialog({
                                 onClick={() => toggleFeedback('sound')}
                                 title={feedback.sound ? __('Sonido activado') : __('Sonido apagado')}
                                 aria-label={__('Sonido')}
-                                className={cn('imcrm-rounded-md imcrm-p-1.5', feedback.sound ? 'imcrm-text-foreground' : 'imcrm-text-muted-foreground/60')}
+                                className={cn('imcrm-rounded-md imcrm-p-1.5', feedback.sound ? 'imcrm-text-foreground' : 'imcrm-text-muted-foreground')}
                             >
                                 {feedback.sound ? <Volume2 className="imcrm-h-4 imcrm-w-4" /> : <VolumeX className="imcrm-h-4 imcrm-w-4" />}
                             </button>
@@ -263,7 +263,7 @@ export default function ListScanDialog({
                                 onClick={() => toggleFeedback('vibrate')}
                                 title={feedback.vibrate ? __('Vibración activada') : __('Vibración apagada')}
                                 aria-label={__('Vibración')}
-                                className={cn('imcrm-rounded-md imcrm-p-1.5', feedback.vibrate ? 'imcrm-text-foreground' : 'imcrm-text-muted-foreground/60 imcrm-line-through')}
+                                className={cn('imcrm-rounded-md imcrm-p-1.5', feedback.vibrate ? 'imcrm-text-foreground' : 'imcrm-text-muted-foreground imcrm-line-through')}
                             >
                                 <Vibrate className="imcrm-h-4 imcrm-w-4" />
                             </button>

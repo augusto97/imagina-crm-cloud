@@ -24,6 +24,7 @@ import { usePlanModuleOff } from '@/components/PlanModuleNotice';
 import { useFields } from '@/hooks/useFields';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { parseLocalAmount } from '@/lib/money';
@@ -490,7 +491,7 @@ function SubscribeDialog({
                 title: null,
             }),
         onSuccess: (sub) => {
-            if (sub.url) void navigator.clipboard?.writeText(sub.url).catch(() => undefined);
+            if (sub.url) void copyText(sub.url).catch(() => undefined);
             toast.success(
                 __('Suscripción creada'),
                 sub.provider === 'paypal'

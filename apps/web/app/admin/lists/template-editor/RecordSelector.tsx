@@ -86,6 +86,7 @@ export function RecordSelector({
                 </button>
             </PopoverAnchor>
             <PopoverContent
+                aria-label={__('Elegir el registro de ejemplo')}
                 align="end"
                 className="imcrm-z-50 imcrm-flex imcrm-w-[280px] imcrm-flex-col imcrm-gap-0 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-0 imcrm-shadow-imcrm-lg"
             >
@@ -96,7 +97,7 @@ export function RecordSelector({
                         autoFocus
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder={__('Buscar record…')}
+                        placeholder={__('Buscar registro…')}
                         className="imcrm-h-7 imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background imcrm-pl-7 imcrm-pr-2 imcrm-text-xs imcrm-placeholder:text-muted-foreground focus:imcrm-outline-none focus:imcrm-ring-1 focus:imcrm-ring-primary"
                     />
                 </div>
@@ -117,7 +118,7 @@ export function RecordSelector({
                         <span className="imcrm-flex imcrm-flex-col">
                             <span className="imcrm-font-medium">{__('Datos de muestra')}</span>
                             <span className="imcrm-text-[10px] imcrm-text-muted-foreground">
-                                {__('Mock generado desde el schema de campos.')}
+                                {__('Datos inventados con los campos de esta lista.')}
                             </span>
                         </span>
                     </button>
@@ -132,7 +133,7 @@ export function RecordSelector({
                         <p className="imcrm-px-3 imcrm-py-3 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
                             {debouncedSearch
                                 ? __('Sin resultados para la búsqueda.')
-                                : __('Esta lista no tiene records todavía.')}
+                                : __('Esta lista no tiene registros todavía.')}
                         </p>
                     )}
                     {records.data?.data.map((rec) => {

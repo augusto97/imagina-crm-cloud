@@ -15,7 +15,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
                     'imcrm-shadow-imcrm-inset',
                     'imcrm-transition-[border-color,box-shadow] imcrm-duration-150',
                     'file:imcrm-border-0 file:imcrm-bg-transparent file:imcrm-text-sm file:imcrm-font-medium',
-                    'placeholder:imcrm-text-muted-foreground/70',
+                    'placeholder:imcrm-text-muted-foreground',
                     // Focus: border primary + ring suave (no offset, más cerca del input)
                     'focus-visible:imcrm-outline-none focus-visible:imcrm-border-primary focus-visible:imcrm-ring-4 focus-visible:imcrm-ring-primary/15',
                     // Hover suave cuando no está enfocado

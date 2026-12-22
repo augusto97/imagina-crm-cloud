@@ -301,7 +301,7 @@ function TypeChip({
             )}
         >
             {label}
-            <span className="imcrm-tabular-nums imcrm-opacity-70">{count}</span>
+            <span className="imcrm-tabular-nums">{count}</span>
         </button>
     );
 }

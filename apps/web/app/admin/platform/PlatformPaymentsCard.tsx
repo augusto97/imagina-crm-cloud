@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 import { PlatformReconcileCard } from './PlatformReconcileCard';
@@ -77,7 +78,11 @@ function CredentialsCard(): JSX.Element | null {
     const mp = q.data.mercadopago;
 
     const copy = async (): Promise<void> => {
-        await navigator.clipboard.writeText(mp.webhook_url);
+        try {
+            await copyText(mp.webhook_url);
+        } catch {
+            return;
+        }
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1500);
     };
