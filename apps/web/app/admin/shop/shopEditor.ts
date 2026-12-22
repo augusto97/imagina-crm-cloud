@@ -1,4 +1,4 @@
-import { SHOP_DESIGN_PRESETS, SHOP_PAYMENT_METHOD_LABELS, type ShopConfig, type ShopProblem, type ShopSection } from '@imagina-base/shared';
+import { SHOP_DESIGN_PRESETS, SHOP_PAYMENT_METHOD_LABELS, type ShopConfig, type ShopOrderStatus, type ShopProblem, type ShopSection } from '@imagina-base/shared';
 
 /**
  * v0.1.412 (ADR-S103) — Lo PURO del editor de la tienda: las secciones, cómo
@@ -143,12 +143,18 @@ export function shopEditorSection(raw: string | null): ShopSection {
     return SHOP_EDITOR_SECTIONS.includes(raw as ShopSection) ? (raw as ShopSection) : 'catalog';
 }
 
-/** v0.1.418 — Los dos modos del editor: editar la tienda o ver cómo vende. */
-export type ShopEditorMode = 'edit' | 'stats';
+/** Los modos del editor: editar la tienda, despachar sus pedidos (v0.1.521) o ver cómo vende (v0.1.418). */
+export type ShopEditorMode = 'edit' | 'orders' | 'stats';
 
-/** `?t=stats` abre las estadísticas; cualquier otra cosa, una sección. */
+/** v0.1.521 — Enviar pide la guía y cancelar se confirma; lo demás es un toque. */
+export function orderNeedsDialog(to: ShopOrderStatus): boolean {
+    return to === 'enviado' || to === 'cancelado';
+}
+
+/** `?t=stats` abre las estadísticas, `?t=pedidos` los pedidos; cualquier otra cosa, una sección. */
 export function shopEditorLocation(raw: string | null): { mode: ShopEditorMode; section: ShopSection } {
     if (raw === 'stats') return { mode: 'stats', section: 'catalog' };
+    if (raw === 'pedidos') return { mode: 'orders', section: 'catalog' };
     return { mode: 'edit', section: shopEditorSection(raw) };
 }
 

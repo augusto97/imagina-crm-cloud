@@ -60,6 +60,8 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'shop.regenerate_link': { text: 'cambió la dirección de la tienda' },
     'shop.delete': { text: 'eliminó la tienda', danger: true },
     'shop.mark_paid': { text: 'marcó como pagado un pedido de la tienda' },
+    'shop.order_status': { text: 'cambió el estado de un pedido de la tienda' },
+    'shop.orders_status': { text: 'cambió el estado de varios pedidos de la tienda' },
     'shop.variants_create': { text: 'creó variantes de un producto de la tienda' },
     'shop.kind_column': { text: 'creó una columna de tipo o descarga en el catálogo de la tienda' },
     'shop.unit_columns': { text: 'creó las columnas de unidades de venta en el catálogo de la tienda' },

@@ -48,6 +48,7 @@ import {
     type TenantFormat,
     type ShopPaymentMethod,
     type ShopPaymentStatus,
+    readShopShipment,
 } from '@imagina-base/shared';
 import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { ActivityService, computeDiff } from '../activity/activity.service';
@@ -105,7 +106,7 @@ export interface ResolvedShopForOrder {
 }
 
 /** Lo que hace falta de una tienda para los correos y el vencimiento (sin la página). */
-type ShopCtx = Omit<ResolvedShopForOrder, 'onlineConnectionId'>;
+export type ShopCtx = Omit<ResolvedShopForOrder, 'onlineConnectionId'>;
 
 export interface PlacedOrder {
     order_token: string;
@@ -163,6 +164,13 @@ function answerForColumn(field: Field, q: PublicShopQuestion, value: ShopAnswer,
     }
     if (field.type === 'text' || field.type === 'long_text') return shopAnswerText(q, value, format);
     return value;
+}
+
+/** v0.1.521 — El envío que ve quien compró: sólo cuando el pedido ya salió. */
+export function publicShipment(row: Pick<ShopOrderRow, 'shipment'>, status: ShopOrderStatus): PublicShopOrder['shipment'] {
+    if (status !== 'enviado' && status !== 'entregado') return null;
+    const s = readShopShipment(row.shipment);
+    return s && (s.carrier || s.tracking || s.url) ? { carrier: s.carrier, tracking: s.tracking, url: s.url } : null;
 }
 
 /** v0.1.430 — Las respuestas guardadas con el pedido (tolerante: un pedido de antes no trae). */
@@ -937,7 +945,7 @@ export class ShopOrdersService implements OnModuleInit {
                     ? 'Tu pedido no tiene costo.'
                     : o.lines.every((l) => (l.kind ?? 'physical') !== 'physical')
                       ? 'Recibimos el pago.'
-                      : 'Recibimos el pago. Te avisamos cuando preparemos y enviemos tu pedido.'
+                      : 'Recibimos el pago. Te avisamos cuando enviemos tu pedido.'
                 : o.kind === 'awaiting'
                   ? `Tienes ${holdText(o.holdMinutes ?? 30)} para pagarlo. Si no se paga a tiempo, el pedido se cancela solo y los productos vuelven a la tienda.`
                   : paymentInstructions(s.config, o.method),
@@ -1002,10 +1010,11 @@ export class ShopOrdersService implements OnModuleInit {
             delivery: delivery.name ?? '',
             customer: { name: customer.name ?? '', email: customer.email ?? '', address: customer.address ?? '', city: customer.city ?? '' },
             // El número nunca viaja: el botón pasa por la redirección del servidor.
-            whatsapp_url: method === 'whatsapp' && pay === 'pendiente' && status !== 'cancelado' ? `/api/v1/public/s/${shopToken}/wa/${row.token}` : null,
+            whatsapp_url: method === 'whatsapp' && pay === 'pendiente' && status === 'nuevo' ? `/api/v1/public/s/${shopToken}/wa/${row.token}` : null,
             ...(await this.onlinePart(tenantId, row, status)),
             ...(await this.downloadsPart(tenantId, row, config, `/api/v1/public/s/${shopToken}`)),
             digital_only: (row.delivery as { digital?: unknown }).digital === true,
+            shipment: publicShipment(row, status),
             ...(await this.subscriptionPart(tenantId, row, status)),
             // v0.1.418 — La compra cuenta cuando el pedido quedó hecho: si se paga en
             // línea (o es una suscripción), recién cuando se pagó; nunca cancelado.
@@ -1544,7 +1553,7 @@ export class ShopOrdersService implements OnModuleInit {
     // ─────────────────────────── Pago en línea (v0.1.413) ───────────────────────────
 
     /** La tienda de un pedido, para los correos y el vencimiento (sin la página). */
-    private async shopCtx(tenantId: number, shopId: number | null): Promise<ShopCtx | null> {
+    async shopCtx(tenantId: number, shopId: number | null): Promise<ShopCtx | null> {
         if (!shopId) return null;
         const [hit] = await this.tenantDb.withTenant(tenantId, (tx) =>
             tx
@@ -1568,12 +1577,12 @@ export class ShopOrdersService implements OnModuleInit {
     }
 
     /** v0.1.429 — Los separadores de la empresa (para escribir cantidades: «1,5 kg»). */
-    private numberFormatOf(ctx: ShopCtx): TenantFormat['number_format'] {
+    numberFormatOf(ctx: ShopCtx): TenantFormat['number_format'] {
         const fmt = tenantFormatSchema.safeParse(ctx.tenantSettings.format ?? {});
         return fmt.success ? fmt.data.number_format : 'dot_comma';
     }
 
-    private moneyFor(ctx: ShopCtx, currency: string): (n: number) => string {
+    moneyFor(ctx: ShopCtx, currency: string): (n: number) => string {
         const fmt = tenantFormatSchema.safeParse(ctx.tenantSettings.format ?? {});
         const numberFormat = fmt.success ? fmt.data.number_format : 'dot_comma';
         return (n: number): string => formatShopMoney(n, currency, numberFormat);

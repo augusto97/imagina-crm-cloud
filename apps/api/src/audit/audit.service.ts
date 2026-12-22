@@ -60,6 +60,8 @@ export type AuditAction =
     | 'shop.regenerate_link'
     | 'shop.delete'
     | 'shop.mark_paid'
+    | 'shop.order_status'
+    | 'shop.orders_status'
     | 'shop.kind_column'
     | 'shop.unit_columns'
     | 'shop.domain_change'

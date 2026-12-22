@@ -135,7 +135,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | D8 · Encuesta NPS / satisfacción de un clic | medio · S-M | **En parte hecho en v0.1.355**: los formularios tienen la escala NPS (0 a 10) y la matriz para calificar varios aspectos. Queda responder con un clic desde el correo (cada número es un enlace). |
 | D9 · Seguimientos 1 a 1 desde una vista | medio · M | Choca con ADR-S18: sólo con correo propio y con límites. |
 | D10 · Correo hacia una lista o un registro (una dirección propia, sin configurar buzón) | medio-alto · L | De ClickUp. Pide recibir correo en un dominio de la plataforma; hoy la mesa de ayuda lee un buzón por lista. |
-| D11 · Tienda: pedidos con acciones rápidas (pagado, preparado, enviado con número de guía y aviso al cliente, imprimir la hoja de empaque) | alto · M | De la revisión de v0.1.520. Hoy el pedido se mueve editando los campos de la lista. |
 | D12 · Tienda: recuperar carritos abandonados (correo o WhatsApp a quien dejó sus datos y no terminó) | alto · M | Pide la autorización de datos (Ley 1581) en el paso de datos. |
 | D13 · Tienda: productos relacionados y «suelen comprarse juntos» en la ficha y en el carrito | medio-alto · S-M | Relacionados elegidos a mano o por categoría. |
 | D14 · Tienda: portada por bloques (banner, colecciones destacadas, novedades, ofertas) | medio-alto · M | Hoy la portada es el título y el catálogo. |

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { BarChart3, Code2, CreditCard, Globe, LayoutGrid, Paintbrush, Megaphone, Eye, EyeOff, Loader2, Moon, Package, ReceiptText, Send, ShieldCheck, ShoppingBag, SlidersHorizontal, Sun, Ticket, UserRound, type LucideIcon } from 'lucide-react';
+import { BarChart3, Code2, CreditCard, Globe, LayoutGrid, Paintbrush, Megaphone, Eye, EyeOff, Loader2, Moon, Package, PackageCheck, ReceiptText, Send, ShieldCheck, ShoppingBag, SlidersHorizontal, Sun, Ticket, UserRound, type LucideIcon } from 'lucide-react';
 import { SHOP_EDIT_TARGETS, readShopConfig, shopProblems, type ShopConfig, type ShopDto, type ShopEditTargetId, type ShopOptions, type ShopProblem, type ShopSection } from '@imagina-base/shared';
 
 import {
@@ -41,10 +41,11 @@ import { StylePanel } from './ShopStylePanel';
 import { CouponsPanel } from './ShopCouponsPanel';
 import { ShopDomainPanel } from './ShopDomainPanel';
 import { ShopMeasurePanel } from './ShopMeasurePanel';
+import { ShopOrdersPanel } from './ShopOrdersPanel';
 import { ShopPreview } from './ShopPreview';
 import { ShopStatsPanel } from './ShopStatsPanel';
 import { SHOP_EDITOR_SECTIONS, SHOP_SECTION_INFO, sameShopConfig, sectionsWithProblems, shopEditorLocation, shopSectionSummary, type ShopEditorMode } from './shopEditor';
-import { shopPublicUrl, useDeleteShop, useRegenerateShop, useShop, useShopCoupons, useShopOptions, useUpdateShop } from './useShops';
+import { shopPublicUrl, useDeleteShop, useRegenerateShop, useShop, useShopCoupons, useShopOptions, useShopOrders, useUpdateShop } from './useShops';
 
 const SECTION_ICON: Record<ShopSection, LucideIcon> = {
     catalog: Package,
@@ -124,7 +125,7 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
     const loc = shopEditorLocation(params.get('t'));
     const mode = loc.mode;
     const section = loc.section;
-    const go = (s: ShopSection | 'stats'): void => {
+    const go = (s: ShopSection | 'stats' | 'pedidos'): void => {
         const p = new URLSearchParams(params);
         p.set('t', s);
         setParams(p, { replace: true });
@@ -132,7 +133,9 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
     // Al volver de las estadísticas se abre la última sección que se editaba.
     const lastSection = useRef<ShopSection>(section);
     if (mode === 'edit') lastSection.current = section;
-    const setMode = (m: ShopEditorMode): void => go(m === 'stats' ? 'stats' : lastSection.current);
+    const setMode = (m: ShopEditorMode): void => go(m === 'stats' ? 'stats' : m === 'orders' ? 'pedidos' : lastSection.current);
+    // v0.1.521 — Cuántos faltan por preparar (el número de la pestaña «Pedidos»).
+    const pending = useShopOrders(shop.id, 'todo', '', shop.orders !== null).data?.pages[0]?.counts.todo ?? 0;
 
     const [name, setName] = useState(shop.name);
     const [config, setConfig] = useState<ShopConfig>(() => readShopConfig(shop.config));
@@ -215,7 +218,7 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
-    const [mobileTab, setMobileTab] = useState<'edit' | 'preview' | 'stats'>(mode === 'stats' ? 'stats' : 'edit');
+    const [mobileTab, setMobileTab] = useState<'edit' | 'preview' | 'orders' | 'stats'>(mode);
     // v0.1.414 — Crear variantes cambia el catálogo: la vista previa se vuelve a pedir.
     const [catalogVersion, setCatalogVersion] = useState(0);
     // v0.1.424 — Elegir el diseño de la ficha abre la ficha en la vista previa.
@@ -262,11 +265,11 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
     // quedaba en Estadísticas aunque la dirección pidiera una sección.
     const rawT = params.get('t');
     useEffect(() => {
-        if (mode === 'stats') {
-            setMobileTab('stats');
+        if (mode !== 'edit') {
+            setMobileTab(mode);
             return;
         }
-        setMobileTab((t) => (t === 'stats' ? 'edit' : t));
+        setMobileTab((t) => (t === 'stats' || t === 'orders' ? 'edit' : t));
         if (rawT) setMobileSection(section);
     }, [mode, rawT, section]);
 
@@ -319,7 +322,7 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
             case 'seller':
                 return <SellerPanel config={config} patch={patch} />;
             case 'orders':
-                return <OrdersPanel shop={live} />;
+                return <OrdersPanel shop={live} onManage={() => setMode('orders')} />;
             case 'measure':
                 return <ShopMeasurePanel shop={live} config={config} patch={patch} />;
             case 'domain':
@@ -384,6 +387,21 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
         </div>
     );
 
+    const ordersView = (
+        <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-[1100px] imcrm-flex-col imcrm-gap-5 imcrm-px-4 imcrm-py-5 sm:imcrm-px-8 sm:imcrm-py-8" data-testid="shop-orders-page">
+            <SettingsPageHeader
+                icon={PackageCheck}
+                title={__('Pedidos')}
+                hint={__('Prepáralos, envíalos con su guía y avísale a quien compró. Cada pedido también es un registro de tu lista de pedidos.')}
+            />
+            {live.orders ? (
+                <ShopOrdersPanel shopId={shop.id} shopName={config.texts.title || live.name} listSlug={live.orders.list_slug} />
+            ) : (
+                <p className="imcrm-text-sm imcrm-text-destructive">{__('La lista de pedidos de esta tienda ya no existe (se borró).')}</p>
+            )}
+        </div>
+    );
+
     const accent = config.color ?? options.brand_color ?? '#0e7490';
     const shareDialog = (
         <ShareDialog
@@ -424,9 +442,10 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
     const saveButton = <SaveButton dirty={dirty} busy={update.isPending && enabledView === null} onClick={() => save()} testId="shop-save" />;
 
     if (narrow) {
-        const items: Array<BuilderMode<'edit' | 'preview' | 'stats'>> = [
+        const items: Array<BuilderMode<'edit' | 'preview' | 'orders' | 'stats'>> = [
             { id: 'edit', label: __('Editar'), icon: SlidersHorizontal, problem: problems.length > 0, testId: 'shop-tab-edit' },
             { id: 'preview', label: __('Vista previa'), icon: Eye, testId: 'shop-tab-preview' },
+            { id: 'orders', label: __('Pedidos'), icon: PackageCheck, count: pending, testId: 'shop-tab-orders', tour: 'shop-orders-mode' },
             { id: 'stats', label: __('Estadísticas'), icon: BarChart3, testId: 'shop-tab-stats' },
         ];
         return (
@@ -480,6 +499,7 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
                             <ShopPreview shopId={shop.id} config={config} version={catalogVersion} focus={previewFocus} onEdit={editTarget} compact />
                         </div>
                     )}
+                    {mobileTab === 'orders' && ordersView}
                     {mobileTab === 'stats' && stats}
                 </div>
                 <BuilderMobileNav
@@ -487,8 +507,8 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
                     value={mobileTab}
                     onChange={(v) => {
                         setMobileTab(v);
-                        if (v === 'stats') setMode('stats');
-                        else if (mode === 'stats') setMode('edit');
+                        if (v === 'stats' || v === 'orders') setMode(v);
+                        else if (mode !== 'edit') setMode('edit');
                     }}
                 />
                 {shareDialog}
@@ -498,6 +518,7 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
 
     const modes: Array<BuilderMode<ShopEditorMode>> = [
         { id: 'edit', label: __('Editar'), icon: SlidersHorizontal, problem: problems.length > 0, testId: 'shop-tab-edit' },
+        { id: 'orders', label: __('Pedidos'), icon: PackageCheck, count: pending, testId: 'shop-tab-orders', tour: 'shop-orders-mode' },
         { id: 'stats', label: __('Estadísticas'), icon: BarChart3, testId: 'shop-tab-stats', tour: 'shop-stats-mode' },
     ];
 
@@ -529,8 +550,8 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
                     </>
                 }
             />
-            {mode === 'stats' ? (
-                <div className="imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-y-auto imcrm-bg-canvas">{stats}</div>
+            {mode !== 'edit' ? (
+                <div className="imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-y-auto imcrm-bg-canvas">{mode === 'orders' ? ordersView : stats}</div>
             ) : (
                 <div className={cn('imcrm-grid imcrm-min-h-0 imcrm-flex-1', wide ? 'imcrm-grid-cols-[240px_420px_minmax(0,1fr)]' : 'imcrm-grid-cols-[220px_380px_minmax(0,1fr)]')}>
                     <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="shop-sections" aria-label={__('Secciones de la tienda')}>

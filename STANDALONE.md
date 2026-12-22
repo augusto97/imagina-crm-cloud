@@ -8934,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.180.0 (Estilos de la ficha diseñada — ADR-S122)
+**Versión del documento:** 1.181.0 (Despachar los pedidos de la tienda — ADR-S123)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11748,3 +11748,32 @@ gustan todas, déjalas como estilos que cada lista elige».
 **Pendiente (fases siguientes)**: recomponer las plantillas integradas pensando
 en cada estilo, estilos para el portal, y evitar que la cifra destacada repita
 un KPI que ya está en el cuerpo.
+
+### ADR-S123 — Despachar los pedidos de la tienda (v0.1.521)
+
+**Pedido** (2026-12-22): «del resto, haz todo lo que dijiste» — la propuesta
+D11: pedidos con acciones rápidas (pagado, preparado, enviado con guía) y aviso
+al cliente. Antes el pedido se movía editando el registro y quien compraba no
+se enteraba de que su pedido había salido.
+
+**Decisión.**
+1. **El estado sigue viviendo en el registro** (`f{status_field_id}`), y se
+   cambia con `RecordsService.update`: permisos, historial, automatizaciones y
+   la devolución del stock al cancelar son los de siempre. No hay un segundo
+   estado que sincronizar.
+2. **El envío vive en `shop_orders`** (migración 0149: `shipment` = transportadora,
+   guía, enlace y fecha; `notified` = qué avisos ya salieron, por estado). No son
+   columnas del registro para no cambiarle la lista a las tiendas que ya existen.
+   Las transportadoras se sugieren y se acepta cualquiera; el enlace de rastreo
+   se arma solo donde es fijo y verificable (DHL, FedEx, UPS); en las demás se
+   pega. Sólo `http(s)`.
+3. **El aviso lo decide quien toca el botón** (marcado por defecto al enviar y al
+   cancelar). `checkout.notify_status` (apagado) lo manda en CADA cambio, también
+   desde la lista, el kanban o una automatización (`RecordChangeHub`), una sola
+   vez por estado. Mientras el servicio mueve un pedido, el oyente no actúa.
+4. **Varios a la vez** (`POST /shops/:id/orders/status`, hasta 50): cada uno con el
+   permiso de quien lo hace; uno que falla no detiene a los demás y se dice cuál.
+5. **La hoja se imprime desde la misma página** (`printShopOrders`: su propia raíz
+   en el `body` + `@media print`), sin ventanas nuevas. `useMediaQuery` conserva
+   su respuesta mientras se imprime: el ancho de la hoja remontaba la app en su
+   versión de celular.

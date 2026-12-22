@@ -74,6 +74,7 @@ describe('editor de la tienda (v0.1.412)', () => {
 
     it('v0.1.418 — ?t=stats abre las estadísticas; lo demás, una sección', () => {
         expect(shopEditorLocation('stats')).toEqual({ mode: 'stats', section: 'catalog' });
+        expect(shopEditorLocation('pedidos')).toEqual({ mode: 'orders', section: 'catalog' });
         expect(shopEditorLocation('measure')).toEqual({ mode: 'edit', section: 'measure' });
         expect(shopEditorLocation('cualquiera')).toEqual({ mode: 'edit', section: 'catalog' });
         expect(shopEditorLocation(null)).toEqual({ mode: 'edit', section: 'catalog' });

@@ -3532,7 +3532,18 @@ async function showOrder(orderToken: string, opts: { placed?: boolean; whatsappP
             el('span', { cls: 's-status s-neutral', text: `Pago: ${o.payment_status_label}` }),
         ]),
     );
-    if (o.payment_status !== 'pagado' && o.payment_method !== 'online' && o.payment_method !== 'subscription' && o.payment_instructions) {
+    // v0.1.521 — Por dónde va el envío.
+    if (o.shipment) {
+        const s = o.shipment;
+        kids.push(
+            el('div', { cls: 's-note', 'data-testid': 'shop-shipment' }, [
+                el('strong', { style: 'display:block;margin-bottom:4px', text: 'Tu envío' }),
+                [s.carrier, s.tracking ? `guía ${s.tracking}` : ''].filter(Boolean).join(' · ') || 'Ya va en camino.',
+                s.url ? el('a', { cls: 's-link', href: s.url, target: '_blank', rel: 'noopener noreferrer', style: 'display:block;margin-top:6px', text: 'Seguir el envío' }) : null,
+            ]),
+        );
+    }
+    if (o.payment_status !== 'pagado' && o.payment_method !== 'online' && o.payment_method !== 'subscription' && !(o.payment_method === 'whatsapp' && o.status !== 'nuevo') && o.payment_instructions) {
         kids.push(el('div', { cls: 's-note' }, [el('strong', { style: 'display:block;margin-bottom:4px', text: o.payment_label }), o.payment_instructions]));
     }
     // v0.1.416 — Las descargas del pedido (con el pago confirmado).

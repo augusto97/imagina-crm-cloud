@@ -29,6 +29,7 @@ import {
     shopWhatsappPhoneOk,
 } from './shop-logic';
 import { SEND_ID_RE } from './send-id';
+import type { ShopOrderRowDto } from './shop-fulfillment';
 
 /**
  * v0.1.412 (ADR-S103) — Tienda desde una lista.
@@ -324,6 +325,12 @@ export const shopCheckoutSchema = z.object({
     min_order: z.number().min(0).max(1_000_000_000).nullable().catch(null).default(null),
     /** Correo de confirmación a quien compra (por el correo de la empresa). */
     send_confirmation: z.boolean().catch(true).default(true),
+    /**
+     * v0.1.521 — Avisarle también cuando el estado se cambia en la lista (el
+     * tablero, la tabla o una automatización), no sólo con los botones de
+     * «Pedidos». Apagado: una empresa puede tener ya su propia automatización.
+     */
+    notify_status: z.boolean().catch(false).default(false),
     /** A quién del equipo le llega el aviso de cada pedido (vacío = quien creó la tienda). */
     notify_user_ids: z.array(refId).max(20).catch([]).default([]),
 });
@@ -773,6 +780,8 @@ export interface ShopOrderPanelDto {
      * Meta. null = un pedido de antes de esta versión.
      */
     origin?: { source: string; campaign: string | null; ad: 'google' | 'meta' | null; page: string | null } | null;
+    /** v0.1.521 — El pedido como lo ve la pestaña «Pedidos» (estado, envío, avisos). */
+    order?: ShopOrderRowDto;
 }
 
 /** Plataforma → Empresas: las tiendas de una empresa, para suspender una que se usa mal. */

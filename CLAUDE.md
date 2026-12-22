@@ -203,7 +203,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 `lib/cloud/client.ts`), shapes y lógica pura compartida en
 `packages/shared/src/` (`schemas/`, `field-types/`, `templates/`, `help/`,
 `whats-new/`…). Migraciones: `apps/api/src/db/migrations/NNNN_*.sql` +
-`meta/_journal.json` (última: **0148**).
+`meta/_journal.json` (última: **0149**).
 
 | Área | Módulos API | Front | ADR |
 |---|---|---|---|
@@ -214,7 +214,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 | Tableros e informes | `dashboards` `dashboard-sharing` (los informes se retiraron: ADR-S118) | `admin/dashboards` `public-dashboard/` | S50 S113 S116 S117 S118 |
 | Automatizaciones | `automations` `company-hours` | `admin/automations` | S47 S98 |
 | IA y MCP | `ai` (asistente, MCP, OAuth) `ai-agents` `ai-assist` `ai-fields` `list-suggestions` `onboarding` | `admin/assistant` `admin/agents` `admin/onboarding` | S21 S41 S60 S61 S71 S72 S89 S109 |
-| Páginas públicas | `forms` `booking` `contact-widgets` `shop` `public-lists` `public-cache` | `admin/forms` `admin/booking` `admin/widgets` `admin/shop` `public-form/` `public-widget/` `public-shop/` | S14 S39 S67 S94 S95 S97 S99 S102 S103 |
+| Páginas públicas | `forms` `booking` `contact-widgets` `shop` `public-lists` `public-cache` | `admin/forms` `admin/booking` `admin/widgets` `admin/shop` `public-form/` `public-widget/` `public-shop/` | S14 S39 S67 S94 S95 S97 S99 S102 S103 S123 |
 | Portal del cliente | `portal` | `portal/` `cloud-portal/` | S28 S48 |
 | Documentos, firma, QR | `documents` `signatures` `qr` | `admin/documents` `admin/signatures` `admin/qr` | S35 S37 S92 S107 |
 | Correo, avisos, mensajes | `mail` `notifications` `helpdesk` `sms` `whatsapp` | `admin/helpdesk` `admin/mywork` | S11 S18 S29 S34 S40 S69 S70 S82 |

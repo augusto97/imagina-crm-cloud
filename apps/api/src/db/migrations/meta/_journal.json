@@ -1044,6 +1044,13 @@
       "when": 1784400170000,
       "tag": "0148_record_layout_style",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1784400180000,
+      "tag": "0149_shop_shipment",
+      "breakpoints": true
     }
   ]
 }

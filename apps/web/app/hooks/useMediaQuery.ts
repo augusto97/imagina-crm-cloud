@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 
 /**
  * ¿Se cumple una media query? (v0.1.165)
@@ -11,15 +11,26 @@ import { useSyncExternalStore } from 'react';
  *
  * `useSyncExternalStore` en vez de useEffect+useState: sin parpadeo en el
  * primer paint y sin estado duplicado si el hook se usa en varios lugares.
+ *
+ * v0.1.521 — Al imprimir, la página mide lo que la hoja: el ancho «cambia» y
+ * media app se remontaba en su versión de celular (perdiendo lo que se estaba
+ * haciendo). Mientras se imprime vale la última respuesta.
  */
 export function useMediaQuery(query: string): boolean {
+    const last = useRef<{ query: string; matches: boolean } | null>(null);
     return useSyncExternalStore(
         (onChange) => {
             const mql = window.matchMedia(query);
             mql.addEventListener('change', onChange);
             return () => mql.removeEventListener('change', onChange);
         },
-        () => window.matchMedia(query).matches,
+        () => {
+            const prev = last.current;
+            if (prev && prev.query === query && !query.includes('print') && window.matchMedia('print').matches) return prev.matches;
+            const matches = window.matchMedia(query).matches;
+            last.current = { query, matches };
+            return matches;
+        },
         // SSR / entornos sin `window`: asumimos angosto, que es el layout que
         // funciona en cualquier ancho.
         () => false,

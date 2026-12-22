@@ -1329,6 +1329,8 @@ export interface PublicShopOrder {
     downloads_until: string | null;
     /** v0.1.416 — El pedido no se envía (todo se descarga). */
     digital_only: boolean;
+    /** v0.1.521 — El envío, cuando ya salió. */
+    shipment?: { carrier: string; tracking: string; url: string } | null;
     /**
      * v0.1.418 — La compra para medirla (null mientras no cuente: un pago en
      * línea sin pagar, un pedido cancelado). La página la avisa una vez.

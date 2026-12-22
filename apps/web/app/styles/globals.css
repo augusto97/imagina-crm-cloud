@@ -2060,3 +2060,88 @@ body.imcrm-grid-selecting {
     outline-offset: -2px;
     background-color: hsl(var(--imcrm-primary) / 0.06);
 }
+
+/* v0.1.521 — La hoja de los pedidos (`ShopOrderPrint`): mientras se imprime,
+   sólo se ve ella; en pantalla, nunca. Negro sobre blanco en cualquier tema. */
+.imcrm-print-root {
+    display: none;
+}
+@media print {
+    body.imcrm-printing > *:not(.imcrm-print-root) {
+        display: none !important;
+    }
+    body.imcrm-printing,
+    html:has(> body.imcrm-printing) {
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+    body.imcrm-printing > .imcrm-print-root {
+        display: block;
+        color: #111;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+    .imcrm-print-page {
+        padding: 6mm 2mm;
+        break-after: page;
+    }
+    .imcrm-print-page:last-child {
+        break-after: auto;
+    }
+    .imcrm-print-page p,
+    .imcrm-print-page h1 {
+        margin: 0;
+    }
+    .imcrm-print-page h1 {
+        font-size: 22px;
+    }
+    .imcrm-print-page .k {
+        color: #555;
+        font-size: 11px;
+    }
+    .imcrm-print-page .b {
+        font-weight: 600;
+    }
+    .imcrm-print-page header,
+    .imcrm-print-page .cols {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+        border-bottom: 1px solid #ccc;
+    }
+    .imcrm-print-page .cols > div {
+        flex: 1;
+    }
+    .imcrm-print-page table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .imcrm-print-page th,
+    .imcrm-print-page td {
+        padding: 7px 6px;
+        border-bottom: 1px solid #ddd;
+        text-align: left;
+    }
+    .imcrm-print-page .chk {
+        width: 48px;
+    }
+    .imcrm-print-page .box {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 1.5px solid #333;
+        border-radius: 3px;
+    }
+    .imcrm-print-page .note {
+        margin-top: 12px;
+    }
+    .imcrm-print-page .total {
+        margin-top: 14px;
+        font-size: 16px;
+        font-weight: 700;
+        text-align: right;
+    }
+}

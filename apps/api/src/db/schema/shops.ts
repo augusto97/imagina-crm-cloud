@@ -70,6 +70,10 @@ export const shopOrders = pgTable(
         couponCode: varchar('coupon_code', { length: 40 }).notNull().default(''),
         /** v0.1.416 — Descargas hechas por archivo: `{"<producto>:<archivo>": n}`. */
         downloads: jsonb('downloads').$type<Record<string, number>>().notNull().default({}),
+        /** v0.1.521 — El envío: transportadora, guía, enlace y cuándo salió. */
+        shipment: jsonb('shipment').$type<Record<string, unknown>>().notNull().default({}),
+        /** v0.1.521 — Los avisos que ya le llegaron a quien compró: `{"enviado": "<fecha>"}`. */
+        notified: jsonb('notified').$type<Record<string, string>>().notNull().default({}),
         expiresAt: timestamp('expires_at', { withTimezone: true }),
         paidAt: timestamp('paid_at', { withTimezone: true }),
         cancelledAt: timestamp('cancelled_at', { withTimezone: true }),

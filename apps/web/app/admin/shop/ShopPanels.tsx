@@ -28,6 +28,7 @@ import {
     Trash2,
     Truck,
     Wallet,
+    PackageCheck,
 } from 'lucide-react';
 import {
     COLLECTION_PROVIDER_LABEL,
@@ -1225,7 +1226,7 @@ export function SellerPanel({ config, patch }: { config: ShopConfig; patch: Patc
 
 // ── Pedidos ────────────────────────────────────────────────────────────
 
-export function OrdersPanel({ shop }: { shop: ShopDto }): JSX.Element {
+export function OrdersPanel({ shop, onManage }: { shop: ShopDto; onManage: () => void }): JSX.Element {
     const o = shop.orders;
     return (
         <PanelBody testId="shop-orders">
@@ -1237,17 +1238,23 @@ export function OrdersPanel({ shop }: { shop: ShopDto }): JSX.Element {
                             {shop.orders_count === 1 ? __('1 pedido hasta ahora.') : sprintf(__('%d pedidos hasta ahora.'), shop.orders_count)}{' '}
                             {__('Cada compra es un registro con su número, estado, forma de pago, total, el cliente y sus productos como líneas.')}
                         </p>
-                        <Button size="sm" variant="outline" className="imcrm-mt-2 imcrm-gap-1.5" asChild>
-                            <Link to={`/lists/${o.list_slug}/records`} data-testid="shop-open-orders">
-                                <ExternalLink className="imcrm-h-3.5 imcrm-w-3.5" />
-                                {__('Ver los pedidos')}
-                            </Link>
-                        </Button>
+                        <div className="imcrm-mt-2 imcrm-flex imcrm-flex-wrap imcrm-gap-2">
+                            <Button size="sm" className="imcrm-gap-1.5" onClick={onManage} data-testid="shop-manage-orders">
+                                <PackageCheck className="imcrm-h-3.5 imcrm-w-3.5" />
+                                {__('Preparar y enviar')}
+                            </Button>
+                            <Button size="sm" variant="outline" className="imcrm-gap-1.5" asChild>
+                                <Link to={`/lists/${o.list_slug}/records`} data-testid="shop-open-orders">
+                                    <ExternalLink className="imcrm-h-3.5 imcrm-w-3.5" />
+                                    {__('Abrir la lista')}
+                                </Link>
+                            </Button>
+                        </div>
                     </div>
                     <ul className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-text-[12.5px] imcrm-leading-snug imcrm-text-muted-foreground">
                         <li className="imcrm-flex imcrm-gap-2">
                             <Check className="imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-success" />
-                            {__('El estado del pedido (Nuevo, En preparación, Enviado, Entregado) lo mueves tú, como cualquier registro: en tabla, kanban o con automatizaciones.')}
+                            {__('El estado (Nuevo, En preparación, Enviado, Entregado) lo mueves en «Pedidos», arriba, donde también va la guía del envío. O como cualquier registro: en la tabla, el kanban o con automatizaciones.')}
                         </li>
                         <li className="imcrm-flex imcrm-gap-2">
                             <Check className="imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-success" />
