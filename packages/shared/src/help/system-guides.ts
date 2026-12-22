@@ -1249,10 +1249,11 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
             '3. Debajo: la gráfica **día por día**, **hasta dónde llegan** (por página, si el formulario tiene varias), **dónde lo dejan** (la última pregunta que tocaron antes de irse), **de dónde llegan** (Google, Instagram, una campaña o directo) y desde qué **dispositivo**.',
             '4. Para que puedan terminarlo después, en los ajustes del formulario, en **Guardar el avance**, marca **Recordar lo que van respondiendo en ese dispositivo** (si cierran la página y vuelven, les ofrece «Continuar» donde quedaron) y, si quieres, **Botón «Guardar y seguir después»** (les llega un enlace al correo para terminarlo en otro momento o en otro dispositivo).',
             '5. Toca **Guardar**.',
+            '6. Al final de las estadísticas están las **respuestas apartadas por el anti-robots**: las que llenaron un campo que una persona no ve. Toca **Revisar** y, si reconoces una real, **Rescatar**: entra a la lista como cualquier otra. Se borran solas a los 15 días.',
         ].join('\n'),
         tip: 'Si muchos lo dejan en la misma pregunta, suele ser una pregunta difícil o que no hace falta: prueba hacerla opcional o pasarla al final y mira las estadísticas de la semana siguiente.',
         screens: ['list-settings:formularios'],
-        keywords: 'estadisticas metricas analitica visitas vistas cuantos abren empezaron enviaron conversion tasa embudo abandono dejan pregunta origen campaña utm dispositivo celular guardar avance seguir despues continuar correo borrador',
+        keywords: 'estadisticas metricas analitica visitas vistas cuantos abren empezaron enviaron conversion tasa embudo abandono dejan pregunta origen campaña utm dispositivo celular guardar avance seguir despues continuar correo borrador robots spam descartadas apartadas perdidas no llego respuesta rescatar recuperar',
         tour: 'forms',
         route: '/lists/{list}/edit?s=formularios',
         related: ['form-score', 'form-logic', 'embed-site'],
@@ -1540,7 +1541,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
     },
     {
         id: 'shop-sell-more',
-        title: '¿Cómo vendo más con mi tienda? Portada, ofertas, relacionados y carritos sin terminar',
+        title: '¿Cómo vendo más con mi tienda: portada, ofertas, relacionados y carritos sin terminar?',
         category: 'public',
         minutes: 3,
         body: [

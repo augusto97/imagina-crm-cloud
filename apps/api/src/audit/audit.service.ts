@@ -42,6 +42,7 @@ export type AuditAction =
     | 'form.regenerate_link'
     | 'form.delete'
     | 'form.duplicate'
+    | 'form.rescue'
     // D5 — páginas de agenda públicas (crean citas en la lista sin cuenta).
     | 'booking.publish'
     | 'booking.unpublish'

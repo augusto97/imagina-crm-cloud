@@ -8934,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.182.0 (Vender más en la tienda — ADR-S124)
+**Versión del documento:** 1.183.0 (Respuestas apartadas por el anti-robots — ADR-S125)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11812,3 +11812,33 @@ lo que dijiste»).
      envío automático: no depende de tener un número conectado.
 6. **No viaja al mover una empresa** (las tiendas tampoco) y no se expone por API,
    webhooks ni MCP.
+
+---
+
+### ADR-S125 — Respuestas apartadas por el anti-robots (v0.1.521)
+**Pedido** (2026-12-22): la propuesta D19 («bandeja de respuestas descartadas en
+formularios, para rescatar las que eran de una persona»).
+
+**Decisión.**
+1. **No hay tabla nueva**: una respuesta apartada es lo mismo que una que espera la
+   confirmación del correo —ya validada, con sus archivos, su autorización de datos
+   y su vencimiento—, así que vive en `form_pending_submissions` con
+   `discarded = true` y lo que decía la trampa (`trap`). Hereda RLS, el barrido de
+   vencidas, el borrado de la empresa y la protección de sus adjuntos. Su
+   `token_hash` es de un código que nadie conoce: no se puede confirmar desde afuera.
+2. **A quien envía se le responde siempre igual** («ok»), se guarde o no: el robot
+   no aprende nada.
+3. **Sólo se guarda lo que sería una respuesta completa**: sello válido, sin errores,
+   no vacía y, si la empresa pide la autorización de datos, con la casilla marcada
+   (sin ella no se guarda nada de nadie). Con frenos propios (5 por hora por
+   visitante, 60 por formulario): un robot no gasta el cupo de las personas ni llena
+   la base (100 por formulario; entra la nueva y se va la más vieja). 15 días.
+4. **Rescatar es el camino normal** (`finalize`): cuenta para el cupo, guarda la
+   evidencia de la autorización con la fecha en que se aceptó, corre «Cuando se envía
+   un formulario» y manda la copia. Con «Confirmar el correo», le llega su enlace. El
+   `DELETE … RETURNING` hace que dos clics no creen dos registros; si falla, la
+   respuesta vuelve con su mismo id y se dice por qué. No cobra ni suscribe: esas
+   pantallas ya las cerró la persona.
+5. **Sin aviso automático**: serían avisos de robots. Se ve en la lista de
+   formularios y en las estadísticas. Capability `manage_forms`; rescatar queda en
+   la bitácora (`form.rescue`).

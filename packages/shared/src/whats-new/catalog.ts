@@ -26,53 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.488-estilo-ajustes',
-        version: '0.1.488',
-        date: '2026-12-03',
-        kind: 'improvement',
-        title: 'Ajusta el estilo de tu tablero: color, fondo y letras',
-        summary:
-            'En «Estilo», al editar, ahora hay ajustes para cambiar el color de los gráficos, el fondo, la letra de los títulos y la del texto. Y el PDF dibuja las formas nuevas: cifra principal, lista, anillo, barra con marcador, antes → ahora y seguimiento por día.',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- **Color de los gráficos**: nueve sugeridos o el tuyo.',
-            '- **Fondo** y **letra del texto**: son los mismos de «Página»; ahora reemplazan los del estilo (antes el fondo quedaba en un recuadro).',
-            '- **Letra de los títulos**: cualquiera de las del editor (Playfair, Montserrat, Lora…). El PDF la usa también.',
-            '- **PDF**: los widgets salen con la forma que elegiste.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
-        key: 'v0.1.489-tableros-celular',
-        version: '0.1.489',
-        date: '2026-12-04',
-        kind: 'improvement',
-        title: 'Tus tableros se ven mejor en el celular',
-        summary:
-            'En el teléfono, los indicadores y medidores ahora van de a dos por fila (antes cada uno ocupaba toda la pantalla), y las cifras largas se achican para caber enteras.',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- Los gráficos, tablas y títulos siguen a todo el ancho.',
-            '- Si cambias el alto de un widget en el celular, su pareja de fila cambia con él; en el computador no se mueve nada.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
-        key: 'v0.1.490-graficos-celular',
-        version: '0.1.490',
-        date: '2026-12-04',
-        kind: 'improvement',
-        title: 'Los gráficos del tablero, a la medida en el celular',
-        summary:
-            'En el teléfono, las barras, listas, tablas y frases de tus tableros toman el alto justo de su contenido: sin medias tarjetas vacías ni scroll adentro de la tarjeta. Y el «antes → ahora» ya no se sale de la pantalla.',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- Las líneas, la dona y el medidor conservan su alto.',
-            '- Si ajustas el alto de un widget en el celular, manda el tuyo.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.491-tableros-compactos',
         version: '0.1.491',
         date: '2026-12-04',
@@ -542,6 +495,63 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             '- **Historial**: cada corrida dice el nombre del registro y te lleva a él.',
             '- **Formularios, tienda y agenda**: si se cae la conexión justo al enviar y la persona vuelve a intentarlo, queda una sola respuesta, un solo pedido o una sola cita.',
             '- **Tienda en el celular**: el botón de comprar ya no sale repetido y la foto no salta al cargar.',
+        ].join('\n'),
+        action: { label: 'Ver mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.521-tienda-despachar-vender',
+        version: '0.1.521',
+        date: '2026-12-22',
+        kind: 'feature',
+        title: 'Tu tienda despacha los pedidos y vende más',
+        summary:
+            'Marca un pedido como preparado o enviado con su número de guía y a quien compró le llega el aviso. Además: página de inicio con banners, productos relacionados, filtros por precio y carritos sin terminar.',
+        media: { illustration: 'tienda-pedido' },
+        body: [
+            '**Para despachar** (pestaña «Pedidos» de la tienda, o la ficha del pedido):',
+            '- Cada pedido tiene un botón con el paso que sigue: pagado, preparado, enviado, entregado. También varios a la vez.',
+            '- Al enviarlo escribes la transportadora y la guía: llegan en el correo y se ven en la página del pedido.',
+            '',
+            '**Para vender más** (enciéndelo en el editor de la tienda):',
+            '- **Inicio**: banner, ofertas, lo más nuevo, una categoría o los productos que elijas.',
+            '- **Relacionados**: «También te puede gustar» en la ficha y en el carrito.',
+            '- **Filtros**: por precio, ofertas y opciones como talla o color.',
+            '- **Carritos sin terminar**: si la persona lo acepta al pagar, le llega un solo recordatorio con su carrito listo.',
+            '',
+            'Una tienda que ya tenías publicada no cambia sola: tú decides qué encender.',
+        ].join('\n'),
+        action: { label: 'Ver mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.521-todas-las-automatizaciones',
+        version: '0.1.521',
+        date: '2026-12-22',
+        kind: 'feature',
+        title: 'Todas tus automatizaciones en una sola pantalla',
+        summary:
+            'Mira de un vistazo cuáles corren, cuáles están fallando y cuáles no se usan, de todas tus listas a la vez, y pausa o activa varias de una vez.',
+        media: { illustration: 'auto-historial' },
+        body: [
+            '- La encuentras arriba de tus listas, en **Todas las automatizaciones**.',
+            '- Cada una dice cuándo corrió por última vez y cuántas veces corrió y falló en los últimos 30 días.',
+            '- Filtra por **Con fallas** o **Activas sin uso** para saber qué revisar.',
+            '- Marca varias y páusalas o actívalas juntas.',
+        ].join('\n'),
+        action: { label: 'Ver las automatizaciones', href: '/automations' },
+    },
+    {
+        key: 'v0.1.521-respuestas-apartadas',
+        version: '0.1.521',
+        date: '2026-12-22',
+        kind: 'feature',
+        title: 'Rescata respuestas que el anti-robots apartó por error',
+        summary:
+            'Lo que un formulario descarta por parecer de un robot ahora se guarda 15 días. Si reconoces a una persona, la rescatas con un toque y entra a tu lista como cualquier otra.',
+        media: { illustration: 'form-stats' },
+        body: [
+            '- En la configuración de la lista, en **Formularios**, aparece «respuestas apartadas» debajo del formulario cuando hay alguna. También al final de sus **estadísticas**.',
+            '- **Rescatar** crea el registro, corre tus automatizaciones y manda la copia o la confirmación si las tienes activas.',
+            '- Las que no te sirven se borran solas, o bórralas todas de una vez.',
         ].join('\n'),
         action: { label: 'Ver mis listas', href: '/lists' },
     },

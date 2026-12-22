@@ -44,6 +44,8 @@ import {
     DEFAULT_PUBLIC_THEME,
     buildPublicThemeCss,
     publicThemeView,
+    type FormDiscardedDto,
+    type FormRescueResult,
 } from '@imagina-base/shared';
 import { z } from 'zod';
 import { ENV, type Env } from '../config/env';
@@ -162,6 +164,49 @@ export class FormsController {
         const n = Number(days);
         const range = n === 7 || n === 90 ? n : 30;
         return this.forms.statsFor(req.tenant!.tenantId, list, id, range);
+    }
+
+    /** v0.1.521 (ADR-S125) — Las respuestas que el anti-robots apartó (se guardan 15 días). */
+    @Get(':id/discarded')
+    @RequireCapability('manage_forms')
+    async discarded(@Req() req: FastifyRequest, @Param('list') list: string, @Param('id', ParseIntPipe) id: number): Promise<{ data: FormDiscardedDto[] }> {
+        return { data: await this.forms.listDiscarded(req.tenant!.tenantId, list, id) };
+    }
+
+    /** Era una persona: entra como una respuesta más. */
+    @Post(':id/discarded/:discardedId/rescue')
+    @HttpCode(200)
+    @RequireCapability('manage_forms')
+    async rescueDiscarded(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('id', ParseIntPipe) id: number,
+        @Param('discardedId', ParseIntPipe) discardedId: number,
+    ): Promise<FormRescueResult> {
+        const tenantId = req.tenant!.tenantId;
+        const { name } = await this.forms.get(tenantId, list, id);
+        const out = await this.forms.rescueDiscarded(tenantId, list, id, discardedId);
+        await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'form.rescue', targetType: 'form', targetLabel: name, meta: { list, form_id: id, record_id: out.record_id } });
+        return out;
+    }
+
+    @Delete(':id/discarded')
+    @HttpCode(200)
+    @RequireCapability('manage_forms')
+    async clearDiscarded(@Req() req: FastifyRequest, @Param('list') list: string, @Param('id', ParseIntPipe) id: number): Promise<{ removed: number }> {
+        return { removed: await this.forms.removeDiscarded(req.tenant!.tenantId, list, id, null) };
+    }
+
+    @Delete(':id/discarded/:discardedId')
+    @HttpCode(200)
+    @RequireCapability('manage_forms')
+    async removeDiscarded(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('id', ParseIntPipe) id: number,
+        @Param('discardedId', ParseIntPipe) discardedId: number,
+    ): Promise<{ removed: number }> {
+        return { removed: await this.forms.removeDiscarded(req.tenant!.tenantId, list, id, discardedId) };
     }
 
     @Get(':id')

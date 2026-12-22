@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import {
     BadRequestException,
+    ConflictException,
     ForbiddenException,
     HttpException,
     HttpStatus,
@@ -108,10 +109,14 @@ import {
     cleanAttribution,
     fillRedirectUrl,
     type ConversionResult,
+    FORM_DISCARDED_KEEP_DAYS,
+    FORM_DISCARDED_MAX,
+    type FormDiscardedDto,
+    type FormRescueResult,
 } from '@imagina-base/shared';
 import { attributionColumnIds, attributionRecordData, cleanAttributionSettings, conversionResult, publicConversion } from './form-conversion';
 import { accessOf, agencyAccessSql } from '../billing/tenant-access';
-import { and, asc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import type Redis from 'ioredis';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db } from '../db/client';
@@ -193,6 +198,11 @@ const SUBMIT_LIMITS = [
     { scope: 'form', window: 60, max: 60 },
     { scope: 'form', window: 3600, max: 2000 },
 ] as const;
+/** v0.1.521 — Cuántas respuestas apartadas se guardan (aparte: un robot no gasta el cupo de las personas). */
+const DISCARDED_LIMITS = [
+    { scope: 'ip', window: 3600, max: 5 },
+    { scope: 'form', window: 3600, max: 60 },
+] as const;
 const UPLOAD_LIMITS = [
     { scope: 'ip', window: 600, max: 30 },
     { scope: 'form', window: 3600, max: 400 },
@@ -206,6 +216,21 @@ export const UPLOAD_BYTE_LIMITS = [
     { scope: 'ip', window: 600, max: 60 * 1024 * 1024 },
     { scope: 'form', window: 3600, max: 1024 * 1024 * 1024 },
 ] as const;
+
+function discardedNotFound(): NotFoundException {
+    return new NotFoundException({ code: 'discarded_not_found', message: 'Esa respuesta ya no está: la rescataron, la borraron o venció.', data: { status: 404 } });
+}
+
+/** El motivo de no poder rescatarla, dicho a quien maneja el formulario (no a quien lo llenó). */
+function rescueError(err: unknown): unknown {
+    if (!(err instanceof HttpException)) return err;
+    const body = err.getResponse() as { code?: string; message?: string; data?: { errors?: Record<string, string> } };
+    const tell = (message: string): ConflictException => new ConflictException({ code: 'rescue_failed', message, data: { status: 409 } });
+    if (body.code === 'form_closed') return tell('El formulario ya llegó a su máximo de respuestas. Sube el cupo y vuelve a rescatarla.');
+    if (body.code === 'form_invalid') return tell(`La lista ya no acepta esta respuesta: ${Object.values(body.data?.errors ?? {}).join(' ') || 'revisa sus campos.'}`);
+    if (body.code === 'form_unavailable') return tell('No se pudo guardar. En Problemas dice por qué; la respuesta sigue aquí.');
+    return err;
+}
 
 /** v0.1.289 — el enlace para confirmar el correo vale 48 horas. */
 export const CONFIRM_TTL_MS = 48 * 3600 * 1000;
@@ -466,7 +491,8 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
                 .orderBy(asc(forms.id)),
         );
         const base = await this.publicBase(tenantId);
-        return rows.map((r) => this.toDto(r, base));
+        const waiting = await this.discardedCounts(tenantId, rows.map((r) => r.id));
+        return rows.map((r) => ({ ...this.toDto(r, base), discarded_count: waiting.get(r.id) ?? 0 }));
     }
 
     async get(tenantId: number, listIdOrSlug: string, id: number): Promise<FormDto> {
@@ -753,9 +779,16 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
     async remove(tenantId: number, listIdOrSlug: string, id: number): Promise<{ name: string }> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const current = await this.load(tenantId, list.id, id);
-        await this.tenantDb.withTenant(tenantId, (tx) =>
-            tx.delete(forms).where(and(eq(forms.tenantId, tenantId), eq(forms.id, current.id))),
-        );
+        // Las que esperaban (sin confirmar o apartadas) se van con el formulario: sus archivos también.
+        const waiting = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const gone = await tx
+                .delete(formPendingSubmissions)
+                .where(and(eq(formPendingSubmissions.tenantId, tenantId), eq(formPendingSubmissions.formId, current.id)))
+                .returning({ tenantId: formPendingSubmissions.tenantId, attachmentIds: formPendingSubmissions.attachmentIds });
+            await tx.delete(forms).where(and(eq(forms.tenantId, tenantId), eq(forms.id, current.id)));
+            return gone;
+        });
+        for (const w of waiting) await this.discardFiles(w);
         this.forgetPage(current.token);
         return { name: current.name };
     }
@@ -1508,11 +1541,15 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
         const closed = this.closedReason(f);
         if (closed) throw new ForbiddenException({ code: 'form_closed', message: closed, data: { status: 403 } });
 
-        // Robots: el campo trampa lleno se "acepta" sin guardar nada (no se
-        // le avisa al robot que lo detectamos); el sello tiene que ser de
+        // Robots: el campo trampa lleno se "acepta" sin crear el registro (no se
+        // le avisa al robot que lo detectamos). v0.1.521 — si por lo demás era
+        // una respuesta completa, queda apartada unos días por si era una
+        // persona (un autocompletado del navegador puede llenar la trampa). El sello tiene que ser de
         // este formulario y de hace más de unos segundos.
         if (input.hp && input.hp.trim() !== '') {
-            this.logger.log(`Formulario ${f.row.id}: envío descartado por el campo trampa.`);
+            await this.keepDiscarded(f, ip, input, meta).catch((err: unknown) =>
+                this.logger.warn(`Formulario ${f.row.id}: no se pudo apartar un envío: ${err instanceof Error ? err.message : String(err)}`),
+            );
             const url = f.config.settings.redirect_url;
             return { ok: true, redirect_url: url ? fillRedirectUrl(url, () => null) : null };
         }
@@ -1894,11 +1931,7 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
         );
         // Los archivos esperan con la respuesta: el barrido de huérfanos (24 h)
         // no los tiene que borrar antes de que venza la confirmación (48 h).
-        if (attachmentIds.length > 0) {
-            await this.redis
-                .zrem(PENDING_UPLOADS_KEY, ...attachmentIds.map((id) => `${f.row.tenantId}:${id}`))
-                .catch(() => undefined);
-        }
+        await this.holdUploads(f.row.tenantId, attachmentIds);
 
         const base = (await this.publicBase(f.row.tenantId)) ?? this.env.APP_BASE_URL.replace(/\/+$/, '');
         const brand = await this.emailBrand(f, base);
@@ -2042,6 +2075,7 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
                     consent: pending.consent,
                     endingId: pending.endingId,
                     planId: pending.planId,
+                    origin: pending.origin,
                     expiresAt: pending.expiresAt,
                 })
                 .onConflictDoNothing()
@@ -2096,6 +2130,192 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
                 : {}),
             ...(sub.subscription_error ? { payError: sub.subscription_error } : {}),
         };
+    }
+
+    // ─────────── v0.1.521 (ADR-S125) — Respuestas apartadas por el anti-robots ───────────
+
+    /**
+     * Aparta un envío que llenó el campo trampa. Sólo si por lo demás es una
+     * respuesta completa: con su sello, sin errores y, si la empresa pide la
+     * autorización de datos, con la casilla marcada (sin ella no se guarda nada
+     * de nadie). Lo que no cumple se descarta como siempre.
+     */
+    private async keepDiscarded(f: ResolvedForm, ip: string, input: SubmitFormInput, meta: { userAgent?: string | null }): Promise<boolean> {
+        const drop = (why: string): false => {
+            this.logger.log(`Formulario ${f.row.id}: envío descartado por el campo trampa (${why}).`);
+            return false;
+        };
+        try {
+            this.checkStamp(f.row.id, input.stamp);
+            await this.enforce(DISCARDED_LIMITS, f.row.id, ip, 'apartados');
+        } catch {
+            return drop('sin sello o repetido');
+        }
+        const fields = await this.fields.listByListId(f.row.tenantId, f.row.listId);
+        const { data, errors, attachmentIds, endingId } = this.collect(f, new Map(fields.map((x) => [x.id, x])), input);
+        if (Object.keys(errors).length > 0) return drop('incompleto');
+        if (!Object.values(data).some((v) => v !== null && v !== '' && v !== false)) return drop('vacío');
+        const consent = await this.consentFor(f);
+        if (consent && input.consent !== true) return drop('sin autorización de datos');
+        const accepted =
+            consent && this.dataConsent ? await this.dataConsent.acceptedVersion(f.row.tenantId, input.consent_version, consent) : null;
+        const s = f.config.settings;
+        const emailKey = s.respondent_email_field_id !== null ? jsonbKeyForField(s.respondent_email_field_id) : null;
+        const email = emailKey && typeof data[emailKey] === 'string' ? (data[emailKey] as string) : '';
+        Object.assign(data, attributionRecordData(s.attribution, fields, input.attribution));
+        Object.assign(data, applyFormRecordValues(data, s.record_values, { fields, formName: f.row.name, formTitle: s.title }));
+        const origin = cleanAttribution(input.attribution) as Record<string, string>;
+        const old = await this.tenantDb.withTenant(f.row.tenantId, async (tx) => {
+            await tx.insert(formPendingSubmissions).values({
+                tenantId: f.row.tenantId,
+                formId: f.row.id,
+                // Sin enlace: nadie conoce este código, sólo se abre desde el editor.
+                tokenHash: hashToken(randomBytes(24).toString('base64url')),
+                email: email.slice(0, 320),
+                data,
+                attachmentIds,
+                ip: ip.slice(0, 64),
+                consent: accepted
+                    ? { version: accepted.version, text_hash: accepted.textHash, accepted_at: new Date().toISOString(), ip: ip || null, user_agent: meta.userAgent?.slice(0, 400) ?? null, withdraw_ref: null }
+                    : null,
+                endingId,
+                origin: Object.keys(origin).length ? origin : null,
+                discarded: true,
+                trap: (input.hp ?? '').trim().slice(0, 120),
+                expiresAt: new Date(Date.now() + FORM_DISCARDED_KEEP_DAYS * 24 * 3600 * 1000),
+            });
+            const extra = await tx
+                .select({ id: formPendingSubmissions.id })
+                .from(formPendingSubmissions)
+                .where(this.discardedOf(f.row.tenantId, f.row.id))
+                .orderBy(desc(formPendingSubmissions.id))
+                .offset(FORM_DISCARDED_MAX)
+                .limit(50);
+            if (extra.length === 0) return [];
+            return tx
+                .delete(formPendingSubmissions)
+                .where(and(eq(formPendingSubmissions.tenantId, f.row.tenantId), inArray(formPendingSubmissions.id, extra.map((x) => x.id))))
+                .returning();
+        });
+        await this.holdUploads(f.row.tenantId, attachmentIds);
+        for (const p of old) await this.discardFiles(p);
+        return true;
+    }
+
+    /** Los archivos esperan con su respuesta: el barrido de huérfanos no los borra antes. */
+    private async holdUploads(tenantId: number, attachmentIds: number[]): Promise<void> {
+        if (attachmentIds.length === 0) return;
+        await this.redis.zrem(PENDING_UPLOADS_KEY, ...attachmentIds.map((id) => `${tenantId}:${id}`)).catch(() => undefined);
+    }
+
+    private discardedOf(tenantId: number, formId: number): SQL | undefined {
+        return and(eq(formPendingSubmissions.tenantId, tenantId), eq(formPendingSubmissions.formId, formId), eq(formPendingSubmissions.discarded, true));
+    }
+
+    private async discardedCounts(tenantId: number, formIds: number[]): Promise<Map<number, number>> {
+        if (formIds.length === 0) return new Map();
+        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .select({ formId: formPendingSubmissions.formId, n: sql<number>`count(*)::int` })
+                .from(formPendingSubmissions)
+                .where(
+                    and(
+                        eq(formPendingSubmissions.tenantId, tenantId),
+                        inArray(formPendingSubmissions.formId, formIds),
+                        eq(formPendingSubmissions.discarded, true),
+                        gt(formPendingSubmissions.expiresAt, new Date()),
+                    ),
+                )
+                .groupBy(formPendingSubmissions.formId),
+        );
+        return new Map(rows.map((r) => [r.formId, Number(r.n)]));
+    }
+
+    /** Las respuestas apartadas de un formulario, con la pregunta y lo que respondieron. */
+    async listDiscarded(tenantId: number, listIdOrSlug: string, id: number): Promise<FormDiscardedDto[]> {
+        const f = await this.managed(tenantId, listIdOrSlug, id);
+        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .select()
+                .from(formPendingSubmissions)
+                .where(and(this.discardedOf(tenantId, id), gt(formPendingSubmissions.expiresAt, new Date())))
+                .orderBy(desc(formPendingSubmissions.id))
+                .limit(FORM_DISCARDED_MAX),
+        );
+        const fields = await this.fields.listByListId(tenantId, f.row.listId);
+        const out: FormDiscardedDto[] = [];
+        for (const r of rows) {
+            out.push({
+                id: r.id,
+                created_at: r.createdAt.toISOString(),
+                expires_at: r.expiresAt.toISOString(),
+                trap: r.trap ?? '',
+                answers: (await this.answerLines(f, fields, r.data)).map((a) => ({ question: a.question, answer: a.answer })),
+                page_url: r.origin?.page_url ?? null,
+            });
+        }
+        return out;
+    }
+
+    /**
+     * «Era una persona»: entra como cualquier respuesta (cuenta para el cupo,
+     * corre «Cuando se envía un formulario», manda la copia). Con «Confirmar el
+     * correo», le llega el enlace como si la acabara de enviar. Si algo falla,
+     * la respuesta sigue apartada.
+     */
+    async rescueDiscarded(tenantId: number, listIdOrSlug: string, id: number, discardedId: number): Promise<FormRescueResult> {
+        const f = await this.managed(tenantId, listIdOrSlug, id);
+        // El DELETE … RETURNING es atómico: dos clics no crean dos registros.
+        const [row] = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .delete(formPendingSubmissions)
+                .where(and(this.discardedOf(tenantId, id), eq(formPendingSubmissions.id, discardedId)))
+                .returning(),
+        );
+        if (!row) throw discardedNotFound();
+        const attachmentIds = (row.attachmentIds ?? []).filter((n) => Number.isInteger(n) && n > 0);
+        const accepted: AcceptedConsent | null = row.consent
+            ? { version: row.consent.version, textHash: row.consent.text_hash, acceptedAt: new Date(row.consent.accepted_at), ip: row.consent.ip, userAgent: row.consent.user_agent }
+            : null;
+        const origin = cleanAttribution(row.origin ?? {}) as Record<string, string>;
+        try {
+            if (f.config.settings.confirm_email && row.email) {
+                await this.holdForConfirmation(f, row.data, attachmentIds, row.email, row.ip ?? '', accepted, row.endingId, null, origin);
+                void this.stats?.recordSubmit(statsTarget(f), undefined);
+                return { record_id: null, pending_confirmation: true };
+            }
+            const fields = await this.fields.listByListId(tenantId, f.row.listId);
+            const created = await this.finalize(f, fields, row.data, attachmentIds, accepted, origin);
+            if (f.config.settings.send_copy && row.email) this.sendCopyLater(f, fields, row.data, row.email, row.ip ?? '', created.withdrawRef);
+            void this.stats?.recordSubmit(statsTarget(f), undefined);
+            return { record_id: created.id, pending_confirmation: false };
+        } catch (err) {
+            // Vuelve igual, con su mismo id: quien la está mirando puede reintentar.
+            await this.tenantDb.withTenant(tenantId, (tx) => tx.insert(formPendingSubmissions).overridingSystemValue().values(row).onConflictDoNothing());
+            await this.holdUploads(tenantId, attachmentIds);
+            throw rescueError(err);
+        }
+    }
+
+    /** Borra una respuesta apartada (o todas), con sus archivos. */
+    async removeDiscarded(tenantId: number, listIdOrSlug: string, id: number, discardedId: number | null): Promise<number> {
+        await this.managed(tenantId, listIdOrSlug, id);
+        const gone = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .delete(formPendingSubmissions)
+                .where(and(this.discardedOf(tenantId, id), discardedId !== null ? eq(formPendingSubmissions.id, discardedId) : undefined))
+                .returning(),
+        );
+        if (gone.length === 0 && discardedId !== null) throw discardedNotFound();
+        for (const p of gone) await this.discardFiles(p);
+        return gone.length;
+    }
+
+    /** El formulario de una lista de esta empresa, resuelto como en su página (aunque no esté publicado). */
+    private async managed(tenantId: number, listIdOrSlug: string, id: number): Promise<ResolvedForm> {
+        const list = await this.lists.get(tenantId, listIdOrSlug);
+        const row = await this.load(tenantId, list.id, id);
+        return this.resolve(row.token, { allowDisabled: true });
     }
 
     /** Borra las respuestas sin confirmar que vencieron, con sus archivos. */

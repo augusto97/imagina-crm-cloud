@@ -43,6 +43,7 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'form.regenerate_link': { text: 'cambió la dirección del formulario' },
     'form.delete': { text: 'eliminó el formulario', danger: true },
     'form.duplicate': { text: 'duplicó un formulario como' },
+    'form.rescue': { text: 'rescató una respuesta apartada del formulario' },
     'booking.publish': { text: 'publicó la agenda de citas', outward: true },
     'booking.unpublish': { text: 'dejó de publicar la agenda de citas' },
     'booking.regenerate_link': { text: 'cambió la dirección de la agenda de citas' },

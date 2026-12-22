@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CaptchaAvailability, CreateFormInput, DuplicateFormInput, FormDataConsentAvailability, FormDto, FormStatsDto, UpdateFormInput } from '@imagina-base/shared';
+import type { CaptchaAvailability, CreateFormInput, DuplicateFormInput, FormDataConsentAvailability, FormDiscardedDto, FormDto, FormRescueResult, FormStatsDto, UpdateFormInput } from '@imagina-base/shared';
 
+import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
 import { api } from '@/lib/api';
 
 /**
@@ -124,6 +125,45 @@ export function useFormStats(listId: number, formId: number | null, days: number
         enabled: listId > 0 && formId !== null && formId > 0,
         staleTime: 20_000,
         refetchInterval: 60_000,
+    });
+}
+
+/** v0.1.521 (ADR-S125) — Las respuestas que apartó el anti-robots. */
+const discardedKey = (listId: number, formId: number) => ['form-discarded', listId, formId] as const;
+
+export function useFormDiscarded(listId: number, formId: number | null) {
+    return useQuery({
+        queryKey: discardedKey(listId, formId ?? 0),
+        queryFn: async () => (await api.get<FormDiscardedDto[]>(`/lists/${listId}/forms/${formId}/discarded`)).data,
+        enabled: listId > 0 && formId !== null && formId > 0,
+        staleTime: 10_000,
+    });
+}
+
+export function useRescueDiscarded(listId: number, formId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: number) => (await api.post<FormRescueResult>(`/lists/${listId}/forms/${formId}/discarded/${id}/rescue`, {})).data,
+        // También si falla: puede que otra persona ya la haya rescatado.
+        onSettled: () => {
+            void qc.invalidateQueries({ queryKey: discardedKey(listId, formId) });
+            void qc.invalidateQueries({ queryKey: formKeys.forList(listId) });
+            invalidateForList(qc, recordsKeys.all, listId);
+        },
+    });
+}
+
+/** Borra una (o todas, con `null`). */
+export function useRemoveDiscarded(listId: number, formId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: number | null) => {
+            await api.delete(`/lists/${listId}/forms/${formId}/discarded${id === null ? '' : `/${id}`}`);
+        },
+        onSettled: () => {
+            void qc.invalidateQueries({ queryKey: discardedKey(listId, formId) });
+            void qc.invalidateQueries({ queryKey: formKeys.forList(listId) });
+        },
     });
 }
 

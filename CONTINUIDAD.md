@@ -462,12 +462,14 @@ es el resumen anterior, que se mantiene por compatibilidad:
 v0.1.520** — pedido: «¿Y qué más se puede mejorar u optimizar? Ejemplo, el
 módulo de automatizaciones… no sé si se siente incompleto… el de tienda… Haz
 una revisión del módulo de formularios… Mira todos los otros módulos que
-todavía te falten». Lo claro se corrigió en v0.1.520 (§11). **Propuesto y
-esperando respuesta**: rediseñar el editor de automatizaciones a pantalla
-completa (E7 de `docs/ideas.md`, con maqueta primero), la vista de todas las
-automatizaciones (E8), completar la tienda (D11-D18; D11 «pedidos con acciones
-rápidas» primero: hoy al comprador NO le llega aviso cuando el pedido pasa a
-«Enviado») y la bandeja de envíos descartados (D19).
+todavía te falten». Lo claro se corrigió en v0.1.520 y, con el «haz todo lo que
+dijiste», salió en v0.1.521 lo propuesto: pedidos con guía y aviso, todas las
+automatizaciones en una pantalla, vender más en la tienda y las respuestas
+apartadas de los formularios (§11). **Esperando la opinión del usuario**: la
+maqueta del editor de automatizaciones a pantalla completa (E7 de
+`docs/ideas.md`), en https://claude.ai/artifact/449VSJaEenK69eiYrHN5r2 — no
+construirlo hasta que la apruebe. Siguen en el banco de ideas, sin pedir:
+favoritos (D15), D16, D17 y D18.
 
 **Revisión general de la app (2026-12-22) — v0.1.519** — pedido: «has una
 revisión de todos los módulos… corregir y mejorar todo lo que veas mejorable».
@@ -1891,6 +1893,28 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.521 (tienda que despacha y vende más, todas las automatizaciones, respuestas apartadas)**
+  — Pedido: «sí, hazme la maqueta del editor de automatizaciones. del resto, haz
+  todo lo que dijiste». La v0.1.520 no salió sola: su contenido va dentro de ésta
+  (mismo PR #532). Migraciones 0149 a 0151.
+  **Pedidos (ADR-S123)**: pestaña «Pedidos» en el editor de la tienda (por estado,
+  buscador, el paso que sigue con un botón, varios a la vez, hoja para imprimir) y
+  los mismos botones en la ficha; al enviar se guardan transportadora, guía y
+  enlace, y quien compró recibe el correo y lo ve en la página de su pedido.
+  **Vender más (ADR-S124)**: página de inicio por secciones, relacionados (relación
+  del catálogo consigo mismo, o la misma categoría), filtros por precio, ofertas y
+  variantes, y carritos sin terminar (casilla sin marcar, un solo correo en horario
+  de la Ley 2300, tabla `shop_carts`, 30 días). Una tienda publicada no cambia
+  sola; la nueva nace con relacionados y filtros.
+  **Todas las automatizaciones** (`/automations`): última corrida, corridas y
+  fallas de 30 días, «Con fallas» / «Activas sin uso», pausar o activar varias
+  (cada cambio pasa por las mismas validaciones y el tope del plan).
+  **Respuestas apartadas (ADR-S125)**: lo que llena el campo trampa espera 15 días
+  en `form_pending_submissions` (`discarded`) y se puede rescatar; de paso, la
+  respuesta sin confirmar que volvía a quedar pendiente perdía su origen.
+  **Al imprimir**, la app se remontaba en su versión de celular (`useMediaQuery`).
+  Pruebas: `shops-merch`, `shops-online`, `forms-advanced` y las de
+  automatizaciones; navegador en escritorio y celular, sin errores de consola.
 - **2026-12-22 · v0.1.520 (cambio menor: envíos repetidos, acciones con buscador y detalles)**
   — Sin migración ni endpoint. **Envíos públicos**: si se perdía la confirmación
   y la persona reintentaba, quedaban dos registros / pedidos (y en la agenda

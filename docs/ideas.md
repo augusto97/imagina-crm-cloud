@@ -139,7 +139,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | D16 · Tienda: «Avísame cuando llegue» y alerta de poco inventario | medio · S-M | |
 | D17 · Tienda: descuentos automáticos (por cantidad o por monto) y «Repetir pedido» | medio · M | Los cupones ya existen. |
 | D18 · Tienda: opiniones de quienes compraron | medio · M | Con moderación. |
-| D19 · Formularios: bandeja de envíos descartados por el anti-robots | medio · S-M | Hoy lo que llena el campo trampa se descarta (v0.1.520 lo deja anotado en el registro del servidor). Verlos unos días y «Rescatar» si era una persona. |
 
 ### E. Automatizaciones
 | Idea | Valor · esfuerzo | Nota |

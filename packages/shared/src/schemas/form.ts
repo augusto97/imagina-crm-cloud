@@ -819,8 +819,32 @@ export interface FormDto {
     embed_origin?: string | null;
     submissions_count: number;
     last_submitted_at: string | null;
+    /** v0.1.521 — Respuestas que el anti-robots apartó y todavía se pueden rescatar (sólo en la lista de formularios). */
+    discarded_count?: number;
     created_at: string;
     updated_at: string;
+}
+
+/** v0.1.521 (ADR-S125) — Los días que se guarda una respuesta apartada por el anti-robots. */
+export const FORM_DISCARDED_KEEP_DAYS = 15;
+/** Cuántas se guardan por formulario (al llegar otra, se va la más vieja). */
+export const FORM_DISCARDED_MAX = 100;
+
+export interface FormDiscardedDto {
+    id: number;
+    created_at: string;
+    expires_at: string;
+    /** Lo que traía el campo que una persona no ve. */
+    trap: string;
+    answers: Array<{ question: string; answer: string }>;
+    /** La página desde donde se envió, si se supo. */
+    page_url: string | null;
+}
+
+export interface FormRescueResult {
+    /** El registro creado (null = quedó esperando que la persona confirme su correo). */
+    record_id: number | null;
+    pending_confirmation: boolean;
 }
 
 export const createFormSchema = z.object({

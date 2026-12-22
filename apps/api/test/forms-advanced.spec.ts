@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import {
+    FORM_DISCARDED_KEEP_DAYS,
+    FORM_DISCARDED_MAX,
     buildPublicFormItems,
     formConfigSchema,
     formPageVisible,
@@ -308,6 +310,119 @@ describe('v0.1.289 — formularios avanzados (Postgres + Redis reales)', () => {
         await svc.update(tenantId, 'inscripciones', dto.id, { enabled: true });
         return { id: dto.id, token: await tokenOf(dto.id), ids };
     }
+
+    describe('v0.1.521 — respuestas apartadas por el anti-robots', () => {
+        const waiting = () =>
+            withTenant(pg.db, tenantId, (tx) => tx.select().from(formPendingSubmissions).where(eq(formPendingSubmissions.discarded, true)).orderBy(formPendingSubmissions.id));
+        const trapped = (id: number, over: Record<string, unknown> = {}) => ({
+            values: { [f.nombre!.id]: 'Ana', [f.email!.id]: 'ana@ejemplo.test', [f.tipo!.id]: 'persona' },
+            uploads: {},
+            stamp: oldStamp(id),
+            hp: 'Acme SAS',
+            ...over,
+        });
+
+        it('la completa queda apartada y se lee como la escribió; la incompleta, vacía o sin sello se descarta', async () => {
+            const { id, token } = await pagedForm();
+            expect(await svc.submit(token, IP, trapped(id, { attribution: { page_url: 'https://sitio.test/contacto' } }))).toMatchObject({ ok: true });
+            // Al robot se le responde siempre igual, se guarde o no.
+            for (const over of [{ values: { [f.nombre!.id]: 'Sin tipo' } }, { stamp: '123.abc' }, { stamp: `${Date.now()}.${'0'.repeat(64)}` }]) {
+                expect(await svc.submit(token, IP, trapped(id, over))).toMatchObject({ ok: true });
+            }
+            expect(await countRecords()).toBe(0);
+            expect(dispatcher.events).toHaveLength(0);
+            const list = await svc.listDiscarded(tenantId, 'inscripciones', id);
+            expect(list).toHaveLength(1);
+            expect(list[0]).toMatchObject({ trap: 'Acme SAS', page_url: 'https://sitio.test/contacto' });
+            expect(list[0]!.answers).toEqual(expect.arrayContaining([{ question: 'Nombre', answer: 'Ana' }, { question: 'Tipo', answer: 'Persona' }]));
+            const days = (new Date(list[0]!.expires_at).getTime() - Date.now()) / 86_400_000;
+            expect(Math.round(days)).toBe(FORM_DISCARDED_KEEP_DAYS);
+            const [dto] = await svc.list(tenantId, 'inscripciones');
+            expect(dto).toMatchObject({ discarded_count: 1, submissions_count: 0 });
+        });
+
+        it('rescatar crea el registro UNA vez, cuenta para el cupo y dispara la automatización', async () => {
+            const { id, token } = await pagedForm({ respondent_email_field_id: f.email!.id, send_copy: true });
+            await svc.submit(token, IP, trapped(id));
+            const [d] = await svc.listDiscarded(tenantId, 'inscripciones', id);
+            // Dos clics a la vez: uno gana.
+            const both = await Promise.allSettled([1, 2].map(() => svc.rescueDiscarded(tenantId, 'inscripciones', id, d!.id)));
+            expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+            const won = both.find((r) => r.status === 'fulfilled') as PromiseFulfilledResult<{ record_id: number | null; pending_confirmation: boolean }>;
+            const [rec] = await withTenant(pg.db, tenantId, (tx) => tx.select().from(records).where(eq(records.listId, listId)));
+            expect(won.value).toEqual({ record_id: rec!.id, pending_confirmation: false });
+            expect(await countRecords()).toBe(1);
+            expect(rec!.data).toMatchObject({ [`f${f.nombre!.id}`]: 'Ana', [`f${f.tipo!.id}`]: 'persona' });
+            expect(dispatcher.events.filter((e) => e.trigger === 'form_submitted')).toHaveLength(1);
+            expect((await svc.list(tenantId, 'inscripciones'))[0]).toMatchObject({ discarded_count: 0, submissions_count: 1 });
+            await vi.waitFor(() => expect(mailbox.sent.map((m) => m.to)).toEqual(['ana@ejemplo.test']));
+        });
+
+        it('con «Confirmar el correo» le llega el enlace; con el cupo lleno no se pierde', async () => {
+            const { id, token } = await pagedForm({ respondent_email_field_id: f.email!.id, confirm_email: true });
+            await svc.submit(token, IP, trapped(id));
+            const [d] = await svc.listDiscarded(tenantId, 'inscripciones', id);
+            expect(await svc.rescueDiscarded(tenantId, 'inscripciones', id, d!.id)).toEqual({ record_id: null, pending_confirmation: true });
+            expect(await countRecords()).toBe(0);
+            expect(await waiting()).toHaveLength(0);
+            expect((await svc.confirm(confirmTokenOf(mailbox.sent[0]!))).status).toBe('confirmed');
+            expect(await countRecords()).toBe(1);
+
+            const full = await pagedForm({ max_submissions: 1 });
+            await svc.submit(full.token, '203.0.113.9', trapped(full.id));
+            await svc.submit(full.token, IP, { ...trapped(full.id), hp: '' });
+            const [d2] = await svc.listDiscarded(tenantId, 'inscripciones', full.id);
+            await expect(svc.rescueDiscarded(tenantId, 'inscripciones', full.id, d2!.id)).rejects.toMatchObject({ status: 409, response: { code: 'rescue_failed' } });
+            expect((await svc.listDiscarded(tenantId, 'inscripciones', full.id)).map((x) => x.id)).toEqual([d2!.id]);
+        });
+
+        it('tiene tope por visitante y por formulario, vence sola, y cada empresa ve sólo las suyas', async () => {
+            const { id, token } = await pagedForm();
+            for (let i = 0; i < 7; i++) await svc.submit(token, IP, trapped(id));
+            expect(await waiting()).toHaveLength(5);
+            // Un robot no gasta el cupo de envíos de las personas.
+            await svc.submit(token, IP, { ...trapped(id), hp: '' });
+            expect(await countRecords()).toBe(1);
+            // Llena hasta el tope: entra la nueva y se va la más vieja.
+            const [first] = await waiting();
+            const { id: _id, tokenHash: _t, ...copy } = first!;
+            await withTenant(pg.db, tenantId, (tx) =>
+                tx.insert(formPendingSubmissions).values(Array.from({ length: FORM_DISCARDED_MAX - 5 }, (_, i) => ({ ...copy, tokenHash: `relleno-${String(i).padStart(3, '0')}` }))),
+            );
+            await svc.submit(token, '203.0.113.88', trapped(id, { hp: 'la última' }));
+            const now = await waiting();
+            expect(now).toHaveLength(FORM_DISCARDED_MAX);
+            expect(now.some((x) => x.id === first!.id)).toBe(false);
+            expect(now.at(-1)!.trap).toBe('la última');
+            // Otra empresa: ni las ve ni las toca (y RLS lo garantiza por debajo).
+            await expect(svc.listDiscarded(otherTenant, 'inscripciones', id)).rejects.toMatchObject({ status: 404 });
+            await expect(svc.rescueDiscarded(otherTenant, 'inscripciones', id, now[0]!.id)).rejects.toMatchObject({ status: 404 });
+            expect(await withTenant(pg.db, otherTenant, (tx) => tx.select().from(formPendingSubmissions))).toHaveLength(0);
+            // Borrar una, vencer una y vaciar.
+            expect(await svc.removeDiscarded(tenantId, 'inscripciones', id, now[0]!.id)).toBe(1);
+            await expect(svc.removeDiscarded(tenantId, 'inscripciones', id, now[0]!.id)).rejects.toMatchObject({ status: 404 });
+            await withTenant(pg.db, tenantId, (tx) => tx.update(formPendingSubmissions).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(formPendingSubmissions.id, now[1]!.id)));
+            expect(await svc.listDiscarded(tenantId, 'inscripciones', id)).toHaveLength(FORM_DISCARDED_MAX - 2);
+            expect(await svc.sweepExpiredPending()).toBe(1);
+            expect(await svc.removeDiscarded(tenantId, 'inscripciones', id, null)).toBe(FORM_DISCARDED_MAX - 2);
+        });
+
+        it('el archivo espera con la respuesta y se va con ella (también al borrar el formulario)', async () => {
+            const { id, token } = await pagedForm();
+            const up = async (): Promise<string> =>
+                (await svc.upload(token, IP, { stamp: oldStamp(id), field: String(f.adjunto!.id) }, { filename: 'cv.pdf', mimetype: 'application/pdf', file: Readable.from([Buffer.from('%PDF-1.4 hola')]) })).token;
+            const attached = async (): Promise<number> => (await withTenant(pg.db, tenantId, (tx) => tx.select().from(attachments))).length;
+            await svc.submit(token, IP, trapped(id, { uploads: { [f.adjunto!.id]: [await up()] } }));
+            expect((await waiting())[0]!.attachmentIds).toHaveLength(1);
+            expect(await svc.sweepOrphanUploads(Date.now() + 30 * 86_400_000)).toBe(0);
+            await svc.removeDiscarded(tenantId, 'inscripciones', id, null);
+            expect(await attached()).toBe(0);
+            await svc.submit(token, IP, trapped(id, { uploads: { [f.adjunto!.id]: [await up()] } }));
+            expect(await attached()).toBe(1);
+            await svc.remove(tenantId, 'inscripciones', id);
+            expect(await attached()).toBe(0);
+        });
+    });
 
     it('varias páginas: el servidor valida TODO aunque el navegador se salte pasos', async () => {
         const { id, token, ids } = await pagedForm();
