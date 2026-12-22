@@ -1,4 +1,5 @@
 import { rateKeyForIp } from '../common/client-ip';
+import { submitOnce, submitOnceKey } from '../common/submit-once';
 import { incrWithTtl } from '../redis/redis.util';
 import {
     BadRequestException,
@@ -641,12 +642,20 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
 
     async book(token: string, ip: string, input: BookAppointmentInput, meta: { userAgent?: string | null } = {}): Promise<BookAppointmentResult> {
         const p = await this.resolve(token);
+        // v0.1.520 — un reintento recibe SU cita (y no «ese horario ya está ocupado»).
+        return submitOnce(this.redis, submitOnceKey('booking', p.pageId, input.send_id), () => this.bookNow(p, ip, input, meta));
+    }
+
+    private async bookNow(p: ResolvedPage, ip: string, input: BookAppointmentInput, meta: { userAgent?: string | null }): Promise<BookAppointmentResult> {
         const closed = this.closedReason(p);
         if (closed) throw new ForbiddenException({ code: 'booking_closed', message: closed, data: { status: 403 } });
 
         // Robots: la trampa se "acepta" sin guardar nada; el sello tiene que ser
         // de esta página y de hace más de unos segundos.
-        if (input.hp && input.hp.trim() !== '') return { ok: true, appointment: null };
+        if (input.hp && input.hp.trim() !== '') {
+            this.logger.log(`Agenda ${p.pageId}: reserva descartada por el campo trampa.`);
+            return { ok: true, appointment: null };
+        }
         this.checkStamp(p.pageId, input.stamp);
         await this.enforce(BOOK_LIMITS, p.pageId, ip, 'reservas');
 

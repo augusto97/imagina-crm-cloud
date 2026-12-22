@@ -4,6 +4,9 @@ import { folderKey } from '@imagina-base/shared';
 import type {
     AutomationFolderOp,
     AutomationFolders,
+    AutomationOverview,
+    AutomationsActiveInput,
+    AutomationsActiveResult,
     AutomationTestRunInput,
     AutomationTestRunResult,
     AutomationVersion,
@@ -44,6 +47,34 @@ export function useAutomations(listId: string | number | undefined) {
         },
         enabled: listId !== undefined && listId !== '',
         staleTime: 60_000, // Fase 16.D
+    });
+}
+
+const overviewKey = [...automationsKeys.all, 'company'] as const;
+
+/** v0.1.521 — Todas las de la empresa, con su uso de los últimos 30 días. */
+export function useAutomationOverview() {
+    return useQuery({
+        queryKey: overviewKey,
+        queryFn: async () => (await api.get<AutomationOverview>('/automations')).data,
+        // Las corridas entran solas: al volver a la pantalla se trae lo último.
+        refetchOnMount: 'always',
+    });
+}
+
+/** Pausar o activar varias, de cualquier lista. El interruptor se mueve al tocarlo. */
+export function useSetAutomationsActive() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (input: AutomationsActiveInput) => (await api.post<AutomationsActiveResult>('/automations/active', input)).data,
+        onMutate: async ({ ids, active }) => {
+            await qc.cancelQueries({ queryKey: overviewKey });
+            const flip = new Set(ids);
+            qc.setQueryData<AutomationOverview>(overviewKey, (old) =>
+                old && { ...old, automations: old.automations.map((a) => (flip.has(a.id) ? { ...a, is_active: active } : a)) },
+            );
+        },
+        onSettled: () => void qc.invalidateQueries({ queryKey: automationsKeys.all }),
     });
 }
 

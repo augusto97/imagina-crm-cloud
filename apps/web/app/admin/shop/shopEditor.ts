@@ -1,11 +1,11 @@
-import { SHOP_DESIGN_PRESETS, SHOP_PAYMENT_METHOD_LABELS, type ShopConfig, type ShopProblem, type ShopSection } from '@imagina-base/shared';
+import { SHOP_DESIGN_PRESETS, SHOP_PAYMENT_METHOD_LABELS, type ShopConfig, type ShopOrderStatus, type ShopProblem, type ShopSection } from '@imagina-base/shared';
 
 /**
  * v0.1.412 (ADR-S103) — Lo PURO del editor de la tienda: las secciones, cómo
  * está cada una en palabras y la sección donde se arregla cada problema.
  */
 
-export const SHOP_EDITOR_SECTIONS: readonly ShopSection[] = ['catalog', 'style', 'design', 'payment', 'coupons', 'checkout', 'seller', 'orders', 'measure', 'domain', 'publish'];
+export const SHOP_EDITOR_SECTIONS: readonly ShopSection[] = ['catalog', 'style', 'design', 'home', 'payment', 'coupons', 'checkout', 'recover', 'seller', 'orders', 'measure', 'domain', 'publish'];
 
 export const SHOP_SECTION_INFO: Record<ShopSection, { label: string; group: string; title: string; hint: string }> = {
     catalog: {
@@ -24,7 +24,13 @@ export const SHOP_SECTION_INFO: Record<ShopSection, { label: string; group: stri
         label: 'Apariencia',
         group: 'La tienda',
         title: 'Apariencia',
-        hint: 'Cuántos productos por fila, el orden, el buscador y qué pasa al agregar al carrito.',
+        hint: 'Cuántos productos por fila, el orden, el buscador, los filtros, los relacionados y qué pasa al agregar al carrito.',
+    },
+    home: {
+        label: 'Página de inicio',
+        group: 'La tienda',
+        title: 'Página de inicio',
+        hint: 'Lo primero que se ve al entrar: banners, ofertas, lo más nuevo y las categorías que quieras destacar.',
     },
     payment: {
         label: 'Pago y entrega',
@@ -43,6 +49,12 @@ export const SHOP_SECTION_INFO: Record<ShopSection, { label: string; group: stri
         group: 'Al comprar',
         title: 'Datos y avisos',
         hint: 'Qué le pides a quien compra, la compra mínima y a quién le avisa cada pedido.',
+    },
+    recover: {
+        label: 'Carritos sin terminar',
+        group: 'Al comprar',
+        title: 'Carritos sin terminar',
+        hint: 'Escríbele a quien dejó la compra a medias y autorizó el aviso, con un enlace que le devuelve su carrito.',
     },
     seller: {
         label: 'Quién vende',
@@ -100,6 +112,12 @@ export function shopSectionSummary(
         }
         case 'design':
             return `${config.display.columns} por fila · ${config.display.after_add === 'checkout' ? 'agregar lleva al pago' : 'con carrito'}`;
+        case 'home': {
+            const n = config.home.blocks.filter((b) => b.active).length;
+            return n === 0 ? 'Directo a los productos' : n === 1 ? '1 sección' : `${n} secciones`;
+        }
+        case 'recover':
+            return config.recover.enabled ? `Avisa a las ${config.recover.after_hours} h` : 'Apagado';
         case 'payment': {
             const p = config.payments;
             const on = [
@@ -143,12 +161,18 @@ export function shopEditorSection(raw: string | null): ShopSection {
     return SHOP_EDITOR_SECTIONS.includes(raw as ShopSection) ? (raw as ShopSection) : 'catalog';
 }
 
-/** v0.1.418 — Los dos modos del editor: editar la tienda o ver cómo vende. */
-export type ShopEditorMode = 'edit' | 'stats';
+/** Los modos del editor: editar la tienda, despachar sus pedidos (v0.1.521) o ver cómo vende (v0.1.418). */
+export type ShopEditorMode = 'edit' | 'orders' | 'stats';
 
-/** `?t=stats` abre las estadísticas; cualquier otra cosa, una sección. */
+/** v0.1.521 — Enviar pide la guía y cancelar se confirma; lo demás es un toque. */
+export function orderNeedsDialog(to: ShopOrderStatus): boolean {
+    return to === 'enviado' || to === 'cancelado';
+}
+
+/** `?t=stats` abre las estadísticas, `?t=pedidos` los pedidos; cualquier otra cosa, una sección. */
 export function shopEditorLocation(raw: string | null): { mode: ShopEditorMode; section: ShopSection } {
     if (raw === 'stats') return { mode: 'stats', section: 'catalog' };
+    if (raw === 'pedidos') return { mode: 'orders', section: 'catalog' };
     return { mode: 'edit', section: shopEditorSection(raw) };
 }
 

@@ -22,6 +22,7 @@ import type {
     WebhookTestResult,
     EmailTestInput,
     EmailTestResult,
+    Field,
 } from '@imagina-base/shared';
 import {
     AUTOMATION_FOLDERS_MAX,
@@ -40,14 +41,16 @@ import {
     meetingActionKind,
     missingActionScopes,
     parseEmailDesign,
+    jsonbKeyForField,
     readWebhookRecordConfig,
+    resolveTitleFieldId,
     RESPONSE_BODY_MAX_BYTES,
     tenantFormatSchema,
     zonedToday,
 } from '@imagina-base/shared';
 import { connectionModuleStepError, planModuleOff } from '../billing/plan-module-gate';
 import { accessOf, agencyAccessSql } from '../billing/tenant-access';
-import { and, desc, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { safeWebhookFetch } from '../common/safe-fetch';
 import { maskHeaders, redactValues, type ConnectionParts } from '../connectors/connection-parts';
 import { ConnectorsService, type ResolvedAction } from '../connectors/connectors.service';
@@ -1613,7 +1616,35 @@ export class AutomationsService {
         const hasMore = rows.length > limit;
         const page = hasMore ? rows.slice(0, limit) : rows;
         const nextCursor = hasMore ? String(page[page.length - 1]!.id) : null;
-        return { data: page.map((r) => toRun(r, auto.listId)), meta: { next_cursor: nextCursor } };
+        const titles = await this.runRecordTitles(tenantId, auto.listId, page);
+        return {
+            data: page.map((r) => ({ ...toRun(r, auto.listId), record_title: r.recordId !== null ? (titles.get(r.recordId) ?? null) : null })),
+            meta: { next_cursor: nextCursor },
+        };
+    }
+
+    /** v0.1.520 — El nombre de los registros del historial («Registro #24» no dice de quién es). */
+    private async runRecordTitles(tenantId: number, listId: number, rows: readonly AutomationRunRow[]): Promise<Map<number, string>> {
+        const ids = [...new Set(rows.map((r) => r.recordId).filter((id): id is number => id !== null))];
+        if (ids.length === 0) return new Map();
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const [list] = await tx
+                .select({ settings: listsTable.settings })
+                .from(listsTable)
+                .where(and(eq(listsTable.tenantId, tenantId), eq(listsTable.id, listId)));
+            const fieldRows = await tx
+                .select({ id: fields.id, type: fields.type })
+                .from(fields)
+                .where(and(eq(fields.tenantId, tenantId), eq(fields.listId, listId), isNull(fields.deletedAt)))
+                .orderBy(asc(fields.position), asc(fields.id));
+            const titleId = resolveTitleFieldId(fieldRows as Array<Pick<Field, 'id' | 'type'>>, (list?.settings ?? {}) as Record<string, unknown>);
+            if (titleId === null) return new Map<number, string>();
+            const found = await tx
+                .select({ id: records.id, title: sql<string | null>`${records.data} ->> ${jsonbKeyForField(titleId)}` })
+                .from(records)
+                .where(and(eq(records.tenantId, tenantId), eq(records.listId, listId), inArray(records.id, ids), isNull(records.deletedAt)));
+            return new Map(found.filter((r) => (r.title ?? '').trim() !== '').map((r) => [r.id, r.title!.trim().slice(0, 200)]));
+        });
     }
 }
 

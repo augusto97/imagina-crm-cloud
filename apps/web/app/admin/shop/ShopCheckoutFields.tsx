@@ -297,6 +297,12 @@ export function CheckoutPanel({ config, options, patch }: { config: ShopConfig; 
                     checked={ch.send_confirmation}
                     onChange={(v) => setC({ send_confirmation: v })}
                 />
+                <SwitchRow
+                    label={__('Correo en cada cambio de estado')}
+                    hint={__('Cuando el pedido pasa a «En preparación», «Enviado», «Entregado» o «Cancelado», lo cambies en «Pedidos», en la lista o con una automatización. Apagado, sólo le llega cuando lo marcas tú al enviarlo.')}
+                    checked={ch.notify_status}
+                    onChange={(v) => setC({ notify_status: v })}
+                />
                 <Field label={__('Título del mensaje de gracias')}>
                     <Input value={config.texts.success_title} maxLength={120} onChange={(e) => setT({ success_title: e.target.value })} />
                 </Field>

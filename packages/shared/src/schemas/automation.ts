@@ -286,6 +286,8 @@ export const automationRunSchema = z.object({
     automation_id: idSchema,
     list_id: idSchema,
     record_id: idSchema.nullable(),
+    /** v0.1.520 — El nombre del registro ahora (null si se borró o no tiene). */
+    record_title: z.string().nullable().optional(),
     status: automationRunStatusSchema,
     actions_log: z.array(actionLogEntrySchema),
     error: z.string().nullable(),

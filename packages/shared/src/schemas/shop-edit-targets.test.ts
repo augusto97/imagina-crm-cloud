@@ -4,7 +4,7 @@ import { SHOP_EDIT_TARGETS, isShopEditTarget, shopEditTargetText, type ShopEditS
 
 describe('tocar una parte de la tienda en la vista previa (v0.1.428)', () => {
     it('cada parte lleva a una sección del editor y a un bloque con data-tour', () => {
-        const sections: ShopSection[] = ['catalog', 'style', 'design', 'payment', 'coupons', 'checkout', 'seller', 'orders', 'measure', 'domain', 'publish'];
+        const sections: ShopSection[] = ['catalog', 'style', 'design', 'payment', 'coupons', 'checkout', 'seller', 'orders', 'measure', 'domain', 'publish', 'home', 'recover'];
         for (const [id, t] of Object.entries(SHOP_EDIT_TARGETS)) {
             expect(sections, id).toContain(t.section);
             expect(t.tour, id).toMatch(/^shop-[a-z0-9-]+$/);

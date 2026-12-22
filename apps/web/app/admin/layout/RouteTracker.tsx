@@ -104,6 +104,7 @@ export function RouteTracker(): null {
         }
         const folder = /^\/folders\/(\d+)/.exec(pathname);
         if (folder) return groups.data?.find((g) => g.id === Number(folder[1]))?.name ?? __('Carpeta');
+        if (pathname === '/automations') return __('Todas las automatizaciones');
         if (pathname.startsWith('/my-work')) return __('Mi trabajo');
         if (pathname.startsWith('/favorites')) return __('Favoritos');
         if (pathname.startsWith('/avisos')) return __('Avisos');

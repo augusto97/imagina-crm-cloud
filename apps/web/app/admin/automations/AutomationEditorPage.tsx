@@ -625,7 +625,13 @@ function EditorBody({
         <AutomationEditorListContext.Provider value={list.id}>
         <AutomationEditorAutomationContext.Provider value={editing?.id}>
         <AutomationFlowContext.Provider value={flowValue}>
-            <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-[880px] imcrm-flex-col imcrm-gap-5 imcrm-pb-24">
+            {/* v0.1.520 — el lienzo usa el ancho de la pantalla; el flujo, el de lectura. */}
+            <div
+                className={cn(
+                    'imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-flex-col imcrm-gap-5',
+                    mode === 'canvas' ? 'imcrm-max-w-[1680px] imcrm-pb-4' : 'imcrm-max-w-[880px] imcrm-pb-24',
+                )}
+            >
                 {/* ── Header ─────────────────────────────────────────── */}
                 <header className="imcrm-flex imcrm-flex-col imcrm-gap-3">
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-[13px] imcrm-text-muted-foreground">
@@ -656,14 +662,14 @@ function EditorBody({
                                 onChange={(e) => setState((s) => ({ ...s, name: e.target.value }))}
                                 placeholder={__('Nombre de la automatización')}
                                 aria-label={__('Nombre')}
-                                className="imcrm-w-full imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight imcrm-outline-none placeholder:imcrm-text-muted-foreground focus:imcrm-ring-0"
+                                className="imcrm-w-full imcrm-truncate imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight imcrm-outline-none placeholder:imcrm-text-muted-foreground focus:imcrm-ring-0"
                             />
                             <input
                                 value={state.description}
                                 onChange={(e) => setState((s) => ({ ...s, description: e.target.value }))}
                                 placeholder={__('Agrega una descripción (opcional)…')}
                                 aria-label={__('Descripción')}
-                                className="imcrm-w-full imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-[13px] imcrm-text-muted-foreground imcrm-outline-none placeholder:imcrm-text-muted-foreground focus:imcrm-ring-0"
+                                className="imcrm-min-h-6 imcrm-w-full imcrm-truncate imcrm-border-0 imcrm-bg-transparent imcrm-p-0 imcrm-text-[13px] imcrm-text-muted-foreground imcrm-outline-none placeholder:imcrm-text-muted-foreground focus:imcrm-ring-0"
                             />
                         </div>
 
@@ -679,13 +685,13 @@ function EditorBody({
                         </div>
 
                         {/* v0.1.252 — envuelve en el celular. */}
-                        <div className="imcrm-flex imcrm-w-full imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
+                        <div className="imcrm-flex imcrm-w-full imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5 sm:imcrm-gap-2">
                             <ModeSwitcher mode={mode} onChange={switchMode} />
                             {editing && editing.trigger_type === 'scheduled' && (
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="imcrm-gap-1.5"
+                                    className="imcrm-gap-1.5 imcrm-px-2.5 sm:imcrm-px-3"
                                     onClick={() => void runNow()}
                                     disabled={runningNow || dirty}
                                     title={dirty ? __('Guarda los cambios antes de ejecutar.') : __('Corre ahora, sin esperar al horario.')}
@@ -699,7 +705,7 @@ function EditorBody({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="imcrm-gap-1.5 imcrm-border-primary/40 imcrm-text-primary hover:imcrm-bg-primary/5"
+                                    className="imcrm-gap-1.5 imcrm-px-2.5 sm:imcrm-px-3 imcrm-border-primary/40 imcrm-text-primary hover:imcrm-bg-primary/5"
                                     onClick={() => setAiOpen(true)}
                                     disabled={aiUnavailable !== null}
                                     aria-label={aiChangeMode ? __('Pedir un cambio con IA') : __('Describir con IA')}
@@ -715,7 +721,7 @@ function EditorBody({
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="imcrm-gap-1.5"
+                                className="imcrm-gap-1.5 imcrm-px-2.5 sm:imcrm-px-3"
                                 onClick={() => setTestOpen(true)}
                                 aria-label={__('Probar')}
                                 title={__('Probar paso a paso con un registro real, sin enviar ni cambiar nada')}
@@ -729,7 +735,7 @@ function EditorBody({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="imcrm-gap-1.5"
+                                    className="imcrm-gap-1.5 imcrm-px-2.5 sm:imcrm-px-3"
                                     onClick={() => setRunsOpen(true)}
                                     aria-label={__('Historial')}
                                     title={__('Historial')}
@@ -742,7 +748,7 @@ function EditorBody({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="imcrm-gap-1.5"
+                                    className="imcrm-gap-1.5 imcrm-px-2.5 sm:imcrm-px-3"
                                     onClick={() => setVersionsOpen(true)}
                                     aria-label={__('Versiones')}
                                     title={__('Versiones guardadas')}
@@ -756,7 +762,7 @@ function EditorBody({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="imcrm-gap-1.5"
+                                    className="imcrm-gap-1.5 imcrm-px-2.5 sm:imcrm-px-3"
                                     onClick={() => void duplicateThis()}
                                     disabled={duplicate.isPending || dirty}
                                     aria-label={__('Duplicar')}

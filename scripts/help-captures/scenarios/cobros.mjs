@@ -89,14 +89,14 @@ export default [
                     await sleep(1500);
                 },
             },
-            { click: '[data-tour="automation-add-action"]', then: '[role="menu"]', caption: 'En una automatización de la lista, toca «Añadir la primera acción».' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En una automatización de la lista, toca «Añadir la primera acción».' },
             {
                 run: async ({ page, sleep }) => {
-                    await page.locator('[role="menu"] [role="menuitem"]:has-text("Crear link de pago")').first().scrollIntoViewIfNeeded();
+                    await page.locator('[data-testid="imcrm-action-menu"] [role="option"]:has-text("Crear link de pago")').first().scrollIntoViewIfNeeded();
                     await sleep(600);
                 },
             },
-            { click: '[role="menu"] [role="menuitem"]:has-text("Crear link de pago")', caption: 'En «Apps conectadas» elige «Crear link de pago».' },
+            { click: '[data-testid="imcrm-action-menu"] [role="option"]:has-text("Crear link de pago")', caption: 'En «Apps conectadas» elige «Crear link de pago».' },
             { wait: 2000 },
             { shot: true, caption: 'Completa el concepto y el monto con variables ({{numero}}, {{monto}}). Después agrega un WhatsApp o un correo con {{pago.link}}.' },
         ],

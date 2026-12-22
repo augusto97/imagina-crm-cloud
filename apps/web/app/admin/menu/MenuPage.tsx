@@ -27,6 +27,7 @@ import {
     Sun,
     Trash2,
     TriangleAlert,
+    Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -78,6 +79,7 @@ export function MenuPage(): JSX.Element | null {
     const canViewDashboards = useCan(CAP.VIEW_DASHBOARDS);
     const canAccessAdmin = useCan(CAP.ACCESS_ADMIN);
     const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS);
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
     const isAgencyAdmin = useIsAgencyAdmin();
     const canManageAutomations = useCan(CAP.MANAGE_AUTOMATIONS);
     const canSeeDashboards = (canManageDashboards || (canAccessAdmin && canViewDashboards)) && moduleEnabled('dashboards');
@@ -185,6 +187,7 @@ export function MenuPage(): JSX.Element | null {
                 )}
                 {/* v0.1.449 (ADR-S108) — la consola de la agencia. */}
                 {isAgencyAdmin && <MenuLink to="/agency" icon={Building2} label={__('Empresas cliente')} hint={__('Las empresas de los clientes de tu agencia')} testId="menu-agency" />}
+                {canAutomations && <MenuLink to="/automations" icon={Zap} label={__('Automatizaciones')} hint={__('Las de todas tus listas: cuáles corren y cuáles fallan')} testId="menu-automations" />}
                 {canManageAgents && !onBar.has('agents') && <MenuLink to="/agents" icon={Bot} label={__('Agentes de IA')} hint={__('Compañeros que trabajan solos')} />}
                 {!onBar.has('learn') && <MenuLink to="/aprende" icon={GraduationCap} label={__('Aprende')} hint={__('El manual de cada parte de la app')} testId="menu-learn" />}
                 {!onBar.has('ideas') && <MenuLink to="/ideas" icon={Lightbulb} label={__('Ideas para tu negocio')} hint={__('Automatizaciones listas para activar')} />}

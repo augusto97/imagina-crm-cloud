@@ -11,7 +11,7 @@
  */
 
 /** Las secciones del editor (las mismas que `ShopSection`). */
-export type ShopEditSection = 'catalog' | 'style' | 'design' | 'payment' | 'coupons' | 'checkout' | 'seller' | 'orders' | 'measure' | 'domain' | 'publish';
+export type ShopEditSection = 'catalog' | 'style' | 'design' | 'payment' | 'coupons' | 'checkout' | 'seller' | 'orders' | 'measure' | 'domain' | 'publish' | 'home' | 'recover';
 
 export interface ShopEditTarget {
     /** Lo que se lee en la etiqueta de la vista previa («Foto»). */
@@ -28,6 +28,10 @@ export const SHOP_EDIT_TARGETS = {
     hero: { label: 'Portada', section: 'style', tour: 'shop-style-hero' },
     browse: { label: 'Buscador y orden', section: 'design', tour: 'shop-design-browse' },
     categories: { label: 'Categorías', section: 'design', tour: 'shop-design-browse' },
+    /** v0.1.521 — Los bloques de la página de inicio, los filtros y los relacionados. */
+    home: { label: 'Página de inicio', section: 'home', tour: 'shop-home' },
+    filters: { label: 'Filtros', section: 'design', tour: 'shop-design-browse' },
+    related: { label: 'Relacionados', section: 'design', tour: 'shop-design-related' },
     // La vitrina
     grid: { label: 'Productos por fila', section: 'design', tour: 'shop-design-grid' },
     card: { label: 'Tarjeta', section: 'style', tour: 'shop-style-cards' },
@@ -57,6 +61,7 @@ export const SHOP_EDIT_TARGETS = {
     'cx-pay': { label: 'Pago', section: 'payment', tour: 'shop-payments' },
     'cx-coupon': { label: 'Cupón', section: 'coupons', tour: 'shop-coupons' },
     'cx-summary': { label: 'Resumen del pedido', section: 'style', tour: 'shop-style-checkout' },
+    'cx-recover': { label: 'Recordar el carrito', section: 'recover', tour: 'shop-recover' },
     'cx-terms': { label: 'Términos', section: 'seller', tour: 'shop-policies' },
 } as const satisfies Record<string, ShopEditTarget>;
 
@@ -74,6 +79,8 @@ const SECTION_NAMES: Record<ShopEditSection, string> = {
     measure: 'Medir conversiones',
     domain: 'Dominio y Google',
     publish: 'Publicar',
+    home: 'Página de inicio',
+    recover: 'Carritos sin terminar',
 };
 
 export function isShopEditTarget(raw: unknown): raw is ShopEditTargetId {

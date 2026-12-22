@@ -33,6 +33,7 @@ import { RecordChangeHub } from '../src/records/record-change-hub';
 import { RecordsRepository } from '../src/records/records.repository';
 import { RecordsService, type Actor } from '../src/records/records.service';
 import { RelationsRepository } from '../src/records/relations.repository';
+import { ShopFulfillmentService } from '../src/shop/shop-fulfillment.service';
 import { ShopImagesService } from '../src/shop/shop-images.service';
 import { ShopOrdersService } from '../src/shop/shop-orders.service';
 import { renderShopPage, shopPageCsp } from '../src/shop/shop-page';
@@ -88,6 +89,8 @@ describe('v0.1.412 — tienda desde una lista (Postgres + Redis reales)', () => 
     let files: FilesService;
     let shopsSvc: ShopService;
     let ordersSvc: ShopOrdersService;
+    let fulfillment: ShopFulfillmentService;
+    const mails: Array<{ to: string | string[]; subject: string; html?: string; text?: string }> = [];
     let publicSvc: ShopPublicService;
     let dispatcher: CapturingDispatcher;
     const notices: NotifyEvent[] = [];
@@ -180,6 +183,8 @@ describe('v0.1.412 — tienda desde una lista (Postgres + Redis reales)', () => 
             hub,
         );
         ordersSvc.onModuleInit();
+        fulfillment = new ShopFulfillmentService(tenantDb, ordersSvc, recordsSvc, { enqueue: async (m: (typeof mails)[number]) => void mails.push(m) } as never, hub);
+        fulfillment.onModuleInit();
         publicSvc = new ShopPublicService(pg.db, tenantDb, fieldsSvc, files, new ShopImagesService(tenantDb, files, null as never), ordersSvc, undefined, redis as never);
 
         const [t] = await pg.db
@@ -422,6 +427,80 @@ describe('v0.1.412 — tienda desde una lista (Postgres + Redis reales)', () => 
         // Un registro que no es un pedido no tiene panel.
         expect(await ordersSvc.panel(tenantId, product.taza!)).toBeNull();
         await expect(ordersSvc.markPaid(tenantId, adminId, product.taza!)).rejects.toMatchObject({ response: { code: 'shop_order_not_found' } });
+    });
+
+    it('despachar: por estado, con su guía, y el aviso a quien compró (v0.1.521)', async () => {
+        const [shop] = await shopsSvc.listForList(tenantId, catalogId);
+        const o = shop!.config.orders;
+        const [row] = await withTenant(pg.db, tenantId, (tx) => tx.select().from(shopOrders).where(eq(shopOrders.paymentMethod, 'transfer')).orderBy(asc(shopOrders.id)));
+        const recordId = row!.recordId!;
+        const before = await fulfillment.list(tenantId, shop!.id, { tab: 'todo' });
+        expect(before.rows.find((r) => r.record_id === recordId)).toMatchObject({ status: 'en_preparacion', pickup: false, customer: { name: 'Ana Gómez' } });
+        expect(before.counts.all).toBe(before.counts.todo + before.counts.unpaid + before.counts.shipped + before.counts.delivered + before.counts.cancelled);
+
+        mails.length = 0;
+        const res = await fulfillment.setStatus(tenantId, admin, recordId, {
+            status: 'enviado',
+            shipment: { carrier: 'FedEx', tracking: '7788 99', url: '' },
+            notify: true,
+            message: 'Llega el <b>martes</b>.',
+        });
+        expect(res).toMatchObject({ notified: true, order: { status: 'enviado', shipment: { carrier: 'FedEx', tracking: '7788 99', url: 'https://www.fedex.com/fedextrack/?trknbr=778899' } } });
+        expect(res.order.notified.enviado).toBeTruthy();
+        expect(mails).toHaveLength(1);
+        expect(mails[0]).toMatchObject({ to: 'ana@cliente.co', subject: `Tu pedido va en camino · ${row!.number}` });
+        expect(mails[0]!.html).toContain('7788 99');
+        expect(mails[0]!.html).toContain('Llega el &lt;b&gt;martes');
+        const [rec] = await withTenant(pg.db, tenantId, (tx) => tx.select({ data: records.data }).from(records).where(eq(records.id, recordId)));
+        expect((rec!.data as Record<string, unknown>)[`f${o.fields.status}`]).toBe('enviado');
+
+        // Se busca por la guía, y quien compró ve su envío en la página del pedido.
+        const found = await fulfillment.list(tenantId, shop!.id, { tab: 'shipped', q: '7788' });
+        expect(found.rows.map((r) => r.record_id)).toEqual([recordId]);
+        const pub = await publicSvc.order(await tokenOf(shop!.id), row!.token);
+        expect(pub!.shipment).toMatchObject({ carrier: 'FedEx', tracking: '7788 99' });
+
+        // Corregir la guía no cambia la fecha del envío ni repite el aviso.
+        const fixed = await fulfillment.setStatus(tenantId, admin, recordId, { status: 'enviado', shipment: { carrier: 'TCC', tracking: 'T-1', url: 'https://tcc.com.co/t-1' }, notify: false, message: '' });
+        expect(fixed.order.shipment).toEqual({ carrier: 'TCC', tracking: 'T-1', url: 'https://tcc.com.co/t-1', shipped_at: res.order.shipment!.shipped_at });
+        expect(mails).toHaveLength(1);
+
+        // Varios a la vez: sólo los de esta tienda.
+        const bulk = await fulfillment.bulk(tenantId, shop!.id, admin, { record_ids: [recordId, product.taza!], status: 'entregado', notify: false });
+        expect(bulk).toEqual({ updated: 1, notified: 0, failed: [] });
+        // Otra empresa no lo ve, y quien no puede editar no lo mueve.
+        expect(await fulfillment.one(otherTenantId, recordId)).toBeNull();
+        await expect(fulfillment.setStatus(tenantId, { userId: adminId, role: 'viewer' } as never, recordId, { status: 'enviado', notify: false, message: '' })).rejects.toBeTruthy();
+        await expect(fulfillment.setStatus(tenantId, admin, product.taza!, { status: 'enviado', notify: false, message: '' })).rejects.toMatchObject({ response: { code: 'shop_order_not_found' } });
+
+        // Cambiarlo en la lista avisa sólo si la tienda lo pide, y una sola vez por estado.
+        const move = (v: string) => recordsSvc.update(tenantId, admin, shop!.orders!.list_slug, recordId, { data: { [`f${o.fields.status}`]: v } } as never);
+        await move('en_preparacion');
+        await sleep(150);
+        expect(mails).toHaveLength(1);
+        const cur = await shopsSvc.get(tenantId, shop!.id);
+        await shopsSvc.update(tenantId, shop!.id, { config: { ...cur.config, checkout: { ...cur.config.checkout, notify_status: true } } });
+        await move('entregado');
+        for (let i = 0; i < 40 && mails.length < 2; i++) await sleep(50);
+        expect(mails[1]!.subject).toContain('Entregamos tu pedido');
+        await move('enviado');
+        await sleep(150);
+        expect(mails).toHaveLength(2);
+        await move('en_preparacion');
+        for (let i = 0; i < 40 && mails.length < 3; i++) await sleep(50);
+        expect(mails).toHaveLength(3);
+    });
+
+    it('un reintento del mismo pedido devuelve el pedido que ya se hizo', async () => {
+        const [shop] = await shopsSvc.listForList(tenantId, catalogId);
+        const token = await tokenOf(shop!.id);
+        const before = await countIn(shop!.config.orders.list_id!);
+        const input = order(shop!.id, { lines: [{ product_id: product.camiseta!, qty: 1 }], send_id: 'a'.repeat(32) });
+        const meta = { ip: '203.0.113.77', userAgent: null };
+        const [a, b] = await Promise.all([publicSvc.placeOrder(token, input, meta), publicSvc.placeOrder(token, input, meta)]);
+        expect(b).toEqual(a);
+        expect(await publicSvc.placeOrder(token, input, meta)).toEqual(a);
+        expect(await countIn(shop!.config.orders.list_id!)).toBe(before + 1);
     });
 
     it('la plataforma la suspende, un plan sin tienda la apaga, y borrarla deja los pedidos', async () => {

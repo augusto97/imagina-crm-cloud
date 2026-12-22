@@ -47,6 +47,7 @@ const MyWorkPage = lazyWithReload(() => import('@/admin/mywork/MyWorkPage').then
 const ApprovalConfirmPage = lazyWithReload(() => import('@/admin/approvals/ApprovalConfirmPage').then(m => ({ default: m.ApprovalConfirmPage })));
 // E6 — agentes de IA (índice con plantillas y el editor con sus pestañas).
 const AgencyPage = lazyWithReload(() => import('@/admin/agency/AgencyPage').then(m => ({ default: m.AgencyPage })));
+const AllAutomationsPage = lazyWithReload(() => import('@/admin/automations/AllAutomationsPage').then(m => ({ default: m.AllAutomationsPage })));
 const AgentsPage = lazyWithReload(() => import('@/admin/agents/AgentsPage').then(m => ({ default: m.AgentsPage })));
 const AgentEditorPage = lazyWithReload(() => import('@/admin/agents/AgentEditorPage').then(m => ({ default: m.AgentEditorPage })));
 // Fase 7 — historial de novedades.
@@ -173,6 +174,9 @@ export function App(): JSX.Element {
                 } />
                 <Route path="lists/:listSlug/automations/:automationId" element={
                     <RouteModuleGate module="automations"><Suspense fallback={<RouteFallback />}><AutomationEditorPage /></Suspense></RouteModuleGate>
+                } />
+                <Route path="automations" element={
+                    <RouteModuleGate module="automations"><Suspense fallback={<RouteFallback />}><AllAutomationsPage /></Suspense></RouteModuleGate>
                 } />
                 <Route path="folders/:folderId" element={
                     <Suspense fallback={<RouteFallback />}><FolderPage /></Suspense>

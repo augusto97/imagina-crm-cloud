@@ -1,68 +1,50 @@
-import { Check, Plus } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Check, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
 
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { __ } from '@/lib/i18n';
-import type { LucideIcon } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { __, sprintf } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 import { IntegrationLogo } from '@/cloud/components/IntegrationLogo';
 import type { ActionMeta } from '@/types/automation';
 
-import { connectorOptionValue } from './actionTypeOptions';
+import { ACTION_GROUP_LABELS, connectorOptionValue, groupActions } from './actionTypeOptions';
 import { actionMetaFor } from './automationMeta';
 
-function Row({
-    icon: Icon,
-    title,
-    description,
-    onSelect,
-    selected,
-}: {
-    icon: LucideIcon;
+interface PickOption {
+    value: string;
     title: string;
     description: string;
-    onSelect: () => void;
-    selected?: boolean;
-}): JSX.Element {
-    return (
-        <DropdownMenuItem
-            onSelect={onSelect}
-            className="imcrm-items-start imcrm-gap-2.5 imcrm-py-2"
-            data-selected={selected ? 'true' : undefined}
-        >
-            <span className="imcrm-mt-0.5 imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-bg-muted imcrm-ring-1 imcrm-ring-border">
-                <Icon className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-foreground/70" />
-            </span>
-            <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-0.5">
-                <span className="imcrm-text-[13px] imcrm-font-medium">{title}</span>
-                {description !== '' && (
-                    <span className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
-                        {description}
-                    </span>
-                )}
-            </span>
-            {selected && <Check className="imcrm-ml-auto imcrm-mt-1 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-primary" />}
-        </DropdownMenuItem>
-    );
+    action: ActionMeta;
+}
+
+function toOption(a: ActionMeta): PickOption {
+    if (a.connector) {
+        return {
+            value: connectorOptionValue(a.connector.connection_id, a.connector.action_key),
+            title: a.label,
+            description: a.connector.connection_name,
+            action: a,
+        };
+    }
+    const meta = actionMetaFor(a.slug);
+    return { value: a.slug, title: a.label, description: meta.description !== '' ? __(meta.description) : '', action: a };
 }
 
 /**
- * Menú de tipos de acción (icono + título + descripción). Elegir un
- * tipo inserta la acción directamente — sin paso intermedio. Compartido
- * entre el flujo vertical y el lienzo visual.
+ * Selector de tipos de acción. Elegir un tipo inserta la acción directamente —
+ * sin paso intermedio. Compartido entre el flujo vertical y el lienzo visual.
  *
  * v0.1.198 — debajo de los tipos fijos aparecen las acciones CON NOMBRE de
  * lo que la empresa conectó ("Enviar WhatsApp"). Elegir una inserta ya
  * apuntada a esa conexión y esa acción: el menú deja de preguntar "¿qué
  * tipo?" para ofrecer lo que de verdad se hace. v0.1.203 — con el logo de
  * cada app y un atajo a conectar otras.
+ *
+ * v0.1.520 — Son casi treinta acciones: se agrupan por lo que hacen y se
+ * buscan escribiendo («correo», «factura», «whatsapp»…). El foco queda en el
+ * buscador y las flechas mueven la opción activa (combobox).
  */
 export function ActionTypeMenu({
     actionsCatalog,
@@ -84,94 +66,221 @@ export function ActionTypeMenu({
     align?: 'start' | 'center' | 'end';
     contentClassName?: string;
 }): JSX.Element {
-    const hidden = exclude ?? [];
-    const builtins = actionsCatalog.filter((a) => !a.connector && !hidden.includes(a.slug));
-    const connectors = actionsCatalog.filter((a) => a.connector && !hidden.includes(a.slug));
+    const [open, setOpen] = useState(false);
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>{children}</PopoverTrigger>
+            <PopoverContent
+                align={align}
+                aria-label={__('Elegir una acción')}
+                data-testid="imcrm-action-menu"
+                className={cn(
+                    'imcrm-flex imcrm-max-h-[min(560px,var(--radix-popover-content-available-height))] imcrm-w-[min(380px,calc(100vw-24px))] imcrm-flex-col imcrm-overflow-hidden imcrm-p-0',
+                    contentClassName,
+                )}
+                onOpenAutoFocus={(e) => {
+                    // En una pantalla táctil, abrir el teclado de una taparía la lista.
+                    if (window.matchMedia?.('(pointer: coarse)').matches) e.preventDefault();
+                }}
+            >
+                <PickerBody
+                    actionsCatalog={actionsCatalog}
+                    exclude={exclude}
+                    selectedValue={selectedValue}
+                    onPick={(a) => {
+                        setOpen(false);
+                        if (a.connector) {
+                            onPick('connector_action', { connection_id: a.connector.connection_id, action_key: a.connector.action_key, values: {} });
+                        } else {
+                            onPick(a.slug);
+                        }
+                    }}
+                />
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+function PickerBody({
+    actionsCatalog,
+    exclude,
+    selectedValue,
+    onPick,
+}: {
+    actionsCatalog: ActionMeta[];
+    exclude?: string[];
+    selectedValue?: string;
+    onPick: (action: ActionMeta) => void;
+}): JSX.Element {
+    const uid = useId();
+    const [query, setQuery] = useState('');
+    const [active, setActive] = useState(0);
+    const listRef = useRef<HTMLDivElement | null>(null);
+    const hasConnectors = actionsCatalog.some((a) => a.connector);
+
+    const groups = useMemo(() => {
+        let index = 0;
+        return groupActions(actionsCatalog, { query, exclude, describe: (slug) => __(actionMetaFor(slug).description) }).map((g) => ({
+            id: g.id,
+            options: g.actions.map((a) => ({ ...toOption(a), index: index++ })),
+        }));
+    }, [actionsCatalog, exclude, query]);
+    const flat = groups.flatMap((g) => g.options);
+    const current = flat[Math.min(active, flat.length - 1)];
+    const optionId = (index: number): string => `${uid}-opt-${index}`;
+
+    // Al abrir sobre una acción que ya existe, arranca parado en ella.
+    useEffect(() => {
+        const at = flat.findIndex((o) => o.value === selectedValue);
+        if (at > 0) {
+            setActive(at);
+            listRef.current?.querySelector(`[data-index="${at}"]`)?.scrollIntoView({ block: 'center' });
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const moveTo = (index: number): void => {
+        if (flat.length === 0) return;
+        const next = (index + flat.length) % flat.length;
+        setActive(next);
+        listRef.current?.querySelector(`[data-index="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+    };
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-            <DropdownMenuContent
-                align={align}
-                className={contentClassName ?? 'imcrm-max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] imcrm-w-[300px] imcrm-overflow-y-auto'}
+        <>
+            <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-2 imcrm-border-b imcrm-border-border imcrm-px-3">
+                <Search className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
+                <input
+                    value={query}
+                    onChange={(e) => {
+                        setQuery(e.target.value);
+                        setActive(0);
+                        if (listRef.current) listRef.current.scrollTop = 0;
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'ArrowDown') moveTo((current?.index ?? -1) + 1);
+                        else if (e.key === 'ArrowUp') moveTo((current?.index ?? 0) - 1);
+                        else if (e.key === 'Enter') {
+                            if (current) onPick(current.action);
+                        } else return;
+                        e.preventDefault();
+                    }}
+                    placeholder={__('Buscar una acción…')}
+                    role="combobox"
+                    aria-expanded
+                    aria-autocomplete="list"
+                    aria-controls={`${uid}-list`}
+                    aria-activedescendant={current ? optionId(current.index) : undefined}
+                    aria-label={__('Buscar una acción')}
+                    className="imcrm-h-10 imcrm-min-w-0 imcrm-flex-1 imcrm-border-0 imcrm-bg-transparent imcrm-text-sm imcrm-text-foreground imcrm-outline-none placeholder:imcrm-text-muted-foreground"
+                    data-testid="imcrm-action-search"
+                />
+            </div>
+            <div
+                ref={listRef}
+                id={`${uid}-list`}
+                role="listbox"
+                aria-label={__('Acciones')}
+                tabIndex={-1}
+                className="imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-y-auto imcrm-overscroll-contain imcrm-p-1"
             >
-                {builtins.map((a) => {
-                    const meta = actionMetaFor(a.slug);
-                    return (
-                        <Row
-                            key={a.slug}
-                            icon={meta.icon}
-                            title={a.label}
-                            description={meta.description !== '' ? __(meta.description) : ''}
-                            onSelect={() => onPick(a.slug)}
-                            selected={selectedValue === a.slug}
-                        />
-                    );
-                })}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="imcrm-text-[11px] imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
-                    {__('Apps conectadas')}
-                </DropdownMenuLabel>
-                {connectors.map((a) => (
-                    <DropdownMenuItem
-                        key={`${a.connector!.connection_id}:${a.connector!.action_key}`}
-                        onSelect={() =>
-                            onPick('connector_action', {
-                                connection_id: a.connector!.connection_id,
-                                action_key: a.connector!.action_key,
-                                values: {},
-                            })
-                        }
-                        className="imcrm-items-start imcrm-gap-2.5 imcrm-py-2"
-                        data-testid="imcrm-action-connector"
-                        data-selected={
-                            selectedValue === connectorOptionValue(a.connector!.connection_id, a.connector!.action_key)
-                                ? 'true'
-                                : undefined
-                        }
-                    >
-                        <IntegrationLogo
-                            integrationKey={a.connector!.integration_key ?? null}
-                            size={28}
-                            className="imcrm-mt-0.5"
-                        />
-                        <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-0.5">
-                            <span className="imcrm-text-[13px] imcrm-font-medium">{a.label}</span>
-                            <span className="imcrm-truncate imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
-                                {a.connector!.connection_name}
-                            </span>
-                        </span>
-                        {selectedValue === connectorOptionValue(a.connector!.connection_id, a.connector!.action_key) && (
-                            <Check className="imcrm-ml-auto imcrm-mt-1 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-primary" />
-                        )}
-                    </DropdownMenuItem>
+                {groups.map((g) => (
+                    <div key={g.id} role="group" aria-labelledby={`${uid}-${g.id}`}>
+                        <div
+                            id={`${uid}-${g.id}`}
+                            className="imcrm-px-2 imcrm-pb-1 imcrm-pt-2.5 imcrm-text-[11px] imcrm-font-semibold imcrm-text-muted-foreground"
+                        >
+                            {__(ACTION_GROUP_LABELS[g.id])}
+                        </div>
+                        {g.options.map((o) => (
+                            <OptionRow
+                                key={o.value}
+                                id={optionId(o.index)}
+                                option={o}
+                                index={o.index}
+                                active={current?.index === o.index}
+                                selected={o.value === selectedValue}
+                                onHover={() => setActive(o.index)}
+                                onPick={() => onPick(o.action)}
+                            />
+                        ))}
+                    </div>
                 ))}
-                {/* v0.1.203 — el camino a conectar más apps, desde donde se las
-                    necesita: sin esto, descubrir WhatsApp o Slack exigía saber
-                    que existe Ajustes → Integraciones. Abre en otra pestaña
-                    para no perder la automatización que se está armando; al
-                    volver, el catálogo se refresca solo (refetch al enfocar). */}
-                <DropdownMenuItem asChild className="imcrm-gap-2.5 imcrm-py-2">
-                    <Link
-                        to="/settings?s=conectores"
-                        target="_blank"
-                        rel="noreferrer"
-                        data-testid="imcrm-action-connect-more"
-                    >
-                        <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border">
-                            <Plus className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground" />
-                        </span>
-                        <span className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
-                            <span className="imcrm-text-[13px] imcrm-font-medium">
-                                {connectors.length > 0 ? __('Conectar otra app') : __('Conectar una app')}
-                            </span>
-                            <span className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                                {__('WhatsApp, Slack, Gmail, Google Calendar…')}
-                            </span>
-                        </span>
-                    </Link>
-                </DropdownMenuItem>
-            </DropdownMenuContent>
-        </DropdownMenu>
+                {flat.length === 0 && (
+                    <p className="imcrm-m-0 imcrm-px-3 imcrm-py-6 imcrm-text-center imcrm-text-[13px] imcrm-text-muted-foreground" role="status">
+                        {sprintf(/* translators: %s: texto buscado */ __('No hay acciones con «%s».'), query.trim())}
+                    </p>
+                )}
+            </div>
+            {/* v0.1.203 — el camino a conectar más apps, desde donde se las
+                necesita. Abre en otra pestaña para no perder la automatización
+                que se está armando; al volver, el catálogo se refresca solo. */}
+            <Link
+                to="/settings?s=conectores"
+                target="_blank"
+                rel="noreferrer"
+                data-testid="imcrm-action-connect-more"
+                className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-2.5 imcrm-border-t imcrm-border-border imcrm-px-3 imcrm-py-2 imcrm-text-foreground imcrm-no-underline hover:imcrm-bg-accent focus-visible:imcrm-bg-accent focus-visible:imcrm-outline-none"
+            >
+                <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border">
+                    <Plus className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground" />
+                </span>
+                <span className="imcrm-flex imcrm-flex-col">
+                    <span className="imcrm-text-[13px] imcrm-font-medium">{hasConnectors ? __('Conectar otra app') : __('Conectar una app')}</span>
+                    <span className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('WhatsApp, Slack, Gmail, Google Calendar…')}</span>
+                </span>
+            </Link>
+        </>
+    );
+}
+
+function OptionRow({
+    id,
+    option,
+    index,
+    active,
+    selected,
+    onHover,
+    onPick,
+}: {
+    id: string;
+    option: PickOption;
+    index: number;
+    active: boolean;
+    selected: boolean;
+    onHover: () => void;
+    onPick: () => void;
+}): JSX.Element {
+    const Icon = actionMetaFor(option.action.slug).icon;
+    return (
+        <div
+            id={id}
+            role="option"
+            aria-selected={selected}
+            data-index={index}
+            data-value={option.value}
+            data-testid={option.action.connector ? 'imcrm-action-connector' : 'imcrm-action-option'}
+            data-selected={selected ? 'true' : undefined}
+            // El foco se queda en el buscador (y en el celular no abre el teclado).
+            onMouseDown={(e) => e.preventDefault()}
+            onPointerMove={active ? undefined : onHover}
+            onClick={onPick}
+            className={cn('imcrm-flex imcrm-cursor-pointer imcrm-items-start imcrm-gap-2.5 imcrm-rounded-md imcrm-px-2 imcrm-py-2', active && 'imcrm-bg-accent')}
+        >
+            {option.action.connector ? (
+                <IntegrationLogo integrationKey={option.action.connector.integration_key ?? null} size={28} />
+            ) : (
+                <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-bg-muted imcrm-ring-1 imcrm-ring-border">
+                    <Icon className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-foreground/70" />
+                </span>
+            )}
+            <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-0.5">
+                <span className="imcrm-text-[13px] imcrm-font-medium imcrm-text-foreground">{option.title}</span>
+                {option.description !== '' && (
+                    <span className="imcrm-line-clamp-2 imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">{option.description}</span>
+                )}
+            </span>
+            {selected && <Check className="imcrm-ml-auto imcrm-mt-1 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-primary" />}
+        </div>
     );
 }

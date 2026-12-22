@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
     CreateShopInput,
     GenerateShopVariantsInput,
@@ -6,12 +6,18 @@ import type {
     PlatformShopDto,
     PublicShopMeta,
     PublicShopProduct,
+    ShopCartsDto,
     ShopConfig,
     ShopCouponDto,
     ShopCouponInput,
     ShopDto,
     ShopOptions,
     ShopOrderPanelDto,
+    ShopOrderStatusInput,
+    ShopOrderTab,
+    ShopOrdersBulkInput,
+    ShopOrdersBulkResult,
+    ShopOrdersPageDto,
     ShopProductVariantsDto,
     ShopStatsDto,
     ShopVariantProductDto,
@@ -35,6 +41,8 @@ export const shopKeys = {
     products: (id: number, q: string) => ['shops', id, 'products', q] as const,
     variants: (id: number, productId: number, attrs: string) => ['shops', id, 'variants', productId, attrs] as const,
     coupons: (id: number) => ['shops', id, 'coupons'] as const,
+    orders: (id: number, tab: ShopOrderTab, q: string) => ['shops', id, 'orders', tab, q] as const,
+    carts: (id: number) => ['shops', id, 'carts'] as const,
     stats: (id: number, days: number) => ['shops', id, 'stats', days] as const,
 };
 
@@ -257,6 +265,36 @@ export function useCreateShopUnitColumns(id: number) {
     });
 }
 
+/** v0.1.521 — Crear la columna «Productos relacionados» en el catálogo (una relación con la misma lista). */
+export function useCreateShopRelatedColumn(id: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async () => (await api.post<ShopDto>(`/shops/${id}/related-column`, {})).data,
+        onSuccess: () => {
+            void qc.invalidateQueries({ queryKey: shopKeys.options(id) });
+            void qc.invalidateQueries({ queryKey: ['fields'] });
+        },
+    });
+}
+
+/** v0.1.521 — Los carritos sin terminar (se refrescan cada minuto mientras se miran). */
+export function useShopCarts(id: number) {
+    return useQuery({
+        queryKey: shopKeys.carts(id),
+        queryFn: async () => (await api.get<ShopCartsDto>(`/shops/${id}/carts`)).data,
+        enabled: id > 0,
+        refetchInterval: 60_000,
+    });
+}
+
+export function useDeleteShopCart(id: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (cartId: number) => (await api.delete<{ ok: true }>(`/shops/${id}/carts/${cartId}`)).data,
+        onSuccess: () => void qc.invalidateQueries({ queryKey: shopKeys.carts(id) }),
+    });
+}
+
 /** v0.1.416 — Volver a mandar el correo con las descargas del pedido. */
 export function useResendShopDownloads(listId: number | string, recordId: number) {
     const qc = useQueryClient();
@@ -274,6 +312,60 @@ export function useMarkShopOrderPaid(listId: number | string, recordId: number) 
             qc.setQueryData(shopKeys.order(Number(listId) || 0, recordId), doc);
             void qc.invalidateQueries({ queryKey: shopKeys.order(Number(listId) || 0, recordId) });
             void qc.invalidateQueries({ queryKey: ['records'] });
+            refreshOrders(qc);
+        },
+    });
+}
+
+// ── Despachar los pedidos (v0.1.521, ADR-S123) ─────────────────────────
+
+/** Las páginas de «Pedidos» de cualquier tienda (el pedido no siempre sabe de cuál es). */
+function refreshOrders(qc: QueryClient): void {
+    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'shops' && q.queryKey[2] === 'orders' });
+}
+
+/** Los pedidos por estado; se refrescan solos cada minuto mientras se miran. */
+export function useShopOrders(id: number, tab: ShopOrderTab, q: string, enabled = true) {
+    return useInfiniteQuery({
+        queryKey: shopKeys.orders(id, tab, q),
+        queryFn: async ({ pageParam }) => {
+            const p = new URLSearchParams({ tab });
+            if (q) p.set('q', q);
+            if (pageParam) p.set('cursor', String(pageParam));
+            return (await api.get<ShopOrdersPageDto>(`/shops/${id}/orders?${p.toString()}`)).data;
+        },
+        initialPageParam: 0,
+        getNextPageParam: (last) => last.next_cursor ?? undefined,
+        enabled: enabled && Number.isInteger(id) && id > 0,
+        staleTime: 5_000,
+        refetchInterval: 60_000,
+        placeholderData: (prev) => prev,
+    });
+}
+
+/** Mover un pedido (con su guía y el aviso). */
+export function useSetShopOrderStatus(listId: number | string, recordId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (input: ShopOrderStatusInput) =>
+            (await api.post<{ panel: ShopOrderPanelDto | null; notified: boolean }>(`/lists/${listId}/records/${recordId}/shop-order/status`, input)).data,
+        onSuccess: (r) => {
+            qc.setQueryData(shopKeys.order(Number(listId) || 0, recordId), r.panel);
+            void qc.invalidateQueries({ queryKey: ['records'] });
+            refreshOrders(qc);
+        },
+    });
+}
+
+/** Mover varios a la vez. */
+export function useBulkShopOrders(id: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (input: ShopOrdersBulkInput) => (await api.post<ShopOrdersBulkResult>(`/shops/${id}/orders/status`, input)).data,
+        onSettled: () => {
+            void qc.invalidateQueries({ queryKey: ['records'] });
+            void qc.invalidateQueries({ queryKey: ['shop-order'] });
+            refreshOrders(qc);
         },
     });
 }

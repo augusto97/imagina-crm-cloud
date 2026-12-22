@@ -25,6 +25,7 @@ import {
     type PublicFormCaptcha,
     type PublicFormItem,
 } from './form';
+import { SEND_ID_RE } from './send-id';
 
 /**
  * D5 — Agenda de citas pública, estilo Calendly.
@@ -1052,6 +1053,8 @@ export const bookAppointmentSchema = z.object({
     stamp: z.string().max(200),
     /** Campo trampa: una persona nunca lo ve ni lo llena. */
     hp: z.string().max(500).optional(),
+    /** v0.1.520 — La clave del envío: un reintento (se perdió la confirmación) no se guarda dos veces. */
+    send_id: z.string().regex(SEND_ID_RE).optional(),
     captcha: z.string().max(4096).optional(),
     consent: z.boolean().optional(),
     consent_version: z.number().int().positive().max(1_000_000).optional(),

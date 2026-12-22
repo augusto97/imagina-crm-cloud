@@ -8934,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.180.0 (Estilos de la ficha diseñada — ADR-S122)
+**Versión del documento:** 1.183.0 (Respuestas apartadas por el anti-robots — ADR-S125)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11748,3 +11748,97 @@ gustan todas, déjalas como estilos que cada lista elige».
 **Pendiente (fases siguientes)**: recomponer las plantillas integradas pensando
 en cada estilo, estilos para el portal, y evitar que la cifra destacada repita
 un KPI que ya está en el cuerpo.
+
+### ADR-S123 — Despachar los pedidos de la tienda (v0.1.521)
+
+**Pedido** (2026-12-22): «del resto, haz todo lo que dijiste» — la propuesta
+D11: pedidos con acciones rápidas (pagado, preparado, enviado con guía) y aviso
+al cliente. Antes el pedido se movía editando el registro y quien compraba no
+se enteraba de que su pedido había salido.
+
+**Decisión.**
+1. **El estado sigue viviendo en el registro** (`f{status_field_id}`), y se
+   cambia con `RecordsService.update`: permisos, historial, automatizaciones y
+   la devolución del stock al cancelar son los de siempre. No hay un segundo
+   estado que sincronizar.
+2. **El envío vive en `shop_orders`** (migración 0149: `shipment` = transportadora,
+   guía, enlace y fecha; `notified` = qué avisos ya salieron, por estado). No son
+   columnas del registro para no cambiarle la lista a las tiendas que ya existen.
+   Las transportadoras se sugieren y se acepta cualquiera; el enlace de rastreo
+   se arma solo donde es fijo y verificable (DHL, FedEx, UPS); en las demás se
+   pega. Sólo `http(s)`.
+3. **El aviso lo decide quien toca el botón** (marcado por defecto al enviar y al
+   cancelar). `checkout.notify_status` (apagado) lo manda en CADA cambio, también
+   desde la lista, el kanban o una automatización (`RecordChangeHub`), una sola
+   vez por estado. Mientras el servicio mueve un pedido, el oyente no actúa.
+4. **Varios a la vez** (`POST /shops/:id/orders/status`, hasta 50): cada uno con el
+   permiso de quien lo hace; uno que falla no detiene a los demás y se dice cuál.
+5. **La hoja se imprime desde la misma página** (`printShopOrders`: su propia raíz
+   en el `body` + `@media print`), sin ventanas nuevas. `useMediaQuery` conserva
+   su respuesta mientras se imprime: el ancho de la hoja remontaba la app en su
+   versión de celular.
+
+### ADR-S124 — Vender más en la tienda: portada, relacionados, filtros y carritos sin terminar (v0.1.521)
+
+**Pedido** (2026-12-22): las propuestas D12 a D15 del banco de ideas («haz todo
+lo que dijiste»).
+
+**Decisión.**
+1. **Una tienda publicada no cambia sola.** Todo vive en `config` (`home`,
+   `related`, `filters`, `recover`) con valores por defecto APAGADOS; sólo
+   `defaultShopConfig()` (una tienda nueva) nace con relacionados y filtros. El
+   recordatorio nace apagado siempre: escribirle a la gente lo decide la empresa.
+2. **La portada son bloques** (banner, categoría, ofertas, lo más nuevo, elegidos;
+   hasta 10). El servidor manda sólo ids de productos ya publicados: la página no
+   recibe nada que no esté en el catálogo. Un bloque sin productos no se muestra.
+   Buscar, filtrar o elegir categoría la aparta; «Inicio» o el logo la devuelven.
+3. **Los relacionados son una relación del catálogo consigo mismo** (rol
+   `catalog.related`), no una tabla aparte: se editan en el registro, viajan en la
+   exportación y respetan permisos. Vacíos, se completan con la misma categoría.
+   La lógica (`shopRelatedProducts`) es pura y corre en el navegador.
+4. **Los filtros salen de lo que hay**: `shopFacets` sólo ofrece los que separan
+   los productos, y desde 6. Nada se consulta al servidor.
+5. **El carrito sin terminar es un dato personal y se trata como tal** (tabla
+   `shop_carts`, migración 0150, RLS):
+   - Se guarda SÓLO si la persona marca la casilla (nunca viene marcada; el
+     servidor exige `consent: true`). Desmarcarla lo borra (`/cart/undo`, firmado).
+   - Un solo correo por carrito, y ninguno más a esa persona en 7 días. Sale en el
+     horario de la Ley 2300 de 2023 (lunes a viernes 8-19, sábado 8-15, ni domingos
+     ni festivos: `shopReminderAt`), y trae «no recibir más avisos».
+   - Comprar lo cierra; sin movimiento, se borra a los 30 días (retención).
+   - El enlace lleva un código al azar y devuelve SÓLO los productos y el cupón:
+     nunca los datos de quien lo dejó. Se quita de la barra al abrirlo.
+   - WhatsApp es un botón para la empresa (enlace `wa.me` con el mensaje), no un
+     envío automático: no depende de tener un número conectado.
+6. **No viaja al mover una empresa** (las tiendas tampoco) y no se expone por API,
+   webhooks ni MCP.
+
+---
+
+### ADR-S125 — Respuestas apartadas por el anti-robots (v0.1.521)
+**Pedido** (2026-12-22): la propuesta D19 («bandeja de respuestas descartadas en
+formularios, para rescatar las que eran de una persona»).
+
+**Decisión.**
+1. **No hay tabla nueva**: una respuesta apartada es lo mismo que una que espera la
+   confirmación del correo —ya validada, con sus archivos, su autorización de datos
+   y su vencimiento—, así que vive en `form_pending_submissions` con
+   `discarded = true` y lo que decía la trampa (`trap`). Hereda RLS, el barrido de
+   vencidas, el borrado de la empresa y la protección de sus adjuntos. Su
+   `token_hash` es de un código que nadie conoce: no se puede confirmar desde afuera.
+2. **A quien envía se le responde siempre igual** («ok»), se guarde o no: el robot
+   no aprende nada.
+3. **Sólo se guarda lo que sería una respuesta completa**: sello válido, sin errores,
+   no vacía y, si la empresa pide la autorización de datos, con la casilla marcada
+   (sin ella no se guarda nada de nadie). Con frenos propios (5 por hora por
+   visitante, 60 por formulario): un robot no gasta el cupo de las personas ni llena
+   la base (100 por formulario; entra la nueva y se va la más vieja). 15 días.
+4. **Rescatar es el camino normal** (`finalize`): cuenta para el cupo, guarda la
+   evidencia de la autorización con la fecha en que se aceptó, corre «Cuando se envía
+   un formulario» y manda la copia. Con «Confirmar el correo», le llega su enlace. El
+   `DELETE … RETURNING` hace que dos clics no creen dos registros; si falla, la
+   respuesta vuelve con su mismo id y se dice por qué. No cobra ni suscribe: esas
+   pantallas ya las cerró la persona.
+5. **Sin aviso automático**: serían avisos de robots. Se ve en la lista de
+   formularios y en las estadísticas. Capability `manage_forms`; rescatar queda en
+   la bitácora (`form.rescue`).

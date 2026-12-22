@@ -67,7 +67,7 @@ export function BuilderModeSwitch<T extends string>({
                         role="tab"
                         aria-selected={on}
                         title={compact ? m.label : undefined}
-                        aria-label={m.count ? `${m.label} (${m.count})` : m.label}
+                        aria-label={m.count ? `${m.label} ${m.count}` : m.label}
                         onClick={() => onChange(m.id)}
                         data-testid={m.testId}
                         data-tour={m.tour}

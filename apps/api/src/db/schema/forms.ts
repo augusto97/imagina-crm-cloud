@@ -66,6 +66,10 @@ export const formPendingSubmissions = pgTable(
         planId: bigint('plan_id', { mode: 'number' }),
         /** v0.1.386 — De dónde llegó (página, sitio anterior, campaña): para las automatizaciones al confirmar. */
         origin: jsonb('origin').$type<Record<string, string> | null>(),
+        /** v0.1.521 (ADR-S125) — Llenó el campo trampa: espera a que la empresa la rescate o venza (no tiene enlace para confirmar). */
+        discarded: boolean('discarded').notNull().default(false),
+        /** Lo que decía el campo trampa (ayuda a reconocer un autocompletado del navegador). */
+        trap: varchar('trap', { length: 120 }),
         expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     },

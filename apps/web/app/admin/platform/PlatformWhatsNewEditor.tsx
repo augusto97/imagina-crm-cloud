@@ -46,6 +46,7 @@ export const AUDIENCE_ROLE_LABELS: Record<WhatsNewAudienceRole, string> = {
 /** Pantallas de la app que se sugieren como destino del botón. */
 const ROUTE_SUGGESTIONS = [
     '/lists',
+    '/automations',
     '/my-work',
     '/dashboards',
     '/favorites',

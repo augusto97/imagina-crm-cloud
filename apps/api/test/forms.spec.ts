@@ -501,6 +501,20 @@ describe('v0.1.275 — formularios (Postgres + Redis reales)', () => {
         }
     });
 
+    it('un reintento del mismo envío no crea otro registro, ni aunque haya ocupado el último lugar', async () => {
+        const { id, token } = await contactForm({ max_submissions: 1 });
+        const input = { values: { [f.nombre!.id]: 'Con mala señal' }, uploads: {}, stamp: oldStamp(id), send_id: 'c'.repeat(32) };
+        const saved = async (): Promise<number> =>
+            (await withTenant(pg.db, tenantId, (tx) => tx.select({ data: records.data }).from(records))).filter((r) => (r.data as Record<string, unknown>)[`f${f.nombre!.id}`] === 'Con mala señal').length;
+        // Se perdió la confirmación: la persona vuelve a tocar «Enviar» (a la vez y después).
+        const [a, b] = await Promise.all([svc.submit(token, IP, input), svc.submit(token, IP, input)]);
+        expect(b).toEqual(a);
+        expect(await svc.submit(token, IP, input)).toEqual(a);
+        expect(await saved()).toBe(1);
+        // Otro envío sí es otro (y el cupo ya se llenó).
+        await expect(svc.submit(token, IP, { ...input, send_id: 'd'.repeat(32) })).rejects.toMatchObject({ status: 403 });
+    });
+
     it('archivos: el comprobante ata el archivo a ESTE formulario; los que nadie envió se borran', async () => {
         const { id, token } = await contactForm();
         const up = await svc.upload(token, IP, { stamp: oldStamp(id), field: String(f.adjunto!.id) }, { filename: 'cv.pdf', mimetype: 'application/pdf', file: Readable.from([Buffer.from('%PDF-1.4 hola')]) });

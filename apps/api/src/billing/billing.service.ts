@@ -298,6 +298,12 @@ export class BillingService {
         }
     }
 
+    /** v0.1.521 — Cuántas automatizaciones activas permite el plan (null = sin tope). */
+    async automationLimit(tenantId: number): Promise<number | null> {
+        const { plan } = await this.planStatus(tenantId);
+        return (await this.plans.limits(plan)).max_automations;
+    }
+
     private async countActiveAutomations(tx: Tx, tenantId: number): Promise<number> {
         const [a] = await tx
             .select({ n: sql<number>`count(*)::int` })

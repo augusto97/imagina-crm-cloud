@@ -709,6 +709,17 @@ describe('D5 — agenda (Postgres + Redis reales)', () => {
         expect(appt!.clientTz).toBe('Europe/Madrid');
     });
 
+    it('un reintento de la misma reserva devuelve la cita que ya quedó (no «ese horario ya está ocupado»)', async () => {
+        await freshPage();
+        const input = { service_id: 'svcconsulta', staff_id: 'stfana', start: at(D, 9), name: 'Luis', email: 'luis@cliente.co', values: {}, stamp: stamp(pageId), send_id: 'e'.repeat(32) };
+        const first = await pub.book(token, IP, input);
+        const again = await pub.book(token, IP, input);
+        expect(first.appointment).not.toBeNull();
+        expect(again).toEqual(JSON.parse(JSON.stringify(first)));
+        expect(await appointments()).toHaveLength(1);
+        await expect(pub.book(token, IP, { ...input, send_id: 'f'.repeat(32) })).rejects.toMatchObject({ response: { code: 'booking_slot_taken' } });
+    });
+
     it('robots y datos: trampa, sello reciente, obligatorios y un horario que no se ofrece', async () => {
         await freshPage();
         await expect(

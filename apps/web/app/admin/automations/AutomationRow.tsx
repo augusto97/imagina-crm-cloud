@@ -206,12 +206,12 @@ export const AutomationRow = memo(function AutomationRow({
                 )}
                 {/* En el celular el estado de la última corrida va debajo. */}
                 <div className="imcrm-mt-0.5 sm:imcrm-hidden">
-                    <LastRun automation={a} onShowRuns={onShowRuns} />
+                    <LastRun run={a.last_run ?? null} onShowRuns={() => onShowRuns(a)} />
                 </div>
             </div>
 
             <div className="imcrm-hidden imcrm-shrink-0 imcrm-flex-col imcrm-items-end imcrm-gap-1 imcrm-pt-0.5 sm:imcrm-flex sm:imcrm-w-36">
-                <LastRun automation={a} onShowRuns={onShowRuns} />
+                <LastRun run={a.last_run ?? null} onShowRuns={() => onShowRuns(a)} />
                 {waiting > 0 && (
                     <button
                         type="button"
@@ -289,8 +289,7 @@ export const AutomationRow = memo(function AutomationRow({
 });
 
 /** Cuándo corrió por última vez y cómo le fue. */
-function LastRun({ automation: a, onShowRuns }: { automation: AutomationEntity; onShowRuns: (a: AutomationEntity) => void }): JSX.Element {
-    const run = a.last_run;
+export function LastRun({ run, onShowRuns }: { run: AutomationEntity['last_run'] | null; onShowRuns: () => void }): JSX.Element {
     if (!run) {
         return (
             <span className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground" data-testid="automation-last-run" data-state="never">
@@ -321,7 +320,7 @@ function LastRun({ automation: a, onShowRuns }: { automation: AutomationEntity; 
             className={cn('imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-whitespace-nowrap imcrm-text-xs hover:imcrm-underline', tone)}
             onClick={(e) => {
                 e.stopPropagation();
-                onShowRuns(a);
+                onShowRuns();
             }}
             title={__('Ver el historial')}
             data-testid="automation-last-run"

@@ -97,8 +97,8 @@ export default [
             { click: '[data-tour="automations-new"] a:has-text("En blanco")', then: '[data-tour="automation-trigger"]', caption: 'Toca «En blanco».' },
             { fill: 'input[placeholder="Nombre de la automatización"]', text: 'Aviso de factura nueva', caption: 'Ponle un nombre que diga qué hace.' },
             { shot: '[data-tour="automation-trigger"]', caption: 'En la tarjeta «Cuando» eliges el disparador: qué tiene que pasar para que corra.' },
-            { click: '[data-tour="automation-add-action"]', then: '[role="menu"]', caption: 'Después toca «Añadir la primera acción».' },
-            { shot: '[role="menu"]', caption: 'Elige qué hace: enviar un correo, cambiar campos, crear un registro, esperar, una acción de una app conectada…' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'Después toca «Añadir la primera acción».' },
+            { shot: '[data-testid="imcrm-action-menu"]', caption: 'Busca la acción o elígela de su grupo: enviar un correo, cambiar campos, crear un registro, esperar, una acción de una app conectada…' },
         ],
     },
     {

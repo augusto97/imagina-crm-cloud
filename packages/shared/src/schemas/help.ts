@@ -179,7 +179,8 @@ export function helpScreensFor(pathname: string, search = ''): string[] {
         out.push('list-settings');
         out.push(`list-settings:${params.s ?? 'campos'}`);
     }
-    if (/^\/lists\/[^/]+\/automations(\/.*)?$/.test(path)) out.push('automations');
+    // v0.1.521 — también la pantalla con las de toda la empresa.
+    if (path === '/automations' || /^\/lists\/[^/]+\/automations(\/.*)?$/.test(path)) out.push('automations');
     if (/^\/lists\/[^/]+\/(template-editor|portal-editor)$/.test(path)) out.push('layout-editor');
     // v0.1.412 — el editor de una tienda.
     if (/^\/shops\/[^/]+$/.test(path)) out.push('list-settings', 'list-settings:tienda');

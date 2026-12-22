@@ -991,7 +991,7 @@ const CLIENT_JS = String.raw`
       if (st.errors.__consent) cbox.appendChild(el('div', { cls: 'ib-error', role: 'alert', text: st.errors.__consent }));
       form.appendChild(pv(cbox, '@consent', 'Autorización de datos', true));
     }
-    var hp = el('div', { cls: 'ib-hp', 'aria-hidden': 'true' }, [el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', id: 'hp' })]);
+    var hp = el('div', { cls: 'ib-hp', 'aria-hidden': 'true' }, [el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', id: 'hp', 'data-1p-ignore': 'true', 'data-lpignore': 'true', 'data-bwignore': 'true', 'data-form-type': 'other' })]);
     form.appendChild(hp);
     var captchaBox = null;
     if (meta.captcha && !PREVIEW && !DEMO) { captchaBox = el('div', { cls: 'captcha' }); form.appendChild(captchaBox); }
@@ -1020,6 +1020,22 @@ const CLIENT_JS = String.raw`
     s.async = true; document.head.appendChild(s);
   }
 
+  // v0.1.520 — La clave de la reserva (un reintento no reserva dos veces) y el
+  // campo trampa (si lo llenó el navegador solo, no cuenta).
+  var sendSig = null, sendId = '';
+  function randomId() {
+    var b = new Uint8Array(16); crypto.getRandomValues(b); var o = '';
+    for (var i = 0; i < b.length; i++) o += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+    return o;
+  }
+  function trapValue() {
+    var n = document.getElementById('hp');
+    if (!n) return '';
+    try { if (n.matches(':autofill')) return ''; } catch (e) {}
+    try { if (n.matches(':-webkit-autofill')) return ''; } catch (e) {}
+    return n.value || '';
+  }
+
   function submitBooking() {
     if (st.busy) return;
     st.errors = {};
@@ -1042,13 +1058,17 @@ const CLIENT_JS = String.raw`
     var body = {
       service_id: st.service, staff_id: st.staff, start: st.slot.start, duration_min: chosenDuration(serviceById(st.service)),
       name: st.values.__name.trim(), email: st.values.__email.trim(), values: values,
-      hp: (document.getElementById('hp') || {}).value || '', time_zone: visitorTz
+      hp: trapValue(), time_zone: visitorTz
     };
     if ((st.values.__phone || '').trim()) body.phone = st.values.__phone.trim();
     if (meta.data_consent) { body.consent = st.values.__consent === true; body.consent_version = meta.data_consent.version; }
     if (meta.conversion && meta.conversion.attribution) { var at = attributionNow(); if (Object.keys(at).length) body.attribution = at; }
     if (meta.captcha) body.captcha = captchaToken || '';
     if (hasProof()) body.email_proof = st.proof.value;
+    // v0.1.520 — reintentar la misma reserva devuelve la cita que ya quedó.
+    var sig = JSON.stringify([body.service_id, body.staff_id, body.start, body.duration_min, body.name, body.email, body.phone, values]);
+    if (sendSig !== sig) { sendSig = sig; sendId = randomId(); }
+    body.send_id = sendId;
     st.busy = true; st.alert = ''; render();
     readyStamp()
       .then(function (stamp) {
@@ -1059,6 +1079,7 @@ const CLIENT_JS = String.raw`
       .then(function (res) {
         st.busy = false;
         if (res.status >= 200 && res.status < 300) {
+          sendSig = null;
           st.done = res.body.appointment || { pending: true };
           st.step = 'done';
           st.redirect = typeof res.body.redirect_url === 'string' && /^https:\/\//.test(res.body.redirect_url) ? res.body.redirect_url : null;
@@ -1092,7 +1113,7 @@ const CLIENT_JS = String.raw`
         if (meta.captcha) { captchaToken = null; }
         render();
       })
-      .catch(function () { st.busy = false; st.alert = 'No hay conexión. Revisa tu internet y vuelve a intentar.'; render(); });
+      .catch(function () { st.busy = false; st.alert = 'No hay conexión. Revisa tu internet y vuelve a confirmar: si tu cita ya había quedado, no se repite.'; render(); });
   }
 
   // ── Código del correo (v0.1.353) ──

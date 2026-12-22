@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { BarChart3, Clock, Eye, Loader2, MousePointerClick, Send } from 'lucide-react';
+import { BarChart3, Clock, Eye, Loader2, MousePointerClick, Send, ShieldAlert } from 'lucide-react';
 import type { FormDto, FormStatsDto } from '@imagina-base/shared';
 
+import { Button } from '@/components/ui/button';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { StatTile } from '@/components/ui/stat-tile';
 import { __ } from '@/lib/i18n';
@@ -9,8 +10,9 @@ import { formatDateStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
+import { FormDiscardedSheet } from './FormDiscardedSheet';
 import { durationLabel, funnelRows, percentLabel, questionLabel, sourceLabel } from './formStatsView';
-import { useFormStats } from './useForms';
+import { useFormDiscarded, useFormStats } from './useForms';
 
 const RANGES = [7, 30, 90] as const;
 const DEVICE_LABELS: Record<keyof FormStatsDto['devices'], string> = { mobile: 'Celular', tablet: 'Tableta', desktop: 'Computador' };
@@ -34,7 +36,9 @@ export function FormStatsSheet({
     fields: FieldEntity[];
 }): JSX.Element {
     const [days, setDays] = useState<(typeof RANGES)[number]>(30);
+    const [discardedOpen, setDiscardedOpen] = useState(false);
     const stats = useFormStats(listId, open ? form.id : null, days);
+    const discarded = useFormDiscarded(listId, open ? form.id : null).data?.length ?? 0;
     const data = stats.data;
 
     return (
@@ -82,8 +86,27 @@ export function FormStatsSheet({
                     ) : (
                         <StatsBody data={data} form={form} fields={fields} />
                     )}
+                    <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-3 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-px-4 imcrm-py-3">
+                        <ShieldAlert className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
+                        <div className="imcrm-min-w-0 imcrm-flex-1 imcrm-basis-48">
+                            <p className="imcrm-m-0 imcrm-text-sm imcrm-font-medium">{__('Respuestas apartadas por el anti-robots')}</p>
+                            <p className="imcrm-m-0 imcrm-text-xs imcrm-text-muted-foreground">
+                                {discarded === 0
+                                    ? __('Ninguna por revisar.')
+                                    : discarded === 1
+                                      ? __('Hay 1 por revisar: si es de una persona, rescátala.')
+                                      : __('Hay %s por revisar: si alguna es de una persona, rescátala.').replace('%s', formatNumber(discarded))}
+                            </p>
+                        </div>
+                        {discarded > 0 && (
+                            <Button variant="outline" size="sm" onClick={() => setDiscardedOpen(true)} data-testid="form-stats-discarded">
+                                {__('Revisar')}
+                            </Button>
+                        )}
+                    </div>
                 </SheetBody>
             </SheetContent>
+            {discardedOpen && <FormDiscardedSheet open onOpenChange={setDiscardedOpen} listId={listId} form={form} />}
         </Sheet>
     );
 }

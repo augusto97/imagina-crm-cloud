@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import {
     BULK_HISTORY_DAYS,
+    SHOP_CART_KEEP_DAYS,
     readPlatformRetention,
     type DbTableSize,
     type PlatformRetention,
@@ -30,6 +31,7 @@ import { workersEnabled } from '../redis/queue-runtime';
  *  - SMS de más de 180 días que ya terminaron (el estado queda en el registro);
  *  - clientes OAuth registrados hace más de 30 días que nunca pidieron un
  *    token (y no tienen ninguno);
+ *  - los carritos sin terminar de las tiendas a los 30 días sin movimiento;
  *  - el historial de ediciones masivas pasado su plazo (antes sólo se podaba
  *    cuando la misma empresa hacía otra edición masiva).
  *
@@ -68,6 +70,9 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     // v0.1.442 — el historial de entregas de los webhooks de eventos: 30 días
     // (lo que todavía espera un reintento nunca).
     { table: 'webhook_deliveries', where: sql`status <> 'pending' AND created_at < now() - interval '30 days'` },
+    // v0.1.521 — la compra sin terminar de una tienda es un dato personal: a los
+    // 30 días sin movimiento se borra (el recordatorio ya salió o no va a salir).
+    { table: 'shop_carts', where: sql`updated_at < now() - make_interval(days => ${SHOP_CART_KEEP_DAYS})` },
     // El registro dinámico de clientes OAuth (para el MCP) es abierto: un
     // cliente que se registró y nunca se usó para un token, y que no tiene
     // ningún token, no le sirve a nadie (un cliente real se registra otra vez).
@@ -155,6 +160,7 @@ const TABLE_LABELS: Record<string, string> = {
     forms: 'Formularios',
     form_stats_daily: 'Estadísticas de formularios',
     shops: 'Tiendas',
+    shop_carts: 'Compras sin terminar de las tiendas',
     shop_stats: 'Estadísticas de las tiendas',
     whats_new_entries: 'Novedades',
     whats_new_views: 'Novedades vistas',

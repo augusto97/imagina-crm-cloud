@@ -18,6 +18,7 @@
  * postMessage y se reemplazan en vivo.
  */
 import { isDemoFrame } from './demoGate';
+import { TRAP_ATTRS, randomSendId, trapValue } from './sending';
 import type { ConversionResult, PublicFormFieldItem, PublicFormItem, PublicFormMeta, PublicThemeView } from '@imagina-base/shared';
 import { FORM_DRAFT_TTL_DAYS, FORM_EDIT_CODE_RE, formStatSource, type FormStatDevice, type FormStatEvent, type PublicFormEdit } from '@imagina-base/shared/src/schemas/form-stats-logic';
 import {
@@ -34,6 +35,7 @@ import {
     type FormCalcLike,
     type FormFlow,
 } from '@imagina-base/shared/src/schemas/form-logic';
+import { sendIdKeeper } from '@imagina-base/shared/src/schemas/send-id';
 import { attributionFromSearch, cleanAttribution, type AttributionData, type ImaginaConversionEvent, type PublicDirectTags } from '@imagina-base/shared/src/schemas/conversion-logic';
 
 type FieldItem = PublicFormFieldItem;
@@ -2681,7 +2683,7 @@ function render(keepPage: boolean): void {
         form.appendChild(box);
     });
 
-    const hp = el('div', { cls: 'ib-hp', 'aria-hidden': 'true' }, [el('label', { text: 'No completar' }), el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off' })]);
+    const hp = el('div', { cls: 'ib-hp', 'aria-hidden': 'true' }, [el('label', { text: 'No completar' }), el('input', { ...TRAP_ATTRS })]);
     form.appendChild(hp);
     if (meta.captcha && !editing()) {
         if (BOOT.preview) {
@@ -2733,7 +2735,7 @@ function render(keepPage: boolean): void {
     }
     // v0.1.358 — «Guardar y seguir después» (un enlace al correo).
     if (meta.save_progress?.email && !editing()) {
-        const later = saveLater(() => hp.querySelector('input')!.value);
+        const later = saveLater(() => trapValue(hp.querySelector('input')));
         form.appendChild(el('div', { cls: 'ib-save-line' }, [later.btn]));
         form.appendChild(later.box);
     }
@@ -2783,9 +2785,11 @@ function render(keepPage: boolean): void {
             return;
         }
         if (BOOT.preview || !meta) return;
-        submit(hp.querySelector('input')!.value);
+        submit(trapValue(hp.querySelector('input')));
     });
 }
+
+const sendIds = sendIdKeeper(randomSendId);
 
 function submit(hpValue: string): void {
     const m = meta!;
@@ -2851,6 +2855,8 @@ function submit(hpValue: string): void {
         // v0.1.394 — abierto desde un widget de contacto.
         if (widgetCtx) body.widget = widgetCtx;
     }
+    // v0.1.520 — reintentar lo mismo no lo guarda dos veces.
+    body.send_id = sendIds.idFor(JSON.stringify([outValues, outUploads, editCode, planPick]));
     readyStamp()
         .then((stamp) => {
             body.stamp = stamp;
@@ -2940,7 +2946,7 @@ function submit(hpValue: string): void {
         })
         .catch(() => {
             if (m.captcha) resetCaptcha();
-            alertBox!.textContent = 'No hay conexión. Revisa tu internet y prueba de nuevo.';
+            alertBox!.textContent = 'No hay conexión. Revisa tu internet y vuelve a enviar: si ya había llegado, no se repite.';
             alertBox!.hidden = false;
             setBusy(false, label);
         });
@@ -3131,7 +3137,7 @@ function endingKids(endingId: string | null): HTMLElement[] {
     const message = ending ? ending.message : m.success_message;
     return [
         el('div', { cls: 'ib-tick', text: '✓', 'aria-hidden': 'true' }),
-        el('h2', { text: recall(title || '¡Gracias!'), 'data-ending': ending?.id ?? null }),
+        el('h2', { text: recall(title || '¡Gracias!'), 'aria-level': '1', 'data-ending': ending?.id ?? null }),
         ...(message ? [paragraphs(recall(message), 'ib-done-msg')] : []),
     ];
 }

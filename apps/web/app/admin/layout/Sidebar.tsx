@@ -17,6 +17,7 @@ import {
     ShieldAlert,
     Pin,
     PinOff,
+    Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -235,6 +236,8 @@ export function Sidebar(): JSX.Element {
     // Sección de operador (superadmin de plataforma): `is_superadmin` de
     // `/auth/me` (no depende de la matriz de capabilities).
     const isSuperadmin = useIsSuperadmin();
+    // v0.1.521 — todas las automatizaciones de la empresa.
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
 
     // Header del panel según la sección del riel: nombre del workspace para
     // los árboles de contenido, título fijo para las navs Ajustes/Plataforma.
@@ -266,6 +269,11 @@ export function Sidebar(): JSX.Element {
                 <>
                     {/* v0.1.385 — lo que más se usa (antes «Recientes»), arriba del árbol. */}
                     <MostUsedPanelSection />
+                    {canAutomations && (
+                        <div data-tour="panel-automations">
+                            <PanelNavItem to="/automations" icon={Zap} label={__('Todas las automatizaciones')} active={pathname === '/automations'} />
+                        </div>
+                    )}
                     {/* v0.1.286 — también con CERO listas: la cabecera y
                         "Nueva lista" no pueden depender de que ya haya una
                         (un workspace nuevo quedaba con el panel en blanco). */}

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { BarChart3, ClipboardList, Copy, ExternalLink, Link2, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BarChart3, ClipboardList, Copy, ExternalLink, Link2, Loader2, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { managedFieldLocks, readMirrorListMarker } from '@imagina-base/shared';
 
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { formPublicUrl, useDeleteForm, useDuplicateForm, useForms, useUpdateForm
 
 const FormBuilder = lazy(() => import('./FormBuilder'));
 const FormStatsSheet = lazy(() => import('./FormStatsSheet').then((m) => ({ default: m.FormStatsSheet })));
+const FormDiscardedSheet = lazy(() => import('./FormDiscardedSheet').then((m) => ({ default: m.FormDiscardedSheet })));
 const FormCreateDialog = lazy(() => import('./FormCreateDialog').then((m) => ({ default: m.FormCreateDialog })));
 
 /**
@@ -35,6 +36,8 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
     const [editingId, setEditingId] = useState<number | null>(null);
     // v0.1.358 — las estadísticas de un formulario.
     const [statsId, setStatsId] = useState<number | null>(null);
+    // v0.1.521 — las respuestas que apartó el anti-robots.
+    const [discardedId, setDiscardedId] = useState<number | null>(null);
     // v0.1.359 — «Nuevo formulario» abre la galería de plantillas.
     const [creating, setCreating] = useState(false);
     // El recién creado puede no estar todavía en la lista (llega con el
@@ -171,6 +174,18 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
                                             {f.submissions_count} {f.submissions_count === 1 ? __('respuesta') : __('respuestas')}
                                             {f.last_submitted_at && ` · ${__('última')} ${formatDateTimeStr(f.last_submitted_at)}`}
                                         </p>
+                                        {(f.discarded_count ?? 0) > 0 && (
+                                            <button
+                                                type="button"
+                                                className="imcrm-mt-1 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-border-0 imcrm-bg-warning/10 imcrm-px-1.5 imcrm-py-1 imcrm-text-[11px] imcrm-font-medium imcrm-text-warning hover:imcrm-bg-warning/20"
+                                                onClick={() => setDiscardedId(f.id)}
+                                                title={__('Las apartó el anti-robots: revisa si alguna es de una persona')}
+                                                data-form-discarded
+                                            >
+                                                <ShieldAlert className="imcrm-h-3 imcrm-w-3" aria-hidden />
+                                                {f.discarded_count === 1 ? __('1 respuesta apartada') : __('%s respuestas apartadas').replace('%s', String(f.discarded_count))}
+                                            </button>
+                                        )}
                                     </div>
                                     <div className="imcrm-flex imcrm-items-center imcrm-gap-1">
                                         <Button variant="ghost" size="icon" aria-label={__('Estadísticas')} title={__('Estadísticas')} onClick={() => setStatsId(f.id)} data-form-stats>
@@ -270,6 +285,11 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
             {statsId !== null && list.find((x) => x.id === statsId) && (
                 <Suspense fallback={null}>
                     <FormStatsSheet open onOpenChange={(o) => !o && setStatsId(null)} listId={listId} form={list.find((x) => x.id === statsId)!} fields={fields.data ?? []} />
+                </Suspense>
+            )}
+            {discardedId !== null && list.find((x) => x.id === discardedId) && (
+                <Suspense fallback={null}>
+                    <FormDiscardedSheet open onOpenChange={(o) => !o && setDiscardedId(null)} listId={listId} form={list.find((x) => x.id === discardedId)!} />
                 </Suspense>
             )}
             {editing && (

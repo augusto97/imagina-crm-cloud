@@ -90,7 +90,7 @@ export function ListFeaturesPanel({ list }: { list: ListSummary }): JSX.Element 
                                 <>
                                     {f.hint}
                                     {f.offNote && (
-                                        <span className="imcrm-mt-1 imcrm-block imcrm-text-muted-foreground/90">{f.offNote}</span>
+                                        <span className="imcrm-mt-1 imcrm-block imcrm-text-muted-foreground">{f.offNote}</span>
                                     )}
                                 </>
                             }

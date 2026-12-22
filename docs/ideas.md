@@ -135,12 +135,17 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | D8 · Encuesta NPS / satisfacción de un clic | medio · S-M | **En parte hecho en v0.1.355**: los formularios tienen la escala NPS (0 a 10) y la matriz para calificar varios aspectos. Queda responder con un clic desde el correo (cada número es un enlace). |
 | D9 · Seguimientos 1 a 1 desde una vista | medio · M | Choca con ADR-S18: sólo con correo propio y con límites. |
 | D10 · Correo hacia una lista o un registro (una dirección propia, sin configurar buzón) | medio-alto · L | De ClickUp. Pide recibir correo en un dominio de la plataforma; hoy la mesa de ayuda lee un buzón por lista. |
+| D15 · Tienda: favoritos (guardar productos para después) | medio-bajo · S | Los filtros por precio y variantes ya están (v0.1.521). |
+| D16 · Tienda: «Avísame cuando llegue» y alerta de poco inventario | medio · S-M | |
+| D17 · Tienda: descuentos automáticos (por cantidad o por monto) y «Repetir pedido» | medio · M | Los cupones ya existen. |
+| D18 · Tienda: opiniones de quienes compraron | medio · M | Con moderación. |
 
 ### E. Automatizaciones
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
 | E3 · Subflujos (una automatización que llama a otra, con sus datos) | medio · M | **Lo demás de E3 salió en v0.1.460**: «Según el valor de…» (varias ramas) y «Si este paso falla» (detener, seguir, reintentar hasta 3 veces u otros pasos). E2 salió completa: «Preguntarle a la IA» también en v0.1.460. |
 | E4 · Scripts en JavaScript aislado | medio-bajo · L | Necesita un sandbox serio. |
+| E7 · Editor de automatizaciones a pantalla completa (el flujo al centro y los ajustes del paso fijos a la derecha) | alto · L | De la revisión de v0.1.520, a pedido del usuario. El mismo formato del constructor de formularios y del editor de la tienda: hoy el panel del lienzo tapa y desenfoca el flujo, y en «Flujo» la configuración empuja los pasos. Con deshacer/rehacer, Ctrl+S, arrastrar pasos, avisos de error sobre cada paso y el resultado de una prueba pintado encima del flujo. Una sola vista en vez de Flujo y Lienzo. |
 
 ### F. Inteligencia artificial
 | Idea | Valor · esfuerzo | Nota |

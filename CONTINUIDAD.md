@@ -458,6 +458,19 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Automatizaciones, tienda, formularios y demás módulos (2026-12-22) —
+v0.1.520** — pedido: «¿Y qué más se puede mejorar u optimizar? Ejemplo, el
+módulo de automatizaciones… no sé si se siente incompleto… el de tienda… Haz
+una revisión del módulo de formularios… Mira todos los otros módulos que
+todavía te falten». Lo claro se corrigió en v0.1.520 y, con el «haz todo lo que
+dijiste», salió en v0.1.521 lo propuesto: pedidos con guía y aviso, todas las
+automatizaciones en una pantalla, vender más en la tienda y las respuestas
+apartadas de los formularios (§11). **Esperando la opinión del usuario**: la
+maqueta del editor de automatizaciones a pantalla completa (E7 de
+`docs/ideas.md`), en https://claude.ai/artifact/449VSJaEenK69eiYrHN5r2 — no
+construirlo hasta que la apruebe. Siguen en el banco de ideas, sin pedir:
+favoritos (D15), D16, D17 y D18.
+
 **Revisión general de la app (2026-12-22) — v0.1.519** — pedido: «has una
 revisión de todos los módulos… corregir y mejorar todo lo que veas mejorable».
 Se recorrió toda la app y la consola de plataforma (más de 100 pantallas en
@@ -1880,6 +1893,45 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.521 (tienda que despacha y vende más, todas las automatizaciones, respuestas apartadas)**
+  — Pedido: «sí, hazme la maqueta del editor de automatizaciones. del resto, haz
+  todo lo que dijiste». La v0.1.520 no salió sola: su contenido va dentro de ésta
+  (mismo PR #532). Migraciones 0149 a 0151.
+  **Pedidos (ADR-S123)**: pestaña «Pedidos» en el editor de la tienda (por estado,
+  buscador, el paso que sigue con un botón, varios a la vez, hoja para imprimir) y
+  los mismos botones en la ficha; al enviar se guardan transportadora, guía y
+  enlace, y quien compró recibe el correo y lo ve en la página de su pedido.
+  **Vender más (ADR-S124)**: página de inicio por secciones, relacionados (relación
+  del catálogo consigo mismo, o la misma categoría), filtros por precio, ofertas y
+  variantes, y carritos sin terminar (casilla sin marcar, un solo correo en horario
+  de la Ley 2300, tabla `shop_carts`, 30 días). Una tienda publicada no cambia
+  sola; la nueva nace con relacionados y filtros.
+  **Todas las automatizaciones** (`/automations`): última corrida, corridas y
+  fallas de 30 días, «Con fallas» / «Activas sin uso», pausar o activar varias
+  (cada cambio pasa por las mismas validaciones y el tope del plan).
+  **Respuestas apartadas (ADR-S125)**: lo que llena el campo trampa espera 15 días
+  en `form_pending_submissions` (`discarded`) y se puede rescatar; de paso, la
+  respuesta sin confirmar que volvía a quedar pendiente perdía su origen.
+  **Al imprimir**, la app se remontaba en su versión de celular (`useMediaQuery`).
+  Pruebas: `shops-merch`, `shops-online`, `forms-advanced` y las de
+  automatizaciones; navegador en escritorio y celular, sin errores de consola.
+- **2026-12-22 · v0.1.520 (cambio menor: envíos repetidos, acciones con buscador y detalles)**
+  — Sin migración ni endpoint. **Envíos públicos**: si se perdía la confirmación
+  y la persona reintentaba, quedaban dos registros / pedidos (y en la agenda
+  «ese horario ya está ocupado»): la página manda `send_id` (al azar, el mismo
+  mientras no cambie el contenido, `schemas/send-id.ts`) y `common/submit-once.ts`
+  (Redis `SET NX`, 30 min) devuelve el resultado del primero; si falló, se suelta;
+  sin clave o sin Redis, como antes. El campo trampa ya no lo llenan los gestores
+  de contraseñas ni el autocompletado, y lo descartado queda en el log.
+  **Automatizaciones**: selector de acciones con grupos y buscador (sinónimos,
+  `groupActions`), lienzo a ≥75 % y a todo el ancho, aviso de variables que no
+  existen (`unknownVariables`), historial con el nombre del registro
+  (`record_title`) y sin el error repetido, condiciones en una fila, textos.
+  **Tienda**: la foto no salta, la barra fija del celular sale sólo si no se ve
+  el botón, contraste y títulos. **Accesibilidad**: `useLabelledControls` enlaza
+  etiqueta y control en tienda, formularios, correos y widgets. Pruebas:
+  `submit-once.spec`, reintento en `forms`/`shops`/`booking.spec`, y en el
+  navegador cortando la respuesta (2 envíos → 1 registro en los tres).
 - **2026-12-22 · v0.1.519 (revisión general: fallos, accesibilidad y estética)**
   — Pedido: «has una revisión de todos los módulos de la app…» y «también
   detecta mejoras visuales o de funcionalidad». Sin migración ni endpoint nuevo.

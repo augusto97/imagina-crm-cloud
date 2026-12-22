@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { SHOP_EDIT_TARGETS, defaultShopConfig, shopProblems } from '@imagina-base/shared';
+import { SHOP_EDIT_TARGETS, defaultShopConfig, shopProblems, shopHomeBlockSchema } from '@imagina-base/shared';
 import { describe, expect, it } from 'vitest';
 
 import { SHOP_EDITOR_SECTIONS, cleanPhone, sameShopConfig, sectionsWithProblems, shopEditorLocation, shopEditorSection, shopSectionSummary } from './shopEditor';
@@ -41,6 +41,20 @@ describe('editor de la tienda (v0.1.412)', () => {
         expect(shopEditorSection('domain')).toBe('domain');
     });
 
+    it('v0.1.521 — «Página de inicio» y «Carritos sin terminar» dicen cómo están', () => {
+        const c = defaultShopConfig();
+        const ctx = { enabled: true, productsCount: 1, ordersListName: null };
+        expect(shopSectionSummary('home', c, ctx)).toBe('Directo a los productos');
+        const block = (id: string, active: boolean) => shopHomeBlockSchema.parse({ id, type: 'offers', active });
+        expect(shopSectionSummary('home', { ...c, home: { ...c.home, blocks: [block('aaaaaa', true), block('bbbbbb', false)] } }, ctx)).toBe('1 sección');
+        expect(shopSectionSummary('home', { ...c, home: { ...c.home, blocks: [block('aaaaaa', true), block('bbbbbb', true)] } }, ctx)).toBe('2 secciones');
+        // El recordatorio nunca nace encendido: escribirle a la gente lo decide la empresa.
+        expect(shopSectionSummary('recover', c, ctx)).toBe('Apagado');
+        expect(shopSectionSummary('recover', { ...c, recover: { ...c.recover, enabled: true, after_hours: 6 } }, ctx)).toBe('Avisa a las 6 h');
+        expect(shopEditorSection('home')).toBe('home');
+        expect(shopEditorSection('recover')).toBe('recover');
+    });
+
     it('lo que falta para publicar se marca en su sección', () => {
         const c = defaultShopConfig();
         const problems = shopProblems(c, { hasOrdersLists: true, priceFieldOk: false });
@@ -74,6 +88,7 @@ describe('editor de la tienda (v0.1.412)', () => {
 
     it('v0.1.418 — ?t=stats abre las estadísticas; lo demás, una sección', () => {
         expect(shopEditorLocation('stats')).toEqual({ mode: 'stats', section: 'catalog' });
+        expect(shopEditorLocation('pedidos')).toEqual({ mode: 'orders', section: 'catalog' });
         expect(shopEditorLocation('measure')).toEqual({ mode: 'edit', section: 'measure' });
         expect(shopEditorLocation('cualquiera')).toEqual({ mode: 'edit', section: 'catalog' });
         expect(shopEditorLocation(null)).toEqual({ mode: 'edit', section: 'catalog' });

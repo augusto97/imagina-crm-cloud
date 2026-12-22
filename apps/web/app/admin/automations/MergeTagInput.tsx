@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Plus, Search, Sparkles } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Plus, Search, Sparkles } from 'lucide-react';
 import { APPROVAL_MERGE_TAGS, BOOKING_MERGE_TAGS, COMMENT_VARIABLES, FILE_VARIABLES, EMAIL_MERGE_TAGS, MEETING_MERGE_TAGS, PAYMENT_MERGE_TAGS, SIGNATURE_MERGE_TAGS, SLA_MERGE_TAGS, SUBSCRIPTION_MERGE_TAGS, WHATS_ACTION_MERGE_TAGS, WHATS_EVENT_MERGE_TAGS, WHATSAPP_MERGE_TAGS } from '@imagina-base/shared';
 
 import { Input } from '@/components/ui/input';
@@ -9,13 +9,14 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { __ } from '@/lib/i18n';
+import { __, _n, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
 import { AutomationFlowContext, StepVariablesContext } from './flowContext';
 import { useAutomationListId } from './config-editors';
 import { useEditLinkForms } from '../forms/useForms';
+import { unknownVariables } from './unknownVariables';
 
 interface MergeTagInputProps {
     value: string;
@@ -129,6 +130,14 @@ export function MergeTagInput({
         }
     };
 
+    // v0.1.520 — en una automatización, avisa de una variable que no existe.
+    const flow = useContext(AutomationFlowContext);
+    const stepVars = useContext(StepVariablesContext);
+    const unknown =
+        flow && (tagContext ?? 'automation') === 'automation' && fields.length > 0
+            ? unknownVariables(value, [...fields.map((f) => f.slug), ...[...stepVars, ...(extraTags ?? [])].flatMap((s) => s.items.map((i) => i.tag))], flow.triggerType)
+            : [];
+
     const filterableFields = fields.filter((f) => f.type !== 'relation');
     const inlineCount = 5; // chips visibles abajo
     const inlineFields = filterableFields.slice(0, inlineCount);
@@ -155,6 +164,17 @@ export function MergeTagInput({
                     className={className}
                     {...rest}
                 />
+            )}
+
+            {unknown.length > 0 && (
+                <p className="imcrm-m-0 imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-[hsl(var(--imcrm-warning-ink))]" role="status" data-testid="merge-tag-unknown">
+                    <AlertTriangle className="imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />
+                    {sprintf(
+                        /* translators: %s: nombres de variables */
+                        _n('%s no es un campo de esta lista: va a salir vacío.', '%s no son campos de esta lista: van a salir vacíos.', unknown.length),
+                        unknown.map((u) => `{{${u}}}`).join(', '),
+                    )}
+                </p>
             )}
 
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1">

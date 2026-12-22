@@ -1036,7 +1036,7 @@ function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSett
                     data-mode={mode}
                 >
                     {mode !== 'design' && (
-                        <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="form-left-panel">
+                        <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="form-left-panel" aria-label={__('Estructura del formulario')}>
                             {mode === 'content' ? (
                                 <>
                                     <PanelHeader icon={ListTree} title={__('Estructura')} subtitle={__('Todo el formulario, en el orden en que se ve. Toca una fila para editarla.')} />
@@ -1051,7 +1051,7 @@ function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSett
                         </aside>
                     )}
                     <main className="imcrm-min-h-0">{preview}</main>
-                    <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-l imcrm-border-border imcrm-bg-card" data-testid="form-right-panel">
+                    <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-l imcrm-border-border imcrm-bg-card" data-testid="form-right-panel" aria-label={__('Ajustes de lo elegido')}>
                         {itemInspector ??
                             elementInspector ??
                             (mode === 'design' ? (

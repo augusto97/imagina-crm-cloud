@@ -1,11 +1,22 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
-import type { ActionMeta, AutomationRun, HookCapture, TriggerMeta } from '@imagina-base/shared';
+import {
+    automationsActiveInputSchema,
+    type ActionMeta,
+    type AutomationOverview,
+    type AutomationRun,
+    type AutomationsActiveInput,
+    type AutomationsActiveResult,
+    type HookCapture,
+    type TriggerMeta,
+} from '@imagina-base/shared';
 import type { FastifyRequest } from 'fastify';
 import { SessionGuard } from '../auth/session.guard';
 import { CapabilitiesGuard } from '../authz/capabilities.guard';
 import { RequireCapability } from '../authz/require-capability.decorator';
 import { TenantGuard } from '../tenancy/tenant.guard';
 import { ConnectorsService } from '../connectors/connectors.service';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { AutomationOverviewService } from './automation-overview.service';
 import { AutomationsService } from './automations.service';
 import { aclOf } from '../tenancy/acl-of';
 import { PlanModule } from '../tenancy/plan-module.decorator';
@@ -102,7 +113,24 @@ export class AutomationsCatalogController {
     constructor(
         private readonly automations: AutomationsService,
         private readonly connectors: ConnectorsService,
+        private readonly overviewSvc: AutomationOverviewService,
     ) {}
+
+    /** v0.1.521 (E8) — Todas las de la empresa, con su última corrida y cuánto corren. */
+    @Get('automations')
+    @RequireCapability('manage_automations')
+    overview(@Req() req: FastifyRequest): Promise<AutomationOverview> {
+        return this.overviewSvc.overview(req.tenant!.tenantId, { userId: req.authUserId as number, role: req.tenant!.role, ...aclOf(req) });
+    }
+
+    /** v0.1.521 — Pausar o activar varias, de cualquier lista. */
+    @Post('automations/active')
+    @HttpCode(200)
+    @RequireCapability('manage_automations')
+    setActive(@Req() req: FastifyRequest, @Body(new ZodValidationPipe(automationsActiveInputSchema)) input: AutomationsActiveInput): Promise<AutomationsActiveResult> {
+        const viewer = { userId: req.authUserId as number, role: req.tenant!.role, ...aclOf(req) };
+        return this.overviewSvc.setActive(req.tenant!.tenantId, viewer, input, (req.authUserId as number | undefined) ?? null);
+    }
 
     @Get('triggers')
     @RequireCapability('manage_automations')

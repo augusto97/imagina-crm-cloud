@@ -7,7 +7,11 @@ import {
     generateShopVariantsSchema,
     publicShopMyOrdersRequestSchema,
     publicShopOrderSchema,
+    publicShopCartSaveSchema,
     publicShopQuoteSchema,
+    type PublicShopCartRestore,
+    type PublicShopCartSaveInput,
+    type ShopCartsDto,
     SHOP_STATS_RANGES,
     shopCouponInputSchema,
     shopStatEventsSchema,
@@ -39,6 +43,13 @@ import {
     type ShopVariantProductDto,
     type SuspendShopInput,
     type UpdateShopInput,
+    shopOrderStatusInputSchema,
+    shopOrderTab,
+    shopOrdersBulkInputSchema,
+    type ShopOrderStatusInput,
+    type ShopOrdersBulkInput,
+    type ShopOrdersBulkResult,
+    type ShopOrdersPageDto,
 } from '@imagina-base/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { fetchContextOf, isCrossSiteEmbed } from '../common/hotlink';
@@ -63,7 +74,9 @@ import { aclOf } from '../tenancy/acl-of';
 import { PlanModule } from '../tenancy/plan-module.decorator';
 import { TenantGuard } from '../tenancy/tenant.guard';
 import { shopImageWidth } from './shop-images.service';
+import { ShopCartsService } from './shop-carts.service';
 import { ShopCouponsService } from './shop-coupons.service';
+import { ShopFulfillmentService } from './shop-fulfillment.service';
 import { ShopOrdersService } from './shop-orders.service';
 import { renderShopPage, shopMessagePage, shopNotFoundPage, shopPageCsp } from './shop-page';
 import { ShopPublicService, type ShopPageInfo } from './shop-public.service';
@@ -91,6 +104,8 @@ export class ShopsController {
         private readonly statsSvc: ShopStatsService,
         private readonly domains: DomainsService,
         private readonly site: ShopSiteService,
+        private readonly fulfillment: ShopFulfillmentService,
+        private readonly carts: ShopCartsService,
         @Inject(DRIZZLE) private readonly db: Db,
     ) {}
 
@@ -193,6 +208,56 @@ export class ShopsController {
         const days = (SHOP_STATS_RANGES as readonly number[]).includes(n) ? n : 30;
         const t = await this.shops.statsTarget(tenantId, id);
         return this.statsSvc.summary({ tenantId, shopId: id, timeZone: await this.statsSvc.timeZone(tenantId), currency: t.currency, titleKey: t.titleKey }, days);
+    }
+
+    /** v0.1.521 (ADR-S123) — Los pedidos de la tienda por estado (`tab`, `q`, `cursor`). */
+    @Get(':id/orders')
+    @RequireCapability('manage_lists')
+    async shopOrders(
+        @Req() req: FastifyRequest,
+        @Param('id', ParseIntPipe) id: number,
+        @Query('tab') tab?: string,
+        @Query('q') q?: string,
+        @Query('cursor') cursorRaw?: string,
+    ): Promise<ShopOrdersPageDto> {
+        const tenantId = req.tenant!.tenantId;
+        await this.shops.get(tenantId, id);
+        const cursor = Number(cursorRaw);
+        return this.fulfillment.list(tenantId, id, { tab: shopOrderTab(tab), q, cursor: Number.isSafeInteger(cursor) && cursor > 0 ? cursor : null });
+    }
+
+    /** v0.1.521 — Mover varios pedidos de estado (y avisarles). Cada uno con el permiso de quien lo hace. */
+    @Post(':id/orders/status')
+    @HttpCode(200)
+    @RequireCapability('manage_lists')
+    async bulkStatus(
+        @Req() req: FastifyRequest,
+        @Param('id', ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(shopOrdersBulkInputSchema)) input: ShopOrdersBulkInput,
+    ): Promise<ShopOrdersBulkResult> {
+        const tenantId = req.tenant!.tenantId;
+        const shop = await this.shops.get(tenantId, id);
+        const out = await this.fulfillment.bulk(tenantId, id, actorOf(req), input);
+        await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.orders_status', targetType: 'shop', targetId: id, targetLabel: shop.name, meta: { status: input.status, updated: out.updated, notified: out.notified } });
+        return out;
+    }
+
+    /** v0.1.521 (ADR-S124) — Las compras sin terminar de quienes pidieron que les recordaran. */
+    @Get(':id/carts')
+    @RequireCapability('manage_lists')
+    async listCarts(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number): Promise<ShopCartsDto> {
+        const tenantId = req.tenant!.tenantId;
+        await this.shops.get(tenantId, id);
+        return this.carts.list(tenantId, id);
+    }
+
+    @Delete(':id/carts/:cartId')
+    @RequireCapability('manage_lists')
+    async removeCart(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number, @Param('cartId', ParseIntPipe) cartId: number): Promise<{ ok: true }> {
+        const tenantId = req.tenant!.tenantId;
+        await this.shops.get(tenantId, id);
+        await this.carts.remove(tenantId, id, cartId);
+        return { ok: true };
     }
 
     /** v0.1.414 — Los productos para elegir a cuál crearle variantes. */
@@ -363,6 +428,19 @@ export class ShopsController {
         return dto;
     }
 
+    /** v0.1.521 — Crear la columna «Productos relacionados» (la lista consigo misma) y dejarla elegida. */
+    @Post(':id/related-column')
+    @RequireCapability('manage_lists')
+    async createRelatedColumn(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number): Promise<ShopDto> {
+        const tenantId = req.tenant!.tenantId;
+        if (!can({ role: req.tenant!.role, ...aclOf(req) }, 'manage_fields')) {
+            throw new ForbiddenException({ code: 'forbidden', message: 'Crear una columna requiere poder gestionar los campos.', data: { status: 403 } });
+        }
+        const dto = await this.shops.createRelatedColumn(tenantId, id);
+        await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.related_column', targetType: 'shop', targetLabel: dto.name, meta: { shop_id: id } });
+        return dto;
+    }
+
     @Post(':id/kind-columns')
     @RequireCapability('manage_lists')
     async createKindColumn(
@@ -414,7 +492,16 @@ export class RecordShopOrderController {
         private readonly orders: ShopOrdersService,
         private readonly records: RecordsService,
         private readonly audit: AuditService,
+        private readonly fulfillment: ShopFulfillmentService,
     ) {}
+
+    /** El panel con el estado y el envío del pedido (v0.1.521). */
+    private async panelOf(tenantId: number, id: number): Promise<ShopOrderPanelDto | null> {
+        const panel = await this.orders.panel(tenantId, id);
+        if (!panel) return null;
+        const order = await this.fulfillment.one(tenantId, id);
+        return order ? { ...panel, order } : panel;
+    }
 
     @Get()
     @RequireCapability('view_records', 'view_own_records')
@@ -422,7 +509,7 @@ export class RecordShopOrderController {
         const tenantId = req.tenant!.tenantId;
         // Casi ningún registro es un pedido: primero lo barato (un índice), y
         // sólo si lo es se chequea que la persona alcance el registro.
-        const panel = await this.orders.panel(tenantId, id);
+        const panel = await this.panelOf(tenantId, id);
         if (!panel) return { data: null };
         await this.records.get(tenantId, actorOf(req), list, id);
         return { data: panel };
@@ -436,7 +523,25 @@ export class RecordShopOrderController {
         await this.records.checkUpdate(tenantId, actorOf(req), list, id, {});
         const out = await this.orders.markPaid(tenantId, req.authUserId!, id);
         await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.mark_paid', targetType: 'record', targetId: id, targetLabel: out.number, meta: { list } });
-        return { data: await this.orders.panel(tenantId, id) };
+        return { data: await this.panelOf(tenantId, id) };
+    }
+
+    /** v0.1.521 (ADR-S123) — Mover el pedido de estado, con su guía y el aviso a quien compró. */
+    @Post('status')
+    @HttpCode(200)
+    @RequireCapability('edit_records', 'edit_own_records')
+    async setStatus(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('id', ParseIntPipe) id: number,
+        @Body(new ZodValidationPipe(shopOrderStatusInputSchema)) input: ShopOrderStatusInput,
+    ): Promise<{ data: { panel: ShopOrderPanelDto | null; notified: boolean } }> {
+        const tenantId = req.tenant!.tenantId;
+        // El registro tiene que ser de esa lista y la persona, poder editarlo.
+        await this.records.checkUpdate(tenantId, actorOf(req), list, id, {});
+        const out = await this.fulfillment.setStatus(tenantId, actorOf(req), id, input);
+        await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.order_status', targetType: 'record', targetId: id, targetLabel: out.order.number, meta: { list, status: input.status, notified: out.notified } });
+        return { data: { panel: await this.panelOf(tenantId, id), notified: out.notified } };
     }
 
     /** v0.1.416 — Volver a mandar el correo con las descargas a quien compró. */
@@ -448,7 +553,7 @@ export class RecordShopOrderController {
         await this.records.checkUpdate(tenantId, actorOf(req), list, id, {});
         const out = await this.orders.resendDownloads(tenantId, id);
         await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.resend_downloads', targetType: 'record', targetId: id, targetLabel: out.number, meta: { list } });
-        return { data: await this.orders.panel(tenantId, id) };
+        return { data: await this.panelOf(tenantId, id) };
     }
 }
 
@@ -767,6 +872,47 @@ export class PublicShopApiController {
         const out = await this.publicSvc.placeOrder(token, input, { ip: req.ip, userAgent: typeof ua === 'string' ? ua.slice(0, 400) : null });
         if (!out) throw notFound();
         return out;
+    }
+
+    /**
+     * v0.1.521 (ADR-S124) — Guardar el carrito de quien marcó «recordarme»:
+     * sin la casilla el cuerpo no valida. Devuelve con qué deshacerlo.
+     */
+    @Post(':token/cart')
+    @HttpCode(200)
+    async saveCart(
+        @Req() req: FastifyRequest,
+        @Param('token') token: string,
+        @Body(new ZodValidationPipe(publicShopCartSaveSchema)) input: PublicShopCartSaveInput,
+        @Res({ passthrough: true }) reply: FastifyReply,
+    ): Promise<{ undo: string | null }> {
+        reply.header('Cache-Control', 'no-store');
+        const out = await this.publicSvc.saveCart(token, input, req.ip);
+        if (!out) throw notFound();
+        return out;
+    }
+
+    @Post(':token/cart/undo')
+    @HttpCode(200)
+    async undoCart(@Param('token') token: string, @Body(new ZodValidationPipe(z.object({ undo: z.string().max(200) }))) input: { undo: string }): Promise<{ ok: true }> {
+        if (!(await this.publicSvc.undoCart(token, input.undo))) throw notFound();
+        return { ok: true };
+    }
+
+    /** El enlace del correo: los productos del carrito (nunca los datos de contacto). */
+    @Get(':token/cart/:code')
+    async restoreCart(@Param('token') token: string, @Param('code') code: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<PublicShopCartRestore> {
+        reply.header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex').header('Referrer-Policy', 'no-referrer');
+        const out = await this.publicSvc.restoreCart(token, code);
+        if (!out) throw new NotFoundException({ code: 'cart_not_found', message: 'Ese carrito ya no está guardado.', data: { status: 404 } });
+        return out;
+    }
+
+    @Post(':token/cart/:code/stop')
+    @HttpCode(200)
+    async stopCart(@Param('token') token: string, @Param('code') code: string): Promise<{ ok: true }> {
+        if (!(await this.publicSvc.stopCart(token, code))) throw new NotFoundException({ code: 'cart_not_found', message: 'Ese carrito ya no está guardado.', data: { status: 404 } });
+        return { ok: true };
     }
 
     /**

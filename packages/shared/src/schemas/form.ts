@@ -18,6 +18,7 @@ import { FORM_RECORD_VALUES_DEFAULT, formRecordValuesSchema } from './form-recor
 import { publicThemeSchema, readPublicTheme, type PublicChoiceStyle } from './public-theme';
 import type { PublicThemeView } from './public-theme-css';
 import { FORM_CALC_VALUE_PREFIX, FORM_PAYMENT_MAX_AMOUNT, FORM_SCALE_MAX_BUTTONS, formConditionCalcKeys, formRecallSlugs, type FormCalcLike } from './form-logic';
+import { SEND_ID_RE } from './send-id';
 
 /**
  * v0.1.275 — Formularios públicos (ADR-S39).
@@ -818,8 +819,32 @@ export interface FormDto {
     embed_origin?: string | null;
     submissions_count: number;
     last_submitted_at: string | null;
+    /** v0.1.521 — Respuestas que el anti-robots apartó y todavía se pueden rescatar (sólo en la lista de formularios). */
+    discarded_count?: number;
     created_at: string;
     updated_at: string;
+}
+
+/** v0.1.521 (ADR-S125) — Los días que se guarda una respuesta apartada por el anti-robots. */
+export const FORM_DISCARDED_KEEP_DAYS = 15;
+/** Cuántas se guardan por formulario (al llegar otra, se va la más vieja). */
+export const FORM_DISCARDED_MAX = 100;
+
+export interface FormDiscardedDto {
+    id: number;
+    created_at: string;
+    expires_at: string;
+    /** Lo que traía el campo que una persona no ve. */
+    trap: string;
+    answers: Array<{ question: string; answer: string }>;
+    /** La página desde donde se envió, si se supo. */
+    page_url: string | null;
+}
+
+export interface FormRescueResult {
+    /** El registro creado (null = quedó esperando que la persona confirme su correo). */
+    record_id: number | null;
+    pending_confirmation: boolean;
 }
 
 export const createFormSchema = z.object({
@@ -1162,6 +1187,8 @@ export const submitFormSchema = z.object({
     attribution: attributionInputSchema,
     /** v0.1.394 (ADR-S99) — Abierto desde un widget de contacto (qué widget y qué botón). */
     widget: widgetSubmitContextSchema,
+    /** v0.1.520 — La clave del envío: un reintento (se perdió la confirmación) no se guarda dos veces. */
+    send_id: z.string().regex(SEND_ID_RE).optional(),
 });
 export type SubmitFormInput = z.infer<typeof submitFormSchema>;
 
