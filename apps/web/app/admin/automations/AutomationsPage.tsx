@@ -524,8 +524,9 @@ export function AutomationsPage(): JSX.Element {
 
     return (
         <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-[1040px] imcrm-flex-col imcrm-gap-5" data-testid="automations-index">
-            <header className="imcrm-flex imcrm-flex-col imcrm-gap-3 sm:imcrm-flex-row sm:imcrm-items-start sm:imcrm-justify-between sm:imcrm-gap-4">
-                <div className="imcrm-flex imcrm-min-w-0 imcrm-items-start imcrm-gap-3">
+            <header className="imcrm-flex imcrm-flex-wrap imcrm-items-start imcrm-justify-between imcrm-gap-x-4 imcrm-gap-y-3">
+                {/* Si no caben los dos, los botones bajan: antes tapaban el título. */}
+                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-basis-80 imcrm-items-start imcrm-gap-3">
                     <Button asChild variant="ghost" size="icon" aria-label={__('Volver a registros')}>
                         <Link to={`/lists/${list.data.slug}/records`}>
                             <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
@@ -552,7 +553,7 @@ export function AutomationsPage(): JSX.Element {
                     </div>
                 </div>
                 {/* v0.1.168 — la plantilla es la opción principal; "En blanco" la segunda. */}
-                <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-gap-2 imcrm-self-start" data-tour="automations-new">
+                <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-2" data-tour="automations-new">
                     <Button className="imcrm-gap-2" onClick={() => setTemplatesOpen(true)}>
                         <LayoutTemplate className="imcrm-h-4 imcrm-w-4" />
                         {__('Desde plantilla')}

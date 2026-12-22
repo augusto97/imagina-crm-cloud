@@ -717,6 +717,8 @@ export const TOURS: TourDef[] = [
                 art: 'ia-chat',
                 title: 'O cuéntalo en palabras',
                 body: '**Describir con IA** arma el disparador y los pasos a partir de lo que escribas, con los campos de esta lista. Los revisas en el editor y nada se guarda hasta que toques **Guardar**.',
+                // En el celular vive dentro del menú «…».
+                mobile: 'skip',
                 when: (ctx) => ctx.can('use_ai_assistant'),
             },
             {

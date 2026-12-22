@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, ListPlus, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListPlus, Plus, Sparkles, Trash2 } from 'lucide-react';
 import {
     ASK_AI_ITEM_TYPE_LABELS,
     ASK_AI_ITEM_TYPES,
@@ -8,14 +8,12 @@ import {
     ASK_AI_OUTPUTS,
     ERROR_VARIABLES,
     ON_ERROR_EXEMPT_ACTIONS,
-    ON_ERROR_MAX_STEPS,
     ON_ERROR_RETRY_MAX,
     SWITCH_MAX_CASES,
     SWITCH_OP_LABELS,
     SWITCH_OPS,
     SWITCH_OPS_WITHOUT_VALUE,
     askAiVariables,
-    caseBranch,
     isRetryableAction,
     isUserWritableType,
     normalizeRelativeDateValue,
@@ -40,12 +38,10 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { __, sprintf } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import type { ActionMeta, ActionSpec } from '@/types/automation';
+import type { ActionSpec } from '@/types/automation';
 import type { FieldEntity } from '@/types/field';
 
 import { insideFail } from './actionsTree';
-import { ActionsEditor } from './config-editors';
 import { useStepPath, useStepVariables } from './flowContext';
 import { MergeTagInput } from './MergeTagInput';
 import { ResultName } from './RecordActionsConfig';
@@ -96,17 +92,12 @@ export function SwitchConfig({
     spec,
     onChange,
     fields,
-    actionsCatalog,
-    nestedInline = true,
 }: {
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
     fields: FieldEntity[];
-    actionsCatalog: ActionMeta[];
-    nestedInline?: boolean;
 }): JSX.Element {
     const cfg = readSwitchConfig(spec.config);
-    const stepPath = useStepPath() ?? [];
     const variables = useStepVariables();
     const rawCases = Array.isArray(spec.config.cases) ? (spec.config.cases as Array<Record<string, unknown>>) : [];
     const sourceField = cfg.source.kind === 'field' ? fields.find((f) => f.id === (cfg.source as { fieldId: number }).fieldId) : undefined;
@@ -329,15 +320,6 @@ export function SwitchConfig({
                             className="imcrm-h-8 imcrm-text-[12px]"
                             aria-label={__('Nombre de la rama')}
                         />
-                        {nestedInline && (
-                            <ActionsEditor
-                                value={c.actions as ActionSpec[]}
-                                onChange={(next) => patchCase(i, { actions: next })}
-                                actionsCatalog={actionsCatalog}
-                                fields={fields}
-                                seqPath={[...stepPath, caseBranch(i)]}
-                            />
-                        )}
                     </div>
                 );
             })}
@@ -363,19 +345,8 @@ export function SwitchConfig({
                     </Badge>
                     <span className="imcrm-text-[12px] imcrm-text-muted-foreground">{__('Si ninguna rama coincide (puede quedar vacío).')}</span>
                 </div>
-                {nestedInline && (
-                    <ActionsEditor
-                        value={cfg.defaultActions as ActionSpec[]}
-                        onChange={(next) => setConfig({ default_actions: next })}
-                        actionsCatalog={actionsCatalog}
-                        fields={fields}
-                        seqPath={[...stepPath, 'default']}
-                    />
-                )}
             </div>
-            {!nestedInline && (
-                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de cada rama se agregan en el flujo, en su propio camino.')}</p>
-            )}
+            <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de cada rama se agregan en el flujo, en su propio camino.')}</p>
         </div>
     );
 }
@@ -623,24 +594,15 @@ const FALLBACK_LABELS: Record<OnErrorFallback, string> = {
 
 /**
  * El editor de «Si este paso falla» de cualquier paso (salvo los
- * contenedores, que no fallan por sí mismos). `nestedInline` = false en el
- * lienzo: los pasos de «Si falla» se arman ahí, en su columna. v0.1.522 —
- * `plain`: ya vive en su propia pestaña, va abierto y sin el plegable.
+ * contenedores, que no fallan por sí mismos), en su pestaña del panel. Los
+ * pasos de «Si falla» se arman en el lienzo, en su camino.
  */
 export function OnErrorEditor({
     spec,
     onChange,
-    fields,
-    actionsCatalog,
-    nestedInline = true,
-    plain = false,
 }: {
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
-    fields: FieldEntity[];
-    actionsCatalog: ActionMeta[];
-    nestedInline?: boolean;
-    plain?: boolean;
 }): JSX.Element | null {
     const stepPath = useStepPath() ?? [];
     if (ON_ERROR_EXEMPT_ACTIONS.includes(spec.type)) return null;
@@ -657,10 +619,9 @@ export function OnErrorEditor({
     const final = cfg.mode === 'retry' ? cfg.ifStillFails : cfg.mode;
     const modes: OnErrorMode[] = ['stop', 'continue', ...(retryable ? (['retry'] as const) : []), ...(inFail ? [] : (['steps'] as const))];
     const fallbacks: OnErrorFallback[] = ['stop', 'continue', ...(inFail ? [] : (['steps'] as const))];
-    const isDefault = cfg.mode === 'stop';
-    const body = (
-        <div className={cn('imcrm-flex imcrm-flex-col imcrm-gap-2.5', !plain && 'imcrm-mt-3')}>
-            {plain && <span className="imcrm-text-sm imcrm-font-medium">{__('Si este paso falla')}</span>}
+    return (
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5">
+            <span className="imcrm-text-sm imcrm-font-medium">{__('Si este paso falla')}</span>
             <Select
                 value={cfg.mode}
                 onChange={(e) => write({ ...cfg, mode: e.target.value as OnErrorMode })}
@@ -674,7 +635,7 @@ export function OnErrorEditor({
                     </option>
                 ))}
             </Select>
-            <p className={cn('imcrm-leading-snug imcrm-text-muted-foreground', plain ? 'imcrm-text-xs' : 'imcrm-text-[11px]')}>
+            <p className="imcrm-text-xs imcrm-leading-snug imcrm-text-muted-foreground">
                 {cfg.mode === 'stop'
                     ? __('La automatización se detiene aquí y queda «Falló» en el historial (y en Problemas).')
                     : cfg.mode === 'continue'
@@ -719,17 +680,7 @@ export function OnErrorEditor({
                             </code>
                         ))}
                     </div>
-                    {nestedInline ? (
-                        <ActionsEditor
-                            value={cfg.actions as ActionSpec[]}
-                            onChange={(next) => write({ ...cfg, actions: next.slice(0, ON_ERROR_MAX_STEPS) })}
-                            actionsCatalog={actionsCatalog}
-                            fields={fields}
-                            seqPath={[...stepPath, 'fail']}
-                        />
-                    ) : (
-                        <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se agregan en el flujo, en su propio camino.')}</p>
-                    )}
+                    <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se agregan en el flujo, en su propio camino.')}</p>
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
                         <Label className="imcrm-shrink-0 imcrm-text-xs">{__('Después')}</Label>
                         <Select
@@ -746,22 +697,5 @@ export function OnErrorEditor({
                 </div>
             )}
         </div>
-    );
-    if (plain) return body;
-
-    return (
-        <details
-            className="imcrm-group imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-px-3 imcrm-py-2.5 [&[open]]:imcrm-bg-card [&[open]]:imcrm-shadow-imcrm-sm"
-            open={!isDefault}
-        >
-            <summary className="imcrm-flex imcrm-cursor-pointer imcrm-list-none imcrm-items-center imcrm-gap-2 imcrm-text-[12px] imcrm-font-medium imcrm-text-foreground/80 [&::-webkit-details-marker]:imcrm-hidden">
-                <AlertTriangle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground" />
-                <span>{__('Si este paso falla')}</span>
-                <Badge variant={isDefault ? 'outline' : 'warning'} className="imcrm-ml-auto">
-                    {cfg.mode === 'retry' ? sprintf(__('Reintentar %d'), cfg.retries) : __(FALLBACK_LABELS[cfg.mode])}
-                </Badge>
-            </summary>
-            {body}
-        </details>
     );
 }

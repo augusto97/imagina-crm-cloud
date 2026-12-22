@@ -149,7 +149,8 @@ export function AutomationStudio({
     const [libraryPref, setLibraryPref] = usePref<'on' | 'off'>('imcrm-automation-library', 'on', ON_OFF);
     const [panelPref, setPanelPref] = usePref<'on' | 'off'>('imcrm-automation-panel', 'off', ON_OFF);
     const [activityPref, setActivityPref] = usePref<'on' | 'off'>('imcrm-automation-activity', 'off', ON_OFF);
-    const [selected, setSelected] = useState<string | null>(() => (editing ? null : preset && preset.actions.length > 0 ? '0' : TRIGGER_KEY));
+    // En el celular el panel tapa todo: una nueva empieza mostrando el flujo.
+    const [selected, setSelected] = useState<string | null>(() => (editing || phone ? null : preset && preset.actions.length > 0 ? '0' : TRIGGER_KEY));
     // El paso recién puesto todavía no «avisa» lo que le falta: se está llenando.
     const [fresh, setFresh] = useState<string | null>(() => (editing ? null : preset && preset.actions.length > 0 ? '0' : TRIGGER_KEY));
     const [tab, setTab] = useState<StepTab>('settings');

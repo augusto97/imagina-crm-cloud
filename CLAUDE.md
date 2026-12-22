@@ -12,7 +12,7 @@
 >   estado actual, hilos abiertos y bitácora. Al empezar una sesión se leen
 >   sus §0–§9 y el comienzo de §10; el resto se busca. **Se actualiza en cada
 >   release.**
-> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S125). Fuente de
+> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S126). Fuente de
 >   verdad de las decisiones técnicas: buscar el ADR del módulo que se toca
 >   (§7 de este archivo dice cuál). No contradecirlo sin proponer un ADR nuevo.
 > - **`docs/historial.md`** — qué se hizo en cada versión hasta v0.1.475, con

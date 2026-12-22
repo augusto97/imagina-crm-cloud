@@ -1930,7 +1930,19 @@ aquí, en el apéndice de `docs/historial.md`.
   **Ayuda**: artículo del editor, guía rápida «¿Cómo veo y ordeno los pasos…?»,
   recorrido, ilustración `auto-lienzo` y escenarios de capturas; de paso se
   arreglaron los que elegían la acción con el menú viejo (roto desde v0.1.520).
-  (pruebas: completar)
+  **Bugs que salieron al probar**: abrir y guardar una automatización perdía la
+  nota y el «apagado» de los pasos (al cargar se copiaban clave por clave → se
+  copia el paso entero); durante la prueba se encendían las líneas de caminos no
+  tomados; los botones del encabezado de «Automatizaciones» tapaban el título en
+  ventanas medianas. Se quitó el editor de pasos anidados viejo, que ya no usaba
+  nadie.
+  **Pruebas**: shared 1350, web 268 en automatizaciones y ayuda (23 archivos del
+  editor), skill de integraciones 7. E2E en escritorio (1440, 1280, 1024 y 800;
+  claro y oscuro) y celular (390): crear, editar, arrastrar, deshacer, probar,
+  historial, actividad, notas, apagar, IA simulada, versiones y el recorrido
+  completo; axe sin faltas. Capturas de ayuda de los escenarios tocados: 18 de 18
+  (dos tenían el selector viejo: `auto-abrir` e `integ-galeria`). **Sin probar**:
+  IA real y el modo oscuro en un teléfono de verdad.
 - **2026-12-22 · v0.1.521 (tienda que despacha y vende más, todas las automatizaciones, respuestas apartadas)**
   — Pedido: «sí, hazme la maqueta del editor de automatizaciones. del resto, haz
   todo lo que dijiste». La v0.1.520 no salió sola: su contenido va dentro de ésta

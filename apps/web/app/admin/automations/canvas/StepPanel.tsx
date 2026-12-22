@@ -315,8 +315,8 @@ function StepPanelBody({ spec, askNote, onNoteAsked, ...p }: StepPanelProps & { 
                             )}
                         </>,
                     )}
-                    {tabs.includes('condition') && panel('condition', <ActionConfigEditor section="condition" spec={spec} onChange={p.onChange} fields={p.ctx.fields} actionsCatalog={p.catalog} nestedInline={false} />)}
-                    {tabs.includes('error') && panel('error', <ActionConfigEditor section="error" spec={spec} onChange={p.onChange} fields={p.ctx.fields} actionsCatalog={p.catalog} nestedInline={false} />)}
+                    {tabs.includes('condition') && panel('condition', <ActionConfigEditor section="condition" spec={spec} onChange={p.onChange} fields={p.ctx.fields} />)}
+                    {tabs.includes('error') && panel('error', <ActionConfigEditor section="error" spec={spec} onChange={p.onChange} fields={p.ctx.fields} />)}
                 </StepScope>
             </LoopScope>
         </PanelFrame>
@@ -440,7 +440,7 @@ function StepSettings({
             />
         );
     }
-    const editor = <ActionConfigEditor section="settings" spec={spec} onChange={onChange} fields={fields} actionsCatalog={catalog} nestedInline={false} />;
+    const editor = <ActionConfigEditor section="settings" spec={spec} onChange={onChange} fields={fields} />;
     if (spec.type === 'switch') return editor;
     if (spec.type === 'for_each_linked') {
         return (

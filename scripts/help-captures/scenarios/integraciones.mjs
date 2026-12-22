@@ -28,9 +28,9 @@ export default [
         title: 'Conectar una app desde la galería',
         steps: [
             { go: '/settings?s=conectores', wait: '[data-testid="imcrm-integration-connect"]:not([disabled])', caption: 'En Ajustes → Integraciones está la galería: cada tarjeta es una app que puedes conectar.' },
-            { click: '[data-integration="whatsapp"] [data-testid="imcrm-integration-connect"]', then: '[data-testid="imcrm-integration-dialog"]', caption: 'Toca «Conectar» en la app que quieres usar.' },
+            { click: '[data-integration="whatsapp_web"] [data-testid="imcrm-integration-connect"]', then: '[data-testid="imcrm-integration-dialog"]', caption: 'Toca «Conectar» en la app que quieres usar.' },
             { shot: '[data-testid="imcrm-integration-dialog"]', caption: 'El cuadro trae los pasos para sacar la clave en el otro servicio y los datos que hay que pegar.' },
-            { fill: '[data-testid="imcrm-integration-field-secret"]', text: 'clave-de-ejemplo-123', caption: 'Pega la clave: se guarda cifrada y nunca se vuelve a mostrar.' },
+            { fill: '[data-testid="imcrm-integration-field-api_key"]', text: 'clave-de-ejemplo-123', caption: 'Pega la clave: se guarda cifrada y nunca se vuelve a mostrar.' },
             { shot: '[data-testid="imcrm-integration-test-to"]', caption: 'Mándate un mensaje de prueba a tu número. Si te llega, toca «Conectar» y listo.' },
         ],
     },

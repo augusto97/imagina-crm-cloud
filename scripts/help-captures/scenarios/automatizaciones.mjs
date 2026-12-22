@@ -75,7 +75,7 @@ export default [
             { go: '/lists/{list:Facturas}/records', wait: '[data-tour="records-table"]', caption: 'Las automatizaciones viven dentro de cada lista. Abre la lista, por ejemplo «Facturas».' },
             { click: '[data-tour="records-automations"]', then: '[data-tour="automations-new"]', caption: 'Arriba, junto al nombre de la lista, toca «Automatizaciones».' },
             { shot: '[data-testid="automations-index"]', caption: 'Aquí ves todas las de esta lista, una por fila: su interruptor, qué la dispara y qué hace, y cuándo corrió por última vez. Para crear una: «Desde plantilla» o «En blanco».' },
-            { click: '[role="button"]:has-text("Marcar vencida")', then: '[data-tour="automation-trigger"]', caption: 'Toca una automatización para abrirla en el editor.' },
+            { click: '[data-testid="automation-row-name"]:has-text("Marcar vencida")', then: '[data-tour="automation-trigger"]', caption: 'Toca una automatización para abrirla en el editor.' },
             { shot: '[data-tour="automation-trigger"]', caption: 'Cada automatización se lee como un camino: la tarjeta de inicio dice cuándo empieza y de ahí siguen sus pasos.' },
         ],
     },
