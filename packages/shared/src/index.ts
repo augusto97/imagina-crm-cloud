@@ -55,6 +55,7 @@ export * from './schemas/comment';
 export * from './schemas/activity';
 export * from './schemas/aggregate';
 export * from './schemas/automation';
+export * from './schemas/automation-overview';
 export * from './schemas/automation-flow';
 export * from './schemas/automation-limits';
 export * from './schemas/automation-records';

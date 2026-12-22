@@ -8,6 +8,7 @@ import { AutomationDispatcher, type BulkEditJob, type TriggerEvent } from '../sr
 import { BulkEditService } from '../src/records/bulk-edit.service';
 import { BulkHistoryService } from '../src/records/bulk-history.service';
 import { AutomationEngine } from '../src/automations/automation-engine.service';
+import { AutomationOverviewService } from '../src/automations/automation-overview.service';
 import { AutomationsRepository } from '../src/automations/automations.repository';
 import { AutomationsService } from '../src/automations/automations.service';
 import { AutomationScheduler } from '../src/automations/automation-scheduler.service';
@@ -187,6 +188,45 @@ describe('AutomationEngine (Postgres real) — modelo flexible', () => {
         });
         expect(blocked.response).toBeNull();
         expect(blocked.error ?? '').toMatch(/SSRF|interna/i);
+    });
+
+    it('todas las de la empresa: con sus corridas, y pausar o activar varias (v0.1.521)', async () => {
+        const overview = new AutomationOverviewService(tenantDb, automationsService);
+        const other = await listsService.create(tenantId, { name: 'Tareas' });
+        const mk = (list: string, name: string, extra: Record<string, unknown> = {}) =>
+            automationsService.create(tenantId, list, { name, trigger_type: 'record_created', trigger_config: {}, actions: [{ type: 'update_field', config: { values: { estado: 'vip' } } }], ...extra } as never);
+        const a = await mk('deals', 'Marcar VIP');
+        const b = await mk('tareas', 'Avisar', { is_active: false });
+        const old = new Date(Date.now() - 45 * 86_400_000);
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx.insert(automationRuns).values([
+                { tenantId, automationId: a.id, status: 'success', createdAt: old },
+                { tenantId, automationId: a.id, status: 'success' },
+                { tenantId, automationId: a.id, status: 'failed', error: 'No se pudo' },
+            ]),
+        );
+        const boss = { userId: ownerId, role: 'admin' } as const;
+        const all = await overview.overview(tenantId, boss);
+        expect(all.lists.map((l) => l.name).sort()).toEqual(['Deals', 'Tareas']);
+        expect(all.automations.find((x) => x.id === a.id)).toMatchObject({ action_types: ['update_field'], runs: 2, failed: 1, last_run: { status: 'failed', error: 'No se pudo' } });
+        // La configuración (que puede traer textos y conexiones) no viaja.
+        expect(JSON.stringify(all)).not.toContain('vip');
+        expect(all).toMatchObject({ hidden_lists: 0, active: 1 });
+
+        const res = await overview.setActive(tenantId, boss, { ids: [a.id, b.id, 999_999], active: false }, ownerId);
+        expect(res).toEqual({ updated: [a.id], failed: [] });
+        expect((await overview.overview(tenantId, boss)).active).toBe(0);
+        expect((await overview.setActive(tenantId, boss, { ids: [a.id, b.id], active: true }, ownerId)).updated.sort()).toEqual([a.id, b.id].sort());
+
+        // Quien ve la lista a medias no ve ni toca sus automatizaciones.
+        await withTenant(pg.db, tenantId, (tx) => tx.update(lists).set({ settings: { permissions: { agent: { view: 'own', create: true, edit: 'own', delete: 'none' } } } }).where(eq(lists.id, other.id)));
+        const agent = { userId: ownerId, role: 'agent' } as const;
+        const part = await overview.overview(tenantId, agent);
+        expect(part.automations.some((x) => x.id === b.id)).toBe(false);
+        expect(part.hidden_lists).toBeGreaterThan(0);
+        const denied = await overview.setActive(tenantId, agent, { ids: [b.id], active: false }, ownerId);
+        expect(denied.updated).toEqual([]);
+        expect(denied.failed[0]).toMatchObject({ id: b.id, name: 'Avisar' });
     });
 
     it('update_field: deal grande (field_filters) → marca VIP; run success con log', async () => {

@@ -34,7 +34,7 @@ import { cn } from '@/lib/utils';
  * por acción para diagnóstico.
  */
 interface AutomationRunsDrawerProps {
-    automation: AutomationEntity;
+    automation: Pick<AutomationEntity, 'id' | 'name'>;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }

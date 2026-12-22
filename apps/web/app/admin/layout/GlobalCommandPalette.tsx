@@ -22,6 +22,7 @@ import {
     Settings,
     ShieldAlert,
     UserRound,
+    Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -38,6 +39,7 @@ import { dashboardColor, dashboardIcon } from '@/lib/dashboardIcon';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { DEFAULT_DASHBOARD_ICON, DEFAULT_LIST_ICON, listColor, listIcon, type ListIconComponent } from '@/lib/listIcons';
 import { paletteMatches, paletteRank } from '@/lib/paletteSearch';
+import { moduleEnabled } from '@/lib/cloudFeatures';
 import { CAP, useCan } from '@/lib/permissions';
 import { pushRecent, useRecents, type RecentItem } from '@/lib/recents';
 import { cn } from '@/lib/utils';
@@ -82,7 +84,7 @@ const EMPTY_LISTS_PREVIEW = 6;
  * Paleta de comandos global (Ctrl/⌘+K, la lupa de la barra superior).
  *
  * v0.1.286 — rehecha a partir de la auditoría de navegación:
- *  - sin entradas muertas (`/lists/new`, `/automations`, `/me` no existen):
+ *  - sin entradas muertas (`/lists/new`, `/me` no existen):
  *    "Crear lista" abre el diálogo de alta, "Mi cuenta" va a Ajustes →
  *    Seguridad;
  *  - REGISTROS de todas las listas por título (`GET /search`, con el ACL de
@@ -114,6 +116,7 @@ export function GlobalCommandPalette({
     const canViewRecords = useCan(CAP.VIEW_RECORDS);
     const canViewOwnRecords = useCan(CAP.VIEW_OWN_RECORDS);
     const canSeeDashboards = canManageDashboards || canAccessAdmin;
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
     const canCreateRecords = useCan(CAP.CREATE_RECORDS);
     const isAdmin = useSession((s) => s.memberships.find((m) => m.tenant_id === s.activeTenantId)?.role === 'admin');
     const theme = useTheme();
@@ -245,7 +248,6 @@ export function GlobalCommandPalette({
         }
 
         // Fase 7 — guías que coinciden con lo escrito.
-        if (typing) out.push(...helpCommands.guides);
 
         const nav: GlobalCommand[] = [
             { id: 'nav-lists', label: __('Todas las listas'), icon: DEFAULT_LIST_ICON, section: __('Ir a'), keywords: 'listas lists inicio', href: '/lists' },
@@ -253,6 +255,9 @@ export function GlobalCommandPalette({
             { id: 'nav-favorites', label: __('Favoritos'), icon: Pin, section: __('Ir a'), keywords: 'anclados pin', href: '/favorites' },
             ...(canSeeDashboards
                 ? [{ id: 'nav-dashboards', label: __('Todos los tableros'), icon: LayoutDashboard, section: __('Ir a'), keywords: 'tableros dashboards', href: '/dashboards' }]
+                : []),
+            ...(canAutomations
+                ? [{ id: 'nav-automations', label: __('Todas las automatizaciones'), icon: Zap, section: __('Ir a'), keywords: 'automatizaciones reglas fallas pausar empresa', href: '/automations' }]
                 : []),
             { id: 'nav-settings', label: __('Ajustes'), icon: Settings, section: __('Ir a'), keywords: 'settings configuracion preferencias', href: '/settings' },
             { id: 'nav-account', label: __('Mi cuenta'), description: __('Contraseña, dispositivos y verificación en dos pasos'), icon: UserRound, section: __('Ir a'), keywords: 'perfil cuenta seguridad contrasena', href: '/settings?s=seguridad' },
@@ -288,6 +293,9 @@ export function GlobalCommandPalette({
         for (const c of [...nav, ...actions]) {
             if (!typing || paletteMatches(`${c.label} ${c.keywords ?? ''}`, q)) out.push(c);
         }
+        // v0.1.521 — las guías van DESPUÉS de los lugares y las acciones: «automatizaciones»
+        // ofrecía siete artículos antes que la pantalla.
+        if (typing) out.push(...helpCommands.guides);
         return out;
     }, [
         query,
@@ -299,6 +307,7 @@ export function GlobalCommandPalette({
         folderName,
         dashboards.data,
         canSeeDashboards,
+        canAutomations,
         canManageLists,
         isSuperadmin,
         onCreateList,
