@@ -4,6 +4,8 @@
  * `/automations/{id}/runs`, `/triggers` y `/actions`.
  */
 
+import type { ActionNote } from '@imagina-base/shared';
+
 export type TriggerSlug = 'record_created' | 'record_updated' | string;
 
 export type ActionSlug = 'update_field' | 'call_webhook' | string;
@@ -43,6 +45,10 @@ export interface ActionSpec {
      * reintentar o hacer otros pasos (`actions`). Ver `readOnError` en shared.
      */
     on_error?: Record<string, unknown> | null;
+    /** v0.1.522 — paso apagado: se salta (con lo que tiene adentro) sin perder su configuración. */
+    disabled?: boolean;
+    /** v0.1.522 — nota pegada al paso en el lienzo. */
+    note?: ActionNote | null;
 }
 
 /**

@@ -119,6 +119,9 @@ export function carryOverSpec(prev: ActionSpec | null, next: ActionSpec, catalog
     if (prev.on_error && !ON_ERROR_EXEMPT_ACTIONS.includes(next.type) && (readOnError(prev.on_error).mode !== 'retry' || isRetryableAction(next.type))) {
         out.on_error = prev.on_error;
     }
+    // v0.1.522 — la nota y el apagado son del lugar en el flujo, no del tipo de paso.
+    if (prev.note) out.note = prev.note;
+    if (prev.disabled) out.disabled = true;
     if (next.type !== 'connector_action') return out;
     const nextApp = connectorApp(next, catalog);
     const nextKey = String(next.config.action_key ?? '');
@@ -179,6 +182,11 @@ const GROUP_OF: Record<string, ActionGroupId> = {
     wait_approval: 'flow',
     for_each_linked: 'flow',
 };
+
+/** El grupo de un paso (para su color en el lienzo). */
+export function actionGroupOf(type: string): ActionGroupId {
+    return type === 'connector_action' ? 'connected' : (GROUP_OF[type] ?? 'other');
+}
 
 /** Otras palabras con que la gente busca lo mismo. */
 const SEARCH_WORDS: Record<string, string> = {

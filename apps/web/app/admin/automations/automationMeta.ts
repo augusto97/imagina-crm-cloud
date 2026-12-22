@@ -835,6 +835,16 @@ export function stableJson(value: unknown): string {
     return JSON.stringify(value ?? null);
 }
 
+/** Un paso que cambió: si sólo se apagó, se encendió o se le puso una nota, se dice eso. */
+function changeText(prev: ActionSpec, next: ActionSpec): string {
+    const bare = (a: ActionSpec): string => stableJson({ ...a, disabled: undefined, note: undefined });
+    if (bare(prev) === bare(next)) {
+        if (Boolean(prev.disabled) !== Boolean(next.disabled)) return next.disabled ? __('Apagó un paso: %s.') : __('Encendió un paso: %s.');
+        return __('Cambió la nota de un paso: %s.');
+    }
+    return __('Cambió un paso: %s.');
+}
+
 /**
  * Qué cambió entre dos versiones, en lenguaje claro: «Renombró…», «La
  * pausó», «Cambió el disparador…», «Agregó: Envía un correo a…», «Quitó…»,
@@ -878,16 +888,16 @@ export function describeVersionChanges(
         });
         const describe = (a: ActionSpec): string => summarizeAction(a, fields, lists, catalog);
         // Un agregado y un quitado del mismo tipo se leen como «cambió».
-        const changed: ActionSpec[] = [];
+        const changed: Array<{ prev: ActionSpec; next: ActionSpec }> = [];
         for (const a of [...added]) {
             const twin = removed.findIndex((r) => r.type === a.type);
             if (twin >= 0) {
+                changed.push({ prev: removed[twin]!, next: a });
                 removed.splice(twin, 1);
                 added.splice(added.indexOf(a), 1);
-                changed.push(a);
             }
         }
-        for (const a of changed) out.push(sprintf(__('Cambió un paso: %s.'), describe(a)));
+        for (const { prev: before, next: a } of changed) out.push(sprintf(changeText(before, a), describe(a)));
         for (const a of added) out.push(sprintf(__('Agregó un paso: %s.'), describe(a)));
         for (const a of removed) out.push(sprintf(__('Quitó un paso: %s.'), describe(a)));
         if (changed.length + added.length + removed.length === 0) out.push(__('Reordenó los pasos.'));

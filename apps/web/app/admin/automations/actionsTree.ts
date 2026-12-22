@@ -167,6 +167,8 @@ export interface StepAt {
 function flatten(seq: ActionSpec[], seqPath: SeqPath): StepAt[] {
     const out: StepAt[] = [];
     seq.forEach((node, i) => {
+        // v0.1.522 — un paso apagado no corre: no deja nada para los siguientes.
+        if (node.disabled) return;
         const path: NodePath = [...seqPath, i];
         out.push({ spec: node, path });
         for (const kid of flowChildLists(node)) out.push(...flatten(kid.actions as ActionSpec[], [...path, kid.branch]));

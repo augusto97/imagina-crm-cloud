@@ -2974,6 +2974,11 @@ export class AutomationEngine {
         for (let i = from; i < actions.length; i++) {
             const spec = normalizeSpec(actions[i]);
             if (!spec) continue;
+            // v0.1.522 — un paso apagado se salta con todo lo que tiene adentro.
+            if (spec.disabled) {
+                log.push(skip(spec.type, 'El paso está apagado.', { path: flowPathKey([...base, i]), disabled: true }));
+                continue;
+            }
             const flow = await this.runStep(ctx, spec, [...base, i], depth);
             log.push(...flow.log);
             if (flow.pause || flow.stop) return { log, ...(flow.pause ? { pause: flow.pause } : {}), ...(flow.stop ? { stop: true } : {}) };
@@ -2996,6 +3001,8 @@ export class AutomationEngine {
         if (!node || !isFlowBranch(branch) || !branchBelongsTo(node.type, branch)) {
             throw new Error('La automatización cambió mientras esperaba: no se encontró dónde seguir.');
         }
+        // v0.1.522 — apagaron el paso que la contenía mientras esperaba: sigue con lo que viene después.
+        if (node.disabled) return this.runSteps(ctx, actions, base, idx + 1, depth);
         const inner = await this.resumeFrom(ctx, flowBranch(node, branch) as ActionSpec[], resumePath.slice(2), [...base, idx, branch], depth + 1);
         if (inner.pause || inner.stop) return inner;
         // Después de los pasos de «Si falla», lo que decía el paso: seguir o terminar.
@@ -6754,8 +6761,8 @@ function fail(action: string, message: string, details: Record<string, unknown> 
     return { action, status: 'failed', message, details };
 }
 
-function skip(action: string, message: string): ActionLogEntry {
-    return { action, status: 'skipped', message, details: {} };
+function skip(action: string, message: string, details: Record<string, unknown> = {}): ActionLogEntry {
+    return { action, status: 'skipped', message, details };
 }
 
 /**
@@ -7068,7 +7075,7 @@ function aiErrorText(err: unknown): string {
 /** v0.1.288 — un paso del árbol con su forma normal (o null si no es un paso). */
 function normalizeSpec(raw: unknown): ActionSpec | null {
     if (!raw || typeof raw !== 'object') return null;
-    const r = raw as { type?: unknown; config?: unknown; condition?: unknown; on_error?: unknown };
+    const r = raw as { type?: unknown; config?: unknown; condition?: unknown; on_error?: unknown; disabled?: unknown };
     if (typeof r.type !== 'string' || r.type === '') return null;
     return {
         type: r.type,
@@ -7076,6 +7083,8 @@ function normalizeSpec(raw: unknown): ActionSpec | null {
         condition: (r.condition as ConditionData | null | undefined) ?? null,
         // v0.1.460 — «Si este paso falla».
         ...(r.on_error && typeof r.on_error === 'object' ? { on_error: r.on_error as Record<string, unknown> } : {}),
+        // v0.1.522 — apagado desde el editor.
+        ...(r.disabled === true ? { disabled: true } : {}),
     };
 }
 

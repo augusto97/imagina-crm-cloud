@@ -195,6 +195,34 @@ export function flowPathKey(path: FlowPath): string {
     return path.join('.');
 }
 
+/**
+ * v0.1.522 — La FORMA de un flujo: qué tipo de paso hay en cada ruta (y, en
+ * «Según el valor de…», qué valor lleva a cada rama). Dos versiones con la
+ * misma forma tienen los mismos pasos en los mismos lugares: lo que contó el
+ * historial con una sirve para la otra. Cambiar un texto o apagar un paso no
+ * la cambia; agregar, quitar o mover un paso sí.
+ */
+export function flowShape(actions: unknown): string {
+    const parts: string[] = [];
+    const walk = (list: unknown, prefix: string, depth: number): void => {
+        if (!Array.isArray(list) || depth > 10) return;
+        list.forEach((a, i) => {
+            if (!a || typeof a !== 'object') return;
+            const node = a as FlowNodeLike;
+            const at = `${prefix}${i}`;
+            let kind = String(node.type ?? '');
+            if (node.type === 'switch') {
+                const cases = (node.config as { cases?: unknown } | undefined)?.cases;
+                kind += `(${(Array.isArray(cases) ? cases : []).map((c) => JSON.stringify([(c as { op?: unknown } | null)?.op ?? '', (c as { value?: unknown } | null)?.value ?? ''])).join(',')})`;
+            }
+            parts.push(`${at}:${kind}`);
+            for (const k of flowChildLists(a)) walk(k.actions, `${at}.${k.branch}.`, depth + 1);
+        });
+    };
+    walk(actions, '', 0);
+    return parts.join('|');
+}
+
 /** Cuántas ramas hay en una ruta (la profundidad del paso). */
 export function flowPathDepth(pathKey: string): number {
     if (pathKey === '') return 0;

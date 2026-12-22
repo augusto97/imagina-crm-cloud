@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { folderKey } from '@imagina-base/shared';
 import type {
+    AutomationActivity,
     AutomationFolderOp,
     AutomationFolders,
     AutomationOverview,
@@ -235,6 +236,20 @@ export function useAutomationVersions(listId: string | number, automationId: num
         },
         enabled: enabled && automationId !== undefined && automationId > 0,
         staleTime: 0,
+    });
+}
+
+/**
+ * v0.1.522 — «Actividad»: por dónde pasaron las corridas de los últimos 30
+ * días. La clave cuelga de `forList` (el id de la lista en el índice 1).
+ */
+export function useAutomationActivity(listId: string | number, automationId: number | undefined, enabled: boolean) {
+    return useQuery({
+        queryKey: [...automationsKeys.forList(listId), 'activity', String(automationId ?? 0)] as const,
+        queryFn: async () => (await api.get<AutomationActivity>(`/lists/${listId}/automations/${automationId}/activity`)).data,
+        enabled: enabled && automationId !== undefined && automationId > 0,
+        // Las corridas entran solas: al mostrarla se trae lo último.
+        staleTime: 15_000,
     });
 }
 
