@@ -246,7 +246,7 @@ export function IntegrationsPanel(): JSX.Element | null {
 
             {connected.length > 0 && (
                 <section className="imcrm-space-y-2">
-                    <h3 className="imcrm-text-sm imcrm-font-semibold">{__('Conectadas')}</h3>
+                    <h2 className="imcrm-text-sm imcrm-font-semibold">{__('Conectadas')}</h2>
                     <ul className="imcrm-divide-y imcrm-divide-border imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card">
                         {connected.map((c) => (
                             <ConnectedRow
@@ -287,7 +287,12 @@ export function IntegrationsPanel(): JSX.Element | null {
             )}
 
             <section className="imcrm-space-y-2">
-                <h3 className="imcrm-text-sm imcrm-font-semibold">{__('Apps')}</h3>
+                <h2 className="imcrm-text-sm imcrm-font-semibold">{__('Apps')}</h2>
+                {INTEGRATIONS.some((def) => info?.catalog?.[def.key]?.stage === 'beta') && (
+                    <p className="imcrm-text-xs imcrm-text-muted-foreground">
+                        {__('Las que dicen «Beta» todavía no se probaron con una cuenta real: pruébalas con un mensaje o un cobro de prueba antes de usarlas con clientes, y avísale a soporte si algo no funciona.')}
+                    </p>
+                )}
                 <div className="imcrm-grid imcrm-gap-3 sm:imcrm-grid-cols-2 xl:imcrm-grid-cols-3">
                     {INTEGRATIONS.map((def) => (
                         <AppTile
@@ -489,11 +494,6 @@ function AppTile({
                 </div>
             </div>
             <p className="imcrm-flex-1 imcrm-text-sm imcrm-text-muted-foreground">{def.tagline}</p>
-            {stage === 'beta' && (
-                <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                    {__('En beta: todavía no se probó con una cuenta real. Pruébala con un mensaje o un cobro de prueba antes de usarla con clientes, y avísale a soporte si algo no funciona.')}
-                </p>
-            )}
             {stage === 'retiring' && replacementName && (
                 <p className="imcrm-text-xs imcrm-text-[hsl(var(--imcrm-warning-ink))]">
                     {__('Se retira: conecta')} {replacementName} {__('en su lugar.')}

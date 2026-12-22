@@ -111,7 +111,7 @@ export function IssuedDocumentsList({ listId, listSlug, recordId }: { listId: nu
                                     {__('Descargar')}
                                 </Button>
                                 {isAdmin && !voided && (
-                                    <Button
+                                    <Button aria-label={__('Anular y emitir de nuevo')}
                                         variant="ghost"
                                         size="sm"
                                         className="imcrm-h-8 imcrm-gap-1.5 imcrm-px-2 imcrm-text-xs imcrm-text-destructive hover:imcrm-text-destructive"

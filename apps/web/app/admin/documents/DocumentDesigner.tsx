@@ -522,7 +522,7 @@ function DesignerBody(props: DocumentDesignerProps & { initialTpl: TemplateDraft
                     <IconToggle label={__('Ver con datos de un registro')} active={mode === 'real'} onClick={() => setMode('real')} icon={Database} />
                     <IconToggle label={__('Ver las variables')} active={mode === 'tags'} onClick={() => setMode('tags')} icon={Braces} />
                 </div>
-                <Button variant="outline" size="sm" className="imcrm-gap-1.5" onClick={openPdf} disabled={!preview}>
+                <Button aria-label={__('Abrir PDF')} variant="outline" size="sm" className="imcrm-gap-1.5" onClick={openPdf} disabled={!preview}>
                     <ExternalLink className="imcrm-h-3.5 imcrm-w-3.5" />
                     <span className="imcrm-hidden sm:imcrm-inline">{__('Abrir PDF')}</span>
                 </Button>

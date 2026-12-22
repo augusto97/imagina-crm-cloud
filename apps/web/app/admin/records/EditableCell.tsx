@@ -513,7 +513,7 @@ function EditableCellInner({
                     className={cn(
                         'imcrm-block imcrm-w-full imcrm-text-left imcrm-min-h-[1.5rem]',
                         !gridMode && 'imcrm-cursor-default',
-                        wrapText ? 'imcrm-whitespace-pre-wrap imcrm-break-words' : 'imcrm-truncate',
+                        wrapText ? 'imcrm-whitespace-pre-wrap imcrm-break-words' : 'imcrm-truncate imcrm-leading-6',
                     )}
                     title={lockedReason ?? dimReason ?? (canEdit ? undefined : __('No editable inline'))}
                 >
@@ -623,7 +623,7 @@ function UserCellEditor({
     if (!open) {
         if (grid) {
             return (
-                <div className="imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-truncate imcrm-text-left" data-testid={`imcrm-user-cell-${field.slug}`}>
+                <div className="imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-truncate imcrm-leading-6 imcrm-text-left" data-testid={`imcrm-user-cell-${field.slug}`}>
                     {renderCellValue(field, value)}
                 </div>
             );
@@ -636,7 +636,7 @@ function UserCellEditor({
                     setArmed(true);
                 }}
                 disabled={pending}
-                className="imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-truncate imcrm-rounded imcrm--mx-1 imcrm-px-1 imcrm-text-left hover:imcrm-bg-accent/40"
+                className="imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-truncate imcrm-leading-6 imcrm-rounded imcrm--mx-1 imcrm-px-1 imcrm-text-left hover:imcrm-bg-accent/40"
                 title={__('Click para asignar')}
                 data-testid={`imcrm-user-cell-${field.slug}`}
             >
@@ -687,7 +687,7 @@ function TeamCellEditor({
     if (!open) {
         if (grid) {
             return (
-                <div className={cn('imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-text-left', wrap ? '' : 'imcrm-truncate')} data-testid={`imcrm-team-cell-${field.slug}`}>
+                <div className={cn('imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-text-left', wrap ? '' : 'imcrm-truncate imcrm-leading-6')} data-testid={`imcrm-team-cell-${field.slug}`}>
                     {renderCellValue(field, value)}
                 </div>
             );
@@ -700,7 +700,7 @@ function TeamCellEditor({
                     setArmed(true);
                 }}
                 disabled={pending}
-                className="imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-truncate imcrm-rounded imcrm--mx-1 imcrm-px-1 imcrm-text-left hover:imcrm-bg-accent/40"
+                className="imcrm-block imcrm-min-h-[1.5rem] imcrm-w-full imcrm-truncate imcrm-leading-6 imcrm-rounded imcrm--mx-1 imcrm-px-1 imcrm-text-left hover:imcrm-bg-accent/40"
                 title={__('Click para elegir el equipo')}
                 data-testid={`imcrm-team-cell-${field.slug}`}
             >

@@ -33,6 +33,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { browserTimeZone, formatDate, formatNumber, getTenantTimeZone } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
@@ -361,7 +362,7 @@ const CHARGE_VIA_LABEL: Record<AgencyCharge['via'], string> = {
 
 async function copy(text: string): Promise<boolean> {
     try {
-        await navigator.clipboard.writeText(text);
+        await copyText(text);
         return true;
     } catch {
         return false;

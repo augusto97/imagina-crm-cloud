@@ -32,7 +32,7 @@ export function StoreColumnBadge({ fieldId }: { fieldId: number }): JSX.Element 
         const cls = 'imcrm-h-3 imcrm-w-3 imcrm-shrink-0';
         if (lock) {
             return (
-                <span title={__(lock.reason)} data-testid="managed-col-locked" className="imcrm-text-muted-foreground/70">
+                <span title={__(lock.reason)} data-testid="managed-col-locked" className="imcrm-text-muted-foreground">
                     <Lock className={cls} aria-label={__('La escribe una sincronización')} />
                 </span>
             );
@@ -51,7 +51,7 @@ export function StoreColumnBadge({ fieldId }: { fieldId: number }): JSX.Element 
     const cls = 'imcrm-h-3 imcrm-w-3 imcrm-shrink-0';
     if (kind === 'store_locked') {
         return (
-            <span title={sprintf(__('Viene de %s: se edita allá.'), source)} data-testid="store-col-locked" className="imcrm-text-muted-foreground/70">
+            <span title={sprintf(__('Viene de %s: se edita allá.'), source)} data-testid="store-col-locked" className="imcrm-text-muted-foreground">
                 <Lock className={cls} aria-label={__('Sólo lectura')} />
             </span>
         );

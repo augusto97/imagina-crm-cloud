@@ -418,7 +418,7 @@ function HeaderChip({ field }: { field: FieldEntity }): JSX.Element {
                 <span className="imcrm-truncate">{field.label}</span>
             </span>
             <span className="imcrm-flex imcrm-min-h-[22px] imcrm-min-w-0 imcrm-max-w-full imcrm-items-center imcrm-truncate imcrm-text-[13px] imcrm-font-medium imcrm-text-foreground">
-                {isEmpty(value) ? <span className="imcrm-font-normal imcrm-text-muted-foreground/60">{editable ? __('Agregar') : '—'}</span> : renderCellValue(field, value)}
+                {isEmpty(value) ? <span className="imcrm-font-normal imcrm-text-muted-foreground">{editable ? __('Agregar') : '—'}</span> : renderCellValue(field, value)}
             </span>
         </>
     );
@@ -463,7 +463,7 @@ function FieldPopover({ field, className, hover = 'hover:imcrm-bg-accent', child
                 <button
                     type="button"
                     className={cn(className, 'imcrm-transition-colors focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring', hover)}
-                    aria-label={`${__('Editar')} ${field.label}`}
+                    title={`${__('Editar')} ${field.label}`}
                 >
                     {children}
                 </button>

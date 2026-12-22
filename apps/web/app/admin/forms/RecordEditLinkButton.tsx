@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { formatLongDate } from '@/lib/tenantFormat';
@@ -64,7 +65,7 @@ function EditLinkDialog({ listId, recordId, forms, onClose }: { listId: number; 
             const out = await createEditLink(listId, formId, recordId);
             setLink({ formId, ...out });
             try {
-                await navigator.clipboard.writeText(out.url);
+                await copyText(out.url);
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1800);
             } catch {
@@ -80,7 +81,7 @@ function EditLinkDialog({ listId, recordId, forms, onClose }: { listId: number; 
     const copy = async (): Promise<void> => {
         if (!current) return;
         try {
-            await navigator.clipboard.writeText(current.url);
+            await copyText(current.url);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
         } catch {

@@ -86,7 +86,7 @@ export function DashboardPeriodPicker({
                     )}
                     data-tour="dashboard-period"
                     data-testid="imcrm-dashboard-period"
-                    aria-label={__('Período y comparación del tablero')}
+                    title={__('Período y comparación del tablero')}
                 >
                     <CalendarDays className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" />
                     <span className="imcrm-truncate imcrm-font-medium">{periodPickerLabel(period, compare)}</span>

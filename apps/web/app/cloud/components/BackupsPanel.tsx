@@ -227,7 +227,7 @@ export function BackupsPanel(): JSX.Element | null {
                                 <DatabaseBackup className="imcrm-h-4 imcrm-w-4" aria-hidden />
                             </span>
                             <div>
-                                <CardTitle>Sistema · Copias de seguridad</CardTitle>
+                                <CardTitle>Copias de seguridad</CardTitle>
                                 <CardDescription>
                                     Una copia completa = base de datos + archivos subidos + ajustes de plataforma + secretos del
                                     servidor. Con ella se vuelve a un estado anterior o se levanta la app en otro servidor.
@@ -430,7 +430,7 @@ export function BackupsPanel(): JSX.Element | null {
                                         <th className="imcrm-py-1 imcrm-pr-3 imcrm-font-medium">Tamaño</th>
                                         <th className="imcrm-py-1 imcrm-pr-3 imcrm-font-medium">Contenido</th>
                                         <th className="imcrm-py-1 imcrm-pr-3 imcrm-font-medium">Prueba</th>
-                                        <th className="imcrm-py-1 imcrm-font-medium"></th>
+                                        <th className="imcrm-py-1 imcrm-font-medium"><span className="imcrm-sr-only">Acciones</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>

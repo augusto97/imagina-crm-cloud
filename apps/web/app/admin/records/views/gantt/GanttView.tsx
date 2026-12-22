@@ -953,7 +953,7 @@ export function GanttView({
                 {bundle.isFetching && <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin imcrm-text-muted-foreground" aria-label={__('Cargando…')} />}
                 <div className="imcrm-flex-1" />
                 {data?.meta.truncated && (
-                    <span className="imcrm-rounded-md imcrm-bg-amber-500/15 imcrm-px-2 imcrm-py-1 imcrm-text-[11px] imcrm-font-medium imcrm-text-amber-700 dark:imcrm-text-amber-400">
+                    <span className="imcrm-rounded-md imcrm-bg-amber-500/10 imcrm-px-2 imcrm-py-1 imcrm-text-[11px] imcrm-font-medium imcrm-text-amber-700 dark:imcrm-text-amber-400">
                         {sprintf(__('Se muestran los primeros %d: filtra para ver el resto.'), GANTT_MAX_ROWS)}
                     </span>
                 )}

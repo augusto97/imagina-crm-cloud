@@ -111,10 +111,15 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
     text-transform: uppercase; letter-spacing: .03em; color: var(--muted);
     padding: 10px 14px; border-bottom: 1px solid var(--border); white-space: nowrap;
   }
-  thead th.sortable { cursor: pointer; user-select: none; }
-  thead th.sortable:hover { color: var(--fg); }
+  thead th.sortable { padding: 0; }
+  .plw-sort { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 10px 14px; cursor: pointer; }
+  thead th.plw-th-num { text-align: right; }
+  .plw-sort:hover { color: var(--fg); }
+  .plw-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .plw-foot[hidden] { display: none; }
+  .plw-tablewrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   thead th .arrow { opacity: .6; font-size: 10px; margin-left: 4px; }
-  tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tbody td { min-width: 104px; padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
   tbody tr:last-child td { border-bottom: 0; }
   tbody tr:hover { background: var(--row-hover); }
   .plw-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
@@ -130,6 +135,7 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
 </style>
 </head>
 <body>
+<main>
   <div class="plw-head">
     <div style="display:flex;align-items:center;gap:10px">
       <img id="plw-logo" alt="" hidden style="width:32px;height:32px;border-radius:6px;object-fit:contain" />
@@ -138,7 +144,7 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
         <p class="plw-desc" id="plw-desc" hidden></p>
       </div>
     </div>
-    <input type="search" class="plw-search" id="plw-search" placeholder="Buscar…" hidden />
+    <input type="search" class="plw-search" id="plw-search" placeholder="Buscar…" aria-label="Buscar en la lista" hidden />
   </div>
   <div class="plw-tablewrap">
     <table>
@@ -146,11 +152,12 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
       <tbody id="plw-tbody"><tr><td class="plw-state">Cargando…</td></tr></tbody>
     </table>
   </div>
-  <div class="plw-foot">
-    <button class="plw-btn" id="plw-prev" disabled>← Anterior</button>
+  <div class="plw-foot" id="plw-foot" hidden>
+    <button type="button" class="plw-btn" id="plw-prev" disabled>← Anterior</button>
     <span class="plw-state" id="plw-page" style="padding:0"></span>
-    <button class="plw-btn" id="plw-next" disabled>Siguiente →</button>
+    <button type="button" class="plw-btn" id="plw-next" disabled>Siguiente →</button>
   </div>
+</main>
 
 <script nonce="${escapeHtml(nonce)}">
 (function () {
@@ -162,6 +169,7 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
   var cursorStack = [];       // pila de cursores para "Anterior"
   var cursor = null;          // offset actual (null = primera página)
   var nextCursor = null;
+  var sortedNow = false;
 
   var els = {
     title: document.getElementById('plw-title'),
@@ -173,6 +181,8 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
     prev: document.getElementById('plw-prev'),
     next: document.getElementById('plw-next'),
     page: document.getElementById('plw-page'),
+    foot: document.getElementById('plw-foot'),
+    wrap: document.querySelector('.plw-tablewrap'),
   };
 
   function esc(v) {
@@ -281,18 +291,30 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
         var parts = sort.split(':');
         if (parts[0] === f.slug) arrow = parts[1] === 'desc' ? '▼' : '▲';
       }
-      html += '<th class="' + (canSort ? 'sortable' : '') + '" data-slug="' + esc(f.slug) + '">' +
-        esc(f.label) + (arrow ? '<span class="arrow">' + arrow + '</span>' : '') + '</th>';
+      var label = esc(f.label) + (arrow ? '<span class="arrow" aria-hidden="true">' + arrow + '</span>' : '');
+      // El encabezado de una cifra va a la derecha, como sus valores.
+      var numeric = ['number', 'currency', 'percent'].indexOf(f.type) !== -1;
+      var cls = [canSort ? 'sortable' : '', numeric ? 'plw-th-num' : ''].filter(Boolean).join(' ');
+      html += '<th scope="col"' + (cls ? ' class="' + cls + '"' : '') + (arrow ? ' aria-sort="' + (arrow === '▼' ? 'descending' : 'ascending') + '"' : '') +
+        ' data-slug="' + esc(f.slug) + '">' + (canSort ? '<button type="button" class="plw-sort">' + label + '</button>' : label) + '</th>';
     });
     els.thead.innerHTML = html;
+    // El encabezado se vuelve a dibujar al ordenar: el foco sigue en la misma columna.
+    if (sortedNow && sort) {
+      var again = Array.prototype.filter.call(els.thead.children, function (th) { return th.getAttribute('data-slug') === sort.split(':')[0]; })[0];
+      if (again && again.querySelector('.plw-sort')) again.querySelector('.plw-sort').focus();
+      sortedNow = false;
+    }
     if (meta.sort_allowed.length) {
       Array.prototype.forEach.call(els.thead.querySelectorAll('th.sortable'), function (th) {
-        th.addEventListener('click', function () {
+        th.querySelector('.plw-sort').addEventListener('click', function () {
+          sortedNow = true;
           var slug = th.getAttribute('data-slug');
           var dir = 'asc';
           if (sort && sort.split(':')[0] === slug && sort.split(':')[1] === 'asc') dir = 'desc';
           sort = slug + ':' + dir;
           cursorStack = []; cursor = null;
+          renderHead();
           load();
         });
       });
@@ -325,6 +347,7 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
         nextCursor = page.meta && page.meta.next_cursor;
         els.prev.disabled = cursorStack.length === 0;
         els.next.disabled = !nextCursor;
+        els.foot.hidden = cursorStack.length === 0 && !nextCursor;
       })
       .catch(function () {
         els.tbody.innerHTML = '<tr><td class="plw-state" colspan="' + (meta ? meta.fields.length : 1) + '">No se pudo cargar.</td></tr>';
@@ -371,6 +394,11 @@ export function renderPublicListPage(token: string, name: string, nonce = ''): s
           document.documentElement.style.setProperty('--accent', m.branding.primary_color);
         }
         if (m.branding.logo_url) { els.logo.src = m.branding.logo_url; els.logo.hidden = false; }
+      }
+      // Publicada sin elegir columnas: antes quedaba una página vacía con dos botones apagados.
+      if (!m.fields.length) {
+        els.wrap.innerHTML = '<p class="plw-empty">Esta lista todavía no muestra ninguna columna.</p>';
+        return;
       }
       if (m.search_enabled) els.search.hidden = false;
       if (m.default_sort) sort = m.default_sort;

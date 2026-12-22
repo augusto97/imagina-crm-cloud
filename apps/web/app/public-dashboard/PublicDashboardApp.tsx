@@ -133,7 +133,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
         <DashboardBundleContext.Provider value={{ period: bundle.period, filters: [] }}>
             <WidgetDataOverrideContext.Provider value={override}>
                 <MemberDirectoryContext.Provider value={directory}>
-                    <div className="imcrm-min-h-screen imcrm-bg-background imcrm-text-foreground" data-testid="imcrm-public-dashboard">
+                    <main className="imcrm-min-h-screen imcrm-bg-background imcrm-text-foreground" data-testid="imcrm-public-dashboard">
                         <div
                             className="imcrm-mx-auto imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-p-4 sm:imcrm-p-6"
                             style={{ maxWidth: layout.maxWidth, fontFamily: layout.fontFamily, ...root.style }}
@@ -221,7 +221,7 @@ export function PublicDashboardApp({ token, dark }: { token: string | null; dark
                                 )}
                             </div>
                         </div>
-                    </div>
+                    </main>
                 </MemberDirectoryContext.Provider>
             </WidgetDataOverrideContext.Provider>
         </DashboardBundleContext.Provider>

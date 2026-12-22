@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { useFields } from '@/hooks/useFields';
+import { copyText } from '@/lib/copyText';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { __ } from '@/lib/i18n';
 
@@ -106,7 +107,7 @@ export function FormsPanel({ listId, listName, listSettings }: { listId: number;
     };
 
     const copyLink = (url: string): void => {
-        void navigator.clipboard.writeText(url).then(
+        void copyText(url).then(
             () => toast.success(__('Enlace copiado')),
             () => toast.error(__('No se pudo copiar')),
         );

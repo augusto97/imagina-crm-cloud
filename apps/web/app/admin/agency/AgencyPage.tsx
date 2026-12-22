@@ -7,6 +7,7 @@ import { agencyPlatformPricing, type AgencyClient, type AgencyOverview } from '@
 import { relativeTime } from '@/admin/activity/activityText';
 import { initials } from '@/admin/layout/WorkspaceSwitcher';
 import { Badge } from '@/components/ui/badge';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm-dialog';
@@ -142,7 +143,7 @@ export function AgencyPage(): JSX.Element {
                     {__('Cargando…')}
                 </p>
             ) : clients.isError ? (
-                <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las empresas cliente.')}</p>
+                <LoadError query={clients} title={__('No se pudieron cargar las empresas cliente')} />
             ) : (clients.data ?? []).length === 0 ? (
                 <Card className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-p-8 imcrm-text-center" data-testid="agency-empty">
                     <Building2 className="imcrm-h-8 imcrm-w-8 imcrm-text-muted-foreground" aria-hidden />

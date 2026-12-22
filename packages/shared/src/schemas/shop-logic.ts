@@ -413,6 +413,19 @@ const ROLE_WORDS: Record<keyof ShopCatalogFields, string[]> = {
 };
 
 /**
+ * «Stock mínimo» avisa cuándo reponer: no es ni lo que hay ni lo mínimo que se
+ * puede comprar. Tomado como compra mínima, la tienda obligaba a llevar esas
+ * unidades (v0.1.519).
+ */
+function isStockAlertName(role: keyof ShopCatalogFields, f: { label: string; slug: string }): boolean {
+    const name = ` ${foldName(f.label)} ${foldName(f.slug.replace(/_/g, ' '))} `;
+    const aboutStock = / (stock|inventario|existencias|reposicion|reorden|bodega|almacen) /.test(name);
+    if (role === 'price' || role === 'qty_min' || role === 'qty_max' || role === 'qty_step') return aboutStock;
+    if (role === 'stock') return aboutStock && / (minim[oa]s?|maxim[oa]s?|alerta|aviso|reposicion|reorden|min|max) /.test(name);
+    return false;
+}
+
+/**
  * Propone qué campo cumple cada papel, por el nombre y el tipo. Un campo no
  * cumple dos papeles. El precio y el «precio antes» comparten tipo: gana el
  * nombre (si ninguno dice «antes», el primer numérico es el precio).
@@ -455,6 +468,7 @@ export function suggestShopCatalog(
         let pick: { id: number; s: number } | null = null;
         for (const f of fields) {
             if (used.has(f.id) || !types.includes(f.type)) continue;
+            if (isStockAlertName(role, f)) continue;
             const s = score(role, f) + (role === 'name' && f.is_primary ? 4 : 0);
             // El «precio antes» sólo por nombre; el resto también por tipo (con desempate por nombre).
             if (s === 0 && role !== 'name' && role !== 'price' && role !== 'images') continue;

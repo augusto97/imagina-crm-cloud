@@ -9,6 +9,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useFields } from '@/hooks/useFields';
 import { useToast } from '@/components/ui/toast';
 import { api, ApiError } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
@@ -160,7 +161,7 @@ function PortalAccessButtonInner({ list, record }: Props): JSX.Element | null {
         if (!lastPath) return;
         const url = lastUrl ?? `${window.location.origin}${lastPath}`;
         try {
-            await navigator.clipboard.writeText(url);
+            await copyText(url);
             toast.success(__('Enlace copiado al portapapeles.'));
         } catch {
             toast.info(__('Enlace de acceso'), url);
@@ -218,7 +219,7 @@ function PortalAccessButtonInner({ list, record }: Props): JSX.Element | null {
     const copyEntry = async (): Promise<void> => {
         if (!entryUrl) return;
         try {
-            await navigator.clipboard.writeText(entryUrl);
+            await copyText(entryUrl);
             toast.success(__('Enlace de entrada al portal copiado.'));
         } catch {
             toast.info(__('Enlace de entrada al portal'), entryUrl);

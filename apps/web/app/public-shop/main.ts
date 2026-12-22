@@ -850,7 +850,7 @@ function indexProducts(): void {
 
 function header(): HTMLElement {
     const m = meta!;
-    const brand = el('button', { cls: 's-brand', type: 'button', 'aria-label': 'Ir al inicio de la tienda' }, [
+    const brand = el('button', { cls: 's-brand', type: 'button', 'aria-label': `${m.title || m.company}: ir al inicio de la tienda` }, [
         m.logo_url ? el('img', { cls: 's-logo', src: m.logo_url, alt: m.company || m.title }) : null,
         !m.logo_url || m.title ? el('span', { cls: 's-name', text: m.title || m.company }) : null,
     ]);
@@ -2107,7 +2107,7 @@ function cxReset(): void {
 /** El encabezado del pago: el logo (lleva al inicio) y la bolsa (vuelve al carrito o a la tienda). */
 function cxHead(home: { label: string; go: () => void }): HTMLElement {
     const m = meta!;
-    const brand = el('button', { cls: 's-cx-brand', type: 'button', 'aria-label': 'Ir al inicio de la tienda' }, [
+    const brand = el('button', { cls: 's-cx-brand', type: 'button', 'aria-label': `${m.title || m.company}: ir al inicio de la tienda` }, [
         m.logo_url ? el('img', { src: m.logo_url, alt: m.company || m.title }) : null,
         !m.logo_url || m.title ? el('span', { text: m.title || m.company }) : null,
     ]);

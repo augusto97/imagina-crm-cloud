@@ -576,6 +576,15 @@ describe('v0.1.424 — la descripción corta', () => {
         expect(suggestShopCatalog([f(1, 'Nombre', 'text'), f(2, 'Resumen', 'number')]).summary).toBeNull();
     });
 
+    it('«Stock mínimo» no es la compra mínima ni el stock (v0.1.519)', () => {
+        const c = suggestShopCatalog([f(1, 'Producto', 'text'), f(2, 'Stock mínimo', 'number'), f(3, 'Stock', 'number')]);
+        expect(c.stock).toBe(3);
+        expect(c.qty_min).toBeNull();
+        expect(suggestShopCatalog([f(1, 'Producto', 'text'), f(2, 'Inventario máximo', 'number')])).toMatchObject({ stock: null, qty_max: null });
+        expect(c.price).toBeNull();
+        expect(suggestShopCatalog([f(1, 'Producto', 'text'), f(2, 'Cantidad mínima', 'number'), f(3, 'Precio', 'currency')])).toMatchObject({ qty_min: 2, price: 3 });
+    });
+
     it('sin una columna que parezca descripción corta, queda vacía (y el nombre no se usa dos veces)', () => {
         const c = suggestShopCatalog([f(1, 'Nombre', 'text'), f(2, 'Descripción', 'long_text')]);
         expect(c.summary).toBeNull();

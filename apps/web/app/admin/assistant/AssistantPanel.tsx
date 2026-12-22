@@ -399,7 +399,7 @@ export function AssistantPanel(): JSX.Element | null {
     );
 
     return (
-        <aside
+        <div
             data-testid="imcrm-ai-panel"
             data-tour="assistant-panel"
             data-wide={sidebar ? '1' : undefined}
@@ -418,7 +418,7 @@ export function AssistantPanel(): JSX.Element | null {
                 sidebar ? 'lg:imcrm-w-[min(1040px,82vw)]' : 'sm:imcrm-w-[460px]',
             )}
         >
-            <header className="imcrm-flex imcrm-h-12 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-border-b imcrm-border-border imcrm-px-2">
+            <div className="imcrm-flex imcrm-h-12 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-border-b imcrm-border-border imcrm-px-2">
                 {!sidebar && (
                     <Button
                         variant={view === 'history' ? 'secondary' : 'ghost'}
@@ -482,7 +482,7 @@ export function AssistantPanel(): JSX.Element | null {
                 <Button variant="ghost" size="icon" aria-label={__('Cerrar')} onClick={assistantPanel.close} data-testid="imcrm-ai-close">
                     <X className="imcrm-h-4 imcrm-w-4" />
                 </Button>
-            </header>
+            </div>
 
             <div className="imcrm-flex imcrm-min-h-0 imcrm-flex-1">
                 {sidebar && (
@@ -525,7 +525,7 @@ export function AssistantPanel(): JSX.Element | null {
                                             {st!.can_configure && (
                                                 <Link
                                                     to="/settings?s=asistente"
-                                                    className="imcrm-mt-2 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-font-medium imcrm-text-primary hover:imcrm-underline"
+                                                    className="imcrm-mt-2 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-font-medium imcrm-text-foreground imcrm-underline imcrm-underline-offset-2"
                                                     onClick={assistantPanel.close}
                                                 >
                                                     <Settings className="imcrm-h-3.5 imcrm-w-3.5" /> {__('Configurar el asistente')}
@@ -705,6 +705,6 @@ export function AssistantPanel(): JSX.Element | null {
                     </div>
                 )}
             </div>
-        </aside>
+        </div>
     );
 }

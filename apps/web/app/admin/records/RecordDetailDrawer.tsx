@@ -761,12 +761,12 @@ export function RecordDetailDrawer({
                                 {(listName ?? listSlug) !== undefined && (
                                     <>
                                         {listName ?? listSlug}
-                                        <span className="imcrm-mx-1.5 imcrm-text-muted-foreground/80">/</span>
+                                        <span className="imcrm-mx-1.5 imcrm-text-muted-foreground">/</span>
                                     </>
                                 )}
                                 {/* El NOMBRE del registro, no su id (el id va aparte). */}
                                 <span className="imcrm-text-foreground/80">{title}</span>
-                                <span className="imcrm-ml-1.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground/70">#{record.id}</span>
+                                <span className="imcrm-ml-1.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">#{record.id}</span>
                             </SheetDescription>
                             {statusField && (
                                 <RecordStatusControl
@@ -1022,7 +1022,7 @@ export function RecordDetailDrawer({
                                             <ChevronRight className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                                         )}
                                         {__('Campos')}
-                                        <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground/70">
+                                        <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground">
                                             {fields.length - (titleField ? 1 : 0)}
                                         </span>
                                     </button>

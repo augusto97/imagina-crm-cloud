@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PAYMENT_STATUS_OPTIONS, type PaymentLinkStatus } from '@imagina-base/shared';
 import { Check, Copy } from 'lucide-react';
 
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
@@ -44,10 +45,10 @@ export function CopyButton({ value, label, testId }: { value: string; label?: st
             type="button"
             data-testid={testId}
             onClick={() => {
-                void navigator.clipboard?.writeText(value).then(() => {
+                void copyText(value).then(() => {
                     setCopied(true);
                     window.setTimeout(() => setCopied(false), 1500);
-                });
+                }, () => undefined);
             }}
             className="imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-px-1.5 imcrm-py-1 imcrm-text-xs imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
             title={__('Copiar')}

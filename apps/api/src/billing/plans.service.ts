@@ -99,6 +99,11 @@ export class PlansService {
         return (await this.load()).map.has(slug);
     }
 
+    /** El nombre que ve la gente («Prueba»), no el identificador interno («trial»). */
+    async label(slug: string): Promise<string> {
+        return (await this.load()).list.find((p) => p.slug === slug)?.name ?? slug;
+    }
+
     /** Límites de un plan: DB → fallback built-in → ilimitado si es desconocido. */
     async limits(slug: string): Promise<PlanLimits> {
         const fromDb = (await this.load()).map.get(slug);

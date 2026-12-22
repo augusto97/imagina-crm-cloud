@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useAttachments } from '@/hooks/useAttachments';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { sanitizeHref } from '@/lib/safeHref';
 import type { ResolvedV2Block } from '@/lib/crmTemplates';
@@ -212,7 +213,7 @@ export function ActionButtonView({ block, record }: ActionButtonViewProps): JSX.
     const handleClick = async (): Promise<void> => {
         if (actionType === 'copy') {
             try {
-                await navigator.clipboard.writeText(resolvedTarget);
+                await copyText(resolvedTarget);
                 toast.success(__('Copiado al portapapeles'));
             } catch {
                 toast.error(__('No se pudo copiar'));
@@ -331,7 +332,7 @@ function MarkdownEditView({
                     onChange={(e) => onChange(e.target.value)}
                     autoFocus
                     placeholder={'# Título\n\n**bold** *italic* `code`\n\n- item\n- item'}
-                    className="imcrm-flex-1 imcrm-w-full imcrm-resize-none imcrm-rounded imcrm-border imcrm-border-input imcrm-bg-background imcrm-p-2 imcrm-font-mono imcrm-text-xs imcrm-leading-relaxed imcrm-text-foreground imcrm-outline-none focus:imcrm-border-primary focus:imcrm-ring-0 placeholder:imcrm-italic placeholder:imcrm-text-muted-foreground/70"
+                    className="imcrm-flex-1 imcrm-w-full imcrm-resize-none imcrm-rounded imcrm-border imcrm-border-input imcrm-bg-background imcrm-p-2 imcrm-font-mono imcrm-text-xs imcrm-leading-relaxed imcrm-text-foreground imcrm-outline-none focus:imcrm-border-primary focus:imcrm-ring-0 placeholder:imcrm-italic placeholder:imcrm-text-muted-foreground"
                 />
             ) : (
                 <button

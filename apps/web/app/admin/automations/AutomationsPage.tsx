@@ -27,6 +27,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { folderKey } from '@imagina-base/shared';
 
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -494,9 +495,7 @@ export function AutomationsPage(): JSX.Element {
 
     if (!list.data) {
         return (
-            <div className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-4 imcrm-text-sm imcrm-text-destructive">
-                {__('Lista no encontrada.')}
-            </div>
+            <LoadError query={list} title={__('No se pudo cargar la lista')} goneTitle={__('Lista no encontrada')} back={{ to: '/lists', label: __('Volver a Listas') }} />
         );
     }
 
@@ -535,14 +534,14 @@ export function AutomationsPage(): JSX.Element {
                         <h1 className="imcrm-text-xl imcrm-font-semibold imcrm-tracking-tight">{__('Automatizaciones')}</h1>
                         <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground" data-testid="automations-subtitle">
                             {hasAny
-                                ? sprintf(
-                                      counts.all === 1
-                                          ? __('1 automatización en «%2$s» · %3$d activa')
-                                          : __('%1$d automatizaciones en «%2$s» · %3$d activas'),
-                                      counts.all,
-                                      list.data.name,
-                                      counts.active,
-                                  )
+                                ? [
+                                      sprintf(
+                                          counts.all === 1 ? __('1 automatización en «%2$s»') : __('%1$d automatizaciones en «%2$s»'),
+                                          counts.all,
+                                          list.data.name,
+                                      ),
+                                      counts.active === 1 ? __('1 activa') : sprintf(__('%d activas'), counts.active),
+                                  ].join(' · ')
                                 : sprintf(__('Reglas que se disparan cuando algo cambia en %s.'), list.data.name)}
                         </p>
                     </div>
@@ -570,12 +569,7 @@ export function AutomationsPage(): JSX.Element {
             </header>
 
             {automations.isError && (
-                <div className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
-                    <AlertCircle className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4" />
-                    <span>
-                        {sprintf(__('No se pudieron cargar las automatizaciones: %s'), (automations.error as Error).message)}
-                    </span>
-                </div>
+                <LoadError query={automations} title={__('No se pudieron cargar las automatizaciones')} />
             )}
 
             {automations.isLoading ? (
@@ -1115,7 +1109,7 @@ function StatusChip({
             )}
         >
             {label}
-            <span className={cn('imcrm-tabular-nums', on ? 'imcrm-opacity-80' : 'imcrm-text-muted-foreground', alarm && !on && 'imcrm-text-destructive')}>
+            <span className={cn('imcrm-tabular-nums', !on && 'imcrm-text-muted-foreground', alarm && !on && 'imcrm-text-destructive')}>
                 {count}
             </span>
         </button>
@@ -1141,7 +1135,7 @@ function ChoiceMenu<T extends string>({
 }): JSX.Element {
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+            <DropdownMenuTrigger aria-label={label} asChild>
                 <Button variant="outline" size="sm" className="imcrm-h-9 imcrm-gap-1.5" data-testid={testId} title={`${title}: ${label}`}>
                     <Icon className="imcrm-h-4 imcrm-w-4" />
                     <span className="imcrm-hidden lg:imcrm-inline">{label}</span>

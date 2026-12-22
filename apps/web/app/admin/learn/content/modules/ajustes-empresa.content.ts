@@ -790,7 +790,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'El registro de actividad' },
             {
                 t: 'p',
-                md: '**Ajustes → Registro de actividad** (sólo para admins) muestra quién cambió la configuración de la empresa o borró datos: quién creó o borró una lista, cambió permisos, publicó un formulario, invitó o quitó a alguien, cambió el plan, el correo o el dominio, importó datos o vació la papelera. Las acciones destructivas se marcan como **destructiva**. Los cambios de cada registro (quién movió una oportunidad de etapa) se ven en la actividad de su propia ficha.',
+                md: '**Ajustes → Registro de actividad** (sólo para admins) muestra quién cambió la configuración de la empresa o borró datos: quién creó o borró una lista, cambió permisos, publicó un formulario, invitó o quitó a alguien, cambió el plan, el correo o el dominio, importó datos o vació la papelera. Lo que borró o quitó algo se marca con **Borró o quitó**, y lo que dejó algo a la vista de gente de afuera, con **Visible afuera**. Los cambios de cada registro (quién movió una oportunidad de etapa) se ven en la actividad de su propia ficha.',
             },
             {
                 t: 'example',

@@ -22,6 +22,7 @@ import {
 } from '@imagina-base/shared';
 
 import { Avatar } from '@/components/ui/avatar';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { chipSoftStyle, colorVar, type OptionColor } from '@/components/ui/color-picker';
@@ -610,16 +611,18 @@ export function KanbanView({
                         </DropdownMenu>
                     )}
                 </div>
-                <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
-                    <label className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground">
-                        {__('Carriles')}
+                {/* En el celular van en una sola fila: cada control en la suya le
+                    quitaba al tablero media pantalla. */}
+                <div className="imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-2 sm:imcrm-w-auto sm:imcrm-flex-wrap">
+                    <label className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground sm:imcrm-flex-none">
+                        <span className="imcrm-sr-only sm:imcrm-not-sr-only">{__('Carriles')}</span>
                         <Select
                             value={laneField?.id ?? ''}
                             onChange={(e) => {
                                 const id = e.target.value === '' ? null : Number(e.target.value);
                                 saveSettings({ ...settings, laneFieldId: id, collapsedLanes: [] });
                             }}
-                            className="imcrm-h-8 imcrm-w-auto imcrm-min-w-[8rem] imcrm-text-xs"
+                            className="imcrm-h-8 imcrm-w-full imcrm-min-w-0 imcrm-text-xs sm:imcrm-w-auto sm:imcrm-min-w-[8rem]"
                             data-testid="imcrm-kanban-lane-select"
                         >
                             <option value="">{__('Sin carriles')}</option>
@@ -630,15 +633,15 @@ export function KanbanView({
                             ))}
                         </Select>
                     </label>
-                    <label className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground">
-                        {__('Totales')}
+                    <label className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground sm:imcrm-flex-none">
+                        <span className="imcrm-sr-only sm:imcrm-not-sr-only">{__('Totales')}</span>
                         <Select
                             value={valueField?.id ?? ''}
                             onChange={(e) => {
                                 const id = e.target.value === '' ? null : Number(e.target.value);
                                 saveSettings({ ...settings, valueFieldId: id });
                             }}
-                            className="imcrm-h-8 imcrm-w-auto imcrm-min-w-[8rem] imcrm-text-xs"
+                            className="imcrm-h-8 imcrm-w-full imcrm-min-w-0 imcrm-text-xs sm:imcrm-w-auto sm:imcrm-min-w-[8rem]"
                             data-testid="imcrm-kanban-value-select"
                         >
                             <option value="">{__('Sólo cantidad')}</option>
@@ -652,7 +655,7 @@ export function KanbanView({
                     {canEditView && (
                         <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)} data-testid="imcrm-kanban-configure">
                             <Settings2 className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Configurar tablero')}
+                            <span className="imcrm-sr-only sm:imcrm-not-sr-only">{__('Configurar tablero')}</span>
                         </Button>
                     )}
                 </div>
@@ -672,13 +675,7 @@ export function KanbanView({
             )}
 
             {bundle.isError && !bundle.data ? (
-                <div role="alert" className="imcrm-rounded-lg imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-px-4 imcrm-py-3 imcrm-text-sm imcrm-text-destructive">
-                    {sprintf(
-                        /* translators: %s: error message */
-                        __('No se pudo cargar el tablero: %s'),
-                        bundle.error instanceof Error ? bundle.error.message : '',
-                    )}
-                </div>
+                <LoadError query={bundle} title={__('No se pudieron cargar los registros')} />
             ) : loadingFirst ? (
                 // v0.1.503 (K1) — columnas con tarjetas, con la forma del tablero.
                 <KanbanSkeleton />
@@ -1102,7 +1099,7 @@ function EmptyHint({ dragging, small = false }: { dragging: boolean; small?: boo
     return (
         <div
             className={cn(
-                'imcrm-flex imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-border-2 imcrm-border-dashed imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground/70',
+                'imcrm-flex imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-border-2 imcrm-border-dashed imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground',
                 dragging ? 'imcrm-border-primary/40' : 'imcrm-border-border/50',
                 small ? 'imcrm-py-3' : 'imcrm-py-8',
             )}

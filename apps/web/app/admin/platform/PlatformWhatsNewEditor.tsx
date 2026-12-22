@@ -456,6 +456,8 @@ export function PlatformWhatsNewEditor({
                                     <input
                                         ref={fileRef}
                                         type="file"
+                                        aria-label={__('Elegir la imagen')}
+                                        tabIndex={-1}
                                         accept="image/png,image/jpeg,image/webp,image/gif"
                                         className="imcrm-sr-only"
                                         id="wn-image-file"

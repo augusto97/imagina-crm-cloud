@@ -109,7 +109,7 @@ function ActivityRow({
                             <time
                                 dateTime={entry.created_at}
                                 title={exact}
-                                className="imcrm-whitespace-nowrap imcrm-text-muted-foreground/80"
+                                className="imcrm-whitespace-nowrap imcrm-text-muted-foreground"
                             >
                                 · {relativeTime(entry.created_at)}
                             </time>
@@ -159,13 +159,13 @@ function ChangeLine({
             <p className="imcrm-text-[13px] imcrm-leading-snug imcrm-text-muted-foreground">
                 {descriptionSentence(change)}
                 {time !== null && (
-                    <time dateTime={time} title={exact} className="imcrm-whitespace-nowrap imcrm-text-muted-foreground/80">
+                    <time dateTime={time} title={exact} className="imcrm-whitespace-nowrap imcrm-text-muted-foreground">
                         {' · '}
                         {relativeTime(time)}
                     </time>
                 )}
                 {to !== null && (
-                    <span className="imcrm-mt-0.5 imcrm-block imcrm-truncate imcrm-italic imcrm-text-muted-foreground/80">«{to}»</span>
+                    <span className="imcrm-mt-0.5 imcrm-block imcrm-truncate imcrm-italic imcrm-text-muted-foreground">«{to}»</span>
                 )}
             </p>
         );
@@ -198,7 +198,7 @@ function ChangeLine({
                 <time
                     dateTime={time}
                     title={exact}
-                    className="imcrm-whitespace-nowrap imcrm-text-muted-foreground/80"
+                    className="imcrm-whitespace-nowrap imcrm-text-muted-foreground"
                 >
                     {' · '}
                     {relativeTime(time)}

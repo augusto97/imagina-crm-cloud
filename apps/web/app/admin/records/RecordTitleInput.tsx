@@ -83,7 +83,7 @@ export function RecordTitleInput({
                 'imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-transparent imcrm-bg-transparent',
                 'imcrm-px-1.5 imcrm-py-0.5 imcrm-outline-none imcrm-transition-colors',
                 'hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-background',
-                'placeholder:imcrm-font-normal placeholder:imcrm-text-muted-foreground/70',
+                'placeholder:imcrm-font-normal placeholder:imcrm-text-muted-foreground',
             )}
         />
     );

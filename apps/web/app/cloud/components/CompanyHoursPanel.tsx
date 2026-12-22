@@ -152,7 +152,7 @@ export function CompanyHoursPanel({ canEdit }: { canEdit: boolean }): JSX.Elemen
                             {canEdit && (
                                 <>
                                     {' · '}
-                                    <Link to="/settings?s=formato" className="imcrm-text-primary hover:imcrm-underline">
+                                    <Link to="/settings?s=formato" className="imcrm-text-primary imcrm-underline imcrm-decoration-primary/40 imcrm-underline-offset-2 hover:imcrm-decoration-current">
                                         {__('Cambiar la zona')}
                                     </Link>
                                 </>
@@ -168,7 +168,7 @@ export function CompanyHoursPanel({ canEdit }: { canEdit: boolean }): JSX.Elemen
                 )}
 
                 <section className="imcrm-flex imcrm-flex-col imcrm-gap-2" data-tour="business-hours-week">
-                    <h3 className="imcrm-text-sm imcrm-font-semibold">{__('Días y horas')}</h3>
+                    <h2 className="imcrm-text-sm imcrm-font-semibold">{__('Días y horas')}</h2>
                     <p className="imcrm-text-xs imcrm-text-muted-foreground">
                         {__('Un día puede tener varios tramos (por ejemplo, de 8:00 a 12:00 y de 14:00 a 18:00 para el almuerzo).')}
                     </p>
@@ -183,7 +183,7 @@ export function CompanyHoursPanel({ canEdit }: { canEdit: boolean }): JSX.Elemen
                 </section>
 
                 <section className="imcrm-flex imcrm-flex-col imcrm-gap-2" data-tour="business-hours-holidays">
-                    <h3 className="imcrm-text-sm imcrm-font-semibold">{__('Festivos')}</h3>
+                    <h2 className="imcrm-text-sm imcrm-font-semibold">{__('Festivos')}</h2>
                     <Select
                         value={country ?? ''}
                         disabled={!canEdit}

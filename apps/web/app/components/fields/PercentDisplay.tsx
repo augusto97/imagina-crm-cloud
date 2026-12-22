@@ -19,7 +19,7 @@ export function PercentDisplay({ value, config }: Props): JSX.Element {
 
     const pct = Math.min(Math.max(n, 0), 100);
     return (
-        <span className="imcrm-inline-flex imcrm-w-full imcrm-min-w-0 imcrm-items-center imcrm-gap-2">
+        <span className="imcrm-inline-flex imcrm-w-full imcrm-min-w-0 imcrm-items-center imcrm-gap-2 imcrm-align-middle">
             <span
                 className="imcrm-h-1.5 imcrm-min-w-[36px] imcrm-flex-1 imcrm-overflow-hidden imcrm-rounded-full imcrm-bg-muted"
                 aria-hidden

@@ -7,6 +7,7 @@ import { openFilePreview } from '@/components/files/filePreview';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
@@ -152,7 +153,7 @@ function SignatureItem({ r, listId, recordId, canEdit }: { r: SignatureRequestDt
 
     const copy = async (s: SignerDto): Promise<void> => {
         if (!s.link) return;
-        await navigator.clipboard?.writeText(s.link).catch(() => undefined);
+        await copyText(s.link).catch(() => undefined);
         toast.success(__('Enlace copiado'), sprintf(__('Es personal: mándaselo sólo a %s.'), s.name));
     };
 

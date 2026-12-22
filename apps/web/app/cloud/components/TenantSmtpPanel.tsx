@@ -10,6 +10,7 @@ import { Check, Copy, Mail, Stethoscope } from 'lucide-react';
 import { api, useSession } from '@/cloud/session';
 import { explainSendError, tlsMismatch, formatSmtpRate, parseSmtpRate } from './smtpHelp';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -509,7 +510,7 @@ function DnsSection(): JSX.Element {
 
     const handleCopy = async (key: string, text: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(key);
             setTimeout(() => setCopied(null), 1500);
         } catch {

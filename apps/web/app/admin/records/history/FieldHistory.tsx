@@ -290,7 +290,7 @@ export function RestorePreviousButton({
             data-testid="imcrm-activity-restore"
             className={cn(
                 'imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1 imcrm-py-0.5 imcrm-text-[11px] imcrm-font-medium imcrm-transition-colors',
-                blocked.ok ? 'imcrm-text-primary hover:imcrm-bg-primary/10' : 'imcrm-text-muted-foreground/70 hover:imcrm-bg-accent',
+                blocked.ok ? 'imcrm-text-primary hover:imcrm-bg-primary/10' : 'imcrm-text-muted-foreground hover:imcrm-bg-accent',
             )}
         >
             {pendingKey !== null ? <Loader2 className="imcrm-h-3 imcrm-w-3 imcrm-animate-spin" aria-hidden /> : <RotateCcw className="imcrm-h-3 imcrm-w-3" aria-hidden />}

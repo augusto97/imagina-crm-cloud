@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 
 import { useConfirm } from '@/components/ui/confirm-dialog';
+import { copyText } from '@/lib/copyText';
 import { formulaDeleteWarning } from '@/lib/formulaDependents';
 import { showIfDeleteWarning } from '@/lib/fieldVisibility';
 import {
@@ -170,7 +171,7 @@ export function FieldHeaderMenu({
 
     const handleCopyId = async (): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(String(field.id));
+            await copyText(String(field.id));
             toast.success(__('ID de campo copiado'), `#${field.id}`);
         } catch {
             toast.error(__('No se pudo copiar al portapapeles'));

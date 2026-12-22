@@ -67,7 +67,7 @@ export function SystemUpdatesPanel(): JSX.Element | null {
                             <RefreshCw className="imcrm-h-4 imcrm-w-4" aria-hidden />
                         </span>
                         <div>
-                            <CardTitle>Sistema · Actualizaciones</CardTitle>
+                            <CardTitle>Actualizaciones</CardTitle>
                             <CardDescription>
                                 Actualización del servidor desde GitHub Releases (superadmin).
                             </CardDescription>

@@ -176,7 +176,7 @@ export class BillingService {
         if (count >= limit) {
             throw new ForbiddenException({
                 code: 'plan_limit_reached',
-                message: `Alcanzaste el límite de ${limit} registros del plan ${plan}`,
+                message: `Alcanzaste el límite de ${limit} registros del plan «${await this.plans.label(plan)}»`,
                 data: { status: 403, errors: { plan: 'límite de registros' } },
             });
         }
@@ -186,10 +186,10 @@ export class BillingService {
      * Tope de registros del plan (null = ilimitado). Se lee FUERA de la
      * transacción de alta — ver `assertRecordRoomInTx`.
      */
-    async recordLimit(tenantId: number): Promise<{ limit: number; plan: Plan } | null> {
+    async recordLimit(tenantId: number): Promise<{ limit: number; plan: Plan; label?: string } | null> {
         const { plan } = await this.planStatus(tenantId);
         const limit = (await this.plans.limits(plan)).max_records;
-        return limit === null ? null : { limit, plan };
+        return limit === null ? null : { limit, plan, label: await this.plans.label(plan) };
     }
 
     /**
@@ -201,7 +201,7 @@ export class BillingService {
      * El tope se pide antes con `recordLimit`: leerlo aquí abriría una segunda
      * conexión con ésta ocupada (y con el pool lleno, se trancarían).
      */
-    async assertRecordRoomInTx(tx: Tx, tenantId: number, cap: { limit: number; plan: Plan }, additional = 1): Promise<void> {
+    async assertRecordRoomInTx(tx: Tx, tenantId: number, cap: { limit: number; plan: Plan; label?: string }, additional = 1): Promise<void> {
         // Lejos del tope no hace falta ni la fila ni contar la tabla entera
         // de la empresa en cada alta (era O(registros) con todas las altas de
         // la empresa esperando). Cerca del tope, todo como siempre.
@@ -215,8 +215,8 @@ export class BillingService {
                 code: 'plan_limit_reached',
                 message:
                     additional > 1
-                        ? `Se superaría el límite de ${cap.limit} registros del plan ${cap.plan} (tienes ${count}, se agregarían ${additional})`
-                        : `Alcanzaste el límite de ${cap.limit} registros del plan ${cap.plan}`,
+                        ? `Se superaría el límite de ${cap.limit} registros del plan «${cap.label ?? cap.plan}» (tienes ${count}, se agregarían ${additional})`
+                        : `Alcanzaste el límite de ${cap.limit} registros del plan «${cap.label ?? cap.plan}»`,
                 data: { status: 403, errors: { plan: 'límite de registros' } },
             });
         }
@@ -249,7 +249,7 @@ export class BillingService {
         if (count + additional > limit) {
             throw new ForbiddenException({
                 code: 'plan_limit_reached',
-                message: `Se superaría el límite de ${limit} registros del plan ${plan} (tienes ${count}, se agregarían ${additional})`,
+                message: `Se superaría el límite de ${limit} registros del plan «${await this.plans.label(plan)}» (tienes ${count}, se agregarían ${additional})`,
                 data: { status: 403, errors: { plan: 'límite de registros' } },
             });
         }
@@ -271,7 +271,7 @@ export class BillingService {
         if (count >= limit) {
             throw new ForbiddenException({
                 code: 'plan_limit_reached',
-                message: `Alcanzaste el límite de ${limit} usuarios del plan ${plan}. Quita a alguien o pasa a un plan mayor.`,
+                message: `Alcanzaste el límite de ${limit} usuarios del plan «${await this.plans.label(plan)}». Quita a alguien o pasa a un plan mayor.`,
                 data: { status: 403, errors: { plan: 'límite de usuarios' } },
             });
         }
@@ -292,7 +292,7 @@ export class BillingService {
         if (count >= limit) {
             throw new ForbiddenException({
                 code: 'plan_limit_reached',
-                message: `Tu plan ${plan} permite ${limit} automatizaciones activas y ya tienes ${count}. Pausa otra, guárdala pausada o pasa a un plan mayor.`,
+                message: `Tu plan «${await this.plans.label(plan)}» permite ${limit} automatizaciones activas y ya tienes ${count}. Pausa otra, guárdala pausada o pasa a un plan mayor.`,
                 data: { status: 403, errors: { plan: 'límite de automatizaciones' } },
             });
         }
@@ -344,7 +344,7 @@ export class BillingService {
         if (count >= limit) {
             throw new ForbiddenException({
                 code: 'plan_limit_reached',
-                message: `Alcanzaste el límite de ${limit} invitados del plan ${plan}. Quita a alguien o pasa a un plan mayor.`,
+                message: `Alcanzaste el límite de ${limit} invitados del plan «${await this.plans.label(plan)}». Quita a alguien o pasa a un plan mayor.`,
                 data: { status: 403, errors: { limit: 'max_guests' } },
             });
         }

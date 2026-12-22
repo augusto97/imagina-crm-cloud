@@ -2,6 +2,7 @@ import { memo, useMemo, useState, type ReactNode } from 'react';
 import { Check, CheckSquare2, Copy, Square } from 'lucide-react';
 import { Link } from 'react-router';
 
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -116,10 +117,10 @@ function ListView({ b, onNavigate }: { b: Extract<Block, { t: 'list' }>; onNavig
 function CodeBlock({ lang, code }: { lang: string; code: string }): JSX.Element {
     const [copied, setCopied] = useState(false);
     const copy = (): void => {
-        void navigator.clipboard.writeText(code).then(() => {
+        void copyText(code).then(() => {
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     };
     return (
         <div className="imcrm-overflow-hidden imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-muted/50" data-testid="imcrm-ai-md-code">

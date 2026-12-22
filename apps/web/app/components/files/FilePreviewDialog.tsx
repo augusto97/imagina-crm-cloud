@@ -353,6 +353,8 @@ function TextView({ url, mimeType, onError }: { url: string; mimeType: string; o
             <pre
                 className="imcrm-m-0 imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-auto imcrm-whitespace-pre imcrm-rounded-md imcrm-bg-neutral-950 imcrm-p-4 imcrm-font-mono imcrm-text-xs imcrm-leading-relaxed imcrm-text-neutral-100 imcrm-ring-1 imcrm-ring-white/10"
                 data-testid="imcrm-preview-text"
+                role="region"
+                aria-label={__('Contenido del archivo')}
                 tabIndex={0}
             >
                 {text}

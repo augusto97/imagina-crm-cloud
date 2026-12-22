@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/toast';
 import { useFields } from '@/hooks/useFields';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __ } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
@@ -129,7 +130,7 @@ function RecordPaymentsPanelInner({
                         onCreated={(link) => {
                             setCollecting(false);
                             refresh();
-                            void navigator.clipboard?.writeText(link.url).catch(() => undefined);
+                            void copyText(link.url).catch(() => undefined);
                             toast.success(__('Link de pago creado'), __('Ya está copiado: pégaselo al cliente por WhatsApp o correo.'));
                         }}
                     />
@@ -259,7 +260,7 @@ function RecordPaymentsPanelInner({
                     onCreated={(link) => {
                         setCollecting(false);
                         refresh();
-                        void navigator.clipboard?.writeText(link.url).catch(() => undefined);
+                        void copyText(link.url).catch(() => undefined);
                         toast.success(__('Link de pago creado'), __('Ya está copiado: pégaselo al cliente por WhatsApp o correo.'));
                     }}
                 />

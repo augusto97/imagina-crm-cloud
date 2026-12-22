@@ -8,6 +8,7 @@ import type { RelationTitles } from '@/hooks/useRelationTitles';
 import { teamsKeys } from '@/hooks/useTeams';
 import type { WpUserSummary } from '@/hooks/useWpUsers';
 import { api } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import type { FieldEntity } from '@/types/field';
@@ -885,7 +886,7 @@ export function useGridController(args: GridControllerArgs): GridController {
                         }),
                     ]);
                 } else {
-                    await navigator.clipboard.writeText(text);
+                    await copyText(text);
                 }
                 announceCopy(count, allowedCut);
             } catch {
@@ -1110,7 +1111,7 @@ export function useGridController(args: GridControllerArgs): GridController {
             if (copyHandledRef.current) return;
             const allowedCut = cut && latest.current.canEdit;
             const { text, count } = buildClip(rr, allowedCut);
-            void navigator.clipboard?.writeText(text).catch(() => undefined);
+            void copyText(text).catch(() => undefined);
             announceCopy(count, allowedCut);
         }, 0);
     };

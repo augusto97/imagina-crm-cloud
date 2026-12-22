@@ -114,7 +114,7 @@ export function RecordSubtasks({ listId, listSlug, record, fields, onOpenRecord,
             <h3 className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
                 <ListTree className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                 {__('Subtareas')}
-                {total > 0 && <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground/70">{total}</span>}
+                {total > 0 && <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground">{total}</span>}
             </h3>
             {children.isLoading ? (
                 <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin imcrm-text-muted-foreground" />

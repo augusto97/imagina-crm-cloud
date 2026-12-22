@@ -34,6 +34,27 @@ export function setTenantFormat(format: Partial<TenantFormat> | null | undefined
     current = { ...DEFAULT_TENANT_FORMAT, ...(format ?? {}) };
 }
 
+const FORMAT_CACHE_PREFIX = 'imcrm:format:';
+
+/** El último formato conocido de cada empresa, para dibujar bien desde el primer instante. */
+export function readCachedTenantFormat(tenantId: number | null): Partial<TenantFormat> | null {
+    if (tenantId === null) return null;
+    try {
+        const raw = JSON.parse(localStorage.getItem(FORMAT_CACHE_PREFIX + tenantId) ?? 'null') as unknown;
+        return raw !== null && typeof raw === 'object' ? (raw as Partial<TenantFormat>) : null;
+    } catch {
+        return null;
+    }
+}
+
+export function cacheTenantFormat(tenantId: number, format: Partial<TenantFormat>): void {
+    try {
+        localStorage.setItem(FORMAT_CACHE_PREFIX + tenantId, JSON.stringify(format));
+    } catch {
+        /* sin espacio o en modo privado: sólo se pierde el adelanto */
+    }
+}
+
 export function getTenantFormat(): TenantFormat {
     return current;
 }

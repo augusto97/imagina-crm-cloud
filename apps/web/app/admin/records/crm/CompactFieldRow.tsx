@@ -446,10 +446,16 @@ function InlineControl({
             >
                 <button
                     type="button"
-                    className="imcrm-inline-flex imcrm-min-h-[24px] imcrm-w-full imcrm-items-center imcrm-rounded imcrm-py-0.5 imcrm-text-left imcrm-text-sm hover:imcrm-bg-accent/40"
+                    className={cn(
+                        'imcrm-inline-flex imcrm-min-h-[24px] imcrm-w-full imcrm-items-center imcrm-rounded imcrm-py-0.5 imcrm-text-left imcrm-text-sm hover:imcrm-bg-accent/40',
+                        // Vacía, la misma caja que el resto de los campos (antes un «—» suelto).
+                        isEmptyValue(value) && 'imcrm-border imcrm-border-dashed imcrm-border-input imcrm-px-2 hover:imcrm-border-primary/50',
+                    )}
+                    data-empty-box={isEmptyValue(value) ? '' : undefined}
+                    aria-label={isEmptyValue(value) ? `${__('Agregar')} ${field.label}` : undefined}
                     title={__('Editar fecha y recurrencia')}
                 >
-                    <FieldValueDisplay field={field} value={value} />
+                    {isEmptyValue(value) ? <span className="imcrm-text-muted-foreground">{__('Agregar…')}</span> : <FieldValueDisplay field={field} value={value} />}
                 </button>
             </DateCellEditor>
         );
@@ -611,6 +617,7 @@ function ReadButton({
                     // Vacío: que se note que ahí se escribe (antes era un «—» mudo).
                     empty && 'imcrm-border imcrm-border-dashed imcrm-border-input imcrm-px-2 hover:imcrm-border-primary/50',
                 )}
+                data-empty-box={empty ? '' : undefined}
             >
                 <span
                     className={cn(
@@ -620,7 +627,7 @@ function ReadButton({
                     )}
                 >
                     {empty ? (
-                        <span className="imcrm-text-muted-foreground/70">{__('Agregar…')}</span>
+                        <span className="imcrm-text-muted-foreground">{__('Agregar…')}</span>
                     ) : link ? (
                         <span className="imcrm-truncate">{link.text}</span>
                     ) : (

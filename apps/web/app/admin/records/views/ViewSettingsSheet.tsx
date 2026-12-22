@@ -47,6 +47,7 @@ import { useToast } from '@/components/ui/toast';
 import { useDeleteSavedView, useUpdateSavedView } from '@/hooks/useSavedViews';
 import { useTrashedToast } from '@/hooks/useTrash';
 import { downloadTimeCsv } from '@/hooks/useTimeTracking';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -267,7 +268,7 @@ export function ViewSettingsSheet({
 
     const handleCopyLink = async (): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(window.location.href);
+            await copyText(window.location.href);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
         } catch {

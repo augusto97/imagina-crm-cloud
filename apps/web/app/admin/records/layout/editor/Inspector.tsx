@@ -506,7 +506,7 @@ function ThemeInspector(): JSX.Element {
                 {classic && (
                 <>
                 <Row label={__('Esquinas')}>
-                    <Select value={theme.radius ?? ''} onChange={(e) => set({ radius: (e.target.value || undefined) as LayoutTheme['radius'] }, 'radius')} className="imcrm-h-8 imcrm-text-sm">
+                    <Select aria-label={__('Esquinas')} value={theme.radius ?? ''} onChange={(e) => set({ radius: (e.target.value || undefined) as LayoutTheme['radius'] }, 'radius')} className="imcrm-h-8 imcrm-text-sm">
                         <option value="">{__('Las del estilo')}</option>
                         <option value="none">{__('Rectas')}</option>
                         <option value="sm">{__('Apenas redondeadas')}</option>

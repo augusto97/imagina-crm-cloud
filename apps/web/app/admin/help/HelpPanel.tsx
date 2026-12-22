@@ -294,7 +294,7 @@ export function HelpPanel({
                                                                 <span className="imcrm-min-w-0">
                                                                     <span className="imcrm-block imcrm-text-[13px] imcrm-font-medium">{__(t.title)}</span>
                                                                     <span className="imcrm-block imcrm-text-xs imcrm-text-muted-foreground">{__(t.description).replace(/\{app\}/g, appName)}</span>
-                                                                    <span className="imcrm-mt-0.5 imcrm-block imcrm-text-[11px] imcrm-text-muted-foreground/80">{sprintf(__('%d min'), t.minutes)}</span>
+                                                                    <span className="imcrm-mt-0.5 imcrm-block imcrm-text-[11px] imcrm-text-muted-foreground">{sprintf(__('%d min'), t.minutes)}</span>
                                                                 </span>
                                                             </button>
                                                         </li>

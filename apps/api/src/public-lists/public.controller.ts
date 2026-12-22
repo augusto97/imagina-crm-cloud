@@ -145,12 +145,14 @@ export class PublicAdminController {
         // v0.1.114 — publicar una lista la expone SIN sesión a internet: es de
         // las acciones que más importa poder auditar después.
         if (before?.enabled !== doc.enabled) {
+            const list = await this.publicLists.listRef(req.tenant!.tenantId, idOrSlug);
             await this.audit.log({
                 tenantId: req.tenant!.tenantId,
                 userId: req.authUserId ?? null,
                 action: doc.enabled ? 'list.public_enable' : 'list.public_disable',
                 targetType: 'list',
-                targetLabel: idOrSlug,
+                targetId: list.id,
+                targetLabel: list.name,
                 meta: { domains: doc.allowed_domains },
             });
         }

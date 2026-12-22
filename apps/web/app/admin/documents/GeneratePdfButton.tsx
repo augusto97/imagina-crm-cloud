@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/components/ui/toast';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import type { FieldEntity } from '@/types/field';
@@ -103,7 +104,7 @@ function GeneratePdfButtonInner({
         setBusy(templateId);
         try {
             const res = await documentLink(listId, templateId, recordId);
-            await navigator.clipboard.writeText(res.url).catch(() => undefined);
+            await copyText(res.url).catch(() => undefined);
             toast.success(
                 __('Enlace copiado'),
                 `${__('Arma el PDF con los datos del momento en que se abre. Vence el')} ${formatDate(new Date(res.expires_at))}.`,

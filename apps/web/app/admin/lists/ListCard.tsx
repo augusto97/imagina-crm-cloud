@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import { Link } from 'react-router';
-import { Pin, PinOff } from 'lucide-react';
+import { Pin, } from 'lucide-react';
 
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
@@ -82,7 +82,7 @@ export function ListCard({
                             {list.description}
                         </p>
                     ) : (
-                        <p className="imcrm-text-[13px] imcrm-italic imcrm-text-muted-foreground/60">{__('Sin descripción')}</p>
+                        <p className="imcrm-text-[13px] imcrm-italic imcrm-text-muted-foreground">{__('Sin descripción')}</p>
                     )}
                 </div>
 
@@ -121,7 +121,8 @@ export function ListCard({
                         : 'imcrm-text-muted-foreground imcrm-opacity-40 hover:imcrm-text-foreground focus-visible:imcrm-opacity-100 group-hover/card:imcrm-opacity-100 lg:imcrm-opacity-0',
                 )}
             >
-                {pinned ? <PinOff className="imcrm-h-4 imcrm-w-4" /> : <Pin className="imcrm-h-4 imcrm-w-4" />}
+                {/* El ícono dice cómo ESTÁ (relleno = en favoritos): tachado se leía al revés. */}
+                <Pin className={cn('imcrm-h-4 imcrm-w-4', pinned && 'imcrm-fill-current')} />
             </button>
         </div>
     );
@@ -166,10 +167,11 @@ function ListRow({
                 data-testid="lists-index-card-pin"
                 className={cn(
                     'imcrm-mr-1 imcrm-flex imcrm-h-11 imcrm-w-11 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md active:imcrm-bg-muted',
-                    pinned ? 'imcrm-text-foreground/70' : 'imcrm-text-muted-foreground/60',
+                    pinned ? 'imcrm-text-foreground/70' : 'imcrm-text-muted-foreground',
                 )}
             >
-                {pinned ? <PinOff className="imcrm-h-4 imcrm-w-4" /> : <Pin className="imcrm-h-4 imcrm-w-4" />}
+                {/* El ícono dice cómo ESTÁ (relleno = en favoritos): tachado se leía al revés. */}
+                <Pin className={cn('imcrm-h-4 imcrm-w-4', pinned && 'imcrm-fill-current')} />
             </button>
         </div>
     );

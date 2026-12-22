@@ -103,12 +103,10 @@ export const AutomationRow = memo(function AutomationRow({
                 'imcrm-group imcrm-relative imcrm-flex imcrm-cursor-pointer imcrm-items-start imcrm-gap-3 imcrm-px-3 imcrm-py-2.5 imcrm-transition-colors sm:imcrm-px-4',
                 selected ? 'imcrm-bg-primary/5' : 'hover:imcrm-bg-accent/40',
             )}
+            // El clic en cualquier parte abre; con teclado y lector de pantalla se
+            // abre desde el nombre (la fila entera como «botón» escondía los
+            // controles que tiene adentro).
             onClick={() => onOpen(a)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-                if (e.key === 'Enter' && e.target === e.currentTarget) onOpen(a);
-            }}
         >
             <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-2.5 imcrm-pt-1" onClick={(e) => e.stopPropagation()}>
                 <input
@@ -143,15 +141,20 @@ export const AutomationRow = memo(function AutomationRow({
 
             <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-0.5">
                 <div className="imcrm-flex imcrm-min-w-0 imcrm-items-baseline imcrm-gap-2">
-                    <span
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onOpen(a);
+                        }}
                         className={cn(
-                            'imcrm-truncate imcrm-text-sm imcrm-font-semibold',
+                            'imcrm-truncate imcrm-rounded-sm imcrm-text-left imcrm-text-sm imcrm-font-semibold focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring',
                             !a.is_active && 'imcrm-text-muted-foreground',
                         )}
                         data-testid="automation-row-name"
                     >
                         {a.name}
-                    </span>
+                    </button>
                     {!a.is_active && (
                         <span className="imcrm-shrink-0 imcrm-rounded-full imcrm-bg-muted imcrm-px-1.5 imcrm-py-px imcrm-text-[10.5px] imcrm-font-medium imcrm-text-muted-foreground">
                             {__('Pausada')}
@@ -290,7 +293,7 @@ function LastRun({ automation: a, onShowRuns }: { automation: AutomationEntity; 
     const run = a.last_run;
     if (!run) {
         return (
-            <span className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground/80" data-testid="automation-last-run" data-state="never">
+            <span className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground" data-testid="automation-last-run" data-state="never">
                 <span className="imcrm-h-1.5 imcrm-w-1.5 imcrm-rounded-full imcrm-bg-border" aria-hidden />
                 {__('Todavía no corrió')}
             </span>

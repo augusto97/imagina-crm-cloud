@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Activity,
     AlignLeft,
@@ -64,6 +64,7 @@ import { adminGallerySrc, adminImageSrc, GalleryBlockView, ImageBlockView } from
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useRelationPaths } from '@/hooks/useRelationPaths';
 import { blockStyleClass, blockStyleCss, readBlockStyle } from '@/lib/blockStyle';
+import { copyText } from '@/lib/copyText';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { sanitizeHref } from '@/lib/safeHref';
@@ -610,6 +611,7 @@ function FieldBlock({ block }: { block: LayoutBlock }): JSX.Element | null {
                             type="button"
                             className="imcrm-absolute imcrm-right-0 imcrm-top-0 imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground imcrm-opacity-0 imcrm-transition-opacity hover:imcrm-bg-accent hover:imcrm-text-foreground focus-visible:imcrm-opacity-100 group-hover:imcrm-opacity-100"
                             aria-label={`${__('Editar')} ${field.label}`}
+                            title={`${__('Editar')} ${field.label}`}
                         >
                             <Pencil className="imcrm-h-3.5 imcrm-w-3.5" />
                         </button>
@@ -840,10 +842,19 @@ export function StagesBlock({
 }): JSX.Element | null {
     const ctx = useLayoutCtx();
     const field = ctx.fieldsById.get(fieldId);
-    if (!field || field.type !== 'select') return null;
-    const opts = optionsOf(field);
-    const current = ctx.values[field.slug];
+    const opts = field ? optionsOf(field) : [];
+    const current = field ? ctx.values[field.slug] : undefined;
     const idx = opts.findIndex((o) => o.value === current);
+    // En el celular las etapas se desplazan: la actual queda a la vista (sólo
+    // se mueve esta barra, nunca la página).
+    const navRef = useRef<HTMLElement>(null);
+    useEffect(() => {
+        const nav = navRef.current;
+        const step = nav?.querySelector<HTMLElement>('[aria-current="step"]')?.parentElement;
+        if (!nav || !step || nav.scrollWidth <= nav.clientWidth) return;
+        nav.scrollLeft = step.offsetLeft - (nav.clientWidth - step.offsetWidth) / 2;
+    }, [idx]);
+    if (!field || field.type !== 'select') return null;
     const editable = fieldEditable(ctx, field);
     const style = ctx.theme.style;
     const shape = variant ?? (style === 'executive' ? 'chevron' : style === 'classic' ? 'classic' : 'line');
@@ -854,14 +865,14 @@ export function StagesBlock({
     if (shape === 'chevron') {
         const ink = accent.startsWith('#') ? '#fff' : 'hsl(var(--imcrm-primary-foreground))';
         return (
-            <nav aria-label={field.label} className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto" data-stages="chevron">
+            <nav ref={navRef} aria-label={field.label} className="imcrm-relative imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto" data-stages="chevron">
                 <ol className="imcrm-flex imcrm-w-full imcrm-min-w-max">
                     {opts.map((o, i) => {
                         const done = idx >= 0 && i < idx;
                         const active = i === idx;
                         const first = i === 0;
                         return (
-                            <li key={o.value} className="imcrm-min-w-[112px] imcrm-flex-1" style={first ? undefined : { marginLeft: -9 }}>
+                            <li key={o.value} className="imcrm-min-w-max imcrm-flex-1 imcrm-basis-[112px]" style={first ? undefined : { marginLeft: -9 }}>
                                 <button
                                     type="button"
                                     disabled={!editable}
@@ -898,7 +909,7 @@ export function StagesBlock({
         const hero = shape === 'hero';
         const thick = hero || style === 'spotlight';
         return (
-            <nav aria-label={field.label} className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto" data-stages={shape}>
+            <nav ref={navRef} aria-label={field.label} className="imcrm-relative imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto" data-stages={shape}>
                 <ol className="imcrm-flex imcrm-w-full imcrm-min-w-max imcrm-gap-1.5">
                     {opts.map((o, i) => {
                         const done = idx >= 0 && i < idx;
@@ -918,7 +929,7 @@ export function StagesBlock({
                               ? { color: `color-mix(in srgb, ${accent} 78%, hsl(var(--imcrm-foreground)))` }
                               : undefined;
                         return (
-                            <li key={o.value} className="imcrm-min-w-[76px] imcrm-flex-1">
+                            <li key={o.value} className="imcrm-min-w-max imcrm-flex-1 imcrm-basis-[76px]">
                                 <button
                                     type="button"
                                     disabled={!editable}
@@ -951,13 +962,13 @@ export function StagesBlock({
     }
 
     return (
-        <nav aria-label={field.label} className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto imcrm-rounded-lg">
+        <nav ref={navRef} aria-label={field.label} className="imcrm-relative imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-overflow-x-auto imcrm-rounded-lg">
             <ol className="imcrm-flex imcrm-w-full imcrm-min-w-max imcrm-gap-1">
                 {opts.map((o, i) => {
                     const done = idx >= 0 && i < idx;
                     const active = i === idx;
                     return (
-                        <li key={o.value} className="imcrm-min-w-[92px] imcrm-flex-1">
+                        <li key={o.value} className="imcrm-min-w-max imcrm-flex-1 imcrm-basis-[92px]">
                             <button
                                 type="button"
                                 disabled={!editable}
@@ -1123,7 +1134,7 @@ function ButtonBlock({ block }: { block: LayoutBlock }): JSX.Element {
     const style = variant === 'outline' ? undefined : { background: ctx.theme.accent };
     if (action === 'copy') {
         return (
-            <button type="button" className={cls} style={style} onClick={() => void navigator.clipboard?.writeText(target)}>
+            <button type="button" className={cls} style={style} onClick={() => void copyText(target).catch(() => undefined)}>
                 {label}
             </button>
         );

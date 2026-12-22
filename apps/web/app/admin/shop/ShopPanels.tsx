@@ -75,6 +75,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { getTenantFormat } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
@@ -1306,7 +1307,7 @@ export function PublishPanel({
 }): JSX.Element {
     const toast = useToast();
     const copy = (text: string, ok: string): void => {
-        void navigator.clipboard.writeText(text).then(
+        void copyText(text).then(
             () => toast.success(ok),
             () => toast.error(__('No se pudo copiar')),
         );

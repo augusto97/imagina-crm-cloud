@@ -78,7 +78,7 @@ export function DiskUsageCard(): JSX.Element | null {
                 </div>
             </CardHeader>
             <CardContent className="imcrm-flex imcrm-flex-col imcrm-gap-3">
-                <div className="imcrm-h-2 imcrm-overflow-hidden imcrm-rounded-full imcrm-bg-muted" aria-label={sprintf(__('%d%% usado'), pct)}>
+                <div className="imcrm-h-2 imcrm-overflow-hidden imcrm-rounded-full imcrm-bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={__('Disco usado')}>
                     <div className={cn('imcrm-h-full', d.low ? 'imcrm-bg-destructive' : pct > 85 ? 'imcrm-bg-warning' : 'imcrm-bg-primary')} style={{ width: `${pct}%` }} />
                 </div>
                 {d.total_inodes !== null && d.free_inodes !== null && (

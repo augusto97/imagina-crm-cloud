@@ -159,7 +159,7 @@ export function NumberField({
                             commit(draft, true);
                         }
                     }}
-                    className="imcrm-h-full imcrm-w-full imcrm-min-w-0 imcrm-bg-transparent imcrm-px-2 imcrm-text-xs imcrm-tabular-nums imcrm-text-foreground placeholder:imcrm-text-muted-foreground/70 focus:imcrm-outline-none"
+                    className="imcrm-h-full imcrm-w-full imcrm-min-w-0 imcrm-bg-transparent imcrm-px-2 imcrm-text-xs imcrm-tabular-nums imcrm-text-foreground placeholder:imcrm-text-muted-foreground focus:imcrm-outline-none"
                 />
                 {unit && <span className="imcrm-shrink-0 imcrm-text-[10px] imcrm-text-muted-foreground">{unit}</span>}
             </span>

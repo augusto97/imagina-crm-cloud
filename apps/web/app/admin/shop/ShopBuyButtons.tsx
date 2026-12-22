@@ -5,6 +5,7 @@ import { SHOP_MAX_QTY, parseShopQtyInput, type ShopVariantProductDto } from '@im
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { formatNumber, getTenantFormat } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
@@ -70,10 +71,10 @@ export function ShopBuyButtons({
     const variants = useShopProductVariants(shopId, needsVariant ? product!.id : null, variantAttributes);
 
     const copy = (text: string, which: 'code' | 'link'): void => {
-        void navigator.clipboard.writeText(text).then(() => {
+        void copyText(text).then(() => {
             setCopied(which);
             window.setTimeout(() => setCopied((c) => (c === which ? null : c)), 1600);
-        });
+        }, () => undefined);
     };
 
     const itemId = product ? (product.variants > 0 ? variantId : product.id) : null;

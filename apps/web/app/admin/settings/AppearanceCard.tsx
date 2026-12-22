@@ -1,6 +1,7 @@
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
+import { CardTitle } from '@/components/ui/card';
 import { __ } from '@/lib/i18n';
 import { useTheme, type ThemeMode } from '@/lib/theme';
 
@@ -26,8 +27,8 @@ export function AppearanceCard(): JSX.Element {
     return (
         <section className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-theme-resolved={resolved}>
             <div>
-                <h2 className="imcrm-text-base imcrm-font-semibold">{__('Apariencia')}</h2>
-                <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground">
+                <CardTitle>{__('Apariencia')}</CardTitle>
+                <p className="imcrm-text-sm imcrm-text-muted-foreground">
                     {__('Elige cómo se ve la app en este dispositivo. También puedes cambiarlo desde el ícono de sol/luna de la barra superior.')}
                 </p>
             </div>

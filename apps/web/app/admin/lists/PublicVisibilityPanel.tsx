@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useFields } from '@/hooks/useFields';
 import { usePublicList, useUpdatePublicList, publicListUrl } from '@/hooks/usePublicList';
 import { ApiError } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { publicDefaultSort, publicFieldIds } from '@/admin/lists/publicListFields';
@@ -99,7 +100,7 @@ export function PublicVisibilityPanel({ listId }: Props): JSX.Element {
 
     const handleCopy = async (text: string, which: 'url' | 'embed'): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(which);
             setTimeout(() => setCopied(null), 1500);
         } catch {

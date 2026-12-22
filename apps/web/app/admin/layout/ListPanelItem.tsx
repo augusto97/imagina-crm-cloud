@@ -32,6 +32,7 @@ import { useListGroups, useMoveListToGroup } from '@/hooks/useListGroups';
 import { useDeleteList, useUpdateList } from '@/hooks/useLists';
 import { useTrashedToast } from '@/hooks/useTrash';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { copyText } from '@/lib/copyText';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
@@ -104,7 +105,7 @@ export const ListPanelItem = memo(function ListPanelItem({
 
     const copyLink = async (): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(link);
+            await copyText(link);
             toast.success(__('Enlace copiado'));
         } catch {
             /* portapapeles bloqueado — no-op */

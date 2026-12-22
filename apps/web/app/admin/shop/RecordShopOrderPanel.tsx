@@ -5,6 +5,7 @@ import { usePlanModuleOff } from '@/components/PlanModuleNotice';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { formatDateTimeStr, getTenantFormat } from '@/lib/tenantFormat';
@@ -32,7 +33,7 @@ export function RecordShopOrderPanel({ listId, recordId, className }: { listId: 
     const copyPayLink = async (): Promise<void> => {
         if (!o.pay_url) return;
         try {
-            await navigator.clipboard.writeText(o.pay_url);
+            await copyText(o.pay_url);
             toast.success(__('Link de pago copiado'));
         } catch {
             toast.error(__('No se pudo copiar el link'));

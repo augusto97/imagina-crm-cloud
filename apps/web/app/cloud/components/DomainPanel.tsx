@@ -5,6 +5,7 @@ import { Check, Copy, Globe, UsersRound } from 'lucide-react';
 
 import { api, useSession } from '@/cloud/session';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -167,7 +168,7 @@ export function DomainPanel({
 
     const handleCopy = async (key: string, text: string): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(key);
             setTimeout(() => setCopied(null), 1500);
         } catch {

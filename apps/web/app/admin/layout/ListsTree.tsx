@@ -232,7 +232,7 @@ export const ListsTree = memo(function ListsTree({
                                 e.stopPropagation();
                                 setCreateListOpen(true);
                             }}
-                            className="imcrm-rounded imcrm-p-1.5 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground lg:imcrm-p-0.5"
+                            className="imcrm-rounded imcrm-p-1.5 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground lg:imcrm-p-[5px]"
                         >
                             <Plus className="imcrm-h-4 imcrm-w-4 lg:imcrm-h-3.5 lg:imcrm-w-3.5" />
                         </button>
@@ -244,7 +244,7 @@ export const ListsTree = memo(function ListsTree({
                                 e.stopPropagation();
                                 startCreating();
                             }}
-                            className="imcrm-rounded imcrm-p-1.5 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground lg:imcrm-p-0.5"
+                            className="imcrm-rounded imcrm-p-1.5 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground lg:imcrm-p-[5px]"
                         >
                             <FolderPlus className="imcrm-h-4 imcrm-w-4 lg:imcrm-h-3.5 lg:imcrm-w-3.5" />
                         </button>

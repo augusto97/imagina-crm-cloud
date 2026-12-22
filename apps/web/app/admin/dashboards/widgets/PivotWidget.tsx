@@ -184,7 +184,7 @@ function PivotTable({
                                         onClick={navigable && onCell !== null ? () => onCell(r.key, c.key) : undefined}
                                         className={cn(
                                             'imcrm-whitespace-nowrap imcrm-border-b imcrm-border-border/60 imcrm-px-2.5 imcrm-py-1 imcrm-text-right imcrm-tabular-nums',
-                                            v === null ? 'imcrm-text-muted-foreground/60' : 'imcrm-text-foreground',
+                                            v === null ? 'imcrm-text-muted-foreground' : 'imcrm-text-foreground',
                                             navigable && 'imcrm-cursor-pointer hover:imcrm-underline',
                                             alpha >= 0.36 && 'imcrm-font-semibold',
                                         )}

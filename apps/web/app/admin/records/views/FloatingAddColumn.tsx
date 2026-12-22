@@ -44,13 +44,11 @@ export const ADD_COLUMN_GUTTER = 44;
 
 /**
  * Ancho mínimo de la tabla para que la columna de relleno (sin ancho propio)
- * reciba el hueco del "+": suma de columnas + el hueco + la separación entre
- * celdas (`border-spacing` del navegador, 2 px, con `border-collapse:
- * separate` — ver globals.css v0.1.137), que también ocupa ancho.
+ * reciba el hueco del "+": suma de columnas + el hueco (las celdas van sin
+ * separación — `border-spacing: 0`, ver globals.css).
  */
-export function tableMinWidth(columnsWidth: number, columnCount: number, withGutter: boolean): number {
-    if (!withGutter) return columnsWidth;
-    return columnsWidth + ADD_COLUMN_GUTTER + 2 * (columnCount + 2);
+export function tableMinWidth(columnsWidth: number, withGutter: boolean): number {
+    return withGutter ? columnsWidth + ADD_COLUMN_GUTTER : columnsWidth;
 }
 
 /** ¿Quedan columnas por ver a la derecha? (scroll horizontal no al final) */

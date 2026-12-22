@@ -47,7 +47,7 @@ import { ContactWidgetsPanel } from '@/cloud/components/ContactWidgetsPanel';
 import { Badge } from '@/components/ui/badge';
 import { BackToIndex, SectionIndex } from '@/components/nav/SectionIndex';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, SectionPage } from '@/components/ui/card';
 
 import { formatDate, formatNumber } from '@/lib/tenantFormat';
 import { PlanModuleGate } from '@/components/PlanModuleNotice';
@@ -111,9 +111,9 @@ export function SettingsPage(): JSX.Element {
     );
 
     return (
-        <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-5xl imcrm-flex-col imcrm-gap-6">
+        <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-5xl imcrm-flex-col imcrm-gap-6 sm:imcrm-pt-3">
             {isNarrow && !showIndex && <BackToIndex to="/settings" label={__('Ajustes')} className="-imcrm-mb-4" />}
-            <header className={cn('imcrm-flex imcrm-items-center imcrm-gap-4', isNarrow && !showIndex && 'imcrm-hidden')}>
+            {showIndex && <header className="imcrm-flex imcrm-items-center imcrm-gap-4">
                 <span className="imcrm-flex imcrm-h-11 imcrm-w-11 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-muted/70 imcrm-text-foreground/60 imcrm-ring-1 imcrm-ring-border">
                     <SlidersHorizontal className="imcrm-h-5 imcrm-w-5" aria-hidden />
                 </span>
@@ -125,7 +125,7 @@ export function SettingsPage(): JSX.Element {
                             : 'Tu cuenta: seguridad, avisos, firma y apariencia.'}
                     </p>
                 </div>
-            </header>
+            </header>}
 
             {checkout === 'success' && (
                 <div className="imcrm-rounded-lg imcrm-border imcrm-border-success/25 imcrm-bg-success/10 imcrm-p-3 imcrm-text-sm imcrm-text-success">
@@ -154,16 +154,14 @@ export function SettingsPage(): JSX.Element {
             )}
 
             {/* Sección activa, una a la vez (la nav vive en el Sidebar). */}
-            {!showIndex && (
-            <section className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-4" data-testid="settings-section" data-section={active}>
-                {activeItem && (
-                    <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
-                        <h2 className="imcrm-text-lg imcrm-font-semibold imcrm-tracking-tight">
-                            {__(activeItem.label)}
-                        </h2>
-                        <p className="imcrm-text-[13px] imcrm-text-muted-foreground">{__(activeItem.hint)}</p>
-                    </div>
-                )}
+            {!showIndex && activeItem && (
+            <SectionPage
+                title={__(activeItem.label)}
+                hint={__(activeItem.hint)}
+                className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-4"
+                data-testid="settings-section"
+                data-section={active}
+            >
                 {active === 'plan' && isAdmin && (
                     <>
                         {billingSkeleton}
@@ -297,7 +295,7 @@ export function SettingsPage(): JSX.Element {
                         )}
                     </div>
                 )}
-            </section>
+            </SectionPage>
             )}
         </div>
     );

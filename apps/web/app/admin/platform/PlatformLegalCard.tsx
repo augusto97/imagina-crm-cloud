@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 export const LEGAL_QUERY_KEY = ['platform-legal'] as const;
@@ -208,10 +209,10 @@ function UrlChip({ label, url }: { label: string; url: string }): JSX.Element {
                         className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-muted"
                         title={__('Copiar')}
                         onClick={() => {
-                            void navigator.clipboard?.writeText(url).then(() => {
+                            void copyText(url).then(() => {
                                 setCopied(true);
                                 setTimeout(() => setCopied(false), 1500);
-                            });
+                            }, () => undefined);
                         }}
                     >
                         {copied ? <Check className="imcrm-h-3.5 imcrm-w-3.5" /> : <Copy className="imcrm-h-3.5 imcrm-w-3.5" />}

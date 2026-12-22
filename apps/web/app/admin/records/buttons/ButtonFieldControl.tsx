@@ -20,6 +20,7 @@ import { useRecord } from '@/hooks/useRecords';
 import { buttonPressStatus, pressButton, refreshAfterPress, useButtonQueryClient } from '@/hooks/useButtons';
 import { downloadPdf } from '@/admin/documents/useDocuments';
 import { useSession } from '@/cloud/session';
+import { copyText } from '@/lib/copyText';
 import { useCanAny, CAP } from '@/lib/permissions';
 import { getTenantTimeZone } from '@/lib/tenantFormat';
 import { __, sprintf } from '@/lib/i18n';
@@ -356,7 +357,7 @@ function notifyPaymentLink(url: string, toast: ReturnType<typeof useToastOptiona
         action: {
             label: __('Copiar link'),
             onClick: () => {
-                void navigator.clipboard?.writeText(url).then(
+                void copyText(url).then(
                     () => toast.success(__('Link copiado'), __('Pégaselo al cliente por WhatsApp o correo.')),
                     () => void window.open(url, '_blank', 'noopener,noreferrer'),
                 );

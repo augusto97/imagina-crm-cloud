@@ -31,6 +31,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { RecordQrDialog } from '@/admin/qr/RecordQrButton';
 import { useDeleteRecord } from '@/hooks/useRecords';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { recordTitleFor, useTrashedToast } from '@/hooks/useTrash';
 import { __, sprintf } from '@/lib/i18n';
@@ -137,7 +138,7 @@ export function RecordRowMenu({
 
     const copy = async (text: string, which: 'link' | 'id'): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(text);
+            await copyText(text);
             setCopied(which);
             toast.success(which === 'link' ? __('Enlace copiado') : __('ID copiado'));
             setTimeout(() => setCopied(null), 1500);

@@ -55,6 +55,8 @@ interface StatTileProps {
     /** Si `true`, marca el tile como filtro activo (border + ring primary). */
     active?: boolean;
     onClick?: () => void;
+    /** Mientras llegan los datos: un marcador en vez de un «0» que no es cierto. */
+    loading?: boolean;
     className?: string;
 }
 
@@ -66,6 +68,7 @@ export function StatTile({
     tone = 'cyan',
     active,
     onClick,
+    loading,
     className,
 }: StatTileProps): JSX.Element {
     const Comp: React.ElementType = onClick !== undefined ? 'button' : 'div';
@@ -98,10 +101,14 @@ export function StatTile({
             </div>
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
-                <span className="imcrm-text-[24px] imcrm-font-semibold imcrm-leading-none imcrm-tabular-nums imcrm-tracking-tight imcrm-text-foreground">
-                    {value}
-                </span>
-                {hint !== undefined && hint !== null && hint !== '' && (
+                {loading ? (
+                    <span className="imcrm-h-6 imcrm-w-10 imcrm-animate-pulse imcrm-rounded imcrm-bg-muted" aria-hidden />
+                ) : (
+                    <span className="imcrm-text-[24px] imcrm-font-semibold imcrm-leading-none imcrm-tabular-nums imcrm-tracking-tight imcrm-text-foreground">
+                        {value}
+                    </span>
+                )}
+                {!loading && hint !== undefined && hint !== null && hint !== '' && (
                     <span className="imcrm-text-[11px] imcrm-text-muted-foreground">
                         {hint}
                     </span>

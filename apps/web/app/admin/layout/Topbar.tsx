@@ -97,13 +97,12 @@ export function Topbar({
                         onClick={onSearchClick}
                         data-testid="topbar-search"
                         data-tour="topbar-search"
-                        aria-label={__('Buscar')}
                         aria-keyshortcuts="Control+K Meta+K"
                         className="imcrm-hidden imcrm-h-7 imcrm-w-full imcrm-max-w-sm imcrm-items-center imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-px-2.5 imcrm-text-[13px] imcrm-text-muted-foreground imcrm-transition-colors hover:imcrm-border-foreground/20 hover:imcrm-text-foreground lg:imcrm-flex"
                     >
                         <Search className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" />
                         <span className="imcrm-flex-1 imcrm-truncate imcrm-text-left">{__('Buscar listas, registros, tableros…')}</span>
-                        <kbd className="imcrm-shrink-0 imcrm-rounded imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-1.5 imcrm-text-[10px] imcrm-font-medium">
+                        <kbd aria-hidden className="imcrm-shrink-0 imcrm-rounded imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-1.5 imcrm-text-[10px] imcrm-font-medium">
                             {PALETTE_SHORTCUT_LABEL}
                         </kbd>
                     </button>
@@ -214,7 +213,7 @@ function MobileWorkspaceTitle({
                 <button
                     type="button"
                     data-testid="imcrm-topbar-brand"
-                    aria-label={`${__('Cambiar de empresa')} · ${title}`}
+                    title={__('Cambiar de empresa')}
                     className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-py-1 imcrm-pl-1 imcrm-pr-1.5 imcrm-text-left imcrm-transition-colors active:imcrm-bg-muted data-[state=open]:imcrm-bg-muted lg:imcrm-hidden"
                 >
                     {body}

@@ -220,6 +220,8 @@ export function WhatsNewMediaEditor({
                                     else fileRefs.current.delete(i);
                                 }}
                                 type="file"
+                                aria-label={__('Elegir la imagen')}
+                                tabIndex={-1}
                                 accept="image/png,image/jpeg,image/webp,image/gif"
                                 className="imcrm-sr-only"
                                 onChange={(e) => void pick(i, e.target.files?.[0])}

@@ -19,6 +19,7 @@ import {
 } from '@imagina-base/shared';
 
 import { Input } from '@/components/ui/input';
+import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
 
 import { Check, Field, Section } from '../../automations/email/EmailBlockInspector';
@@ -91,10 +92,10 @@ export function ConversionSettings({
     ];
 
     const copyEvent = (): void => {
-        void navigator.clipboard?.writeText(eventName).then(() => {
+        void copyText(eventName).then(() => {
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
-        });
+        }, () => undefined);
     };
 
     return (

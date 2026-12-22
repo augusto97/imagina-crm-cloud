@@ -101,10 +101,10 @@ export function RecordDependencies({
                 <h3 className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
                     <GitBranch className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                     {__('Dependencias')}
-                    {total > 0 && <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground/70">{total}</span>}
+                    {total > 0 && <span className="imcrm-font-normal imcrm-normal-case imcrm-text-muted-foreground">{total}</span>}
                     {openBlockers > 0 && (
                         <span
-                            className="imcrm-ml-1 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-full imcrm-bg-amber-500/15 imcrm-px-1.5 imcrm-py-px imcrm-font-medium imcrm-normal-case imcrm-tracking-normal imcrm-text-amber-700 dark:imcrm-text-amber-400"
+                            className="imcrm-ml-1 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-full imcrm-bg-amber-500/10 imcrm-px-1.5 imcrm-py-px imcrm-font-medium imcrm-normal-case imcrm-tracking-normal imcrm-text-amber-700 dark:imcrm-text-amber-400"
                             data-testid="imcrm-deps-blocked-badge"
                         >
                             <Lock className="imcrm-h-3 imcrm-w-3" aria-hidden />
@@ -156,7 +156,7 @@ export function RecordDependencies({
                                     )}
                                 </div>
                                 {links.length === 0 ? (
-                                    <p className="imcrm-text-xs imcrm-text-muted-foreground/80">{g.empty}</p>
+                                    <p className="imcrm-text-xs imcrm-text-muted-foreground">{g.empty}</p>
                                 ) : (
                                     <ul className="imcrm-flex imcrm-flex-col imcrm-rounded-md imcrm-border imcrm-border-border">
                                         {links.map((l) => (

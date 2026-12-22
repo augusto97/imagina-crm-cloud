@@ -7,6 +7,7 @@ import { api } from '@/cloud/session';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { lazyWithReload } from '@/lib/lazyWithReload';
@@ -102,7 +103,7 @@ export function RecordQrDialog({
     const copy = async (): Promise<void> => {
         if (!info) return;
         try {
-            await navigator.clipboard.writeText(useCode ? info.code!.value : info.link);
+            await copyText(useCode ? info.code!.value : info.link);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
         } catch {

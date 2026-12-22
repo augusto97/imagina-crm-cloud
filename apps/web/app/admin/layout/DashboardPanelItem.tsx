@@ -6,6 +6,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { useToast } from '@/components/ui/toast';
 import { useCanEditDashboard, useDeleteDashboard, useDuplicateDashboard, useUpdateDashboard } from '@/hooks/useDashboards';
 import { useTrashedToast } from '@/hooks/useTrash';
+import { copyText } from '@/lib/copyText';
 import { dashboardColor, dashboardIcon } from '@/lib/dashboardIcon';
 import { __ } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
@@ -58,7 +59,7 @@ export function DashboardPanelItem({
 
     const copyLink = async (): Promise<void> => {
         try {
-            await navigator.clipboard.writeText(link);
+            await copyText(link);
             toast.success(__('Enlace copiado'));
         } catch {
             /* portapapeles bloqueado — no-op */

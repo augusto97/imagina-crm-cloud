@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     effectiveMobileNav,
+    mobileNavConfigSchema,
     parseMobileNavItem,
     type MobileNavConfig,
     type MobileNavSection,
@@ -33,6 +34,30 @@ export function mobileNavKey(tenantId: number | null): readonly unknown[] {
     return ['mobile-nav', tenantId] as const;
 }
 
+const NAV_CACHE_PREFIX = 'imcrm:mobile-nav:';
+
+function readCachedMobileNav(tenantId: number | null): MobileNavState | undefined {
+    if (tenantId === null) return undefined;
+    try {
+        const raw = JSON.parse(localStorage.getItem(NAV_CACHE_PREFIX + tenantId) ?? 'null') as { own?: unknown; team?: unknown } | null;
+        if (raw === null || typeof raw !== 'object') return undefined;
+        const own = mobileNavConfigSchema.nullable().safeParse(raw.own ?? null);
+        const team = mobileNavConfigSchema.nullable().safeParse(raw.team ?? null);
+        return own.success && team.success ? { own: own.data, team: team.data } : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+function cacheMobileNav(tenantId: number | null, state: MobileNavState): void {
+    if (tenantId === null) return;
+    try {
+        localStorage.setItem(NAV_CACHE_PREFIX + tenantId, JSON.stringify(state));
+    } catch {
+        /* sin almacenamiento: la barra sólo tarda un momento más */
+    }
+}
+
 export function useMobileNavState() {
     const tenantId = useSession((s) => s.activeTenantId);
     const isGuest = useIsGuest();
@@ -40,8 +65,13 @@ export function useMobileNavState() {
         queryKey: mobileNavKey(tenantId),
         queryFn: async (): Promise<MobileNavState> => {
             const res = await api.get<MobileNavState>('/me/mobile-nav');
-            return { own: res.data?.own ?? null, team: res.data?.team ?? null };
+            const state = { own: res.data?.own ?? null, team: res.data?.team ?? null };
+            cacheMobileNav(tenantId, state);
+            return state;
         },
+        // Mientras llega la del servidor, la última que se vio en este teléfono:
+        // antes se dibujaba la de siempre y los botones cambiaban de lugar.
+        placeholderData: () => readCachedMobileNav(tenantId),
         enabled: !isGuest && tenantId !== null,
         staleTime: 5 * 60_000,
     });

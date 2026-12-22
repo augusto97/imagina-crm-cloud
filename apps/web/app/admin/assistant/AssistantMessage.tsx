@@ -2,6 +2,7 @@ import { memo, useState } from 'react';
 import type { AiProposal } from '@imagina-base/shared';
 import { Check, ChevronDown, CircleAlert, Copy, Loader2, Pencil, RotateCcw, Sparkles, X } from 'lucide-react';
 
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -205,10 +206,10 @@ function CopyButton({ text, testId }: { text: string; testId?: string }): JSX.El
             label={copied ? __('Copiado') : __('Copiar')}
             testId={testId}
             onClick={() => {
-                void navigator.clipboard.writeText(text).then(() => {
+                void copyText(text).then(() => {
                     setCopied(true);
                     window.setTimeout(() => setCopied(false), 1500);
-                });
+                }, () => undefined);
             }}
         >
             {copied ? <Check className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-success" /> : <Copy className="imcrm-h-3.5 imcrm-w-3.5" />}

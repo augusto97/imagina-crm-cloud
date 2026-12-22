@@ -93,7 +93,9 @@ export function AccessBanner(): JSX.Element | null {
                         {left === 0 ? __('Tu prueba termina hoy.') : left === 1 ? __('Te queda 1 día de prueba.') : `${__('Te quedan')} ${left} ${__('días de prueba.')}`}
                     </span>{' '}
                     <span className="imcrm-text-muted-foreground">
-                        {`${__('Termina el')} ${formatDate(new Date(access.ends_at))}. ${__('Elige un plan para seguir sin interrupciones.')}`}
+                        {`${__('Termina el')} ${formatDate(new Date(access.ends_at))}.`}
+                        {/* En el celular el aviso ocupaba tres renglones en todas las pantallas. */}
+                        <span className="imcrm-hidden sm:imcrm-inline"> {__('Elige un plan para seguir sin interrupciones.')}</span>
                     </span>
                 </p>
                 <PlanLink />

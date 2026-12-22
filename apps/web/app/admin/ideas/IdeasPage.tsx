@@ -69,7 +69,7 @@ function Gallery(): JSX.Element {
             >
                 <div className="imcrm-grid imcrm-items-center imcrm-gap-8 lg:imcrm-grid-cols-[1.1fr_1fr]">
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-4">
-                        <span className="imcrm-inline-flex imcrm-w-fit imcrm-items-center imcrm-gap-1.5 imcrm-rounded-full imcrm-bg-amber-500/15 imcrm-px-2.5 imcrm-py-1 imcrm-text-xs imcrm-font-semibold imcrm-text-amber-700 dark:imcrm-text-amber-300">
+                        <span className="imcrm-inline-flex imcrm-w-fit imcrm-items-center imcrm-gap-1.5 imcrm-rounded-full imcrm-bg-amber-500/10 imcrm-px-2.5 imcrm-py-1 imcrm-text-xs imcrm-font-semibold imcrm-text-amber-700 dark:imcrm-text-amber-300">
                             <Lightbulb className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                             {sprintf(__('%d ideas'), IDEAS.length)}
                         </span>
@@ -178,7 +178,7 @@ function CatChip({ active, onClick, label, icon, tone, count }: { active: boolea
                 </span>
             )}
             {label}
-            <span className={cn('imcrm-text-xs', active ? 'imcrm-opacity-80' : 'imcrm-text-muted-foreground')}>{count}</span>
+            <span className={cn('imcrm-text-xs', !active && 'imcrm-text-muted-foreground')}>{count}</span>
         </button>
     );
 }

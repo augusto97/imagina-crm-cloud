@@ -33,3 +33,19 @@ export async function withTransientRetry<T>(fn: () => Promise<T>, waitMs = 1500)
         return fn();
     }
 }
+
+/**
+ * Opciones de la consulta que decide si hay sesión (`/auth/me`, `/portal/me`):
+ * un error pasajero (o el freno de «demasiados pedidos», que tampoco dice nada
+ * de la sesión) se reintenta en vez de darse por «no hay sesión».
+ */
+export function isUnavailableError(err: unknown): boolean {
+    return isTransientError(err) || (err instanceof CloudApiError && err.status === 429);
+}
+
+export const SESSION_QUERY_RETRY = {
+    retry: (count: number, err: unknown): boolean => count < 2 && isTransientError(err),
+    retryDelay: 1200,
+    refetchInterval: (query: { state: { status: string; error: unknown } }): number | false =>
+        query.state.status === 'error' && isUnavailableError(query.state.error) ? 5000 : false,
+};

@@ -90,7 +90,7 @@ export function NotificationInbox({
 
     return (
         <div className={cn('imcrm-flex imcrm-min-h-0 imcrm-flex-col', isPage ? 'imcrm-flex-1' : 'imcrm-max-h-[inherit] imcrm-flex-1')} data-testid={isPage ? 'inbox-page' : undefined}>
-            <header
+            <div
                 className={cn(
                     'imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-border-b imcrm-border-border',
                     isPage ? 'imcrm-px-1 imcrm-pb-3' : 'imcrm-px-3 imcrm-py-2',
@@ -135,7 +135,7 @@ export function NotificationInbox({
                     <CheckCheck className="imcrm-h-3.5 imcrm-w-3.5" />
                     {isPage ? __('Marcar todo leído') : __('Marcar todo como leído')}
                 </button>
-            </header>
+            </div>
 
             <div className={cn('imcrm-min-h-0 imcrm-flex-1', !isPage && 'imcrm-overflow-y-auto')}>
                 {page.isLoading ? (
@@ -208,7 +208,7 @@ export function NotificationInbox({
                 )}
             </div>
 
-            <footer
+            <div
                 className={cn(
                     'imcrm-flex imcrm-items-center imcrm-justify-between imcrm-border-t imcrm-border-border',
                     isPage ? 'imcrm-mt-2 imcrm-gap-2 imcrm-px-0 imcrm-py-2' : 'imcrm-px-2 imcrm-py-1.5',
@@ -236,7 +236,7 @@ export function NotificationInbox({
                     <Settings2 className="imcrm-h-3.5 imcrm-w-3.5" />
                     {__('Preferencias')}
                 </button>
-            </footer>
+            </div>
         </div>
     );
 }

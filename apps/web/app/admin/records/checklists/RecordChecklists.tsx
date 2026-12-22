@@ -164,7 +164,7 @@ export function RecordChecklists({
                             <ListTodo className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                             {__('Checklists')}
                             {total > 0 && (
-                                <span className="imcrm-font-normal imcrm-normal-case imcrm-tabular-nums imcrm-text-muted-foreground/80" data-testid="imcrm-checklists-count">
+                                <span className="imcrm-font-normal imcrm-normal-case imcrm-tabular-nums imcrm-text-muted-foreground" data-testid="imcrm-checklists-count">
                                     {done}/{total}
                                 </span>
                             )}
@@ -833,7 +833,7 @@ function AddItemInput({
                 }}
                 maxLength={500}
                 placeholder={__('Agregar un ítem (Enter agrega el siguiente; pega varias líneas para agregar varios)')}
-                className="imcrm-min-w-0 imcrm-flex-1 imcrm-bg-transparent imcrm-py-1 imcrm-text-sm imcrm-outline-none placeholder:imcrm-text-muted-foreground/70"
+                className="imcrm-min-w-0 imcrm-flex-1 imcrm-bg-transparent imcrm-py-1 imcrm-text-sm imcrm-outline-none placeholder:imcrm-text-muted-foreground"
                 aria-label={__('Agregar un ítem')}
                 data-testid="imcrm-checklist-add-item"
             />

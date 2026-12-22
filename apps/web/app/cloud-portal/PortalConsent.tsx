@@ -27,6 +27,8 @@ function ConsentText({ consent, className = '' }: { consent: PublicDataConsent; 
             <div
                 className="imcrm-max-h-[45vh] imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-background imcrm-p-4 imcrm-text-sm imcrm-leading-relaxed"
                 data-testid="portal-consent-text"
+                role="region"
+                aria-label="Texto de la autorización"
                 tabIndex={0}
             >
                 {consent.text}

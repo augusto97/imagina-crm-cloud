@@ -41,7 +41,7 @@ interface FieldValueDisplayProps {
 export function FieldValueDisplay({ field, value }: FieldValueDisplayProps): JSX.Element {
     // Campo «Botón»: no tiene valor que mostrar (el botón vivo lo dibuja quien
     // tiene el registro: la fila de la ficha o el bloque del diseño).
-    if (field.type === 'button') return <span className="imcrm-text-muted-foreground/60">—</span>;
+    if (field.type === 'button') return <span className="imcrm-text-muted-foreground">—</span>;
     // Fórmulas (A1): el motivo del error se lee al lado; si no, el valor como
     // el tipo de su resultado.
     if (isFormulaError(value)) return <FormulaErrorBadge message={value.message} detailed />;
@@ -53,7 +53,7 @@ export function FieldValueDisplay({ field, value }: FieldValueDisplayProps): JSX
         const display = lookupDisplayField(field);
         const values = lookupValues(value);
         if (!display || values.length === 0) {
-            return <span className="imcrm-text-muted-foreground/60">—</span>;
+            return <span className="imcrm-text-muted-foreground">—</span>;
         }
         return (
             <span className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2 imcrm-gap-y-1">
@@ -69,7 +69,7 @@ export function FieldValueDisplay({ field, value }: FieldValueDisplayProps): JSX
     // v0.1.291 — tiempo registrado (minutos) como duración.
     if (field.type === 'time_tracked') {
         const n = Number(value);
-        if (!Number.isFinite(n) || n <= 0) return <span className="imcrm-text-muted-foreground/60">—</span>;
+        if (!Number.isFinite(n) || n <= 0) return <span className="imcrm-text-muted-foreground">—</span>;
         return <span className="imcrm-tabular-nums">{formatDuration(n, (field.config as { format?: DurationFormat }).format)}</span>;
     }
 
@@ -78,7 +78,7 @@ export function FieldValueDisplay({ field, value }: FieldValueDisplayProps): JSX
         return <span className="imcrm-text-muted-foreground">{__('Sistema')}</span>;
     }
     if (field.type === 'autonumber') {
-        if (value === null || value === undefined || value === '') return <span className="imcrm-text-muted-foreground/60">—</span>;
+        if (value === null || value === undefined || value === '') return <span className="imcrm-text-muted-foreground">—</span>;
         return <span className="imcrm-font-mono imcrm-tabular-nums">{String(value)}</span>;
     }
     if (field.type === 'created_at' || field.type === 'updated_at' || field.type === 'created_by' || field.type === 'updated_by') {
@@ -88,7 +88,7 @@ export function FieldValueDisplay({ field, value }: FieldValueDisplayProps): JSX
     if (field.type === 'approval') return <FieldValueDisplay field={asDisplayField(field)} value={value} />;
 
     if (value === null || value === undefined || value === '') {
-        return <span className="imcrm-text-muted-foreground/60">—</span>;
+        return <span className="imcrm-text-muted-foreground">—</span>;
     }
 
     switch (field.type) {

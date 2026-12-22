@@ -154,7 +154,7 @@ function ToastViewport({
 }): JSX.Element | null {
     if (typeof document === 'undefined') return null;
     return createPortal(
-        <ol
+        <div
             role="region"
             aria-label={__('Notificaciones')}
             className="imcrm-above-tabbar imcrm-pointer-events-none imcrm-fixed imcrm-bottom-4 imcrm-right-4 imcrm-z-[100000] imcrm-flex imcrm-w-[calc(100%-2rem)] imcrm-max-w-sm imcrm-flex-col imcrm-gap-2"
@@ -162,7 +162,7 @@ function ToastViewport({
             {toasts.map((t) => (
                 <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />
             ))}
-        </ol>,
+        </div>,
         document.body,
     );
 }
@@ -176,8 +176,8 @@ function ToastItem({
 }): JSX.Element {
     const Icon = ICONS[toast.variant];
     return (
-        <li
-            role="status"
+        <div
+            role={toast.variant === 'error' ? 'alert' : 'status'}
             aria-live={toast.variant === 'error' ? 'assertive' : 'polite'}
             className={cn(
                 'imcrm-pointer-events-auto imcrm-flex imcrm-items-start imcrm-gap-3 imcrm-rounded-lg imcrm-border imcrm-bg-card imcrm-p-3.5 imcrm-shadow-lg imcrm-animate-in imcrm-fade-in imcrm-slide-in-from-right-4',
@@ -215,7 +215,7 @@ function ToastItem({
             >
                 <X className="imcrm-h-3.5 imcrm-w-3.5" />
             </Button>
-        </li>
+        </div>
     );
 }
 

@@ -26,22 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.486-widgets-nuevos',
-        version: '0.1.486',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Widgets nuevos: «Lo más importante», mapa de calor, antes → ahora y seguimiento por día',
-        summary:
-            'Tus tableros ahora cuentan lo que pasó: un widget escribe solo las conclusiones del período, otro muestra qué días y a qué horas pasa más, y las barras pueden dibujarse como «antes → ahora» o como bloques por día.',
-        media: { illustration: 'tab-tipos' },
-        body: [
-            '- **Lo más importante**: cuánto fue, el mejor mes, quién lidera y qué cayó, comparado con el período anterior.',
-            '- **Mapa de calor**: elige una fecha (mejor con hora) y ve cuándo se concentra la actividad.',
-            '- En **Forma** de las barras: **Antes → ahora** (con «Comparar con») y **Seguimiento por día** (barras por fecha, desglosadas por un estado).',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.487-informe-narrado',
         version: '0.1.487',
         date: '2026-12-03',
@@ -538,5 +522,24 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         ].join('\n'),
         action: { label: 'Ver mis cobros', href: '/settings?s=conectores' },
         audience: { roles: ['admin', 'manager'] },
+    },
+    {
+        key: 'v0.1.519-revision-general',
+        version: '0.1.519',
+        date: '2026-12-22',
+        kind: 'improvement',
+        title: 'Repaso general: pantallas más claras, mejor en el celular y en modo oscuro',
+        summary:
+            'Revisamos todos los módulos uno por uno y corregimos fallos, textos y detalles visuales en tablas, fichas, ajustes, tableros, portal y páginas públicas.',
+        media: { illustration: 'vistas-tabla' },
+        body: [
+            '- **Celular**: las casillas para elegir varios registros ahora se ven, la barra de abajo ya no cambia de orden al abrir y la tabla no tapa la última fila.',
+            '- **Registro de actividad**: dice en palabras qué pasó y quién lo hizo, y puedes ver más atrás.',
+            '- **Si algo no carga**, la pantalla te lo dice y te deja reintentar, en vez de quedarse vacía.',
+            '- **Modo oscuro**: casillas, calendarios y barras del navegador ya no salen en blanco.',
+            '- **Listas públicas**: se ordenan con el teclado, muestran la flecha del orden y las cifras van alineadas con su título.',
+            '- **Accesibilidad**: textos con más contraste, botones más fáciles de tocar y nombres para el lector de pantalla en toda la app.',
+        ].join('\n'),
+        action: { label: 'Ir a mis listas', href: '/lists' },
     },
 ];

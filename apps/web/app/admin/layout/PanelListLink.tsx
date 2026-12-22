@@ -171,7 +171,7 @@ export function PanelListLink({
                     aria-pressed={starred}
                     className={cn(
                         // Mobile: 32px de objetivo táctil; escritorio: compacto.
-                        'imcrm-rounded imcrm-p-2 imcrm-transition-opacity lg:imcrm-p-1',
+                        'imcrm-rounded imcrm-p-2 imcrm-transition-opacity lg:imcrm-p-[5px]',
                         // v0.1.109 — pin NEUTRO sin relleno (la estrella ámbar
                         // resaltaba demasiado): anclado = visible fijo en tinta
                         // suave; sin anclar = aparece al hover en muted. En

@@ -238,13 +238,13 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
                     <div className="imcrm-flex imcrm-h-[calc(100vh-1rem)] imcrm-min-h-[560px] imcrm-flex-col imcrm-gap-2" data-testid="layout-editor">
                         <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-border-b imcrm-border-border imcrm-pb-2">
                             <Button asChild variant="ghost" size="sm" className="imcrm-gap-1.5 imcrm-text-muted-foreground">
-                                <Link to={backHref}>
+                                <Link aria-label={list.name} to={backHref}>
                                     <ArrowLeft className="imcrm-h-4 imcrm-w-4" />
                                     <span className="imcrm-hidden sm:imcrm-inline">{list.name}</span>
                                 </Link>
                             </Button>
                             <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col">
-                                <span className="imcrm-text-sm imcrm-font-semibold imcrm-leading-tight">{portal ? __('Portal del cliente') : __('Diseño de la ficha')}</span>
+                                <h1 className="imcrm-text-sm imcrm-font-semibold imcrm-leading-tight">{portal ? __('Portal del cliente') : __('Diseño de la ficha')}</h1>
                                 <span className="imcrm-text-[11px] imcrm-leading-tight imcrm-text-muted-foreground">
                                     {origin === 'saved' || saved !== initial
                                         ? __('Diseño guardado')
@@ -276,13 +276,13 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
                                     <RecordSelector listId={list.id} fields={fields} value={record.id > 0 ? record : null} onChange={(r) => r && setRecord(r)} />
                                 </div>
                                 {portal && (
-                                    <Button variant="outline" size="sm" className="imcrm-gap-1.5" onClick={() => setGalleryOpen(true)} data-testid="portal-templates-open">
+                                    <Button aria-label={__('Plantillas')} variant="outline" size="sm" className="imcrm-gap-1.5" onClick={() => setGalleryOpen(true)} data-testid="portal-templates-open">
                                         <LayoutTemplate className="imcrm-h-3.5 imcrm-w-3.5" />
                                         <span className="imcrm-hidden lg:imcrm-inline">{__('Plantillas')}</span>
                                     </Button>
                                 )}
                                 {origin !== 'auto' && (
-                                    <Button variant="ghost" size="sm" className="imcrm-gap-1.5 imcrm-text-muted-foreground" onClick={() => void resetToAuto()}>
+                                    <Button aria-label={__('Automático')} variant="ghost" size="sm" className="imcrm-gap-1.5 imcrm-text-muted-foreground" onClick={() => void resetToAuto()}>
                                         <RotateCcw className="imcrm-h-3.5 imcrm-w-3.5" />
                                         <span className="imcrm-hidden xl:imcrm-inline">{__('Automático')}</span>
                                     </Button>
@@ -298,11 +298,16 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
                             {__('El diseño se arma mejor en una pantalla más grande: aquí puedes agregar y mover bloques, pero no ajustarlos.')}
                         </p>
                         <div className="imcrm-flex imcrm-min-h-0 imcrm-flex-1 imcrm-gap-3">
-                            <aside className="imcrm-hidden imcrm-w-[252px] imcrm-shrink-0 imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card lg:imcrm-flex">
+                            <aside aria-label={__('Bloques')} className="imcrm-hidden imcrm-w-[252px] imcrm-shrink-0 imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card lg:imcrm-flex">
                                 <LibraryPane onPageChange={setPageId} />
                             </aside>
                             <div
-                                className="imcrm-min-w-0 imcrm-flex-1 imcrm-overflow-auto imcrm-rounded-xl imcrm-bg-canvas imcrm-p-4 sm:imcrm-p-6"
+                                className={cn(
+                                    'imcrm-min-w-0 imcrm-flex-1 imcrm-overflow-auto imcrm-rounded-xl imcrm-p-4 sm:imcrm-p-6',
+                                    // «Limpia» va sobre el blanco de la página, como la ficha: en gris no se
+                                    // veían las etapas que faltan ni el arco del medidor.
+                                    !portal && recordStyle === 'clean' && device === 'desktop' ? 'imcrm-border imcrm-border-border imcrm-bg-background' : 'imcrm-bg-canvas',
+                                )}
                                 onClick={(e) => {
                                     if (e.target === e.currentTarget) setSelection({ kind: 'page' });
                                 }}
@@ -329,7 +334,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
                                     <EditorCanvas onPageChange={setPageId} />
                                 </div>
                             </div>
-                            <aside className="imcrm-hidden imcrm-w-[320px] imcrm-shrink-0 imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card md:imcrm-flex">
+                            <aside aria-label={__('Ajustes del bloque')} className="imcrm-hidden imcrm-w-[320px] imcrm-shrink-0 imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card md:imcrm-flex">
                                 <Inspector onPageChange={setPageId} />
                             </aside>
                         </div>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { AlertCircle, BarChart3, Copy, Lock, Plus, Users } from 'lucide-react';
+import { BarChart3, Copy, Lock, Plus, Users } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useToast } from '@/components/ui/toast';
@@ -66,10 +67,7 @@ export function DashboardsIndexPage(): JSX.Element {
             </header>
 
             {dashboards.isError && (
-                <div className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
-                    <AlertCircle className="imcrm-h-4 imcrm-w-4 imcrm-mt-0.5" />
-                    <span>{(dashboards.error as Error).message}</span>
-                </div>
+                <LoadError query={dashboards} title={__('No se pudieron cargar los tableros')} />
             )}
 
             {dashboards.isLoading ? (
@@ -92,13 +90,13 @@ export function DashboardsIndexPage(): JSX.Element {
                             </div>
                             <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1 imcrm-px-3.5 imcrm-pb-3 imcrm-pt-2.5">
                                 <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-2">
-                                    <h3 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[14px] imcrm-font-semibold group-hover:imcrm-text-primary">{d.name}</h3>
+                                    <h2 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[14px] imcrm-font-semibold group-hover:imcrm-text-primary">{d.name}</h2>
                                     <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                                         {canManage && (
                                             <button
                                                 type="button"
                                                 onClick={(e) => void handleDuplicate(e, d.id)}
-                                                className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                                                className="imcrm-rounded imcrm-p-[5px] imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
                                                 aria-label={__('Duplicar tablero')}
                                                 title={__('Duplicar tablero')}
                                             >

@@ -6,6 +6,7 @@ import { api } from '@/cloud/session';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CloudApiError } from '@/lib/cloud/client';
+import { copyText } from '@/lib/copyText';
 
 /** `/recuperar` (v0.1.283, ADR-S43): fuera del router, como /verify y /reset. */
 export function isRecoveryPath(): boolean {
@@ -319,7 +320,7 @@ function DriveFlow({ status, onBack, onStarted }: { status: RecoveryStatus; onBa
                                 <span className="imcrm-font-mono imcrm-text-2xl imcrm-font-semibold imcrm-tracking-widest" data-testid="recovery-user-code">
                                     {pending.user_code}
                                 </span>
-                                <Button size="sm" variant="ghost" className="imcrm-h-7 imcrm-px-2" title="Copiar" onClick={() => void navigator.clipboard?.writeText(pending.user_code ?? '')}>
+                                <Button size="sm" variant="ghost" className="imcrm-h-7 imcrm-px-2" title="Copiar" onClick={() => void copyText(pending.user_code ?? '').catch(() => undefined)}>
                                     <Copy className="imcrm-h-3.5 imcrm-w-3.5" />
                                 </Button>
                             </div>

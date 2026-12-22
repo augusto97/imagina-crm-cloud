@@ -5,6 +5,7 @@ import type { WidgetProblem } from '@imagina-base/shared';
 import { CodeBlock } from '@/admin/forms/EmbedCodePicker';
 import { DomainChips } from '@/admin/forms/DomainChips';
 import { Button } from '@/components/ui/button';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -96,10 +97,10 @@ export function WidgetInstallPanel({
                         size="sm"
                         className="imcrm-h-8 imcrm-gap-1.5"
                         onClick={() => {
-                            void navigator.clipboard?.writeText(code).then(() => {
+                            void copyText(code).then(() => {
                                 setCopied(true);
                                 window.setTimeout(() => setCopied(false), 1600);
-                            });
+                            }, () => undefined);
                         }}
                         data-testid="widget-copy-code"
                     >

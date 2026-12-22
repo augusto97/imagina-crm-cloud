@@ -602,7 +602,7 @@ function ItemsEditor({ fields, items, onChange }: { fields: FieldEntity[]; items
                     }}
                     onBlur={add}
                     placeholder={__('Agregar un ítem (Enter)')}
-                    className="imcrm-h-7 imcrm-min-w-0 imcrm-flex-1 imcrm-bg-transparent imcrm-text-sm imcrm-outline-none placeholder:imcrm-text-muted-foreground/70"
+                    className="imcrm-h-7 imcrm-min-w-0 imcrm-flex-1 imcrm-bg-transparent imcrm-text-sm imcrm-outline-none placeholder:imcrm-text-muted-foreground"
                     data-testid="imcrm-rte-add-item"
                 />
             </div>

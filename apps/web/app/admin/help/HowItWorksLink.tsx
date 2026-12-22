@@ -14,10 +14,12 @@ export function HowItWorksLink({
     guideId,
     label,
     className,
+    compactOnPhone = false,
 }: {
     guideId: string;
     label?: string;
     className?: string;
+    compactOnPhone?: boolean;
 }): JSX.Element | null {
     const { help: available } = useHelpAvailability();
     if (!available) return null;
@@ -31,8 +33,9 @@ export function HowItWorksLink({
                 className,
             )}
         >
-            <CircleHelp className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
-            {label ?? __('¿Cómo funciona?')}
+            <CircleHelp className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />
+            {/* En una fila angosta queda el icono: el texto se salía por el borde del celular. */}
+            <span className={compactOnPhone ? 'imcrm-sr-only sm:imcrm-not-sr-only' : undefined}>{label ?? __('¿Cómo funciona?')}</span>
         </button>
     );
 }

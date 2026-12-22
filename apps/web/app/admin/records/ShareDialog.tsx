@@ -25,6 +25,7 @@ import { useListPermissions } from '@/hooks/usePermissions';
 import { usePublicList, useUpdatePublicList, publicListUrl } from '@/hooks/usePublicList';
 import { useSavedViews } from '@/hooks/useSavedViews';
 import { ApiError } from '@/lib/api';
+import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { cn } from '@/lib/utils';
@@ -211,7 +212,7 @@ function useCopy(): { copied: string | null; copy: (text: string, which: string)
         copied,
         copy: async (text, which) => {
             try {
-                await navigator.clipboard.writeText(text);
+                await copyText(text);
                 setCopied(which);
                 window.setTimeout(() => setCopied((c) => (c === which ? null : c)), 1600);
             } catch {

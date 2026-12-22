@@ -283,6 +283,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                                 {(busy || sheet.reading) && <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />}
                                 <input
                                     type="file"
+                                    aria-label={__('Elegir el archivo')}
                                     accept={SPREADSHEET_ACCEPT}
                                     className="imcrm-sr-only"
                                     disabled={busy || sheet.reading}

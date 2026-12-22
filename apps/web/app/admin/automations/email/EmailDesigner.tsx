@@ -623,7 +623,7 @@ function DesignerBody(props: EmailDesignerProps): JSX.Element {
                         </span>
                     )}
                 </Dialog.Title>
-                <Button variant="outline" size="sm" className="imcrm-gap-1.5" onClick={() => setShowTemplates(true)}>
+                <Button aria-label={__('Plantillas')} variant="outline" size="sm" className="imcrm-gap-1.5" onClick={() => setShowTemplates(true)}>
                     <LayoutTemplate className="imcrm-h-3.5 imcrm-w-3.5" />
                     <span className="imcrm-hidden sm:imcrm-inline">{__('Plantillas')}</span>
                 </Button>
