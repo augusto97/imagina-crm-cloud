@@ -78,6 +78,7 @@ import { useToast } from '@/components/ui/toast';
 import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { getTenantFormat } from '@/lib/tenantFormat';
+import { useLabelledControls } from '@/lib/useLabelledControls';
 import { cn } from '@/lib/utils';
 
 import { PanelBody, SubSection, Switch, SwitchRow } from '../widgets/widgetUi';
@@ -88,9 +89,10 @@ import { SHOP_SECTION_INFO } from './shopEditor';
 export type Patch = (fn: (c: ShopConfig) => ShopConfig) => void;
 
 export function Field({ label, hint, children, htmlFor, tour }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string; tour?: string }): JSX.Element {
+    const { ref, labelId, focusFirst } = useLabelledControls<HTMLDivElement>();
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5" data-tour={tour}>
-            <label htmlFor={htmlFor} className="imcrm-text-[12.5px] imcrm-font-medium">
+        <div ref={ref} className="imcrm-flex imcrm-flex-col imcrm-gap-1.5" data-tour={tour}>
+            <label id={labelId} htmlFor={htmlFor} onClick={htmlFor ? undefined : focusFirst} className="imcrm-text-[12.5px] imcrm-font-medium">
                 {label}
             </label>
             {children}
@@ -698,7 +700,7 @@ export function CatalogPanel({
             <UnitsSection shopId={shopId} config={config} roleField={roleField} onUnitColumns={onUnitColumns} />
             <KindsSection shopId={shopId} config={config} options={options} patch={patch} onKindColumn={onKindColumn} />
             <SubSection title={__('Moneda')} hint={__('La de los precios de la lista. Todos los productos de la tienda se venden en la misma.')}>
-                <Select value={config.currency} onChange={(e) => patch((c) => ({ ...c, currency: e.target.value }))} data-testid="shop-currency">
+                <Select value={config.currency} onChange={(e) => patch((c) => ({ ...c, currency: e.target.value }))} aria-label={__('Moneda')} data-testid="shop-currency">
                     {['COP', 'USD', 'MXN', 'CLP', 'PEN', 'ARS', 'EUR', 'BRL'].map((c) => (
                         <option key={c} value={c}>
                             {c}

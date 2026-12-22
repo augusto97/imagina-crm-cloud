@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ActionMeta } from '@/types/automation';
 
-import { actionOptionValue, actionTitle, actionTypeOptions, carryOverSpec, specForOption } from './actionTypeOptions';
+import { ACTION_GROUP_LABELS, actionOptionValue, actionTitle, actionTypeOptions, carryOverSpec, groupActions, specForOption } from './actionTypeOptions';
 
 const conn = (connection_id: number, connection_name: string, action_key: string, label: string): ActionMeta => ({
     slug: 'connector_action',
@@ -99,5 +99,32 @@ describe('cambiar de acción conserva lo escrito (v0.1.400)', () => {
     it('a una acción propia de la app arranca vacía pero conserva la condición', () => {
         const prev = { type: 'connector_action', config: { connection_id: 2, action_key: 'send_text', values: { recipient: 'x', message: 'y' } }, condition };
         expect(carryOverSpec(prev, specForOption('update_field'), catalog)).toEqual({ type: 'update_field', config: {}, condition });
+    });
+});
+
+describe('v0.1.520 — selector de acciones: grupos y buscador', () => {
+    const slugs = (groups: ReturnType<typeof groupActions>): string[] => groups.flatMap((g) => g.actions.map((a) => a.slug));
+
+    it('agrupa por lo que hace cada acción, en el orden de los grupos', () => {
+        const groups = groupActions(CATALOG);
+        expect(groups.map((g) => g.id)).toEqual(['records', 'message', 'flow', 'connected']);
+        expect(groups.flatMap((g) => g.actions)).toHaveLength(CATALOG.length);
+        expect(groups.every((g) => ACTION_GROUP_LABELS[g.id] !== '')).toBe(true);
+        // Un tipo nuevo que nadie agrupó no desaparece.
+        expect(groupActions([{ slug: 'algo_nuevo', label: 'Algo nuevo', config_schema: {} }])[0]!.id).toBe('other');
+    });
+
+    it('busca sin tildes ni mayúsculas, también por otras palabras y por el nombre de la app', () => {
+        expect(slugs(groupActions(CATALOG, { query: 'CORREO' }))).toEqual(['send_email']);
+        expect(slugs(groupActions(CATALOG, { query: 'condición' }))).toEqual(['if_else']);
+        expect(groupActions(CATALOG, { query: 'tienda' })[0]!.actions[0]!.connector?.connection_id).toBe(3);
+        expect(groupActions(CATALOG, { query: 'xyz' })).toEqual([]);
+        // Lo que sólo la menciona en la descripción va después de lo que se llama así.
+        const describe = (slug: string): string => (slug === 'update_field' ? 'Cambia el correo del registro' : '');
+        expect(slugs(groupActions(CATALOG, { query: 'correo', describe }))).toEqual(['send_email', 'update_field']);
+    });
+
+    it('oculta lo que no se puede usar ahí', () => {
+        expect(slugs(groupActions(CATALOG, { exclude: ['if_else'] }))).not.toContain('if_else');
     });
 });

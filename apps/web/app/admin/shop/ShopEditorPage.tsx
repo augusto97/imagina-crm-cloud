@@ -533,10 +533,10 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
                 <div className="imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-y-auto imcrm-bg-canvas">{stats}</div>
             ) : (
                 <div className={cn('imcrm-grid imcrm-min-h-0 imcrm-flex-1', wide ? 'imcrm-grid-cols-[240px_420px_minmax(0,1fr)]' : 'imcrm-grid-cols-[220px_380px_minmax(0,1fr)]')}>
-                    <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="shop-sections">
+                    <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="shop-sections" aria-label={__('Secciones de la tienda')}>
                         <SettingsNav items={navItems} active={section} onPick={(s) => openSection(s)} label={__('Secciones de la tienda')} dense />
                     </aside>
-                    <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="shop-section">
+                    <aside className="imcrm-min-h-0 imcrm-overflow-y-auto imcrm-border-r imcrm-border-border imcrm-bg-card" data-testid="shop-section" aria-label={__('Ajustes de la sección')}>
                         {header(section)}
                         {body(section)}
                     </aside>

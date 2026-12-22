@@ -26,22 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.487-informe-narrado',
-        version: '0.1.487',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Informes que se leen solos: notas en los gráficos, PDF con estilo y dos plantillas nuevas',
-        summary:
-            'Marca en una línea lo que pasó en una fecha («lanzamos la campaña»), descarga el PDF con el mismo estilo del tablero y empieza desde dos plantillas que ya vienen con su diseño.',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- **Notas sobre el gráfico**: en las líneas y áreas, agrega hasta seis notas con su fecha; salen sobre la curva, en el enlace público y en el PDF.',
-            '- **PDF con estilo**: el Informe sale con títulos con serifa y lo más importante resaltado; Estudio y Nocturno, con curvas suaves. «Lo más importante» y el mapa de calor también van al PDF y al correo.',
-            '- **Plantillas nuevas**: «Informe mensual de ventas» (estilo Informe) y «Pantalla de la oficina» (estilo Nocturno, para la televisión del equipo).',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.488-estilo-ajustes',
         version: '0.1.488',
         date: '2026-12-03',
@@ -541,5 +525,24 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             '- **Accesibilidad**: textos con más contraste, botones más fáciles de tocar y nombres para el lector de pantalla en toda la app.',
         ].join('\n'),
         action: { label: 'Ir a mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.520-automatizaciones-buscar',
+        version: '0.1.520',
+        date: '2026-12-22',
+        kind: 'improvement',
+        title: 'Busca la acción que necesitas y arma automatizaciones con menos errores',
+        summary:
+            'Al añadir una acción, escribe «correo», «factura» o «whatsapp» y aparece al instante. Además, un formulario, un pedido o una cita ya no se guardan dos veces si falla la conexión.',
+        media: { illustration: 'auto-flujo' },
+        body: [
+            '- **Acciones por grupos**: trabajar con registros, avisar y escribir, documentos, inteligencia artificial, decidir y esperar, y tus apps conectadas.',
+            '- **Lienzo**: se abre a un tamaño que se lee y usa todo el ancho de la pantalla.',
+            '- **Variables**: si escribes una que no es un campo de la lista, te avisa ahí mismo, antes de que un correo salga vacío.',
+            '- **Historial**: cada corrida dice el nombre del registro y te lleva a él.',
+            '- **Formularios, tienda y agenda**: si se cae la conexión justo al enviar y la persona vuelve a intentarlo, queda una sola respuesta, un solo pedido o una sola cita.',
+            '- **Tienda en el celular**: el botón de comprar ya no sale repetido y la foto no salta al cargar.',
+        ].join('\n'),
+        action: { label: 'Ver mis listas', href: '/lists' },
     },
 ];

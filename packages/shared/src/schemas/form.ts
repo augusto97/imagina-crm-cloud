@@ -18,6 +18,7 @@ import { FORM_RECORD_VALUES_DEFAULT, formRecordValuesSchema } from './form-recor
 import { publicThemeSchema, readPublicTheme, type PublicChoiceStyle } from './public-theme';
 import type { PublicThemeView } from './public-theme-css';
 import { FORM_CALC_VALUE_PREFIX, FORM_PAYMENT_MAX_AMOUNT, FORM_SCALE_MAX_BUTTONS, formConditionCalcKeys, formRecallSlugs, type FormCalcLike } from './form-logic';
+import { SEND_ID_RE } from './send-id';
 
 /**
  * v0.1.275 — Formularios públicos (ADR-S39).
@@ -1162,6 +1163,8 @@ export const submitFormSchema = z.object({
     attribution: attributionInputSchema,
     /** v0.1.394 (ADR-S99) — Abierto desde un widget de contacto (qué widget y qué botón). */
     widget: widgetSubmitContextSchema,
+    /** v0.1.520 — La clave del envío: un reintento (se perdió la confirmación) no se guarda dos veces. */
+    send_id: z.string().regex(SEND_ID_RE).optional(),
 });
 export type SubmitFormInput = z.infer<typeof submitFormSchema>;
 

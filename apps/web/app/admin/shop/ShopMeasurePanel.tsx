@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
+import { useLabelledControls } from '@/lib/useLabelledControls';
 
 import { PanelBody, SubSection, SwitchRow } from '../widgets/widgetUi';
 import { useCreateShopOriginColumns } from './useShops';
@@ -21,9 +22,12 @@ const EVENTS: ReadonlyArray<{ name: string; when: string; meta: string }> = [
 ];
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }): JSX.Element {
+    const { ref, labelId, focusFirst } = useLabelledControls<HTMLDivElement>();
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-            <label className="imcrm-text-[12.5px] imcrm-font-medium">{label}</label>
+        <div ref={ref} className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+            <label id={labelId} onClick={focusFirst} className="imcrm-text-[12.5px] imcrm-font-medium">
+                {label}
+            </label>
             {children}
             {hint && <p className="imcrm-text-[11.5px] imcrm-leading-snug imcrm-text-muted-foreground">{hint}</p>}
         </div>

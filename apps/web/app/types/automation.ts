@@ -140,6 +140,8 @@ export interface AutomationRunEntity {
     automation_id: number;
     list_id: number;
     record_id: number | null;
+    /** v0.1.520 — el nombre del registro (null si se borró o no tiene). */
+    record_title?: string | null;
     status: AutomationRunStatus;
     trigger_context: Record<string, unknown> | null;
     actions_log: ActionLogEntry[];

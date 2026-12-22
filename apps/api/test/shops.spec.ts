@@ -424,6 +424,18 @@ describe('v0.1.412 — tienda desde una lista (Postgres + Redis reales)', () => 
         await expect(ordersSvc.markPaid(tenantId, adminId, product.taza!)).rejects.toMatchObject({ response: { code: 'shop_order_not_found' } });
     });
 
+    it('un reintento del mismo pedido devuelve el pedido que ya se hizo', async () => {
+        const [shop] = await shopsSvc.listForList(tenantId, catalogId);
+        const token = await tokenOf(shop!.id);
+        const before = await countIn(shop!.config.orders.list_id!);
+        const input = order(shop!.id, { lines: [{ product_id: product.camiseta!, qty: 1 }], send_id: 'a'.repeat(32) });
+        const meta = { ip: '203.0.113.77', userAgent: null };
+        const [a, b] = await Promise.all([publicSvc.placeOrder(token, input, meta), publicSvc.placeOrder(token, input, meta)]);
+        expect(b).toEqual(a);
+        expect(await publicSvc.placeOrder(token, input, meta)).toEqual(a);
+        expect(await countIn(shop!.config.orders.list_id!)).toBe(before + 1);
+    });
+
     it('la plataforma la suspende, un plan sin tienda la apaga, y borrarla deja los pedidos', async () => {
         const [shop] = await shopsSvc.listForList(tenantId, catalogId);
         const token = await tokenOf(shop!.id);

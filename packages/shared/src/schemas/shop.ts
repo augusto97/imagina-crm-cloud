@@ -28,6 +28,7 @@ import {
     SHOP_WHATSAPP_DEFAULT_INTRO,
     shopWhatsappPhoneOk,
 } from './shop-logic';
+import { SEND_ID_RE } from './send-id';
 
 /**
  * v0.1.412 (ADR-S103) — Tienda desde una lista.
@@ -828,6 +829,8 @@ export const publicShopOrderSchema = z.object({
     consent: z.boolean().default(false),
     stamp: z.string().max(400),
     captcha: z.string().max(4096).optional(),
+    /** v0.1.520 — La clave del envío: un reintento (se perdió la confirmación) no se guarda dos veces. */
+    send_id: z.string().regex(SEND_ID_RE).optional(),
     /** Campo trampa: una persona nunca lo llena. */
     website: z.string().max(200).optional(),
     origin: z

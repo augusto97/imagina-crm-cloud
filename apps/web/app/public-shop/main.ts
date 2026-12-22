@@ -79,7 +79,9 @@ import { attributionFromSearch, cleanAttribution, type AttributionData } from '@
 import type { ShopStatDevice, ShopStatEvent } from '@imagina-base/shared/src/schemas/shop-stats-logic';
 import { isShopEditTarget, shopEditTargetText, type ShopEditTargetId } from '@imagina-base/shared/src/schemas/shop-edit-targets';
 import type { PublicDirectTags } from '@imagina-base/shared/src/schemas/conversion-logic';
+import { sendIdKeeper } from '@imagina-base/shared/src/schemas/send-id';
 import { isDemoFrame } from '../public-form/demoGate';
+import { TRAP_ATTRS, randomSendId, trapValue } from '../public-form/sending';
 
 interface Boot {
     token: string;
@@ -262,6 +264,8 @@ interface ApiErr {
     message?: string;
     data?: { status?: number; cart?: ShopCartResult; errors?: Array<{ path?: string; message?: string }> };
 }
+
+const sendIds = sendIdKeeper(randomSendId);
 
 async function api<T>(path: string, init?: RequestInit): Promise<{ ok: true; data: T } | { ok: false; status: number; error: ApiErr }> {
     try {
@@ -1099,6 +1103,10 @@ function productCard(p: PublicShopProduct): HTMLElement {
     const media = el('button', { cls: 's-media', type: 'button', 'aria-label': `Ver ${p.title}` }, [
         img ? el('img', { src: imgUrl(img, 320), srcset: `${imgUrl(img, 320)} 320w, ${imgUrl(img, 640)} 640w`, sizes: '(max-width:640px) 50vw, 320px', alt: p.title, loading: 'lazy', decoding: 'async' }) : el('div', { cls: 's-noimg' }, [icon('image')]),
     ]);
+    if (img) {
+        const pic = media.querySelector('img')!;
+        pic.addEventListener('load', () => rememberRatio(img, pic), { once: true });
+    }
     const service = isService(p);
     if (soldOut(p) && !service) media.append(el('span', { cls: 's-tag', text: isSubscription(p) ? 'Sin cupos' : 'Agotado' }));
     else if (p.price !== null && p.compare_price !== null && p.compare_price > p.price) {
@@ -1556,8 +1564,17 @@ function productLook(): NonNullable<NonNullable<PublicShopMeta['design']>['produ
     );
 }
 
-/** v0.1.424 — Proporción (ancho/alto) de cada foto ya cargada. */
+/**
+ * v0.1.424 — Proporción (ancho/alto) de cada foto ya cargada, en cualquier
+ * tamaño (la del catálogo sirve para la ficha: el recuadro nace con su forma).
+ */
 const photoRatio = new Map<string, number>();
+function rememberRatio(src: string, img: HTMLImageElement): number | null {
+    if (!img.naturalWidth || !img.naturalHeight) return null;
+    const r = Math.round((img.naturalWidth / img.naturalHeight) * 1000) / 1000;
+    photoRatio.set(src, r);
+    return r;
+}
 
 /**
  * v0.1.424 — La galería de la ficha: la foto grande (con flechas si hay más
@@ -1573,14 +1590,17 @@ function productGallery(p: PublicShopProduct, imgs: string[], idx: number, sel: 
     // y la etiqueta quedan sobre la imagen, no flotando a los costados). La
     // proporción se recuerda para no saltar al pasar de una foto a otra.
     if (img && !compact) {
-        const known = photoRatio.get(url);
+        const known = photoRatio.get(src!);
         if (known) main.style.setProperty('--r', String(known));
-        img.addEventListener('load', () => {
-            if (!img.naturalWidth || !img.naturalHeight) return;
-            const r = Math.round((img.naturalWidth / img.naturalHeight) * 1000) / 1000;
-            photoRatio.set(url, r);
-            main.style.setProperty('--r', String(r));
-        });
+        // v0.1.520 — Sin conocerla (se entró directo al producto), un recuadro del tamaño de una foto: nada salta al llegar.
+        else main.classList.add('s-wait');
+        const settle = (): void => {
+            main.classList.remove('s-wait');
+            const r = rememberRatio(src!, img);
+            if (r) main.style.setProperty('--r', String(r));
+        };
+        img.addEventListener('load', settle);
+        img.addEventListener('error', () => main.classList.remove('s-wait'));
     }
     if (!compact && imgs.length > 1) {
         const prev = el('button', { type: 'button', cls: 's-gal-nav s-gal-prev', 'aria-label': 'Foto anterior', 'data-k': `gprev-${p.id}` }, [icon('back')]);
@@ -1834,11 +1854,19 @@ function productSheet(id: number, imageIdx: number, selIn?: Array<string | null>
                   : actionButton('Ver carrito', () => openCart(), 's-btn', 'shop-bar-cart');
         foot = [el('div', { cls: 's-pd-bar-in' }, [priceNode(barPrice, 's-price s-bar-price'), barBtn])];
     }
-    return sheet(compact ? 'narrow' : 'modal', p.title, body, foot, 'shop-product', {
+    const box = sheet(compact ? 'narrow' : 'modal', p.title, body, foot, 'shop-product', {
         bare: true,
         cls: `s-pd s-pd-${layout} s-pr-${look.image_ratio} s-pf-${look.image_fit}`,
         footCls: 's-pd-bar',
     });
+    // v0.1.520 — La barra fija sólo mientras el botón de la ficha no se ve: los
+    // dos a la vez eran el mismo botón repetido.
+    const bar = box.querySelector<HTMLElement>('.s-pd-bar');
+    if (bar && 'IntersectionObserver' in window) {
+        const seen = new IntersectionObserver((entries) => bar.classList.toggle('s-off', entries[entries.length - 1]!.isIntersecting), { root: box.querySelector('.s-sb'), threshold: 0.6 });
+        seen.observe(buy);
+    }
+    return box;
 }
 
 /** El texto del botón de agregar (el de la tienda o el de siempre). */
@@ -1960,7 +1988,7 @@ function policiesSheet(focus: 'terms' | 'returns' | 'seller'): HTMLElement {
     const body = el('div', { cls: 's-policy' });
     let target: HTMLElement | null = null;
     for (const [key, title, text] of blocks) {
-        const h = el('h3', { text: title });
+        const h = el('h3', { 'aria-level': '2', text: title });
         if (!target && key === focus) target = h;
         body.append(h, el('div', { text }));
     }
@@ -2546,11 +2574,11 @@ function subscribeView(): HTMLElement[] {
         submitBtn = null;
         return [el('div', { 'data-testid': 'shop-subscribe-view' }, [back, el('h1', { text: 'Suscribirme' }), el('p', { cls: 's-empty', text: 'Esta suscripción ya no está disponible. Escríbenos para contratarla.' })])];
     }
-    const you = pv(el('section', { cls: 's-sec' }, [el('h3', { text: 'Tus datos' }), el('div', { cls: 's-fields' }, ownFields())]), 'cx-you');
+    const you = pv(el('section', { cls: 's-sec' }, [el('h3', { 'aria-level': '2', text: 'Tus datos' }), el('div', { cls: 's-fields' }, ownFields())]), 'cx-you');
     addressBox = null;
     const addrSec = m.subscriptions?.address
         ? el('section', { cls: 's-sec', 'data-testid': 'shop-sub-address' }, [
-              el('h3', { text: '¿A dónde te lo enviamos?' }),
+              el('h3', { 'aria-level': '2', text: '¿A dónde te lo enviamos?' }),
               el('p', { cls: 's-line-p', style: 'margin:-4px 0 10px', text: 'Cada envío de tu suscripción llega a esta dirección.' }),
               el('div', { cls: 's-fields' }, [
                   field('address', 'Dirección', { autocomplete: 'street-address', required: true, wide: true }),
@@ -2561,7 +2589,7 @@ function subscribeView(): HTMLElement[] {
         : null;
     const trial = plan.trial_days > 0 ? ` El primer cobro llega cuando ${plan.trial_days === 1 ? 'termina el día gratis' : `terminan los ${plan.trial_days} días gratis`}.` : '';
     const paySec = el('section', { cls: 's-sec', 'data-testid': 'shop-sub-pay' }, [
-        el('h3', { text: 'Pago' }),
+        el('h3', { 'aria-level': '2', text: 'Pago' }),
         el('div', { cls: 's-kind-box' }, [
             icon('repeat'),
             el('span', { text: `Se cobra ${money(item.price ?? 0)} ${cadenceText(plan)} con débito automático. Al continuar te llevamos a ${providerName(plan.provider)} para autorizar tu tarjeta una sola vez.${trial}` }),
@@ -2571,7 +2599,7 @@ function subscribeView(): HTMLElement[] {
     summaryEl = el('div', { cls: 's-sum', 'data-testid': 'shop-summary' });
     alertEl = el('div', { cls: 's-warn', role: 'alert', hidden: true });
     const legal = legalBlock();
-    hpInput = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
+    hpInput = el('input', { ...TRAP_ATTRS, 'aria-hidden': 'true' });
     const hp = el('div', { cls: 's-hp', 'aria-hidden': 'true' }, [hpInput]);
     submitBtn = el('button', { type: 'submit', cls: 's-btn', 'data-testid': 'shop-place' });
     submitBtn.addEventListener('click', (e) => {
@@ -2611,7 +2639,7 @@ function subscribeView(): HTMLElement[] {
             e.preventDefault();
             void placeOrder();
         });
-        const aside = el('aside', { cls: 's-panel s-co-aside' }, [el('h3', { text: 'Resumen' }), summaryEl, alertEl, ...legal, submitBtn, seller]);
+        const aside = el('aside', { cls: 's-panel s-co-aside' }, [el('h3', { 'aria-level': '2', text: 'Resumen' }), summaryEl, alertEl, ...legal, submitBtn, seller]);
         layout = el('div', { cls: `s-checkout${coCfg().labels === 'inside' ? ' s-lbl-in' : ''}`, 'data-testid': 'shop-subscribe-view' }, [
             el('div', {}, [back, el('h1', { text: 'Suscribirme' }), m.closed ? el('div', { cls: 's-closed', text: m.closed }) : null, form]),
             aside,
@@ -2662,7 +2690,7 @@ function checkoutView(): HTMLElement[] {
     const back = el('button', { type: 'button', cls: 's-back' }, [icon('back'), 'Seguir comprando']);
     back.addEventListener('click', goCatalog);
 
-    const you = pv(el('section', { cls: 's-sec' }, [el('h3', { text: 'Tus datos' }), el('div', { cls: 's-fields' }, ownFields())]), 'cx-you');
+    const you = pv(el('section', { cls: 's-sec' }, [el('h3', { 'aria-level': '2', text: 'Tus datos' }), el('div', { cls: 's-fields' }, ownFields())]), 'cx-you');
 
     const deliveryOpts = el('div', { cls: 's-opts', role: 'radiogroup', 'aria-label': 'Cómo recibes tu pedido' });
     for (const d of m.delivery) {
@@ -2697,11 +2725,11 @@ function checkoutView(): HTMLElement[] {
         field('city', 'Ciudad', { autocomplete: 'address-level2', required: true, wide: true }),
         ...questionFields('delivery'),
     ]);
-    const deliverySec = pv(el('section', { cls: 's-sec' }, [el('h3', { text: 'Entrega' }), deliveryOpts, zoneBox, addressBox]), 'cx-delivery');
+    const deliverySec = pv(el('section', { cls: 's-sec' }, [el('h3', { 'aria-level': '2', text: 'Entrega' }), deliveryOpts, zoneBox, addressBox]), 'cx-delivery');
     deliverySecEl = deliverySec;
     // v0.1.416 — Todo para descargar: no se pide entrega ni dirección.
     digitalNoteEl = pv(el('section', { cls: 's-sec', 'data-testid': 'shop-digital-note' }, [
-        el('h3', { text: 'Entrega' }),
+        el('h3', { 'aria-level': '2', text: 'Entrega' }),
         el('div', { cls: 's-kind-box' }, [icon('download'), el('span', { text: `Tu pedido se descarga: no hay envío. ${downloadsText()} Te mandamos los enlaces por correo.` })]),
     ]), 'cx-delivery');
     paintZones();
@@ -2720,10 +2748,10 @@ function checkoutView(): HTMLElement[] {
             ]),
         );
     }
-    const paySec = pv(el('section', { cls: 's-sec' }, [el('h3', { text: 'Pago' }), payOpts]), 'cx-pay');
+    const paySec = pv(el('section', { cls: 's-sec' }, [el('h3', { 'aria-level': '2', text: 'Pago' }), payOpts]), 'cx-pay');
     paySecEl = paySec;
     freeNoteEl = el('section', { cls: 's-sec', 'data-testid': 'shop-free-note' }, [
-        el('h3', { text: 'Pago' }),
+        el('h3', { 'aria-level': '2', text: 'Pago' }),
         el('div', { cls: 's-kind-box' }, [icon('check'), el('span', { text: 'Este pedido no tiene costo: no hay nada que pagar.' })]),
     ]);
 
@@ -2732,7 +2760,7 @@ function checkoutView(): HTMLElement[] {
     summaryEl = el('div', { cls: 's-sum', 'data-testid': 'shop-summary' });
     alertEl = el('div', { cls: 's-warn', role: 'alert', hidden: true });
     const legal = legalBlock();
-    hpInput = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
+    hpInput = el('input', { ...TRAP_ATTRS, 'aria-hidden': 'true' });
     const hp = el('div', { cls: 's-hp', 'aria-hidden': 'true' }, [hpInput]);
     submitBtn = el('button', { type: 'submit', cls: 's-btn', 'data-testid': 'shop-place' });
     couponBox = m.coupons ? el('div', { cls: 's-coupon', 'data-testid': 'shop-coupon-box' }) : null;
@@ -2779,7 +2807,7 @@ function checkoutView(): HTMLElement[] {
             e.preventDefault();
             void placeOrder();
         });
-        const aside = el('aside', { cls: 's-panel s-co-aside' }, [el('h3', { text: 'Resumen' }), summaryEl, couponBox, alertEl, ...legal, submitBtn, seller]);
+        const aside = el('aside', { cls: 's-panel s-co-aside' }, [el('h3', { 'aria-level': '2', text: 'Resumen' }), summaryEl, couponBox, alertEl, ...legal, submitBtn, seller]);
         layout = el('div', { cls: `s-checkout${coCfg().labels === 'inside' ? ' s-lbl-in' : ''}`, 'data-testid': 'shop-checkout-view' }, [
             el('div', {}, [back, el('h1', { text: 'Finalizar compra' }), m.closed ? el('div', { cls: 's-closed', text: m.closed }) : null, form]),
             aside,
@@ -3281,13 +3309,16 @@ async function placeOrder(): Promise<void> {
             consent: consentCb ? consentCb.checked : false,
             stamp: co.stamp ?? '',
             captcha: captchaToken ?? undefined,
-            website: hpInput?.value ?? '',
+            website: trapValue(hpInput),
             origin: { page: location.href.slice(0, 2000), referrer: document.referrer.slice(0, 2000), src: sourceKey(), attribution: attributionNow() },
         };
+        // v0.1.520 — reintentar el mismo pedido no lo hace dos veces.
+        const send_id = sendIds.idFor(JSON.stringify([body.lines, body.customer, body.delivery_id, body.zone_id, body.coupon, body.payment_method, body.answers]));
         const res = await api<{ order_token: string; number: string; total: number; payment_method: ShopPaymentMethod; whatsapp_path: string | null; pay_url: string | null }>('/orders', {
             method: 'POST',
-            body: JSON.stringify(body),
+            body: JSON.stringify({ ...body, send_id }),
         });
+        if (res.ok) sendIds.reset();
         if (!res.ok) {
             if (meta.captcha) resetCaptcha();
             const e = res.error;
@@ -3329,6 +3360,10 @@ async function placeOrder(): Promise<void> {
                     ? `q_${question}`
                     : { shop_address: needsAddress() ? 'address' : '', shop_document: 'document', shop_phone: 'phone', shop_notes: 'notes', shop_terms: 'terms', shop_consent: 'consent', shop_zone: 'zone' }[e.code ?? ''];
             if (key && errs[key]) setErr(key, e.message ?? '');
+            if (res.status === 0) {
+                showServerAlert('No hay conexión. Revisa tu internet y vuelve a confirmar: si el pedido ya había llegado, no se repite.');
+                return;
+            }
             showServerAlert(e.message || (res.status === 429 ? 'Hiciste muchos pedidos seguidos. Espera unos minutos y vuelve a intentar.' : 'No pudimos hacer el pedido. Vuelve a intentar.'));
             return;
         }
@@ -3411,7 +3446,7 @@ async function showOrder(orderToken: string, opts: { placed?: boolean; whatsappP
     const res = await api<PublicShopOrder>(`/orders/${encodeURIComponent(orderToken)}${opts.returned ? '?refresh=1' : ''}`);
     if (opts.polling) paint([box]);
     if (!res.ok) {
-        box.replaceChildren(el('div', { cls: 's-ok' }, [el('h2', { text: 'No encontramos ese pedido' }), el('p', { text: 'Revisa el enlace que te llegó por correo.' })]), el('div', { style: 'margin-top:18px' }, [actionButton('Ir a la tienda', goCatalog, 's-btn s-ghost')]));
+        box.replaceChildren(el('div', { cls: 's-ok' }, [el('h2', { 'aria-level': '1', text: 'No encontramos ese pedido' }), el('p', { text: 'Revisa el enlace que te llegó por correo.' })]), el('div', { style: 'margin-top:18px' }, [actionButton('Ir a la tienda', goCatalog, 's-btn s-ghost')]));
         return;
     }
     const o = res.data;
@@ -3423,7 +3458,7 @@ async function showOrder(orderToken: string, opts: { placed?: boolean; whatsappP
     kids.push(
         el('div', { cls: 's-ok', 'data-testid': 'shop-order' }, [
             opts.placed ? el('div', { cls: 's-ok-ic' }, [icon('check')]) : null,
-            el('h2', { text: opts.placed ? m.texts.success_title || '¡Recibimos tu pedido!' : 'Tu pedido' }),
+            el('h2', { 'aria-level': '1', text: opts.placed ? m.texts.success_title || '¡Recibimos tu pedido!' : 'Tu pedido' }),
             opts.placed ? el('p', { text: m.texts.success_message }) : null,
             el('div', { cls: 's-num', 'data-testid': 'shop-order-number', text: o.number }),
         ]),
@@ -3611,7 +3646,7 @@ function mySheet(): HTMLElement {
             [
                 el('div', { cls: 's-ok', 'data-testid': 'shop-my-sent' }, [
                     el('div', { cls: 's-ok-ic' }, [icon('check')]),
-                    el('h2', { text: 'Revisa tu correo' }),
+                    el('h2', { 'aria-level': '1', text: 'Revisa tu correo' }),
                     el('p', { text: 'Si ese correo tiene pedidos en esta tienda, te llegará un enlace en unos minutos para verlos con sus descargas. Revisa también la carpeta de spam.' }),
                 ]),
             ],
@@ -3621,7 +3656,7 @@ function mySheet(): HTMLElement {
     }
     const input = el('input', { id: 'my_email', type: 'email', autocomplete: 'email', inputmode: 'email', 'data-testid': 'shop-my-email', 'data-k': 'my-email', 'aria-describedby': 'my_email_e' });
     input.value = savedCustomer().email ?? '';
-    const hp = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true' });
+    const hp = el('input', { ...TRAP_ATTRS, 'aria-hidden': 'true' });
     const err = el('div', { cls: 's-err', id: 'my_email_e', role: 'alert', hidden: !myReq.error, text: myReq.error });
     const send = actionButton('Enviarme el enlace', () => void requestMy(input, hp), 's-btn', 'shop-my-send');
     if (myReq.sending) {
@@ -3663,7 +3698,7 @@ async function requestMy(input: HTMLInputElement, hp: HTMLInputElement): Promise
     myReq.sending = true;
     myReq.error = '';
     renderOverlay();
-    const res = await api<{ ok: true }>('/my-orders', { method: 'POST', body: JSON.stringify({ email, website: hp.value }) });
+    const res = await api<{ ok: true }>('/my-orders', { method: 'POST', body: JSON.stringify({ email, website: trapValue(hp) }) });
     myReq.sending = false;
     if (res.ok) myReq.sent = true;
     else myReq.error = res.error.message || (res.status === 429 ? 'Pediste muchos enlaces seguidos. Espera unos minutos.' : 'No pudimos mandar el enlace. Vuelve a intentar.');
@@ -3685,7 +3720,7 @@ async function showMyOrders(code: string): Promise<void> {
     if (!res.ok) {
         sessionSet(MY_KEY, null);
         box.replaceChildren(
-            el('div', { cls: 's-ok', 'data-testid': 'shop-my-expired' }, [el('h2', { text: 'Este enlace ya no sirve' }), el('p', { text: 'Los enlaces de «Mis pedidos» duran unos días. Pide uno nuevo y te llega al correo.' })]),
+            el('div', { cls: 's-ok', 'data-testid': 'shop-my-expired' }, [el('h2', { 'aria-level': '1', text: 'Este enlace ya no sirve' }), el('p', { text: 'Los enlaces de «Mis pedidos» duran unos días. Pide uno nuevo y te llega al correo.' })]),
             el('div', { style: 'margin-top:18px;display:flex;flex-direction:column;gap:10px' }, [actionButton('Pedir un enlace nuevo', openMyOrders, 's-btn'), actionButton('Ir a la tienda', goCatalog, 's-btn s-ghost')]),
         );
         return;
@@ -3693,7 +3728,7 @@ async function showMyOrders(code: string): Promise<void> {
     const data = res.data;
     const m = meta!;
     const kids: HTMLElement[] = [
-        el('div', { cls: 's-ok', style: 'text-align:left' }, [el('h2', { text: 'Tus pedidos' }), el('p', { style: 'margin:0', text: `Los pedidos de ${data.email} en esta tienda.` })]),
+        el('div', { cls: 's-ok', style: 'text-align:left' }, [el('h2', { 'aria-level': '1', text: 'Tus pedidos' }), el('p', { style: 'margin:0', text: `Los pedidos de ${data.email} en esta tienda.` })]),
     ];
     if (data.orders.length === 0) kids.push(el('p', { cls: 's-empty', text: 'No encontramos pedidos con ese correo.' }));
     const list = el('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:16px', 'data-testid': 'shop-my-list' });

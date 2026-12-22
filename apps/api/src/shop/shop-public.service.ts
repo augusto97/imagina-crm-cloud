@@ -50,6 +50,7 @@ import { accessColumns, accessOf } from '../billing/tenant-access';
 import { planModuleOff } from '../billing/plan-module-gate';
 import { CollectionsService } from '../collections/collections.service';
 import { rateKeyForIp } from '../common/client-ip';
+import { submitOnce, submitOnceKey } from '../common/submit-once';
 import { DataConsentService } from '../data-consent/data-consent.service';
 import { DRIZZLE, type Db, type Tx } from '../db/client';
 import { attachments, bookingPages, lists, records, shops, tenants, type ShopRow } from '../db/schema';
@@ -140,6 +141,16 @@ function sortProducts(list: PublicShopProduct[], sort: ShopConfig['display']['so
         default:
             return out;
     }
+}
+
+/** Lo que recibe la página al hacer un pedido. */
+export interface PlacedShopOrder {
+    order_token: string;
+    number: string;
+    total: number;
+    payment_method: ShopPaymentMethod;
+    whatsapp_path: string | null;
+    pay_url: string | null;
 }
 
 @Injectable()
@@ -730,9 +741,19 @@ export class ShopPublicService {
         token: string,
         input: PublicShopOrderInput,
         meta: { ip: string; userAgent: string | null },
-    ): Promise<{ order_token: string; number: string; total: number; payment_method: ShopPaymentMethod; whatsapp_path: string | null; pay_url: string | null } | null> {
+    ): Promise<PlacedShopOrder | null> {
         const info = await this.freshInfo(token);
         if (!info) return null;
+        // v0.1.520 — un reintento del mismo pedido recibe el pedido que ya se hizo.
+        return submitOnce(this.redis, submitOnceKey('shop', info.shop.id, input.send_id), () => this.placeOrderNow(info, token, input, meta));
+    }
+
+    private async placeOrderNow(
+        info: NonNullable<Awaited<ReturnType<ShopPublicService['freshInfo']>>>,
+        token: string,
+        input: PublicShopOrderInput,
+        meta: { ip: string; userAgent: string | null },
+    ): Promise<PlacedShopOrder> {
         if (input.website && input.website.trim() !== '') badRequest('shop_stale', 'La página de la tienda venció: recárgala y vuelve a intentar.');
         if (info.meta.closed) badRequest('shop_closed', info.meta.closed);
         this.checkStamp(info.shop.id, input.stamp);

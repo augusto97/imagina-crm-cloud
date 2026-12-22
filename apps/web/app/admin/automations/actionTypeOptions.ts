@@ -137,3 +137,111 @@ export function carryOverSpec(prev: ActionSpec | null, next: ActionSpec, catalog
     for (const [k, v] of Object.entries(carried)) if (v !== undefined && v !== null && String(v) !== '') values[k] = String(v);
     return { ...out, config: { ...next.config, values: { ...values, ...((next.config.values ?? {}) as Record<string, string>) } } };
 }
+
+// ─────────────── v0.1.520 — El selector: grupos y buscador ───────────────
+
+export type ActionGroupId = 'records' | 'message' | 'documents' | 'ai' | 'flow' | 'connected' | 'other';
+
+/** En este orden se ven; el nombre dice para qué sirve el grupo. */
+export const ACTION_GROUP_LABELS: Record<ActionGroupId, string> = {
+    records: 'Trabajar con registros',
+    message: 'Avisar y escribir',
+    documents: 'Documentos, firmas y aprobaciones',
+    ai: 'Inteligencia artificial',
+    flow: 'Decidir, esperar y repetir',
+    connected: 'Apps conectadas',
+    other: 'Otros sistemas',
+};
+
+const GROUP_OF: Record<string, ActionGroupId> = {
+    webhook_record: 'records',
+    update_field: 'records',
+    create_record: 'records',
+    copy_record: 'records',
+    find_records: 'records',
+    upsert_record: 'records',
+    bulk_edit: 'records',
+    assign_round_robin: 'records',
+    create_subtasks_from_template: 'records',
+    add_comment: 'records',
+    notify_in_app: 'message',
+    send_email: 'message',
+    reply_email: 'message',
+    generate_pdf: 'documents',
+    request_signature: 'documents',
+    request_approval: 'documents',
+    ask_ai: 'ai',
+    ask_agent: 'ai',
+    if_else: 'flow',
+    switch: 'flow',
+    stop_unless: 'flow',
+    wait: 'flow',
+    wait_approval: 'flow',
+    for_each_linked: 'flow',
+};
+
+/** Otras palabras con que la gente busca lo mismo. */
+const SEARCH_WORDS: Record<string, string> = {
+    update_field: 'cambiar editar modificar estado valor',
+    create_record: 'nuevo agregar tarea',
+    copy_record: 'duplicar mover',
+    find_records: 'consultar traer',
+    upsert_record: 'sincronizar',
+    assign_round_robin: 'responsable repartir persona turno',
+    create_subtasks_from_template: 'tareas checklist',
+    add_comment: 'nota',
+    notify_in_app: 'notificacion notificar campana celular',
+    send_email: 'correo mail mensaje',
+    reply_email: 'correo responder ticket',
+    generate_pdf: 'documento factura recibo contrato cuenta de cobro',
+    request_signature: 'contrato firmar',
+    call_webhook: 'api http zapier make n8n sistema externo',
+    ask_ai: 'inteligencia artificial clasificar resumir',
+    ask_agent: 'inteligencia artificial agente',
+    if_else: 'condicion rama si no',
+    switch: 'condicion casos ramas',
+    stop_unless: 'condicion filtro parar',
+    wait: 'pausa demora dias horas programar',
+    wait_approval: 'pausa visto bueno',
+    request_approval: 'visto bueno aprobar',
+    for_each_linked: 'bucle cada uno',
+};
+
+const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Las acciones del catálogo por grupos, filtradas por lo que se escribió (todas
+ * las palabras, sin tildes ni mayúsculas, en el nombre, la descripción o la
+ * app). Al buscar, primero las que se llaman así.
+ */
+export function groupActions(
+    catalog: ActionMeta[],
+    opts: { query?: string; exclude?: string[]; describe?: (slug: string) => string } = {},
+): Array<{ id: ActionGroupId; actions: ActionMeta[] }> {
+    const words = fold(opts.query ?? '').split(/\s+/).filter(Boolean);
+    // Primero lo que se llama así (o se conoce por esa palabra); después, lo que sólo lo menciona.
+    const rank = (a: ActionMeta): number => {
+        const name = fold(`${a.label} ${a.connector ? a.connector.connection_name : (SEARCH_WORDS[a.slug] ?? '')}`);
+        return words.every((w) => name.includes(w)) ? 0 : 1;
+    };
+    const place = Object.keys(GROUP_OF);
+    const placeOf = (a: ActionMeta): number => (a.connector || !place.includes(a.slug) ? place.length : place.indexOf(a.slug));
+    const matches = (a: ActionMeta): boolean => {
+        if (opts.exclude?.includes(a.slug)) return false;
+        if (words.length === 0) return true;
+        const text = fold(
+            [a.label, a.connector ? `${a.connector.connection_name} ${a.connector.description ?? ''}` : `${opts.describe?.(a.slug) ?? ''} ${SEARCH_WORDS[a.slug] ?? ''}`].join(' '),
+        );
+        return words.every((w) => text.includes(w));
+    };
+    const byGroup = new Map<ActionGroupId, ActionMeta[]>();
+    for (const a of catalog.filter(matches)) {
+        const id: ActionGroupId = a.connector ? 'connected' : (GROUP_OF[a.slug] ?? 'other');
+        byGroup.set(id, [...(byGroup.get(id) ?? []), a]);
+    }
+    const order = Object.keys(ACTION_GROUP_LABELS) as ActionGroupId[];
+    const out = order.filter((id) => byGroup.has(id)).map((id) => ({ id, actions: byGroup.get(id)!.sort((a, b) => placeOf(a) - placeOf(b)) }));
+    if (words.length === 0) return out;
+    for (const g of out) g.actions.sort((a, b) => rank(a) - rank(b));
+    return out.sort((a, b) => rank(a.actions[0]!) - rank(b.actions[0]!));
+}

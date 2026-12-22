@@ -458,6 +458,17 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Automatizaciones, tienda, formularios y demás módulos (2026-12-22) —
+v0.1.520** — pedido: «¿Y qué más se puede mejorar u optimizar? Ejemplo, el
+módulo de automatizaciones… no sé si se siente incompleto… el de tienda… Haz
+una revisión del módulo de formularios… Mira todos los otros módulos que
+todavía te falten». Lo claro se corrigió en v0.1.520 (§11). **Propuesto y
+esperando respuesta**: rediseñar el editor de automatizaciones a pantalla
+completa (E7 de `docs/ideas.md`, con maqueta primero), la vista de todas las
+automatizaciones (E8), completar la tienda (D11-D18; D11 «pedidos con acciones
+rápidas» primero: hoy al comprador NO le llega aviso cuando el pedido pasa a
+«Enviado») y la bandeja de envíos descartados (D19).
+
 **Revisión general de la app (2026-12-22) — v0.1.519** — pedido: «has una
 revisión de todos los módulos… corregir y mejorar todo lo que veas mejorable».
 Se recorrió toda la app y la consola de plataforma (más de 100 pantallas en
@@ -1880,6 +1891,23 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.520 (cambio menor: envíos repetidos, acciones con buscador y detalles)**
+  — Sin migración ni endpoint. **Envíos públicos**: si se perdía la confirmación
+  y la persona reintentaba, quedaban dos registros / pedidos (y en la agenda
+  «ese horario ya está ocupado»): la página manda `send_id` (al azar, el mismo
+  mientras no cambie el contenido, `schemas/send-id.ts`) y `common/submit-once.ts`
+  (Redis `SET NX`, 30 min) devuelve el resultado del primero; si falló, se suelta;
+  sin clave o sin Redis, como antes. El campo trampa ya no lo llenan los gestores
+  de contraseñas ni el autocompletado, y lo descartado queda en el log.
+  **Automatizaciones**: selector de acciones con grupos y buscador (sinónimos,
+  `groupActions`), lienzo a ≥75 % y a todo el ancho, aviso de variables que no
+  existen (`unknownVariables`), historial con el nombre del registro
+  (`record_title`) y sin el error repetido, condiciones en una fila, textos.
+  **Tienda**: la foto no salta, la barra fija del celular sale sólo si no se ve
+  el botón, contraste y títulos. **Accesibilidad**: `useLabelledControls` enlaza
+  etiqueta y control en tienda, formularios, correos y widgets. Pruebas:
+  `submit-once.spec`, reintento en `forms`/`shops`/`booking.spec`, y en el
+  navegador cortando la respuesta (2 envíos → 1 registro en los tres).
 - **2026-12-22 · v0.1.519 (revisión general: fallos, accesibilidad y estética)**
   — Pedido: «has una revisión de todos los módulos de la app…» y «también
   detecta mejoras visuales o de funcionalidad». Sin migración ni endpoint nuevo.

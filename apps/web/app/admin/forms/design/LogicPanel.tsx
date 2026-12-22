@@ -126,7 +126,13 @@ export function LogicPanel({
                             )}
                             <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
                                 {own.length > 0 ? __('Si no se cumple ninguno: ') : ''}
-                                {isLast ? __('se envía con la pantalla final que corresponda.') : __('sigue a la página siguiente.')}
+                                {isLast
+                                    ? own.length > 0
+                                        ? __('se envía con la pantalla final que corresponda.')
+                                        : __('Se envía y se muestra la pantalla final que corresponda.')
+                                    : own.length > 0
+                                      ? __('sigue a la página siguiente.')
+                                      : __('Sigue a la página siguiente.')}
                             </p>
                         </div>
                     );

@@ -319,7 +319,7 @@ export function ConditionEditor({
                                         })
                                     }
                                     aria-label={__('Operador')}
-                                    className="imcrm-h-8 imcrm-min-w-[110px]"
+                                    className="imcrm-h-8 imcrm-w-auto imcrm-min-w-[110px]"
                                 >
                                     {operators.map((o) => (
                                         <option key={o.op} value={o.op}>

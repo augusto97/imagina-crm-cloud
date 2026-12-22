@@ -58,7 +58,7 @@ export function ActionTypeSelect({
             exclude={exclude}
             selectedValue={value}
             align="start"
-            contentClassName="imcrm-max-h-[min(70vh,var(--radix-dropdown-menu-content-available-height))] imcrm-w-[var(--radix-dropdown-menu-trigger-width)] imcrm-min-w-[280px] imcrm-overflow-y-auto"
+            contentClassName="imcrm-w-[var(--radix-popover-trigger-width)] imcrm-min-w-[280px] imcrm-max-w-[480px]"
             onPick={(type, config) =>
                 onChange(carryOverSpec(spec, type === 'connector_action' && config ? { type, config } : specForOption(type), actionsCatalog))
             }

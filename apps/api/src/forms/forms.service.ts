@@ -141,6 +141,7 @@ import { planModuleOff } from '../billing/plan-module-gate';
 import { NO_PUBLIC_CACHE, type PublicCacheLike } from '../public-cache/public-cache';
 import { PublicCacheService } from '../public-cache/public-cache.service';
 import { rateKeyForIp } from '../common/client-ip';
+import { submitOnce, submitOnceKey } from '../common/submit-once';
 import { CollectionError, CollectionsService } from '../collections/collections.service';
 import { SubscriptionError, SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { ContactWidgetsService } from '../contact-widgets/contact-widgets.service';
@@ -1496,6 +1497,12 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
     /** Recibe una respuesta: valida, crea el registro y avisa a las automatizaciones. */
     async submit(token: string, ip: string, input: SubmitFormInput, meta: { userAgent?: string | null } = {}): Promise<SubmitFormResult> {
         const f = await this.resolve(token);
+        // v0.1.520 — un reintento recibe el mismo resultado (antes de mirar el
+        // cupo: el último lugar pudo ser el suyo).
+        return submitOnce(this.redis, submitOnceKey('form', f.row.id, input.send_id), () => this.submitNow(f, ip, input, meta));
+    }
+
+    private async submitNow(f: ResolvedForm, ip: string, input: SubmitFormInput, meta: { userAgent?: string | null }): Promise<SubmitFormResult> {
         // v0.1.360 — con un enlace para actualizar, se actualiza ESE registro.
         if (input.edit) return this.submitEdit(f, ip, input, meta);
         const closed = this.closedReason(f);
@@ -1505,6 +1512,7 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
         // le avisa al robot que lo detectamos); el sello tiene que ser de
         // este formulario y de hace más de unos segundos.
         if (input.hp && input.hp.trim() !== '') {
+            this.logger.log(`Formulario ${f.row.id}: envío descartado por el campo trampa.`);
             const url = f.config.settings.redirect_url;
             return { ok: true, redirect_url: url ? fillRedirectUrl(url, () => null) : null };
         }

@@ -1460,7 +1460,7 @@ function IfElseConfig({
                         {__('Si')}
                     </Badge>
                     <p className="imcrm-text-[12px] imcrm-text-muted-foreground">
-                        {__('Todos estos pares campo = valor matchean el registro.')}
+                        {__('El registro cumple todas estas condiciones.')}
                     </p>
                 </div>
                 <ConditionEditor
@@ -1559,7 +1559,7 @@ function ActionConditionEditor({
                     }}
                     fields={condFields}
                     helperText={__(
-                        'Esta acción solo se ejecuta si TODAS las condiciones matchean el registro. Vacío = ejecutar siempre.',
+                        'Esta acción sólo se hace si el registro cumple todas las condiciones. Sin condiciones, se hace siempre.',
                     )}
                 />
             </div>

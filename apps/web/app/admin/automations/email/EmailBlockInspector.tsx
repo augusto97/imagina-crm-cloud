@@ -33,6 +33,7 @@ import { useToast } from '@/components/ui/toast';
 import { api } from '@/cloud/session';
 import { api as restApi } from '@/lib/api';
 import { __ } from '@/lib/i18n';
+import { useLabelledControls } from '@/lib/useLabelledControls';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
@@ -697,9 +698,12 @@ export function Section({ title, children }: { title: string; children: React.Re
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }): JSX.Element {
+    const { ref, labelId, focusFirst } = useLabelledControls<HTMLDivElement>();
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-            <Label className="imcrm-text-xs">{label}</Label>
+        <div ref={ref} className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+            <Label id={labelId} onClick={focusFirst} className="imcrm-text-xs">
+                {label}
+            </Label>
             {children}
             {hint && <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">{hint}</p>}
         </div>

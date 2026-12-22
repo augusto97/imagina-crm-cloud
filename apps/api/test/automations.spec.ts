@@ -213,6 +213,7 @@ describe('AutomationEngine (Postgres real) — modelo flexible', () => {
 
         const runs = await automationsService.runsById(tenantId, await firstAutomationId(), {});
         expect(runs.data[0]).toMatchObject({ status: 'success', record_id: rec.id });
+        expect(runs.data[0]).toHaveProperty('record_title');
         expect(runs.data[0]!.actions_log.map((l) => l.action)).toContain('update_field');
     });
 

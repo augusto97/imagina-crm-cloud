@@ -92,10 +92,10 @@ export default [
                     await ctx.page.waitForTimeout(1500);
                 },
             },
-            { click: '[data-tour="automation-add-action"]', then: '[role="menu"]', caption: 'En cualquier automatización, toca «Añadir acción».' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En cualquier automatización, toca «Añadir acción».' },
             {
                 run: async ({ page }) => {
-                    await page.locator('[role="menu"]').first().evaluate((el) => {
+                    await page.locator('[data-testid="imcrm-action-menu"] [role="listbox"]').first().evaluate((el) => {
                         el.scrollTop = el.scrollHeight;
                     });
                     await page.waitForTimeout(400);

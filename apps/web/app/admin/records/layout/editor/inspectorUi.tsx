@@ -1,10 +1,11 @@
-import { createContext, useContext, useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, X } from 'lucide-react';
 
 import { HexInput } from '@/admin/template-editor-core/BlockStyleEditor';
 import { Select } from '@/components/ui/select';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
 import { __ } from '@/lib/i18n';
+import { useLabelledControls } from '@/lib/useLabelledControls';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
@@ -41,9 +42,9 @@ function useRowLabel(own?: string): string | undefined {
 }
 
 export function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }): JSX.Element {
-    const id = useId();
+    const { ref, labelId: id } = useLabelledControls<HTMLDivElement>();
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1" role="group" aria-labelledby={id}>
+        <div ref={ref} className="imcrm-flex imcrm-flex-col imcrm-gap-1" role="group" aria-labelledby={id}>
             <span id={id} className="imcrm-text-xs imcrm-font-medium imcrm-text-foreground">
                 {label}
             </span>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router';
 import { isFlowBranch } from '@imagina-base/shared';
 import { AlertTriangle, CheckCircle2, ChevronRight, Hourglass, MinusCircle, RotateCw, XCircle } from 'lucide-react';
 
@@ -131,6 +132,7 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
     const started = run.started_at ?? run.created_at;
     const cancel = useCancelWaitingRun(automationId);
     const toast = useToast();
+    const { listSlug } = useParams<{ listSlug: string }>();
     return (
         <li className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3" data-testid="imcrm-run-card" data-status={run.status}>
             <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
@@ -169,11 +171,20 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
                 </div>
             )}
             {run.record_id !== null && (
-                <div className="imcrm-text-xs imcrm-text-muted-foreground">
-                    {sprintf(
-                        /* translators: %d: record id */
-                        __('Registro #%d'),
-                        run.record_id,
+                <div className="imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-run-record">
+                    {listSlug && run.record_title ? (
+                        <>
+                            <Link to={`/lists/${listSlug}/records/${run.record_id}`} className="imcrm-font-medium imcrm-text-primary hover:imcrm-underline">
+                                {run.record_title}
+                            </Link>{' '}
+                            #{run.record_id}
+                        </>
+                    ) : (
+                        sprintf(
+                            /* translators: %d: record id */
+                            __('Registro #%d'),
+                            run.record_id,
+                        )
                     )}
                 </div>
             )}
@@ -184,7 +195,7 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
                     ))}
                 </ol>
             )}
-            {run.error && (
+            {run.error && !errorAlreadyShown(run) && (
                 // v0.1.460 — «Con errores»: la falla se manejó, va en ámbar (no en rojo).
                 <div
                     className={cn(
@@ -197,6 +208,12 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
             )}
         </li>
     );
+}
+
+/** El error de la corrida casi siempre es el del paso que falló, que ya se lee arriba. */
+export function errorAlreadyShown(run: Pick<AutomationRunEntity, 'error' | 'actions_log'>): boolean {
+    const error = (run.error ?? '').trim();
+    return error !== '' && run.actions_log.some((e) => e.status === 'failed' && (e.message ?? '').trim() !== '' && error.includes((e.message ?? '').trim()));
 }
 
 function RunStatusBadge({ status }: { status: AutomationRunStatus }): JSX.Element {
@@ -274,7 +291,7 @@ function ActionLogRow({ entry }: { entry: ActionLogEntry }): JSX.Element {
             <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col">
                 <span className="imcrm-font-medium imcrm-text-foreground">{ACTION_LABELS[entry.action] ?? entry.action}</span>
                 {entry.message && (
-                    <span className="imcrm-text-muted-foreground">{entry.message}</span>
+                    <span className={entry.status === 'failed' ? 'imcrm-text-destructive' : 'imcrm-text-muted-foreground'}>{entry.message}</span>
                 )}
                 {warnings.length > 0 && (
                     <span className="imcrm-mt-0.5 imcrm-rounded imcrm-bg-warning/10 imcrm-px-1.5 imcrm-py-0.5 imcrm-text-warning" data-testid="imcrm-run-warnings">

@@ -72,6 +72,8 @@ import { TriggerOptions } from './TriggerOptions';
  *  - las ramas vacías muestran un nodo fantasma "Añadir".
  */
 
+/** Al abrir, el lienzo nunca arranca más chico que esto (se lee). */
+const OPEN_MIN_ZOOM = 0.75;
 const NODE_W = 260;
 const NODE_H = 78;
 const GHOST_W = 190;
@@ -511,14 +513,16 @@ export function AutomationCanvas({
         }
     }, [actions, selected]);
 
-    const fit = (): void => {
+    const fit = (readable = false): void => {
         const el = containerRef.current;
         if (!el) return;
         const cw = el.clientWidth;
         const ch = el.clientHeight;
         const pad = 48;
-        const z = Math.min((cw - pad * 2) / layout.width, (ch - pad * 2) / layout.height, 1);
-        const zz = Math.max(0.3, z);
+        const whole = Math.min((cw - pad * 2) / layout.width, (ch - pad * 2) / layout.height, 1);
+        // v0.1.520 — al abrir, legible: una automatización larga arrancaba al
+        // 30 % (texto ilegible). El botón de ajustar sí la muestra entera.
+        const zz = Math.max(readable ? OPEN_MIN_ZOOM : 0.3, whole);
         setView({
             x: (cw - layout.width * zz) / 2,
             y: Math.max(24, (ch - layout.height * zz) / 2),
@@ -531,7 +535,7 @@ export function AutomationCanvas({
     useEffect(() => {
         if (!fittedRef.current) {
             fittedRef.current = true;
-            fit();
+            fit(true);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -819,13 +823,13 @@ export function AutomationCanvas({
                 <Button variant="ghost" size="icon" className="imcrm-h-7 imcrm-w-7" aria-label={__('Acercar')} onClick={() => zoomBy(1.2)}>
                     <ZoomIn className="imcrm-h-3.5 imcrm-w-3.5" />
                 </Button>
-                <Button variant="ghost" size="icon" className="imcrm-h-7 imcrm-w-7" aria-label={__('Ajustar a la vista')} onClick={fit}>
+                <Button variant="ghost" size="icon" className="imcrm-h-7 imcrm-w-7" aria-label={__('Ajustar a la vista')} onClick={() => fit()}>
                     <Maximize className="imcrm-h-3.5 imcrm-w-3.5" />
                 </Button>
             </div>
 
             {/* Hint de navegación */}
-            <div className="imcrm-pointer-events-none imcrm-absolute imcrm-bottom-3 imcrm-left-3 imcrm-z-20 imcrm-rounded-md imcrm-bg-card/80 imcrm-px-2 imcrm-py-1 imcrm-text-[10px] imcrm-text-muted-foreground imcrm-backdrop-blur">
+            <div className="imcrm-pointer-events-none imcrm-absolute imcrm-bottom-3 imcrm-left-3 imcrm-z-20 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-px-2 imcrm-py-1 imcrm-text-[10px] imcrm-text-muted-foreground imcrm-backdrop-blur">
                 {__('Arrastra para moverte · Ctrl+rueda para zoom · clic en un paso para configurarlo')}
             </div>
 
