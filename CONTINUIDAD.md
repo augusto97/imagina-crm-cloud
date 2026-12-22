@@ -1907,6 +1907,14 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.523 (la barra del grupo ya no se transparenta)**
+  — Pedido, con captura: «en las listas cuando paso el mouse por la barra fija
+  de la lista veo que se está transparentando». En la tabla agrupada, el gris del
+  mouse (`hover:bg-muted/40`) REEMPLAZABA el fondo sólido de la barra fija y se
+  veían pasar las filas detrás; ahora se pinta encima, como imagen de fondo
+  (`GroupedTableView.tsx`). Mismo defecto en el encabezado fijo de la tabla de los
+  tableros (`TableWidget.tsx`, fondo al 60 %): sólido. Comprobado en el navegador,
+  claro y oscuro (la barra de la lista). Sin novedad ni migración.
 - **2026-12-22 · v0.1.522 (editor de automatizaciones a pantalla completa, con tres vistas)**
   — Pedido, tras dos rondas de maqueta: «me gustan todas, déjalas como vistas y
   constrúyelo». Sin migración. ADR-S126. Se retiran los modos «Flujo» y «Lienzo».
