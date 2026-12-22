@@ -443,11 +443,12 @@ export function AssistantPanel(): JSX.Element | null {
                     <div className="imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground" title={st?.model_name ?? undefined} data-testid="imcrm-ai-subtitle">
                         {st?.available
                             ? [
-                                  st.model_name,
-                                  st.effort ? sprintf(/* translators: %s: effort level */ __('esfuerzo %s'), effortLabel(st.effort).toLowerCase()) : null,
+                                  // Primero lo que importa: en el panel angosto se corta el final.
                                   st.usage.limit === null
                                       ? __('Pedidos ilimitados')
                                       : sprintf(/* translators: 1: used, 2: limit */ __('%1$d/%2$d pedidos este mes'), st.usage.used, st.usage.limit),
+                                  st.model_name,
+                                  st.effort ? sprintf(/* translators: %s: effort level */ __('esfuerzo %s'), effortLabel(st.effort).toLowerCase()) : null,
                               ]
                                   .filter(Boolean)
                                   .join(' · ')

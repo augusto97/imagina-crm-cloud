@@ -54,6 +54,11 @@ interface CompactFieldRowProps {
      * cambiar aquí (se muestra de sólo lectura, con el motivo). null = libre.
      */
     lockedReason?: string | null;
+    /**
+     * v0.1.519 — Quien mira no puede escribir el registro (un invitado que sólo
+     * ve, un rol de lectura): sólo el valor, sin cajas de «Agregar…» ni lápiz.
+     */
+    readOnly?: boolean;
     /** v0.1.233 — "Crear" opciones nuevas desde el selector (el portal no puede). */
     allowCreateOptions?: boolean;
     /**
@@ -99,6 +104,7 @@ export function CompactFieldRow({
     error,
     showTypeIcon = false,
     lockedReason = null,
+    readOnly = false,
     allowCreateOptions = true,
     variant = 'row',
     history = null,
@@ -132,14 +138,14 @@ export function CompactFieldRow({
 
     // Tipos read-only (computed / lookup / rollup): nunca editables. Y en
     // una lista de tienda, lo que se edita en WooCommerce (v0.1.213).
-    const isReadOnly = isDerivedFieldType(field.type) || lockedReason !== null;
+    const isReadOnly = isDerivedFieldType(field.type) || readOnly || lockedReason !== null;
 
     const baseControl = field.type === 'button' ? (
         // Campo «Botón»: se presiona (el registro lo trae el control).
         <div className="imcrm-flex imcrm-min-h-[24px] imcrm-items-center imcrm-py-0.5">
             <ButtonFieldControl field={field} listId={listId} recordId={recordId} size="md" />
         </div>
-    ) : field.type === 'ai' && lockedReason === null ? (
+    ) : field.type === 'ai' && lockedReason === null && !readOnly ? (
         <AiFieldValue field={field} value={value} listId={listId} recordId={recordId} />
     ) : isReadOnly ? (
         <div

@@ -254,6 +254,10 @@ export function RecordDescription({
                 : null;
     const failed = draft ? draft.error : save.isError;
 
+    // Quien sólo puede mirar no necesita un «Descripción» con nada debajo (el
+    // bloque de la ficha diseñada sí se queda: el editor lo muestra para ubicarlo).
+    if (!editable && heading !== 'block' && !isLoading && (data ?? null) === null) return <></>;
+
     return (
         <section className={cn('imcrm-relative', className)} data-imcrm-description>
             <div className="imcrm-mb-1 imcrm-flex imcrm-items-center imcrm-gap-2">

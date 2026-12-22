@@ -465,8 +465,9 @@ escritorio, celular y oscuro, más ~50 diálogos, portal y páginas públicas) c
 capturas, axe y errores de consola; detalle en §11. **Pregunta abierta al
 usuario**: ¿mostrar el símbolo de la moneda en las celdas y en el portal? (hoy
 sólo la cifra; no se cambió porque muchos campos pueden decir USD por defecto).
-**Sin revisar**: la vista de un invitado, el widget de contacto dentro de un
-sitio ajeno y el asistente con la IA encendida.
+Se revisaron también la vista de un invitado, el widget dentro de otro sitio y
+el asistente (con la IA simulada). **Sin probar**: servicios reales (Mercado
+Pago, correo, IA).
 
 **Mercado Pago al día con su documentación (2026-12-22) — v0.1.518** — al
 comparar nuestro código con la documentación oficial (para la skill de abajo)
@@ -1889,7 +1890,9 @@ aquí, en el apéndice de `docs/historial.md`.
   en blanco, y al ordenar no salía la flecha; «Stock mínimo» se tomaba como
   compra mínima en la tienda; el formato y la barra del celular cambiaban al
   abrir (se recuerdan por empresa); los avisos de tope dicen el nombre del plan;
-  en oscuro los controles nativos salían claros (`color-scheme` estaba en `#root`).
+  en oscuro los controles nativos salían claros (`color-scheme` estaba en `#root`);
+  un invitado (o rol) que sólo puede VER recibía la ficha con «Agregar…» y
+  lápices que al guardar fallaban (`readOnly` en `CompactFieldRow`).
   **Accesibilidad**: contraste, nombres de botones que en el celular son sólo un
   icono, títulos en orden, un `main` por página pública, casillas de la tabla
   visibles al tacto. **Estética**: registro de actividad legible

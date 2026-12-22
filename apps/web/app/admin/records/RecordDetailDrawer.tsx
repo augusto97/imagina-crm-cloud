@@ -1037,6 +1037,7 @@ export function RecordDetailDrawer({
                                             density="compact"
                                             showTypeIcon
                                             lockedReasons={lockedReasons}
+                                            readOnly={!canEditRecords}
                                             hiddenSlugs={[...(titleField ? [titleField.slug] : []), ...(hideEmpty ? emptySlugs : [])]}
                                             history={{
                                                 canRestore: canEditRecords,

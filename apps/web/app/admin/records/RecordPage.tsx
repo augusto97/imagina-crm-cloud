@@ -471,6 +471,7 @@ export function RecordPage(): JSX.Element {
                                 density="compact"
                                 showTypeIcon
                                 lockedReasons={lockedReasons}
+                                readOnly={!canEditRecords}
                                 hiddenSlugs={titleField ? [titleField.slug] : undefined}
                                 history={{
                                     canRestore: canEditRecords,

@@ -92,7 +92,7 @@ function ListView({ b, onNavigate }: { b: Extract<Block, { t: 'list' }>; onNavig
     const items = b.items.map((it, i) => (
         <li key={i} className={cn('imcrm-pl-0.5', isTasks && 'imcrm-flex imcrm-list-none imcrm-gap-1.5')}>
             {it.task !== null && (
-                <span className={cn('imcrm-mt-[3px] imcrm-shrink-0', it.task ? 'imcrm-text-primary' : 'imcrm-text-muted-foreground')} aria-label={it.task ? __('Hecho') : __('Pendiente')}>
+                <span className={cn('imcrm-mt-[3px] imcrm-shrink-0', it.task ? 'imcrm-text-primary' : 'imcrm-text-muted-foreground')} role="img" aria-label={it.task ? __('Hecho') : __('Pendiente')}>
                     {it.task ? <CheckSquare2 className="imcrm-h-3.5 imcrm-w-3.5" /> : <Square className="imcrm-h-3.5 imcrm-w-3.5" />}
                 </span>
             )}
