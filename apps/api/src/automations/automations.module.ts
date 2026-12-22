@@ -14,6 +14,7 @@ import { AutomationHooksController } from './automation-hooks.controller';
 import { AutomationsCatalogController } from './automations-catalog.controller';
 import { AutomationsController } from './automations.controller';
 import { AutomationsQueueBootstrap } from './automations-queue';
+import { AutomationActivityService } from './automation-activity.service';
 import { AutomationOverviewService } from './automation-overview.service';
 import { AutomationsRepository } from './automations.repository';
 import { AutomationsService } from './automations.service';
@@ -34,6 +35,7 @@ import { ConnectionSwapService } from './connection-swap.service';
     providers: [
         AutomationsService,
         AutomationOverviewService,
+        AutomationActivityService,
         // v0.1.400 — «Reemplazar en automatizaciones» (otra conexión o las llamadas directas a WAS).
         ConnectionSwapService,
         AutomationsRepository,

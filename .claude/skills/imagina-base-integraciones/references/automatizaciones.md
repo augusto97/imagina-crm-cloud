@@ -130,19 +130,21 @@ puede usarlas en automatizaciones pero no crear conexiones.
 - `continue`: sigue con el resto.
 - `steps`: corre otros pasos (p. ej. avisar a alguien).
 
+Cualquier paso puede llevar además `disabled: true` (apagado: el motor lo salta con todo lo que tiene adentro) y `note: { "text": "…", "by": "…" }` (nota del equipo, hasta 500 caracteres; no se envía a nadie).
+
 Las corridas fallidas quedan en el historial de la automatización
 (`list_automation_runs` por MCP).
 
 **Topes (seguridad)** — `packages/shared/src/schemas/automation-limits.ts`:
 
 - Al guardar: hasta **100 pasos** por automatización, contando los de adentro de
-  si/sino, «Según el valor de…», repeticiones y «Si este paso falla» (400 si se
+  si/sino, «Según el valor de…», repeticiones y «Si falla» (400 si se
   pasa; una vieja con más pasos sigue corriendo).
 - En cada corrida (por tramo: una espera empieza uno nuevo): hasta **1.000 pasos
   ejecutados** (cada vuelta de una repetición y cada reintento cuentan),
   **250 llamadas** a otros servicios (`call_webhook` + `connector_action`,
   reintentos incluidos) y **10 minutos**. Al pasarse, la corrida queda fallida con el motivo
-  (ni «Si este paso falla» la salva). Un flujo que necesita más: partirlo, o
+  (ni «Si falla» la salva). Un flujo que necesita más: partirlo, o
   mover el trabajo pesado a la otra app (un webhook que recibe el lote).
 - Cola: a lo sumo **3 tareas de una misma empresa corriendo a la vez**
   (`AUTOMATIONS_TENANT_CONCURRENCY`); lo demás espera su turno sin frenar a las

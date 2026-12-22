@@ -20,7 +20,7 @@ async function newAutomation(ctx) {
 /** Agrega «Enviar email» y deja a la vista el selector de formato. */
 async function addEmailAction({ page, sleep }) {
     await page.locator('[data-tour="automation-add-action"]').first().click();
-    await page.locator('[role="menu"] [role="menuitem"]:has-text("Enviar email")').first().click();
+    await page.locator('[data-testid="imcrm-action-menu"] [role="option"]:has-text("Enviar email")').first().click();
     await page.locator('[data-testid="email-mode"]').first().waitFor({ state: 'visible', timeout: 20000 });
     await page.locator('[data-testid="email-mode"]').first().scrollIntoViewIfNeeded();
     await sleep(1000);
@@ -54,15 +54,15 @@ export default [
         title: 'Diseñar un correo desde una plantilla',
         steps: [
             { run: newAutomation },
-            { click: '[data-tour="automation-add-action"]', then: '[role="menu"]', caption: 'En una automatización de la lista, toca «Añadir la primera acción».' },
-            { click: '[role="menu"] [role="menuitem"]:has-text("Enviar email")', then: '[data-testid="email-mode"]', caption: 'Elige «Enviar email».' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En una automatización de la lista, toca «Agregar un paso».' },
+            { click: '[data-testid="imcrm-action-menu"] [role="option"]:has-text("Enviar email")', then: '[data-testid="email-mode"]', caption: 'Elige «Enviar email».' },
             {
                 run: async ({ page, sleep }) => {
                     await page.locator('[data-testid="email-mode"]').first().scrollIntoViewIfNeeded();
                     await sleep(800);
                 },
             },
-            { click: '[data-testid="email-mode"] button:has-text("Diseño visual")', then: 'button:has-text("Recordatorio de pago")', caption: 'En «Contenido», cambia el formato a «Diseño visual».' },
+            { click: '[data-testid="email-mode"] button:has-text("Diseño visual")', then: 'button:has-text("Recordatorio de pago")', caption: 'En los ajustes del paso, a la derecha, cambia el formato a «Diseño visual».' },
             { wait: 1500 },
             { click: 'button:has-text("Recordatorio de pago")', then: FRAME, caption: 'Se abre el editor con las plantillas. Elige una para empezar, por ejemplo «Recordatorio de pago».' },
             { wait: 2500 },

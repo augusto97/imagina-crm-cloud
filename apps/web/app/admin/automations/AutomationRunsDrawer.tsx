@@ -128,19 +128,45 @@ export function AutomationRunsDrawer({
     );
 }
 
-function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId: number }): JSX.Element {
+/** Cuándo empezó una corrida, en la hora de la empresa. */
+export function runWhen(run: AutomationRunEntity): string {
     const started = run.started_at ?? run.created_at;
-    const cancel = useCancelWaitingRun(automationId);
-    const toast = useToast();
-    const { listSlug } = useParams<{ listSlug: string }>();
+    return started ? formatDateTime(parseUtcDate(started)) : '—';
+}
+
+function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId: number }): JSX.Element {
     return (
         <li className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3" data-testid="imcrm-run-card" data-status={run.status}>
             <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
                 <RunStatusBadge status={run.status} />
-                <span className="imcrm-text-xs imcrm-text-muted-foreground">
-                    {started ? formatDateTime(parseUtcDate(started)) : '—'}
-                </span>
+                <span className="imcrm-text-xs imcrm-text-muted-foreground">{runWhen(run)}</span>
             </div>
+            <RunDetail run={run} automationId={automationId} />
+        </li>
+    );
+}
+
+/**
+ * Lo que pasó en una corrida: la espera (con «Cancelar espera»), el registro,
+ * los pasos y el error. v0.1.522 — lo comparten este cajón y el panel del
+ * editor; ahí cada paso del log se toca para verlo en el flujo (`onSelect`).
+ */
+export function RunDetail({
+    run,
+    automationId,
+    selected = null,
+    onSelect,
+}: {
+    run: AutomationRunEntity;
+    automationId: number;
+    selected?: string | null;
+    onSelect?: (key: string) => void;
+}): JSX.Element {
+    const cancel = useCancelWaitingRun(automationId);
+    const toast = useToast();
+    const { listSlug } = useParams<{ listSlug: string }>();
+    return (
+        <>
             {run.status === 'waiting' && (
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-rounded imcrm-bg-info/10 imcrm-px-2 imcrm-py-1.5 imcrm-text-xs" data-testid="imcrm-run-waiting">
                     <Hourglass className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-[hsl(var(--imcrm-info-ink))]" />
@@ -191,7 +217,7 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
             {run.actions_log.length > 0 && (
                 <ol className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-pt-1">
                     {run.actions_log.map((entry, i) => (
-                        <ActionLogRow key={i} entry={entry} />
+                        <ActionLogRow key={i} entry={entry} selected={selected} onSelect={onSelect} />
                     ))}
                 </ol>
             )}
@@ -206,7 +232,7 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
                     {run.error}
                 </div>
             )}
-        </li>
+        </>
     );
 }
 
@@ -216,7 +242,7 @@ export function errorAlreadyShown(run: Pick<AutomationRunEntity, 'error' | 'acti
     return error !== '' && run.actions_log.some((e) => e.status === 'failed' && (e.message ?? '').trim() !== '' && error.includes((e.message ?? '').trim()));
 }
 
-function RunStatusBadge({ status }: { status: AutomationRunStatus }): JSX.Element {
+export function RunStatusBadge({ status }: { status: AutomationRunStatus }): JSX.Element {
     if (status === 'success') return <Badge variant="success">{__('Éxito')}</Badge>;
     if (status === 'failed') return <Badge variant="destructive">{__('Fallida')}</Badge>;
     // v0.1.460 — falló un paso cuyo «Si este paso falla» decía seguir o hacer otros pasos.
@@ -259,9 +285,15 @@ const ACTION_LABELS: Record<string, string> = {
 
 /** Profundidad de un paso por su ruta (`2.then.0` → 1, `1.case0.0.fail.0` → 2): sangría en el log. */
 function depthOf(entry: ActionLogEntry): number {
+    return entryPath(entry)
+        .split('.')
+        .filter((p) => isFlowBranch(p)).length;
+}
+
+/** La ruta del paso que dejó la entrada; vacía si es del motor (o de antes de v0.1.288). */
+function entryPath(entry: ActionLogEntry): string {
     const path = (entry.details as { path?: unknown } | undefined)?.path;
-    if (typeof path !== 'string' || path === '') return 0;
-    return path.split('.').filter((p) => isFlowBranch(p)).length;
+    return typeof path === 'string' ? path : '';
 }
 
 /** v0.1.460 — Lo que pasó con «Si este paso falla» en una entrada del log. */
@@ -277,7 +309,7 @@ interface LoopSummary {
     samples?: Record<string, ActionLogEntry[]>;
 }
 
-function ActionLogRow({ entry }: { entry: ActionLogEntry }): JSX.Element {
+function ActionLogRow({ entry, selected = null, onSelect }: { entry: ActionLogEntry; selected?: string | null; onSelect?: (key: string) => void }): JSX.Element {
     // Valores que no se pudieron escribir (la acción corrió igual): se ven.
     const warnings = Array.isArray((entry.details as { warnings?: unknown } | undefined)?.warnings)
         ? ((entry.details as { warnings: unknown[] }).warnings.map(String))
@@ -285,13 +317,37 @@ function ActionLogRow({ entry }: { entry: ActionLogEntry }): JSX.Element {
     const loop = entry.action === 'for_each_linked' ? (entry.details as LoopSummary) : null;
     const fail = (entry.details ?? {}) as FailInfo;
     const retried = Array.isArray(fail.retried_errors) ? fail.retried_errors.map(String) : [];
+    const path = entryPath(entry);
+    const isSelected = path !== '' && path === selected;
+    const what = (
+        <>
+            <span className="imcrm-font-medium imcrm-text-foreground">{ACTION_LABELS[entry.action] ?? entry.action}</span>
+            {entry.message && (
+                <span className={cn('imcrm-break-words', entry.status === 'failed' ? 'imcrm-text-destructive' : 'imcrm-text-muted-foreground')}>{entry.message}</span>
+            )}
+        </>
+    );
     return (
-        <li className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-xs" style={{ marginLeft: Math.min(depthOf(entry), 4) * 12 }}>
+        <li
+            className={cn('imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-xs', onSelect && 'imcrm-rounded-md imcrm-px-1.5 imcrm-py-1 imcrm-transition-colors', isSelected ? 'imcrm-bg-primary/10' : onSelect && path !== '' && 'hover:imcrm-bg-accent/60')}
+            style={{ marginLeft: Math.min(depthOf(entry), 4) * 12 }}
+        >
             <ActionStatusIcon status={entry.status} warned={warnings.length > 0} />
             <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col">
-                <span className="imcrm-font-medium imcrm-text-foreground">{ACTION_LABELS[entry.action] ?? entry.action}</span>
-                {entry.message && (
-                    <span className={entry.status === 'failed' ? 'imcrm-text-destructive' : 'imcrm-text-muted-foreground'}>{entry.message}</span>
+                {onSelect && path !== '' ? (
+                    <button
+                        type="button"
+                        onClick={() => onSelect(path)}
+                        aria-current={isSelected || undefined}
+                        title={__('Ver este paso en el flujo')}
+                        className="imcrm-flex imcrm-flex-col imcrm-rounded imcrm-text-left focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring"
+                        data-testid="imcrm-run-step"
+                        data-path={path}
+                    >
+                        {what}
+                    </button>
+                ) : (
+                    what
                 )}
                 {warnings.length > 0 && (
                     <span className="imcrm-mt-0.5 imcrm-rounded imcrm-bg-warning/10 imcrm-px-1.5 imcrm-py-0.5 imcrm-text-warning" data-testid="imcrm-run-warnings">
@@ -370,13 +426,13 @@ function LoopItems({ summary }: { summary: LoopSummary }): JSX.Element {
 
 function ActionStatusIcon({ status, warned = false }: { status: ActionLogStatus; warned?: boolean }): JSX.Element {
     if (status === 'success' && warned) {
-        return <AlertTriangle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-text-warning" />;
+        return <AlertTriangle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-shrink-0 imcrm-text-warning" />;
     }
     if (status === 'success') {
-        return <CheckCircle2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-text-success" />;
+        return <CheckCircle2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-shrink-0 imcrm-text-success" />;
     }
     if (status === 'failed') {
-        return <XCircle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-text-destructive" />;
+        return <XCircle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-shrink-0 imcrm-text-destructive" />;
     }
-    return <MinusCircle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-text-muted-foreground" />;
+    return <MinusCircle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-mt-0.5 imcrm-shrink-0 imcrm-text-muted-foreground" />;
 }

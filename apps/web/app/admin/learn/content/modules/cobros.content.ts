@@ -326,7 +326,7 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'Abre las **Automatizaciones** de la lista (por ejemplo **Facturas**) y crea una con el disparador que quieras: **Cuando se crea un registro**, o una fecha.',
-                    'Toca **Añadir la primera acción** y, en **Apps conectadas**, elige **Crear link de pago (Mercado Pago)** o **(Wompi)**.',
+                    'Toca **Agregar un paso** y, en **Apps conectadas**, elige **Crear link de pago (Mercado Pago)** o **(Wompi)**.',
                     'Completa **Concepto** («Factura {{numero}}»), **Monto** ({{monto}}), la **Moneda**, el **Correo del cliente** y **Vence en (días)**.',
                     'Más abajo, en **Dónde queda el link**, elige la columna de la lista donde se guarda (por ejemplo tu «Link de pago»), la del estado y la de la fecha de pago, y toca **Guardar los cobros en estas columnas**.',
                     'Agrega después un **Enviar email** o un WhatsApp con el link: **{{pago.link}}**.',

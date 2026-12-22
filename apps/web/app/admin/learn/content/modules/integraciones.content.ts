@@ -622,7 +622,7 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'Abre la lista y entra a sus **Automatizaciones**; crea una o abre una existente.',
-                    'Toca **Añadir acción** (o el **+** entre dos pasos).',
+                    'Toca **Agregar un paso** (o el **+** de una conexión).',
                     'Baja hasta **Apps conectadas**: cada acción tiene el logo de su app y, si conectaste dos cuentas de la misma app, el nombre de la conexión al lado.',
                     'Elige la acción. Se abre un formulario con sus datos: los marcados con asterisco son obligatorios.',
                     'Llena cada dato con texto fijo o con **variables** del registro (`{{telefono}}`, `{{nombre}}`, `{{total}}`) usando el botón de variables.',
@@ -630,12 +630,12 @@ export const articles: LearnArticle[] = [
                     'Guarda la automatización.',
                 ],
             },
-            { t: 'demo', key: 'integ-acciones-apps', caption: 'Las acciones de tus apps aparecen al final del menú de acciones.', fallback: 'integ-connect-once' },
+            { t: 'demo', key: 'integ-acciones-apps', caption: 'Las acciones de tus apps aparecen al final del menú de pasos.', fallback: 'integ-connect-once' },
             {
                 t: 'callout',
                 tone: 'tip',
                 title: '¿Te falta una app?',
-                md: 'Al final del menú está **Conectar una app**: abre la galería en otra pestaña para que no pierdas lo que estabas armando. Cuando vuelvas, la app ya aparece en el menú.',
+                md: 'Al final del menú está **Conectar otra app**: abre la galería en otra pestaña para que no pierdas lo que estabas armando. Cuando vuelvas, la app ya aparece en el menú.',
             },
             { t: 'h', text: 'Variables útiles' },
             {

@@ -101,4 +101,10 @@ describe('fromAutomation — reabrir el editor (v0.1.460)', () => {
         expect(state.actions[1]!.on_error).toBeUndefined();
         expect(state.actions[1]!.condition).toEqual([{ field: 'x', op: 'eq', value: 1 }]);
     });
+
+    it('conserva la nota y el paso apagado (v0.1.522): sin esto, guardar los borraba y el paso volvía a correr', () => {
+        const actions = [{ type: 'send_email', config: { to: 'a@b.co' }, disabled: true, note: { text: 'Pedido de ventas', by: 'Laura' } }];
+        const state = fromAutomation({ id: 1, list_id: 2, name: 'x', description: null, trigger_type: 'record_created', trigger_config: {}, actions, is_active: true } as unknown as AutomationEntity);
+        expect(state.actions).toEqual(actions);
+    });
 });

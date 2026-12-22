@@ -26,8 +26,8 @@ export default [
                     await page.goto(`${base}/#/lists/${slug}/automations/${auto.id}`);
                     await page.locator('[data-tour="automation-add-action"]').first().waitFor({ state: 'visible', timeout: 20000 });
                     await page.waitForTimeout(1500);
-                    // Abre la tarjeta «Cuando» (el disparador).
-                    await page.getByText('Cuando', { exact: true }).first().click();
+                    // Abre la tarjeta de inicio (el disparador).
+                    await page.locator('[data-tour="automation-trigger"]').first().click();
                     await page.locator('select[aria-label="Disparador"]').first().waitFor({ state: 'visible', timeout: 10000 });
                     await page.locator('select[aria-label="Disparador"]').first().selectOption('field_changed');
                     await page.waitForTimeout(800);

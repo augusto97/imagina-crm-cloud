@@ -4,12 +4,17 @@ import type { ActionSpec } from '@/types/automation';
 
 import {
     branchOf,
+    canPlaceAt,
     duplicateAt,
+    excludedActionsAt,
     getNode,
     ifElseDepth,
     insertAt,
     insideFail,
     insideLoop,
+    followStep,
+    moveStep,
+    parsePath,
     removeAt,
     stepsBefore,
     updateNode,
@@ -157,5 +162,66 @@ describe('actionsTree — «Según el valor de…» y «Si este paso falla» (v0
         const t = flow();
         expect(stepsBefore(t, [1, 'fail', 0]).map((s) => s.path.join('.'))).toEqual(['0', '0.case0.0', '0.default.0', '1']);
         expect(stepsBefore(t, [2]).map((s) => s.path.join('.'))).toEqual(['0', '0.case0.0', '0.default.0', '1', '1.fail.0']);
+    });
+});
+
+describe('moveStep y dónde cabe cada paso (v0.1.522)', () => {
+    const t = (): ActionSpec[] => [email('a@x.com'), tree()[1]!, email('z@x.com')];
+    const tos = (a: ActionSpec[]): unknown[] => a.map((x) => x.config.to ?? x.type);
+    it('dentro de la misma secuencia, hacia abajo y hacia arriba', () => {
+        const down = moveStep(t(), [0], [], 3)!;
+        expect(tos(down.actions)).toEqual(['if_else', 'z@x.com', 'a@x.com']);
+        expect(down.path).toEqual([2]);
+        const up = moveStep(t(), [2], [], 0)!;
+        expect(tos(up.actions)).toEqual(['z@x.com', 'a@x.com', 'if_else']);
+        expect(up.path).toEqual([0]);
+        expect(moveStep(t(), [1], [], 1)).toBeNull();
+        expect(moveStep(t(), [1], [], 2)).toBeNull();
+    });
+    it('a un camino de un paso posterior: la ruta se corre al sacar el original', () => {
+        const r = moveStep(t(), [0], [1, 'then'], 1)!;
+        expect(tos(r.actions)).toEqual(['if_else', 'z@x.com']);
+        expect(r.path).toEqual([0, 'then', 1]);
+        expect(getNode(r.actions, r.path)?.config.to).toBe('a@x.com');
+    });
+    it('de un camino al flujo principal', () => {
+        const r = moveStep(t(), [1, 'then', 0], [], 1)!;
+        expect(r.path).toEqual([1]);
+        expect(getNode(r.actions, [1])?.config.to).toBe('then@x.com');
+        expect(branchOf(r.actions[2]!, 'then')).toHaveLength(0);
+    });
+    it('no se puede meter dentro de sí mismo ni donde no cabe', () => {
+        expect(moveStep(t(), [1], [1, 'then'], 0)).toBeNull();
+        const wait: ActionSpec = { type: 'wait', config: { amount: 1 } };
+        const loop: ActionSpec = { type: 'for_each_linked', config: { actions: [] } };
+        expect(moveStep([wait, loop], [0], [1, 'each'], 0)).toBeNull();
+        const nested: ActionSpec = { type: 'if_else', config: { then_actions: [wait], else_actions: [] } };
+        expect(moveStep([nested, loop], [0], [1, 'each'], 0)).toBeNull();
+        expect(canPlaceAt(nested, [])).toBe(true);
+        expect(excludedActionsAt([0, 'fail'])).toEqual(['wait', 'wait_approval']);
+    });
+    it('parsePath lee sólo rutas de un paso', () => {
+        expect(parsePath('2.then.0')).toEqual([2, 'then', 0]);
+        expect(parsePath('1.case2.3')).toEqual([1, 'case2', 3]);
+        for (const bad of ['', 'x', '1.then', '1.zzz.0', '-1']) expect(parsePath(bad)).toBeNull();
+    });
+});
+
+describe('followStep: el paso elegido, después de un cambio', () => {
+    const a: ActionSpec = { type: 'send_email', config: { to: 'a' } };
+    const b: ActionSpec = { type: 'update_field', config: {} };
+    const deep: ActionSpec = { type: 'notify_in_app', config: {} };
+    const branchy: ActionSpec = { type: 'if_else', config: { then_actions: [deep], else_actions: [] } };
+    it('se corre con lo que se agrega o se quita antes', () => {
+        const prev = [a, branchy, b];
+        expect(followStep(prev, insertAt(prev, [], 0, { type: 'wait', config: {} }), [1, 'then', 0])).toEqual([2, 'then', 0]);
+        expect(followStep(prev, removeAt(prev, [0]), [2])).toEqual([1]);
+        expect(followStep(prev, moveStep(prev, [2], [1, 'else'], 0)!.actions, [2])).toEqual([1, 'else', 0]);
+    });
+    it('el que contiene el cambio sigue en su lugar; el que se quitó, no está', () => {
+        const prev = [a, branchy, b];
+        expect(followStep(prev, removeAt(prev, [1, 'then', 0]), [1])).toEqual([1]);
+        expect(followStep(prev, removeAt(prev, [1]), [1, 'then', 0])).toBeNull();
+        expect(followStep(prev, removeAt(prev, [0]), [0])).toBeNull();
     });
 });

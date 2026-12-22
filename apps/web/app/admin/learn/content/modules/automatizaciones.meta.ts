@@ -13,6 +13,7 @@ export const meta: LearnModuleMeta = {
         'Reglas de «cuando pasa esto, haz aquello» sobre los registros de una lista',
         'Correos con diseño, WhatsApp, PDF, webhooks y acciones de las apps que conectes',
         'Esperas, ramas «Si / Si no» y repeticiones por cada registro vinculado',
+        'Un editor a pantalla completa con tres vistas: tarjetas, mapa y momentos',
         'Probar paso a paso sin enviar nada, historial de cada corrida y versiones',
         'Recetas listas para cobrar, avisar al equipo, pedir opiniones y más',
     ],
@@ -28,11 +29,11 @@ export const meta: LearnModuleMeta = {
         },
         {
             id: 'automatizaciones-editor',
-            title: 'El editor: Flujo, Lienzo y cómo se arma cada paso',
-            summary: 'Crea una automatización en blanco, agrega pasos con «+», reordénalos, cámbiale el tipo y míralos como lista o como diagrama.',
-            minutes: 7,
+            title: 'El editor: arma tu automatización y mírala en tres vistas',
+            summary: 'Crea una automatización en blanco, agrega y mueve pasos, y mírala en Tarjetas, Mapa o Momentos. Con Actividad, notas y pasos que se apagan sin borrarlos.',
+            minutes: 9,
             level: 'basic',
-            keywords: 'crear automatizacion en blanco flujo lienzo diagrama canvas pasos agregar accion guardar pausada ia describir con ia palabras pedir un cambio',
+            keywords: 'crear automatizacion en blanco flujo lienzo diagrama canvas pasos agregar accion guardar pausada ia describir con ia palabras pedir un cambio tarjetas mapa momentos vista actividad por donde pasaron nota apagar encender paso deshacer rehacer arrastrar mover duplicar celular',
             needs: 'manage_automations',
         },
         {
@@ -74,7 +75,7 @@ export const meta: LearnModuleMeta = {
         {
             id: 'automatizaciones-logica',
             title: 'Ramas, condiciones, esperas y repeticiones',
-            summary: 'Haz que la automatización decida: «Si / Si no», condición por paso, «Esperar» un tiempo o hasta una fecha, y «Repetir por cada registro vinculado».',
+            summary: 'Haz que la automatización decida: «Si / Si no», «Sólo si…» en un paso, «Esperar» un tiempo o hasta una fecha, y «Repetir por cada registro vinculado».',
             minutes: 9,
             level: 'advanced',
             keywords: 'si sino condicional rama condicion de ejecucion esperar espera dias hasta fecha repetir por cada vinculado bucle',

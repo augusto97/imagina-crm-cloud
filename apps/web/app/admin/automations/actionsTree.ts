@@ -167,6 +167,8 @@ export interface StepAt {
 function flatten(seq: ActionSpec[], seqPath: SeqPath): StepAt[] {
     const out: StepAt[] = [];
     seq.forEach((node, i) => {
+        // v0.1.522 — un paso apagado no corre: no deja nada para los siguientes.
+        if (node.disabled) return;
         const path: NodePath = [...seqPath, i];
         out.push({ spec: node, path });
         for (const kid of flowChildLists(node)) out.push(...flatten(kid.actions as ActionSpec[], [...path, kid.branch]));
@@ -198,4 +200,87 @@ export function stepsBefore(actions: ActionSpec[], path: NodePath): StepAt[] {
         seq = branchOf(node, branch);
     }
     return out;
+}
+
+/** Lo que no se puede agregar en una secuencia (anidado máximo, bucle, «Si falla»). */
+export function excludedActionsAt(seqPath: SeqPath): string[] {
+    const out: string[] = [];
+    if (ifElseDepth(seqPath) >= 4) out.push('if_else', 'switch', 'for_each_linked');
+    // Dentro de un bucle no se espera ni se repite otra vez.
+    if (insideLoop(seqPath)) out.push('wait', 'wait_approval', 'for_each_linked');
+    // v0.1.460 — en los pasos de «Si falla» no se espera (la corrida ya está fallando).
+    if (insideFail(seqPath)) out.push('wait', 'wait_approval');
+    return [...new Set(out)];
+}
+
+/** v0.1.522 — ¿El paso cabe en esa secuencia, con todo lo que lleva adentro? */
+export function canPlaceAt(spec: ActionSpec, seqPath: SeqPath): boolean {
+    if (excludedActionsAt(seqPath).includes(spec.type)) return false;
+    return flowChildLists(spec).every((kid) => (kid.actions as ActionSpec[]).every((a) => canPlaceAt(a, [...seqPath, 0, kid.branch])));
+}
+
+/**
+ * v0.1.522 — Mueve un paso (con sus ramas) a la posición `index` de otra
+ * secuencia. Devuelve el árbol y su ruta nueva; `null` si no se puede (dentro
+ * de sí mismo, o en un lugar que no admite ese paso) o si queda donde estaba.
+ */
+export function moveStep(actions: ActionSpec[], from: NodePath, toSeq: SeqPath, index: number): { actions: ActionSpec[]; path: NodePath } | null {
+    const spec = getNode(actions, from);
+    const fromIdx = from[from.length - 1];
+    if (!spec || typeof fromIdx !== 'number') return null;
+    const fromSeq = from.slice(0, -1);
+    const under = (path: SeqPath, base: SeqPath): boolean => base.every((p, i) => path[i] === p);
+    if (toSeq.length >= from.length && under(toSeq, from)) return null;
+    if (!canPlaceAt(spec, toSeq)) return null;
+    let at = index;
+    const target = [...toSeq];
+    if (toSeq.length === fromSeq.length && under(toSeq, fromSeq)) {
+        // La misma secuencia: soltarlo antes o después de sí mismo no lo mueve.
+        if (index === fromIdx || index === fromIdx + 1) return null;
+        if (index > fromIdx) at = index - 1;
+    } else if (toSeq.length > fromSeq.length && under(toSeq, fromSeq)) {
+        // El destino cuelga de un hermano posterior: al sacar el paso, se corre un lugar.
+        const step = target[fromSeq.length];
+        if (typeof step === 'number' && step > fromIdx) target[fromSeq.length] = step - 1;
+    }
+    const next = insertAt(removeAt(actions, from), target, at, spec);
+    return { actions: next, path: [...target, at] };
+}
+
+/** La ruta de un texto (`2.then.0`); `null` si no es una ruta. */
+export function parsePath(key: string): NodePath | null {
+    if (key === '') return null;
+    const out: NodePath = [];
+    for (const [i, p] of key.split('.').entries()) {
+        if (i % 2 === 0) {
+            if (!/^\d+$/.test(p)) return null;
+            out.push(Number(p));
+        } else {
+            if (!isBranch(p)) return null;
+            out.push(p);
+        }
+    }
+    return out.length % 2 === 1 ? out : null;
+}
+
+/**
+ * v0.1.522 — Dónde quedó un paso después de agregar, mover o quitar otros: los
+ * pasos que no se tocaron son el MISMO objeto, y a los que contienen el cambio
+ * no se les mueve la ruta. `null` si el paso ya no está.
+ */
+export function followStep(prev: ActionSpec[], next: ActionSpec[], path: NodePath): NodePath | null {
+    const spec = getNode(prev, path);
+    if (!spec) return null;
+    if (getNode(next, path) === spec) return path;
+    const walk = (seq: ActionSpec[], at: SeqPath): NodePath | null => {
+        for (const [i, a] of seq.entries()) {
+            if (a === spec) return [...at, i];
+            for (const kid of flowChildLists(a)) {
+                const hit = walk(kid.actions as ActionSpec[], [...at, i, kid.branch]);
+                if (hit) return hit;
+            }
+        }
+        return null;
+    };
+    return walk(next, []) ?? (getNode(next, path)?.type === spec.type ? path : null);
 }

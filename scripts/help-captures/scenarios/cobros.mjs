@@ -89,7 +89,7 @@ export default [
                     await sleep(1500);
                 },
             },
-            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En una automatización de la lista, toca «Añadir la primera acción».' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En una automatización de la lista, toca «Agregar un paso».' },
             {
                 run: async ({ page, sleep }) => {
                     await page.locator('[data-testid="imcrm-action-menu"] [role="option"]:has-text("Crear link de pago")').first().scrollIntoViewIfNeeded();

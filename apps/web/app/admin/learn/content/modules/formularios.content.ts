@@ -1794,7 +1794,7 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'Abre la lista y toca **Automatizaciones** (arriba a la derecha) y después crea una nueva.',
-                    'En **Cuando**, elige **Cuando se envía un formulario**.',
+                    'En la tarjeta de inicio (**Empieza cuando**), elige **Cuando se envía un formulario**.',
                     'En **Formulario**, deja **Cualquier formulario de esta lista** o elige uno en particular (por ejemplo sólo «Cotizaciones · sitio web»).',
                     'Agrega las acciones: **Enviar email**, **Actualizar un campo**, **Crear un registro**, un mensaje de WhatsApp de una app conectada, **Pedirle a un agente**…',
                     'Si el mismo formulario está en varias páginas de tu sitio, escribe en **Sólo si la página desde donde se envió contiene** una parte de la dirección (por ejemplo `navidad` o `/servicios/`). Puedes poner varias separadas por coma.',

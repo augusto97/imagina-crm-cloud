@@ -139,13 +139,30 @@ export interface ActionSpec {
      * (sin nada), seguir, reintentar o hacer otros pasos (`actions`).
      */
     on_error?: Record<string, unknown> | null;
+    /** v0.1.522 — Paso apagado: se salta (con todo lo que tiene adentro) sin perder su configuración. */
+    disabled?: boolean;
+    /** v0.1.522 — Nota pegada al paso en el lienzo, para quien edita la automatización. */
+    note?: ActionNote | null;
+}
+/** Una nota del lienzo: el texto y quién la escribió. */
+export interface ActionNote {
+    text: string;
+    by?: string;
 }
 interface ActionSpecInput {
     type: string;
     config?: Record<string, unknown>;
     condition?: ConditionData | null;
     on_error?: Record<string, unknown> | null;
+    disabled?: boolean;
+    note?: ActionNote | null;
 }
+
+export const ACTION_NOTE_MAX = 500;
+export const actionNoteSchema = z.object({
+    text: z.string().max(ACTION_NOTE_MAX, `La nota puede tener hasta ${ACTION_NOTE_MAX} caracteres.`),
+    by: z.string().max(120).optional(),
+});
 
 export const actionSpecSchema: z.ZodType<ActionSpec, ActionSpecInput> = z.lazy(() =>
     z.object({
@@ -153,6 +170,8 @@ export const actionSpecSchema: z.ZodType<ActionSpec, ActionSpecInput> = z.lazy((
         config: z.record(z.string(), z.unknown()).prefault({}),
         condition: conditionDataSchema.nullish(),
         on_error: z.record(z.string(), z.unknown()).nullish(),
+        disabled: z.boolean().optional(),
+        note: actionNoteSchema.nullish(),
     }),
 );
 
@@ -602,7 +621,9 @@ function actionIssues(actions: unknown, base: string, depth: number, out: Automa
     if (!Array.isArray(actions) || depth > 6) return;
     actions.forEach((a, i) => {
         if (!a || typeof a !== 'object') return;
-        const spec = a as { type?: unknown; config?: unknown; on_error?: unknown };
+        const spec = a as { type?: unknown; config?: unknown; on_error?: unknown; disabled?: unknown };
+        // v0.1.522 — un paso apagado no corre (ni lo que tiene adentro): puede quedar a medias.
+        if (spec.disabled === true) return;
         const cfg = (spec.config && typeof spec.config === 'object' ? spec.config : {}) as Record<string, unknown>;
         const at = `${base}.${i}`;
         // v0.1.460 — «Si este paso falla»: lo que corre si falla no puede esperar.

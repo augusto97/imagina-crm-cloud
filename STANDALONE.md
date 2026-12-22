@@ -8934,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.183.0 (Respuestas apartadas por el anti-robots — ADR-S125)
+**Versión del documento:** 1.184.0 (Editor de automatizaciones: un lienzo con tres vistas — ADR-S126)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11842,3 +11842,57 @@ formularios, para rescatar las que eran de una persona»).
 5. **Sin aviso automático**: serían avisos de robots. Se ve en la lista de
    formularios y en las estadísticas. Capability `manage_forms`; rescatar queda en
    la bitácora (`form.rescue`).
+
+---
+
+### ADR-S126 — Editor de automatizaciones: un solo lienzo con tres vistas (v0.1.522)
+
+**Pedido** (2026-12-22): el editor a pantalla completa (E7 del banco de ideas).
+La primera maqueta gustó en las barras pero no en el lienzo («viejito», «básico»);
+de la segunda, con tres formas de ver el flujo, dijo «me gustan todas, déjalas
+como vistas y constrúyelo». Antes había dos modos: «Flujo» (la configuración
+empujaba los pasos) y «Lienzo» (el panel tapaba y desenfocaba el diagrama).
+
+**Decisión.**
+1. **Un lienzo, tres vistas del mismo dato**: «Tarjetas» (de arriba a abajo),
+   «Mapa» (de izquierda a derecha) y «Momentos» (cada «Esperar» del camino
+   principal abre uno). La vista es una preferencia del navegador, no de la
+   automatización: `actions` no sabe cómo se dibuja. Se retiran «Flujo» y «Lienzo».
+2. **La disposición es una función pura** (`apps/web/app/admin/automations/canvas/layout.ts`,
+   `buildLayout(vista, pasos)`): el alto de cada tarjeta y de cada nota sale de su
+   contenido (`cardHeight`, `noteHeight`), no se mide en la pantalla. Cada bloque
+   dice cuánto ocupa a cada lado de su eje y el que lo contiene lo ubica con ese
+   dato: por eso nada se encima. `layout.test.ts` lo comprueba en las tres vistas
+   con flujos de ejemplo y 150 al azar (semilla fija). Mismo flujo, mismo dibujo.
+   Consecuencia: si cambia el alto de una pieza en `canvas.css`, cambia también en
+   `stepPreview.ts`.
+3. **Sin librería de grafos**: el flujo es un árbol con ramas que se vuelven a
+   juntar, no un grafo libre. Una librería suma peso al bundle (§13) y posiciones a
+   mano que nadie pidió guardar; aquí un paso se mueve de LUGAR, no de coordenada.
+4. **La cámara vive fuera del estado de React** (`camera.ts`): mover o acercar sólo
+   cambia el `transform` del mundo; las tarjetas no se vuelven a dibujar. Lo que
+   depende de ella (el %, el mapa pequeño, el menú de pasos) se suscribe aparte.
+5. **Apagar y anotar un paso viven en el paso** (`actionSpecSchema`: `disabled` y
+   `note: { text, by }`, hasta 500 caracteres), dentro del JSONB `actions`: sin
+   migración, y viajan con versiones, duplicar y plantillas. Un paso apagado se
+   salta con todo lo que tiene adentro, el historial lo dice, puede quedar a medio
+   llenar (`automationConfigIssues` no lo revisa) y, si lo apagan mientras una
+   corrida espera adentro, ésta sigue con lo que viene después. La nota no se envía
+   a nadie.
+6. **«Actividad» se calcula al leer** (`GET /lists/:list/automations/:id/activity`,
+   `automation-activity.service.ts`): sale de la ruta de cada paso que ya guarda
+   `automation_runs.actions_log`; no hay contadores ni tablas nuevas. Una ruta
+   (`2.then.0`) sólo significa lo mismo mientras el flujo tenga la misma FORMA
+   (`flowShape`: qué tipo de paso hay en cada lugar y, en «Según el valor de…», el
+   valor de cada rama): se cuenta desde la versión guardada en que quedó con la de
+   ahora. Cambiar un texto, poner una nota o apagar un paso no reinicia la cuenta;
+   agregar, quitar o mover un paso sí. Tope: 30 días y las 5.000 corridas más
+   nuevas. Pide `manage_automations` y ver la lista entera, como el resto del editor.
+7. **Lo que se ve al probar es lo mismo que se ve al revisar**: «Probar» y
+   «Historial» pintan un resultado por ruta de paso sobre el mismo lienzo
+   (`marks.ts`), en modo sólo lectura.
+8. **Deshacer guarda el formulario entero** (`history.ts`, 60 cambios; lo que se
+   escribe seguido cuenta como uno), no operaciones: cualquier cambio nuevo del
+   editor se deshace sin escribir su inverso.
+9. **En el celular no hay lienzo**: la misma tarjeta en una columna y un camino a la
+   vez. Las vistas, «Actividad» y la lista de pasos son del escritorio.

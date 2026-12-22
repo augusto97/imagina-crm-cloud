@@ -23,6 +23,7 @@ import {
     emailTestInputSchema,
     webhookTestInputSchema,
     type Automation,
+    type AutomationActivity,
     type AutomationTestRunInput,
     type AutomationTestRunResult,
     type AutomationVersion,
@@ -39,6 +40,7 @@ import { CapabilitiesGuard } from '../authz/capabilities.guard';
 import { RequireCapability } from '../authz/require-capability.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { TenantGuard } from '../tenancy/tenant.guard';
+import { AutomationActivityService } from './automation-activity.service';
 import { AutomationsService } from './automations.service';
 import { PlanModule } from '../tenancy/plan-module.decorator';
 import { aclOf } from '../tenancy/acl-of';
@@ -54,7 +56,10 @@ function actorOf(req: FastifyRequest): Actor {
 @Controller('lists/:list/automations')
 @UseGuards(SessionGuard, TenantGuard, CapabilitiesGuard)
 export class AutomationsController {
-    constructor(private readonly automations: AutomationsService) {}
+    constructor(
+        private readonly automations: AutomationsService,
+        private readonly activitySvc: AutomationActivityService,
+    ) {}
 
     /** Armar o leer automatizaciones exige ver la lista entera (corren como sistema). */
     private whole(req: FastifyRequest, list: string): Promise<void> {
@@ -176,6 +181,17 @@ export class AutomationsController {
         @Param('id', ParseIntPipe) id: number,
     ): Promise<{ data: AutomationVersion[] }> {
         return this.whole(req, list).then(() => this.automations.versions(req.tenant!.tenantId, list, id)).then((data) => ({ data }));
+    }
+
+    /** v0.1.522 — «Actividad»: por dónde pasaron las corridas de los últimos días. */
+    @Get(':id/activity')
+    @RequireCapability('manage_automations')
+    activity(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('id', ParseIntPipe) id: number,
+    ): Promise<AutomationActivity> {
+        return this.whole(req, list).then(() => this.activitySvc.activity(req.tenant!.tenantId, list, id));
     }
 
     /** v0.1.221 — «Ejecutar ahora» de una automatización programada. */

@@ -28,9 +28,9 @@ export default [
         title: 'Conectar una app desde la galería',
         steps: [
             { go: '/settings?s=conectores', wait: '[data-testid="imcrm-integration-connect"]:not([disabled])', caption: 'En Ajustes → Integraciones está la galería: cada tarjeta es una app que puedes conectar.' },
-            { click: '[data-integration="whatsapp"] [data-testid="imcrm-integration-connect"]', then: '[data-testid="imcrm-integration-dialog"]', caption: 'Toca «Conectar» en la app que quieres usar.' },
+            { click: '[data-integration="whatsapp_web"] [data-testid="imcrm-integration-connect"]', then: '[data-testid="imcrm-integration-dialog"]', caption: 'Toca «Conectar» en la app que quieres usar.' },
             { shot: '[data-testid="imcrm-integration-dialog"]', caption: 'El cuadro trae los pasos para sacar la clave en el otro servicio y los datos que hay que pegar.' },
-            { fill: '[data-testid="imcrm-integration-field-secret"]', text: 'clave-de-ejemplo-123', caption: 'Pega la clave: se guarda cifrada y nunca se vuelve a mostrar.' },
+            { fill: '[data-testid="imcrm-integration-field-api_key"]', text: 'clave-de-ejemplo-123', caption: 'Pega la clave: se guarda cifrada y nunca se vuelve a mostrar.' },
             { shot: '[data-testid="imcrm-integration-test-to"]', caption: 'Mándate un mensaje de prueba a tu número. Si te llega, toca «Conectar» y listo.' },
         ],
     },
@@ -59,11 +59,11 @@ export default [
             {
                 run: async (ctx) => {
                     await ctx.page.goto(`${ctx.base}/#/lists/${ctx.lists.Clientes.slug}/automations/${ctx.hookAutomationId}`);
-                    await ctx.page.getByText('Cuando llega un webhook entrante').first().waitFor({ state: 'visible', timeout: 20000 });
+                    await ctx.page.locator('[data-tour="automation-trigger"]').first().waitFor({ state: 'visible', timeout: 20000 });
                 },
             },
             { wait: 2000 },
-            { click: 'text=Cuando llega un webhook entrante', then: '[data-testid="webhook-test-panel"]', caption: 'Una automatización con el disparador «Webhook entrante» tiene su propia dirección pública. Abre la tarjeta «Cuando».' },
+            { click: '[data-tour="automation-trigger"]', then: '[data-testid="webhook-test-panel"]', caption: 'Una automatización con el disparador «Webhook entrante» tiene su propia dirección pública. Toca la tarjeta de inicio.' },
             { shot: 'input[aria-label="URL del webhook"]', caption: 'Copia esta URL y pégala en tu formulario, tu tienda o Zapier: lo que manden ahí dispara la automatización.' },
             { click: '[data-testid="webhook-test-panel"] button', caption: 'Toca «Escuchar datos de prueba» y manda un envío de prueba desde el otro sistema.' },
             {
@@ -92,7 +92,7 @@ export default [
                     await ctx.page.waitForTimeout(1500);
                 },
             },
-            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En cualquier automatización, toca «Añadir acción».' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'En cualquier automatización, toca «Agregar un paso».' },
             {
                 run: async ({ page }) => {
                     await page.locator('[data-testid="imcrm-action-menu"] [role="listbox"]').first().evaluate((el) => {
@@ -101,7 +101,7 @@ export default [
                     await page.waitForTimeout(400);
                 },
             },
-            { shot: '[data-testid="imcrm-action-connect-more"]', caption: 'Abajo del menú están las «Apps conectadas», cada acción con el logo de su app. Si falta una, «Conectar una app» te lleva a la galería.' },
+            { shot: '[data-testid="imcrm-action-connect-more"]', caption: 'Abajo del menú están las «Apps conectadas», cada acción con el logo de su app. Si falta una, «Conectar otra app» te lleva a la galería.' },
         ],
     },
 ];

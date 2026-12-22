@@ -3,9 +3,9 @@
  *
  * La automatización de ejemplo («Cobro de facturas vencidas», en Facturas) se
  * crea PAUSADA si no existe: así no choca con el tope de automatizaciones
- * activas del plan de prueba ni le manda nada a nadie. El editor recuerda el
- * modo Flujo/Lienzo en el navegador: la demo del lienzo lo deja otra vez en
- * Flujo al terminar.
+ * activas del plan de prueba ni le manda nada a nadie. El editor recuerda en el
+ * navegador la última vista (Tarjetas, Mapa o Momentos): cada demo que depende
+ * de ella la fija, y la de las vistas la deja otra vez en Tarjetas al terminar.
  */
 
 const DEMO_NAME = 'Cobro de facturas vencidas';
@@ -61,6 +61,12 @@ async function openDemo(ctx) {
     await ctx.sleep(800);
 }
 
+/** Fija la vista del lienzo (`cards`, `map` o `moments`). */
+async function pickView(page, view) {
+    await page.locator(`[data-testid="imcrm-view-${view}"]`).first().click();
+    await page.locator(`[data-testid="imcrm-flow-canvas"][data-view="${view}"]`).first().waitFor({ state: 'visible', timeout: 10000 });
+}
+
 export default [
     {
         key: 'auto-abrir',
@@ -69,8 +75,8 @@ export default [
             { go: '/lists/{list:Facturas}/records', wait: '[data-tour="records-table"]', caption: 'Las automatizaciones viven dentro de cada lista. Abre la lista, por ejemplo «Facturas».' },
             { click: '[data-tour="records-automations"]', then: '[data-tour="automations-new"]', caption: 'Arriba, junto al nombre de la lista, toca «Automatizaciones».' },
             { shot: '[data-testid="automations-index"]', caption: 'Aquí ves todas las de esta lista, una por fila: su interruptor, qué la dispara y qué hace, y cuándo corrió por última vez. Para crear una: «Desde plantilla» o «En blanco».' },
-            { click: '[role="button"]:has-text("Marcar vencida")', then: '[data-tour="automation-trigger"]', caption: 'Toca una automatización para abrirla en el editor.' },
-            { shot: '[data-tour="automation-trigger"]', caption: 'Cada automatización se lee de arriba abajo: «Cuando» pasa algo y después sus pasos.' },
+            { click: '[data-testid="automation-row-name"]:has-text("Marcar vencida")', then: '[data-tour="automation-trigger"]', caption: 'Toca una automatización para abrirla en el editor.' },
+            { shot: '[data-tour="automation-trigger"]', caption: 'Cada automatización se lee como un camino: la tarjeta de inicio dice cuándo empieza y de ahí siguen sus pasos.' },
         ],
     },
     {
@@ -95,36 +101,27 @@ export default [
         steps: [
             { go: '/lists/{list:Facturas}/automations', wait: '[data-tour="automations-new"]', caption: 'Desde las automatizaciones de la lista.' },
             { click: '[data-tour="automations-new"] a:has-text("En blanco")', then: '[data-tour="automation-trigger"]', caption: 'Toca «En blanco».' },
-            { fill: 'input[placeholder="Nombre de la automatización"]', text: 'Aviso de factura nueva', caption: 'Ponle un nombre que diga qué hace.' },
-            { shot: '[data-tour="automation-trigger"]', caption: 'En la tarjeta «Cuando» eliges el disparador: qué tiene que pasar para que corra.' },
-            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'Después toca «Añadir la primera acción».' },
-            { shot: '[data-testid="imcrm-action-menu"]', caption: 'Busca la acción o elígela de su grupo: enviar un correo, cambiar campos, crear un registro, esperar, una acción de una app conectada…' },
+            { fill: 'input[placeholder="Nombre de la automatización"], input[aria-label="Nombre de la automatización"]', text: 'Aviso de factura nueva', caption: 'Arriba a la izquierda, ponle un nombre que diga qué hace.' },
+            { click: '[data-tour="automation-trigger"]', then: 'select[aria-label="Disparador"]', caption: 'Toca la tarjeta de inicio, «Empieza cuando».' },
+            { shot: 'select[aria-label="Disparador"]', caption: 'A la derecha eliges el disparador: qué tiene que pasar para que corra.' },
+            { click: '[data-tour="automation-add-action"]', then: '[data-testid="imcrm-action-menu"]', caption: 'Después toca «Agregar un paso».' },
+            { shot: '[data-testid="imcrm-action-menu"]', caption: 'Busca el paso o elígelo de su grupo: enviar un correo, cambiar campos, crear un registro, esperar, una acción de una app conectada…' },
         ],
     },
     {
         key: 'auto-lienzo',
-        title: 'Ver una automatización como lienzo',
+        title: 'Ver la misma automatización en tres vistas',
         steps: [
             { run: openDemo },
-            { shot: '[data-tour="automation-mode"]', caption: 'El editor abre en «Flujo»: una tarjeta por paso, de arriba abajo.' },
-            { click: '[data-tour="automation-mode"] button:has-text("Lienzo")', caption: 'Toca «Lienzo» para verla como un diagrama.' },
-            {
-                run: async ({ page, sleep }) => {
-                    await page.locator('[data-tour="automation-mode"]').first().scrollIntoViewIfNeeded();
-                    await page.evaluate(() => document.querySelector('main')?.scrollBy(0, 120));
-                    for (let i = 0; i < 2; i++) {
-                        await page.locator('button[aria-label="Acercar"]').first().click();
-                        await sleep(250);
-                    }
-                },
-            },
-            { shot: true, caption: 'Las ramas de un «Si / Si no» se ven lado a lado. Toca el «+» de una conexión para insertar un paso justo ahí, o un paso para configurarlo.' },
-            {
-                run: async ({ page, sleep }) => {
-                    await page.locator('[data-tour="automation-mode"] button:has-text("Flujo")').first().click();
-                    await sleep(400);
-                },
-            },
+            { run: ({ page }) => pickView(page, 'cards') },
+            { shot: '[data-tour="automation-mode"]', caption: 'En «Tarjetas» cada paso muestra sus datos, de arriba a abajo. Abajo eliges cómo ver el flujo.' },
+            { click: '[data-testid="imcrm-view-map"]', then: '[data-testid="imcrm-flow-canvas"][data-view="map"]', caption: 'Toca «Mapa» para ver la forma completa.' },
+            { wait: 900 },
+            { shot: true, caption: 'El mismo flujo de izquierda a derecha, con figuras grandes: se ve de un vistazo dónde se divide.' },
+            { click: '[data-testid="imcrm-view-moments"]', then: '[data-testid="imcrm-flow-canvas"][data-view="moments"]', caption: 'Toca «Momentos» para ver cuándo pasa cada cosa.' },
+            { wait: 900 },
+            { shot: true, caption: 'Qué pasa al instante y qué pasa después de esperar. En cualquiera de las tres puedes editar: el flujo es el mismo.' },
+            { run: ({ page }) => pickView(page, 'cards') },
         ],
     },
     {
@@ -132,7 +129,8 @@ export default [
         title: 'Probar una automatización paso a paso',
         steps: [
             { run: openDemo },
-            { click: '[data-tour="automation-test"]', then: '[role="dialog"]', caption: 'Antes de activarla, toca «Probar».' },
+            { run: ({ page }) => pickView(page, 'cards') },
+            { click: '[data-tour="automation-test"]', then: '[data-testid="imcrm-test-run"]', caption: 'Antes de activarla, toca «Probar», arriba al centro.' },
             {
                 run: async ({ page, api, lists, sleep }) => {
                     const res = await api.get(`/lists/${lists.Facturas.slug}/records?limit=200`);
@@ -141,16 +139,17 @@ export default [
                     const num = fields.data.find((f) => f.slug === 'numero');
                     const rec = (res.data ?? []).reverse().find((r) => r.data?.[`f${est?.id}`] === 'pendiente');
                     if (!rec || !num) return;
-                    await page.locator('[role="dialog"] button:has-text("Elegir otro")').first().click();
+                    await page.locator('[data-testid="imcrm-test-record-change"]').first().click();
                     await page.locator('[data-testid="imcrm-test-record-search"]').fill(String(rec.data[`f${num.id}`]));
                     await sleep(1200);
-                    await page.locator(`[role="dialog"] button:has-text("${rec.data[`f${num.id}`]}")`).first().click();
+                    await page.locator(`[data-testid="imcrm-test-record"] button:has-text("${rec.data[`f${num.id}`]}")`).first().click();
                     await sleep(400);
                 },
             },
-            { click: '[role="dialog"] button:has-text("Probar") >> nth=-1', caption: 'Elige un registro real de la lista (o deja el último) y toca «Probar».' },
-            { wait: 2500 },
-            { shot: '[role="dialog"]', caption: 'Ves qué haría cada paso: si el disparador coincidiría, el correo armado, hasta cuándo esperaría y qué campo cambiaría. No se envía ni se cambia nada.' },
+            { click: '[data-testid="imcrm-test-run"]', then: '[data-testid="imcrm-flow-testbar"]', caption: 'Elige un registro real de la lista (o deja el último) y toca «Probar».' },
+            // El resultado aparece tarjeta por tarjeta: se espera a que termine.
+            { wait: 6000 },
+            { shot: '[data-testid="imcrm-flow-canvas"]', caption: 'Cada tarjeta dice qué haría: el correo que saldría, hasta cuándo esperaría, por qué camino sigue y qué campo cambiaría. No se envía ni se cambia nada.' },
         ],
     },
     {

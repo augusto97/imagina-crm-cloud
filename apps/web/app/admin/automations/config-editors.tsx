@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import { DERIVED_FIELD_TYPES } from '@/lib/fieldTypeCatalog';
-import { ChevronRight, Play, Plus, Repeat, Send, Trash2 } from 'lucide-react';
+import { ChevronRight, Play, Plus, Send, Trash2 } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/ui/badge';
@@ -65,7 +65,6 @@ import { TimeZoneSelect } from '@/components/TimeZoneSelect';
 import { browserTimeZone, getTenantFormat, getTenantTimeZone } from '@/lib/tenantFormat';
 import { useCompanyHours } from '@/hooks/useCompanyHours';
 import type {
-    ActionMeta,
     ActionSpec,
     AutomationEntity,
     TriggerConfig,
@@ -74,7 +73,6 @@ import type { FieldEntity } from '@/types/field';
 import { meetingActionKind, proposalActionKind, readWebhookRecordConfig, teamIdsOf, writeWebhookRecordConfig, type WebhookTestResult } from '@imagina-base/shared';
 import { MeetingSaveFields, MeetingScopeNotice } from './MeetingActionExtras';
 import { TeamPicker } from '@/components/fields/TeamPicker';
-import { ActionTypeSelect } from './ActionTypeSelect';
 import { AskAgentConfig } from '@/admin/agents/AskAgentConfig';
 import { SendEmailConfig } from './email/SendEmailConfig';
 import { GeneratePdfConfig } from '../documents/GeneratePdfConfig';
@@ -83,10 +81,8 @@ import { CollectionFieldsEditor } from '@/cloud/components/payments/CollectionFi
 import { useBookingPages } from '../booking/useBookingPages';
 import { EmailReceivedTriggerConfig, ReplyEmailActionConfig, SlaAlertTriggerConfig, cleanHelpdeskTriggerConfig } from '../helpdesk/helpdeskAutomation';
 import { useRecordTemplates } from '@/hooks/useRecordTemplates';
-import { ActionTypeMenu } from './ActionTypeMenu';
-import { ifElseDepth, insideFail, insideLoop, type SeqPath } from './actionsTree';
 import { AskAiConfig, OnErrorEditor, SwitchConfig } from './FlowControlParts';
-import { LoopItemProvider, StepScope, useAutomationFlow, useLoopItem, useRememberSample, useStepPath } from './flowContext';
+import { useAutomationFlow, useLoopItem, useRememberSample } from './flowContext';
 import {
     ApprovalTriggerConfig,
     RequestApprovalConfig,
@@ -149,11 +145,13 @@ export function fromAutomation(a: AutomationEntity): AutomationFormState {
         // silencio).
         // v0.1.460 — y `on_error` («Si este paso falla»), por la misma razón:
         // sin esto, reabrir el editor lo perdía y guardar lo borraba.
-        actions: a.actions.map((s) => ({
-            type: s.type,
+        // v0.1.522 — el paso se copia ENTERO (la nota y «apagado» se perdían
+        // igual): lo nuevo que traiga un paso ya no depende de esta lista.
+        actions: a.actions.map(({ condition, on_error, ...s }) => ({
+            ...s,
             config: { ...s.config },
-            ...(s.condition !== undefined && s.condition !== null ? { condition: s.condition } : {}),
-            ...(s.on_error !== undefined && s.on_error !== null ? { on_error: s.on_error } : {}),
+            ...(condition !== undefined && condition !== null ? { condition } : {}),
+            ...(on_error !== undefined && on_error !== null ? { on_error } : {}),
         })),
         isActive: a.is_active,
     };
@@ -1103,122 +1101,6 @@ function DueDateConfig({
     );
 }
 
-interface ActionsEditorProps {
-    value: ActionSpec[];
-    onChange: (next: ActionSpec[]) => void;
-    actionsCatalog: ActionMeta[];
-    fields: FieldEntity[];
-    error?: string;
-    /** v0.1.288 — ruta de esta secuencia en el árbol (`[2, 'then']`). */
-    seqPath?: SeqPath;
-}
-
-/** Lo que no se puede agregar en una secuencia (anidado máximo, bucle). */
-export function excludedActionsAt(seqPath: SeqPath): string[] {
-    const out: string[] = [];
-    if (ifElseDepth(seqPath) >= 4) out.push('if_else', 'switch', 'for_each_linked');
-    // Dentro de un bucle no se espera ni se repite otra vez.
-    if (insideLoop(seqPath)) out.push('wait', 'wait_approval', 'for_each_linked');
-    // v0.1.460 — en los pasos de «Si falla» no se espera (la corrida ya está fallando).
-    if (insideFail(seqPath)) out.push('wait', 'wait_approval');
-    return [...new Set(out)];
-}
-
-/**
- * Lista compacta y numerada de acciones — usada para las sub-listas
- * anidadas de `if_else` (then/else). El nivel superior del flujo usa
- * las tarjetas de `AutomationEditorPage`.
- */
-export function ActionsEditor({
-    value,
-    onChange,
-    actionsCatalog,
-    fields,
-    error,
-    seqPath = [],
-}: ActionsEditorProps): JSX.Element {
-    const exclude = excludedActionsAt(seqPath);
-
-    return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
-            {error && <p className="imcrm-text-xs imcrm-text-destructive">{error}</p>}
-
-            {value.length === 0 ? (
-                <p className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-bg-canvas imcrm-px-3 imcrm-py-4 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
-                    {__('Todavía no hay acciones. Agrega al menos una.')}
-                </p>
-            ) : (
-                <ol className="imcrm-flex imcrm-flex-col imcrm-gap-2.5">
-                    {value.map((spec, i) => (
-                        <StepScope key={i} path={[...seqPath, i]}>
-                        <li
-                            data-action-index={i}
-                            className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3.5 imcrm-shadow-imcrm-sm"
-                        >
-                            <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                                <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-bg-primary/10 imcrm-text-[11px] imcrm-font-bold imcrm-text-primary imcrm-ring-1 imcrm-ring-primary/15">
-                                    {i + 1}
-                                </span>
-                                <ActionTypeSelect
-                                    spec={spec}
-                                    actionsCatalog={actionsCatalog}
-                                    exclude={exclude}
-                                    onChange={(picked) => {
-                                        const next = [...value];
-                                        next[i] = picked;
-                                        onChange(next);
-                                    }}
-                                    className="imcrm-flex-1"
-                                />
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => onChange(value.filter((_, j) => j !== i))}
-                                    aria-label={__('Eliminar acción')}
-                                >
-                                    <Trash2 className="imcrm-h-4 imcrm-w-4" />
-                                </Button>
-                            </div>
-
-                            <ActionConfigEditor
-                                spec={spec}
-                                onChange={(next) => {
-                                    const arr = [...value];
-                                    arr[i] = next;
-                                    onChange(arr);
-                                }}
-                                fields={fields}
-                                actionsCatalog={actionsCatalog}
-                            />
-                        </li>
-                        </StepScope>
-                    ))}
-                </ol>
-            )}
-
-            <ActionTypeMenu
-                actionsCatalog={actionsCatalog}
-                exclude={exclude}
-                align="start"
-                onPick={(type, config) => onChange([...value, { type, config: config ?? {} }])}
-            >
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={actionsCatalog.length === 0}
-                    className="imcrm-self-start imcrm-gap-2"
-                    data-testid="imcrm-nested-add-action"
-                >
-                    <Plus className="imcrm-h-3.5 imcrm-w-3.5" />
-                    {__('Añadir acción')}
-                </Button>
-            </ActionTypeMenu>
-        </div>
-    );
-}
-
 export interface ActionConfigEditorProps {
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
@@ -1227,18 +1109,15 @@ export interface ActionConfigEditorProps {
 
 export interface ActionConfigEditorPropsExtended extends ActionConfigEditorProps {
     /**
-     * Catálogo de acciones disponibles. Solo se usa para `if_else` (que
-     * ofrece sub-listas anidadas de acciones); el resto de tipos lo ignora.
-     * Si no se pasa, los nested editors arrancan con catalog vacío y
-     * deshabilitan "Añadir acción" — no rompen.
+     * v0.1.522 — la parte que se dibuja, una por pestaña del panel del paso.
+     * Los pasos de cada camino (Sí / No, ramas, repetición, «Si falla») se
+     * arman en el lienzo, nunca aquí.
      */
-    actionsCatalog?: ActionMeta[];
-    /**
-     * v0.1.288 — false en el lienzo: los pasos de una repetición se arman en
-     * su marco, no dentro del panel.
-     */
-    nestedInline?: boolean;
+    section: 'settings' | 'condition' | 'error';
 }
+
+/** v0.1.522 — Los pasos que no llevan «Sólo si…»: ya son una condición, o tienen la suya. */
+export const NO_CONDITION_ACTIONS: readonly string[] = ['if_else', 'switch', 'stop_unless', 'wait', 'wait_approval'];
 
 /**
  * Editor del config de una acción concreta. Conoce las acciones del
@@ -1250,10 +1129,11 @@ export function ActionConfigEditor({
     spec,
     onChange,
     fields,
-    actionsCatalog,
-    nestedInline = true,
+    section,
 }: ActionConfigEditorPropsExtended): JSX.Element {
     const listId = useAutomationListId();
+    if (section === 'condition') return <ActionConditionEditor spec={spec} onChange={onChange} fields={fields} />;
+    if (section === 'error') return <OnErrorEditor spec={spec} onChange={onChange} />;
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
             {spec.type === 'update_field' ? (
@@ -1284,15 +1164,8 @@ export function ActionConfigEditor({
                 <GeneratePdfConfig spec={spec} onChange={onChange} fields={fields} />
             ) : spec.type === 'create_subtasks_from_template' ? (
                 <SubtasksFromTemplateConfig spec={spec} onChange={onChange} />
-            ) : spec.type === 'if_else' ? (
-                <IfElseConfig
-                    spec={spec}
-                    onChange={onChange}
-                    fields={fields}
-                    actionsCatalog={actionsCatalog ?? []}
-                />
             ) : spec.type === 'switch' ? (
-                <SwitchConfig spec={spec} onChange={onChange} fields={fields} actionsCatalog={actionsCatalog ?? []} nestedInline={nestedInline} />
+                <SwitchConfig spec={spec} onChange={onChange} fields={fields} />
             ) : spec.type === 'stop_unless' ? (
                 <StopUnlessConfig spec={spec} onChange={onChange} fields={fields} />
             ) : spec.type === 'add_comment' ? (
@@ -1310,19 +1183,10 @@ export function ActionConfigEditor({
             ) : spec.type === 'reply_email' ? (
                 <ReplyEmailActionConfig listId={listId} spec={spec} onChange={onChange} fields={fields} />
             ) : spec.type === 'for_each_linked' ? (
-                <ForEachLinkedConfig spec={spec} onChange={onChange} fields={fields} actionsCatalog={actionsCatalog ?? []} nestedInline={nestedInline} />
+                <ForEachLinkedConfig spec={spec} onChange={onChange} />
             ) : (
                 <JsonConfigFallback spec={spec} onChange={onChange} />
             )}
-
-            {/* La condición a-nivel-acción no aplica a if_else (la lógica
-                 de branch ya vive dentro de su propio config.condition) ni a
-                 «Esperar», que tiene su «continuar sólo si…». */}
-            {spec.type !== 'if_else' && spec.type !== 'switch' && spec.type !== 'stop_unless' && spec.type !== 'wait' && spec.type !== 'wait_approval' && (
-                <ActionConditionEditor spec={spec} onChange={onChange} fields={fields} />
-            )}
-            {/* v0.1.460 — «Si este paso falla» (los contenedores no fallan por sí mismos). */}
-            <OnErrorEditor spec={spec} onChange={onChange} fields={fields} actionsCatalog={actionsCatalog ?? []} nestedInline={nestedInline} />
         </div>
     );
 }
@@ -1418,100 +1282,6 @@ function AddCommentConfig({ spec, onChange, fields }: ActionConfigEditorProps): 
 }
 
 /**
- * Editor del config de `if_else`: condición + dos sub-listas anidadas
- * (then / else) de acciones. Reusa `ActionsEditor` recursivamente —
- * cada acción nested puede ser de cualquier tipo, incluyendo otro
- * `if_else` (limitado a 4 niveles por backend).
- */
-function IfElseConfig({
-    spec,
-    onChange,
-    fields,
-    actionsCatalog,
-}: {
-    spec: ActionSpec;
-    onChange: (next: ActionSpec) => void;
-    fields: FieldEntity[];
-    actionsCatalog: ActionMeta[];
-}): JSX.Element {
-    const condition =
-        spec.config.condition && typeof spec.config.condition === 'object'
-            ? (spec.config.condition as Record<string, unknown>)
-            : {};
-    const thenActions: ActionSpec[] = Array.isArray(spec.config.then_actions)
-        ? (spec.config.then_actions as ActionSpec[])
-        : [];
-    const elseActions: ActionSpec[] = Array.isArray(spec.config.else_actions)
-        ? (spec.config.else_actions as ActionSpec[])
-        : [];
-
-    const updateConfig = (patch: Record<string, unknown>): void => {
-        onChange({ ...spec, config: { ...spec.config, ...patch } });
-    };
-    const stepPath = useStepPath() ?? [];
-    const condFields = useConditionFields(fields);
-
-    return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
-            {/* Condición que decide qué rama ejecuta */}
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-primary/20 imcrm-bg-primary/5 imcrm-p-3.5">
-                <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                    <Badge variant="default" dot>
-                        {__('Si')}
-                    </Badge>
-                    <p className="imcrm-text-[12px] imcrm-text-muted-foreground">
-                        {__('El registro cumple todas estas condiciones.')}
-                    </p>
-                </div>
-                <ConditionEditor
-                    value={condition as ConditionRule[] | Record<string, unknown> | undefined}
-                    onChange={(next) => updateConfig({ condition: next })}
-                    fields={condFields}
-                />
-            </div>
-
-            {/* Branch THEN */}
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-success/25 imcrm-bg-success/5 imcrm-p-3.5">
-                <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                    <Badge variant="success" dot>
-                        {__('Entonces')}
-                    </Badge>
-                    <p className="imcrm-text-[12px] imcrm-text-muted-foreground">
-                        {__('Acciones que se ejecutan si la condición es verdadera.')}
-                    </p>
-                </div>
-                <ActionsEditor
-                    value={thenActions}
-                    onChange={(next) => updateConfig({ then_actions: next })}
-                    actionsCatalog={actionsCatalog}
-                    fields={fields}
-                    seqPath={[...stepPath, 'then']}
-                />
-            </div>
-
-            {/* Branch ELSE */}
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-warning/30 imcrm-bg-warning/5 imcrm-p-3.5">
-                <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                    <Badge variant="warning" dot>
-                        {__('Si no')}
-                    </Badge>
-                    <p className="imcrm-text-[12px] imcrm-text-muted-foreground">
-                        {__('Acciones que se ejecutan si la condición es falsa.')}
-                    </p>
-                </div>
-                <ActionsEditor
-                    value={elseActions}
-                    onChange={(next) => updateConfig({ else_actions: next })}
-                    actionsCatalog={actionsCatalog}
-                    fields={fields}
-                    seqPath={[...stepPath, 'else']}
-                />
-            </div>
-        </div>
-    );
-}
-
-/**
  * Editor opcional de la condición de ejecución de la acción.
  *
  * Acepta tanto el shape legacy `{slug: value}` como el nuevo array
@@ -1524,46 +1294,23 @@ function ActionConditionEditor({
     fields,
 }: ActionConfigEditorProps): JSX.Element {
     const conditionValue = spec.condition as ConditionRule[] | Record<string, unknown> | undefined;
-    const ruleCount = Array.isArray(conditionValue)
-        ? conditionValue.length
-        : conditionValue && typeof conditionValue === 'object'
-          ? Object.keys(conditionValue).length
-          : 0;
-    const hasRows = ruleCount > 0;
     const condFields = useConditionFields(fields);
-
     return (
-        <details
-            className="imcrm-group imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-px-3 imcrm-py-2.5 [&[open]]:imcrm-bg-card [&[open]]:imcrm-shadow-imcrm-sm"
-            open={hasRows}
-        >
-            <summary className="imcrm-flex imcrm-cursor-pointer imcrm-list-none imcrm-items-center imcrm-gap-2 imcrm-text-[12px] imcrm-font-medium imcrm-text-foreground/80 [&::-webkit-details-marker]:imcrm-hidden">
-                <ChevronRight className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground imcrm-transition-transform imcrm-duration-150 group-open:imcrm-rotate-90" />
-                <span>{__('Condición de ejecución (opcional)')}</span>
-                {hasRows && (
-                    <Badge variant="default" className="imcrm-ml-auto">
-                        {ruleCount}
-                    </Badge>
-                )}
-            </summary>
-            <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-2">
-                <ConditionEditor
-                    value={conditionValue}
-                    onChange={(next) => {
-                        if (next.length === 0) {
-                            const { condition: _omit, ...rest } = spec;
-                            onChange(rest as ActionSpec);
-                            return;
-                        }
-                        onChange({ ...spec, condition: next });
-                    }}
-                    fields={condFields}
-                    helperText={__(
-                        'Esta acción sólo se hace si el registro cumple todas las condiciones. Sin condiciones, se hace siempre.',
-                    )}
-                />
-            </div>
-        </details>
+        <ConditionEditor
+            value={conditionValue}
+            onChange={(next) => {
+                if (next.length === 0) {
+                    const { condition: _omit, ...rest } = spec;
+                    onChange(rest as ActionSpec);
+                    return;
+                }
+                onChange({ ...spec, condition: next });
+            }}
+            fields={condFields}
+            helperText={__(
+                'Esta acción sólo se hace si el registro cumple todas las condiciones. Sin condiciones, se hace siempre.',
+            )}
+        />
     );
 }
 
@@ -2053,7 +1800,7 @@ export function FieldValueInput({
                 placeholder={__('Elige un campo primero')}
                 value={typeof value === 'string' ? value : ''}
                 onChange={(e) => onChange(e.target.value)}
-                className="imcrm-flex-1"
+                className="imcrm-w-full"
                 disabled
             />
         );
@@ -2092,7 +1839,7 @@ export function FieldValueInput({
                         ? __('AAAA-MM-DD o {{campo}}')
                         : __('AAAA-MM-DD HH:MM o {{campo}}')
                 }
-                className="imcrm-flex-1"
+                className="imcrm-w-full"
                 aria-label={__('Valor')}
             />
         );
@@ -2121,7 +1868,7 @@ export function FieldValueInput({
                             ? __('+57300… o {{campo}}')
                             : __('0 o {{campo}}')
                 }
-                className="imcrm-flex-1"
+                className="imcrm-w-full"
                 aria-label={__('Valor')}
             />
         );
@@ -2133,7 +1880,7 @@ export function FieldValueInput({
     // renglón y quedaba imposible de revisar.
     const growable = field.type === 'text' || field.type === 'long_text';
     return (
-        <div className="imcrm-flex-1">
+        <div className="imcrm-w-full">
             <MergeTagInput
                 {...(growable ? { rows: 1, autoGrow: true } : {})}
                 value={textValue}
@@ -3016,7 +2763,7 @@ function WebhookTestReport({ result }: { result: WebhookTestResult }): JSX.Eleme
  * v0.1.288 — Dentro de un bucle, las condiciones pueden mirar también el
  * registro VINCULADO de esa vuelta (`item.<slug>`).
  */
-function useConditionFields(fields: FieldEntity[]): FieldEntity[] {
+export function useConditionFields(fields: FieldEntity[]): FieldEntity[] {
     const item = useLoopItem();
     const flow = useAutomationFlow();
     const listId = useAutomationListId();
@@ -3291,15 +3038,9 @@ function WaitConfig({ spec, onChange, fields }: ActionConfigEditorProps): JSX.El
 function ForEachLinkedConfig({
     spec,
     onChange,
-    fields,
-    actionsCatalog,
-    nestedInline = true,
 }: {
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
-    fields: FieldEntity[];
-    actionsCatalog: ActionMeta[];
-    nestedInline?: boolean;
 }): JSX.Element {
     const listId = useAutomationListId();
     const paths = useRelationPaths(listId);
@@ -3307,8 +3048,6 @@ function ForEachLinkedConfig({
     const path = paths.data?.find((p) => p.relation_field_id === relId) ?? null;
     const other = useFields(path?.other_list_id);
     const filter = (spec.config.filter_tree as FilterTree | null | undefined) ?? null;
-    const inner: ActionSpec[] = Array.isArray(spec.config.actions) ? (spec.config.actions as ActionSpec[]) : [];
-    const stepPath = useStepPath() ?? [];
     const set = (patch: Record<string, unknown>): void => {
         const config = { ...spec.config, ...patch };
         for (const [k, v] of Object.entries(patch)) if (v === undefined) delete config[k];
@@ -3363,31 +3102,6 @@ function ForEachLinkedConfig({
                         </div>
                     )}
                 </div>
-            )}
-
-            {nestedInline && (
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-info/30 imcrm-bg-info/5 imcrm-p-3.5">
-                <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
-                    <Badge variant="default" dot>
-                        <Repeat className="imcrm-mr-1 imcrm-inline imcrm-h-3 imcrm-w-3" />
-                        {__('Por cada uno')}
-                    </Badge>
-                    <p className="imcrm-text-[12px] imcrm-text-muted-foreground">
-                        {path
-                            ? sprintf(__('Estos pasos corren una vez por cada registro de «%s». Usa {{item.campo}} para sus datos.'), path.other_list_name)
-                            : __('Elige la relación para armar los pasos que se repiten.')}
-                    </p>
-                </div>
-                <LoopItemProvider listId={listId} relationFieldId={relId}>
-                    <ActionsEditor
-                        value={inner}
-                        onChange={(next) => set({ actions: next })}
-                        actionsCatalog={actionsCatalog}
-                        fields={fields}
-                        seqPath={[...stepPath, 'each']}
-                    />
-                </LoopItemProvider>
-            </div>
             )}
 
             <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
