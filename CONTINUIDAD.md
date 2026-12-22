@@ -465,11 +465,11 @@ una revisión del módulo de formularios… Mira todos los otros módulos que
 todavía te falten». Lo claro se corrigió en v0.1.520 y, con el «haz todo lo que
 dijiste», salió en v0.1.521 lo propuesto: pedidos con guía y aviso, todas las
 automatizaciones en una pantalla, vender más en la tienda y las respuestas
-apartadas de los formularios (§11). **Esperando la opinión del usuario**: la
-maqueta del editor de automatizaciones a pantalla completa (E7 de
-`docs/ideas.md`), en https://claude.ai/artifact/449VSJaEenK69eiYrHN5r2 — no
-construirlo hasta que la apruebe. Siguen en el banco de ideas, sin pedir:
-favoritos (D15), D16, D17 y D18.
+apartadas de los formularios (§11). La maqueta del editor de automatizaciones a
+pantalla completa (era E7 de `docs/ideas.md`) está en
+https://claude.ai/artifact/449VSJaEenK69eiYrHN5r2: aprobada y hecha en v0.1.522
+(párrafo siguiente). Siguen en el banco de ideas, sin pedir: favoritos (D15),
+D16, D17 y D18.
 
 **Segunda ronda de esa maqueta (2026-12-22)**: al usuario no le gustó el
 LIENZO («viejito», «básico», «simple»); las barras de arriba y de los lados
@@ -480,7 +480,10 @@ la condición), **B · Mapa** (de izquierda a derecha, con «Actividad»: cuánt
 pasaron por cada camino) y **C · Momentos** (agrupado por cuándo pasa).
 Además: `+` en cada unión con menú de pasos, sugerencia de paso siguiente,
 notas, acercar y mover, minimapa, prueba animada con el resultado sobre cada
-paso y modo oscuro. **Esperando su elección; no construirlo antes.**
+paso y modo oscuro. **Aprobada el mismo día** («me gustan todas, déjalas como
+vistas y constrúyelo»): las tres quedan como vistas del mismo flujo, que cada
+persona cambia desde la barra de abajo, y se construyó en **v0.1.522** (§11,
+ADR-S126).
 
 **Revisión general de la app (2026-12-22) — v0.1.519** — pedido: «has una
 revisión de todos los módulos… corregir y mejorar todo lo que veas mejorable».
@@ -1904,6 +1907,30 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.522 (editor de automatizaciones a pantalla completa, con tres vistas)**
+  — Pedido, tras dos rondas de maqueta: «me gustan todas, déjalas como vistas y
+  constrúyelo». Sin migración. ADR-S126. Se retiran los modos «Flujo» y «Lienzo».
+  **Pantalla**: arriba, el nombre, deshacer y rehacer, «Diseñar · Probar ·
+  Historial», IA, «Activa / Pausada», «Guardar» y «⋯» (descripción, versiones
+  guardadas, duplicar, ejecutar ahora, cómo funciona); a la izquierda, la
+  biblioteca de pasos con buscador (se arrastran o se tocan); a la derecha, el
+  paso elegido con «Ajustes», «Sólo si…», «Si falla» y «Así queda con «…»».
+  **Lienzo** (`apps/web/app/admin/automations/canvas/`): «Tarjetas», «Mapa» y
+  «Momentos» son tres disposiciones calculadas del mismo flujo (`layout.ts`, sin
+  librería de grafos ni medir la pantalla); «+» en cada conexión, mover pasos
+  (arrastrando, Alt+flechas o los botones), sugerencia del paso que sigue por
+  reglas (no gasta IA), mapa pequeño y lo que falta marcado en cada paso.
+  **Pasos apagados y notas**: `disabled` y `note` en cada paso de `actions`; el
+  motor salta el apagado con todo lo de adentro, y el asistente y el MCP los
+  conocen. **«Actividad»**: `GET /lists/:list/automations/:id/activity` cuenta, al
+  leer, por dónde pasaron los registros en 30 días (hasta 5.000 corridas) desde
+  que el flujo tiene la forma de ahora. **«Probar» e «Historial»** pintan el
+  resultado en cada tarjeta, paso a paso. **Celular**: una columna con las mismas
+  tarjetas, un camino a la vez y el paso a pantalla completa.
+  **Ayuda**: artículo del editor, guía rápida «¿Cómo veo y ordeno los pasos…?»,
+  recorrido, ilustración `auto-lienzo` y escenarios de capturas; de paso se
+  arreglaron los que elegían la acción con el menú viejo (roto desde v0.1.520).
+  (pruebas: completar)
 - **2026-12-22 · v0.1.521 (tienda que despacha y vende más, todas las automatizaciones, respuestas apartadas)**
   — Pedido: «sí, hazme la maqueta del editor de automatizaciones. del resto, haz
   todo lo que dijiste». La v0.1.520 no salió sola: su contenido va dentro de ésta

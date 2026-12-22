@@ -40,7 +40,7 @@ export const articles: LearnArticle[] = [
                 t: 'settings',
                 title: 'Lo que tiene cada fila de la lista de automatizaciones',
                 rows: [
-                    { name: 'Nombre y descripción', what: 'Lo que escribiste arriba del editor.', tip: 'Ponle un nombre que diga qué hace: «Recordatorio de pago a los 20 días», no «Automatización 3».' },
+                    { name: 'Nombre y descripción', what: 'Lo que escribiste en el editor: el nombre arriba y la descripción en su menú **«⋯»**.', tip: 'Ponle un nombre que diga qué hace: «Recordatorio de pago a los 20 días», no «Automatización 3».' },
                     { name: 'Resumen del flujo', what: 'El disparador y las primeras acciones en lenguaje claro, unidos por flechas («+2 más» si tiene más pasos).' },
                     { name: 'Última corrida', what: '«Corrió hace 2 h», «Falló hace 5 min» o «Todavía no corrió». Tócalo para abrir el historial.' },
                     { name: 'Interruptor Activa / Pausada', what: 'Pausada no corre, pero se conserva tal cual. Las corridas que estaban esperando se cancelan al pausar.', tip: 'Pausa en vez de borrar cuando quieras frenarla un tiempo (temporada baja, vacaciones).' },
@@ -140,26 +140,27 @@ export const articles: LearnArticle[] = [
         blocks: [
             {
                 t: 'p',
-                md: 'El editor de automatizaciones ocupa toda la pantalla. Arriba van el **nombre** y la **descripción** (se escriben directamente sobre el título), y una barra con **Flujo / Lienzo**, el interruptor **Activa**, **Describir con IA**, **Probar**, **Historial**, **Versiones**, **Duplicar** y **Guardar**. Debajo, la automatización se lee de arriba abajo: la tarjeta **Cuando** y después cada **Paso**.',
+                md: 'El editor ocupa toda la pantalla y dibuja tu automatización como un camino: la tarjeta de **inicio** dice cuándo empieza y de ahí salen los pasos. **Arriba** están el nombre (tócalo para cambiarlo), deshacer y rehacer, los modos **Diseñar · Probar · Historial**, **Describir con IA**, el interruptor **Activa / Pausada**, **Guardar** y el menú **«⋯»**. **A la izquierda**, todos los pasos que puedes agregar. **A la derecha**, los ajustes del paso que elijas.',
             },
-            { t: 'demo', key: 'auto-crear', caption: 'Crear una automatización en blanco y abrir el menú de acciones.', fallback: 'auto-lienzo' },
+            { t: 'demo', key: 'auto-crear', caption: 'Crear una automatización en blanco y elegir su primer paso.', fallback: 'auto-lienzo' },
             { t: 'h', text: 'Crear una paso a paso' },
             {
                 t: 'steps',
                 items: [
                     'En las automatizaciones de la lista toca **En blanco**.',
-                    'Escribe el nombre donde dice **Nombre de la automatización** y, si quieres, una descripción.',
-                    'En la tarjeta **Cuando**, elige el disparador en el desplegable. Debajo aparece una explicación de cuándo corre y sus ajustes (por ejemplo, qué campo de fecha mirar).',
-                    'Si quieres filtrar, toca **Añadir filtro**: la automatización solo se dispara si el registro cumple **todas** esas condiciones.',
-                    'Toca **Añadir la primera acción** y elige qué hacer. Se agrega la tarjeta **Paso 1**, abierta para configurarla.',
-                    'Agrega más pasos con **Añadir acción** al final o con el **«+»** que hay entre dos tarjetas (inserta justo ahí).',
+                    'Toca el nombre, arriba a la izquierda, y escribe uno que diga qué hace. La descripción (opcional) está en el menú **«⋯»**.',
+                    'Toca la tarjeta de inicio (**Empieza cuando**) y elige el disparador a la derecha. Debajo aparece una explicación de cuándo corre y sus ajustes (por ejemplo, qué campo de fecha mirar).',
+                    'Si quieres filtrar, toca **Añadir filtro**: la automatización sólo se dispara si el registro cumple **todas** esas condiciones.',
+                    'Toca **Agregar un paso** al final del camino. En **¿Qué pasa después?** busca lo que necesitas («correo», «factura», «whatsapp») y elígelo.',
+                    'Completa sus ajustes a la derecha. Lo que todavía le falta para poder correr se marca en su tarjeta.',
+                    'Para poner un paso en el medio, toca el **«+»** de esa conexión, o arrástralo desde la lista de la izquierda.',
                     'Toca **Probar** para ver qué haría con un registro real, y después **Guardar**.',
                 ],
             },
             {
                 t: 'callout',
                 tone: 'tip',
-                md: 'Mientras tengas cambios sin guardar, debajo de la barra aparece **Cambios sin guardar** y, si intentas salir, la app te avisa para que no los pierdas.',
+                md: '¿Te equivocaste? **Deshacer** (Ctrl + Z) vuelve atrás paso por paso. Y si intentas salir con cambios sin guardar, la app te avisa para que no los pierdas.',
             },
             { t: 'h', text: 'Contarla en palabras con la IA' },
             { t: 'anim', key: 'ia-chat', caption: 'Describes lo que quieres que pase y la IA carga el disparador y los pasos en el editor para que los revises.' },
@@ -189,11 +190,24 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Cada paso, en su tarjeta' },
             {
                 t: 'p',
-                md: 'Cada tarjeta muestra en una línea lo que hace («Envía un correo a {{email}}», «Actualiza «Estado»») y se abre o se cierra con un toque. Al pasar el mouse aparecen sus botones: **Subir**, **Bajar**, **Duplicar** y **Eliminar acción**. Dentro, el primer selector es **el tipo de acción**: puedes cambiarlo sin borrar la tarjeta. Si le falta algo para poder correr, la tarjeta lo dice en rojo aunque esté cerrada.',
+                md: 'Cada tarjeta muestra lo que hace **con sus datos**: a quién le llega el correo, qué campo cambia y a qué valor, cuánto espera. Tócala y a la derecha se abre su panel, con tres pestañas:',
             },
             {
                 t: 'settings',
-                title: 'El menú de acciones',
+                rows: [
+                    { name: 'Ajustes', what: 'Lo propio del paso: el destinatario y el texto del correo, el campo que cambia, el tiempo que espera…' },
+                    { name: 'Sólo si…', what: 'Una condición para hacer **este** paso. Si el registro no la cumple, el paso se salta y la automatización sigue.' },
+                    { name: 'Si falla', what: 'Qué pasa si no se puede hacer: detenerse, seguir, reintentar o hacer otros pasos, que se dibujan en un recuadro al lado.' },
+                    { name: 'Así queda con «…»', what: 'Debajo de los ajustes ves el resultado con un registro real de la lista: el correo ya con el nombre y el monto de ese cliente.' },
+                ],
+            },
+            {
+                t: 'p',
+                md: 'Junto al paso elegido aparecen sus botones: **Probar**, **Poner una nota**, **Duplicar**, **Apagar este paso**, **Subir**, **Bajar** y **Quitar**. Para moverlo también puedes arrastrarlo a otro lugar del camino.',
+            },
+            {
+                t: 'settings',
+                title: 'Los pasos que puedes agregar',
                 rows: [
                     { name: 'Enviar email', what: 'Un correo con asunto, texto o diseño visual, firma y PDF adjuntos.', tip: 'Ver el artículo de correos.' },
                     { name: 'Llamar webhook externo', what: 'Le manda los datos a otro sistema por internet (Zapier, Make, tu propia API).' },
@@ -213,32 +227,62 @@ export const articles: LearnArticle[] = [
                     { name: 'Apps conectadas', what: 'Debajo, las acciones de cada app que conectaste (Enviar WhatsApp, Mensaje a Slack, Crear evento en Google Calendar…). Si no ves la que buscas, toca **Conectar otra app**.' },
                 ],
             },
-            { t: 'h', text: 'Flujo o Lienzo: dos formas de ver lo mismo' },
-            { t: 'anim', key: 'auto-lienzo', caption: 'En el Lienzo se toca el «+» de una conexión para insertar un paso, y las ramas Sí / No se ven lado a lado.' },
+            { t: 'h', text: 'Tres vistas del mismo flujo' },
+            { t: 'anim', key: 'auto-lienzo', caption: 'La misma automatización en Tarjetas, en Mapa (con «Actividad») y en Momentos: se cambian con la barra de abajo.' },
             {
                 t: 'p',
-                md: '**Flujo** muestra los pasos como una lista de tarjetas y es la forma más rápida de editar. **Lienzo** dibuja la automatización como un diagrama: las ramas de un **Si / Si no** se abren en columnas paralelas, y los pasos de **Repetir por cada registro vinculado** quedan dentro de un marco. En el Lienzo:',
+                md: 'Abajo, al centro, eliges cómo verla. No cambia nada de lo que hace: es el mismo camino dibujado de tres maneras, y puedes editar en cualquiera. La app recuerda en tu navegador la última que usaste.',
             },
             {
                 t: 'cards',
                 items: [
-                    { icon: 'MousePointerClick', title: 'Clic en un paso', md: 'Se abre un panel a la derecha con su configuración.', tone: 'blue' },
-                    { icon: 'Layers', title: '«+» sobre una conexión', md: 'Inserta un paso justo en ese lugar, también dentro de una rama. En una rama vacía aparece «Añadir».', tone: 'violet' },
-                    { icon: 'Compass', title: 'Moverte', md: 'Arrastra el fondo para desplazarte; Ctrl + rueda para acercar o alejar; abajo a la derecha, **Alejar**, **Acercar** y **Ajustar a la vista**.', tone: 'mint' },
-                    { icon: 'Copy', title: 'Duplicar o eliminar', md: 'Al pasar el mouse sobre un paso aparecen sus botones.', tone: 'slate' },
+                    { icon: 'List', title: 'Tarjetas', md: 'De arriba a abajo, con los datos de cada paso. Los caminos de una decisión van uno al lado del otro, cada uno en su recuadro. Es la mejor para armar y revisar.', tone: 'blue' },
+                    { icon: 'Workflow', title: 'Mapa', md: 'De izquierda a derecha, con figuras grandes. Sirve para ver la forma completa de una automatización larga de un vistazo.', tone: 'violet' },
+                    { icon: 'Clock', title: 'Momentos', md: 'Qué pasa al instante y qué pasa días después: cada paso **Esperar** abre un momento nuevo. Ideal para una secuencia de cobro o de seguimiento.', tone: 'amber' },
                 ],
             },
-            { t: 'demo', key: 'auto-lienzo', caption: 'La misma automatización en Flujo y en Lienzo.', fallback: 'auto-lienzo' },
-            { t: 'callout', tone: 'info', md: 'La app recuerda en tu navegador si prefieres Flujo o Lienzo, así la próxima vez abre como la dejaste.' },
+            { t: 'demo', key: 'auto-lienzo', caption: 'La misma automatización en Tarjetas, Mapa y Momentos.', fallback: 'auto-lienzo' },
+            {
+                t: 'p',
+                md: 'Para moverte, arrastra el fondo o usa la rueda; con **Ctrl + rueda** acercas y alejas. El porcentaje de la barra de abajo vuelve a mostrar todo el flujo.',
+            },
+            { t: 'h', text: 'Actividad, notas y pasos apagados' },
+            {
+                t: 'settings',
+                rows: [
+                    { name: 'Actividad', what: 'Pinta sobre el flujo por dónde pasaron los registros en los **últimos 30 días**: la línea es más gruesa por donde pasan más y cada camino lleva su número.', tip: 'Si por el camino «No» no pasa nadie, revisa la condición. Al agregar, quitar o mover pasos, la cuenta empieza de nuevo.' },
+                    { name: 'Poner una nota', what: 'Un papelito pegado al paso para el equipo («Acordado con ventas: 2 días»), con el nombre de quien la escribió. No se le envía a nadie.' },
+                    { name: 'Apagar este paso', what: 'Deja de hacerse, con todo lo que tenga adentro, pero conserva su configuración. Los demás siguen igual.', tip: 'Úsalo para frenar un WhatsApp unos días sin borrarlo ni pausar toda la automatización.' },
+                    { name: 'Sugerencia', what: 'Al final del camino, la app a veces propone el paso que suele seguir. **Agregar** lo pone; **No, gracias** la quita.' },
+                ],
+            },
+            {
+                t: 'keys',
+                items: [
+                    { keys: ['Ctrl', 'Z'], what: 'Deshacer' },
+                    { keys: ['Ctrl', 'Shift', 'Z'], what: 'Rehacer' },
+                    { keys: ['Ctrl', 'S'], what: 'Guardar' },
+                    { keys: ['Alt', '↑'], what: 'Subir el paso elegido' },
+                    { keys: ['Alt', '↓'], what: 'Bajar el paso elegido' },
+                    { keys: ['Supr'], what: 'Quitar el paso elegido' },
+                ],
+            },
+            {
+                t: 'callout',
+                tone: 'info',
+                title: 'En el celular',
+                md: 'Las mismas tarjetas van en una columna. En una decisión ves un camino a la vez y cambias entre **Sí** y **No**. Toca un paso para abrirlo a pantalla completa y usa **Agregar paso** y **Probar**, abajo.',
+            },
             { t: 'h', text: 'Guardar, activar y pausar' },
             {
                 t: 'settings',
                 rows: [
                     { name: 'Activa / Pausada', what: 'El interruptor de la barra. Se aplica al guardar.', tip: 'Pausada es la forma segura de guardar algo a medio armar.' },
-                    { name: 'Guardar', what: 'Valida todo. Si falta algo, lo marca en el paso y te ofrece guardarla pausada.' },
-                    { name: 'Ejecutar ahora', what: 'Sólo en las programadas: corre ya, sin esperar al horario. El resultado aparece en el historial en unos segundos.', tip: 'Guarda antes de ejecutar.' },
-                    { name: 'Duplicar', what: 'Crea una copia pausada y la abre en el editor.' },
-                    { name: '¿Cómo funciona?', what: 'Arriba a la derecha: abre la ayuda de esta pantalla.' },
+                    { name: 'Guardar', what: 'Valida todo. Si falta algo, lo marca en el paso y te ofrece guardarla pausada. También con Ctrl + S.' },
+                    { name: '«⋯» → Ejecutar ahora', what: 'Sólo en las programadas: corre ya, sin esperar al horario. El resultado aparece en el historial en unos segundos.', tip: 'Guarda antes de ejecutar.' },
+                    { name: '«⋯» → Duplicar', what: 'Crea una copia pausada y la abre en el editor.' },
+                    { name: '«⋯» → Versiones guardadas', what: 'Lo que guardaste antes, con quién y cuándo, para volver atrás.' },
+                    { name: '«⋯» → Cómo funciona', what: 'Abre la ayuda de esta pantalla.' },
                 ],
             },
             {
@@ -246,7 +290,9 @@ export const articles: LearnArticle[] = [
                 items: [
                     { q: '¿Puedo cambiar el disparador de una automatización que ya existe?', a: 'Sí. Al cambiarlo se reinician sus ajustes (el campo de fecha, los filtros); revísalos antes de guardar. Queda una versión anterior por si quieres volver.' },
                     { q: '¿Cuántos pasos puede tener?', a: 'Los que necesites. Los «Si / Si no» se pueden anidar hasta cuatro niveles; si ves que la automatización crece demasiado, suele ser más claro partirla en dos.' },
-                    { q: 'Cambié algo y ahora no anda, ¿cómo vuelvo atrás?', a: 'Toca **Versiones**: cada guardado queda guardado y puedes cargar uno anterior. Ver el artículo de probar e historial.' },
+                    { q: 'Cambié algo y ahora no anda, ¿cómo vuelvo atrás?', a: 'Si no has salido, toca **Deshacer**. Si ya guardaste, abre **«⋯» → Versiones guardadas** y carga una anterior. Ver el artículo de probar e historial.' },
+                    { q: '¿Dónde quedaron «Flujo» y «Lienzo»?', a: 'Se juntaron en una sola pantalla con tres vistas. Tus automatizaciones son las mismas y corren igual: sólo cambió cómo se ven y se editan.' },
+                    { q: '¿Puedo dejar un paso a medio llenar?', a: 'Sí: apágalo. Un paso apagado no corre ni impide guardar o activar la automatización; cuando lo termines, enciéndelo.' },
                     { q: '¿Por qué «Describir con IA» aparece deshabilitado?', a: 'Porque la IA no está disponible para ti: tu empresa no la activó, se acabaron los pedidos del mes de tu plan o tu rol no puede usarla. Al pasar el mouse sobre el botón ves el motivo.' },
                 ],
             },
@@ -269,7 +315,7 @@ export const articles: LearnArticle[] = [
         blocks: [
             {
                 t: 'p',
-                md: 'El **disparador** es la tarjeta **Cuando** del editor: decide en qué momento corre la automatización. Hay disparadores de los propios registros, de fechas y horarios, de cosas que llegan desde afuera y de otras partes de la app. Todos se pueden combinar con **Añadir filtro** para que sólo corra con los registros que cumplen ciertas condiciones.',
+                md: 'El **disparador** es la tarjeta de inicio del editor (**Empieza cuando**): decide en qué momento corre la automatización. Hay disparadores de los propios registros, de fechas y horarios, de cosas que llegan desde afuera y de otras partes de la app. Todos se pueden combinar con **Añadir filtro** para que sólo corra con los registros que cumplen ciertas condiciones.',
             },
             { t: 'anim', key: 'auto-disparadores', caption: 'Quince disparadores, agrupados por familia.' },
             { t: 'h', text: 'Cuando cambian los registros' },
@@ -589,7 +635,7 @@ export const articles: LearnArticle[] = [
                 rows: [
                     { name: 'Qué le pides', what: 'La instrucción, con variables: «Clasifica este mensaje: {{mensaje}}».' },
                     { name: 'Incluir los datos del registro', what: 'Le pasa los campos del registro como datos (nunca archivos ni contraseñas), para que pueda leerlos.' },
-                    { name: 'Qué te devuelve', what: '**Un texto**, **Una de estas opciones** (una lista o las opciones de un campo de selección), **Un número**, **Sí o no**, **Una fecha** o **Varios datos** con nombre (NIT, monto, ciudad…).', tip: 'Si la respuesta no sirve (una opción que no está, un número que no se lee), el paso falla con el motivo. Combínalo con **Si este paso falla**.' },
+                    { name: 'Qué te devuelve', what: '**Un texto**, **Una de estas opciones** (una lista o las opciones de un campo de selección), **Un número**, **Sí o no**, **Una fecha** o **Varios datos** con nombre (NIT, monto, ciudad…).', tip: 'Si la respuesta no sirve (una opción que no está, un número que no se lee), el paso falla con el motivo. Combínalo con la pestaña **Si falla**.' },
                     { name: 'Guardarla en un campo (opcional)', what: 'La escribe en un campo del registro, como «Actualizar un campo».' },
                     { name: 'Calidad', what: '**Rápida** (de fábrica, más barata) o **La del asistente** para pedidos más difíciles.' },
                 ],
@@ -800,16 +846,16 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Si / sino (condicional)' },
             {
                 t: 'p',
-                md: 'Divide el flujo en dos ramas. En **Si** pones las condiciones (deben cumplirse **todas**); en **Entonces** los pasos que corren si se cumplen y en **Si no** los que corren si no. Cada rama puede tener los pasos que quieras, incluso otro «Si / sino» adentro (hasta cuatro niveles). Al terminar la rama, la automatización sigue con el paso de abajo.',
+                md: 'Divide el flujo en dos ramas. En sus ajustes pones las condiciones (deben cumplirse **todas**); por **Sí** van los pasos que corren si se cumplen y por **No** los que corren si no. Cada rama puede tener los pasos que quieras, incluso otro «Si / sino» adentro (hasta cuatro niveles). Al terminar la rama, la automatización sigue con el paso de abajo.',
             },
             {
                 t: 'p',
-                md: 'Las condiciones usan los mismos operadores que los filtros de las vistas: es, no es, contiene, mayor que, menor que, está vacío, hoy, esta semana… En el Lienzo, las ramas Sí y No se ven lado a lado y se editan ahí mismo.',
+                md: 'Las condiciones usan los mismos operadores que los filtros de las vistas: es, no es, contiene, mayor que, menor que, está vacío, hoy, esta semana… En el editor, los caminos **Sí** y **No** se ven uno al lado del otro y agregas pasos en cada uno.',
             },
             { t: 'h', text: 'Según el valor de… (varias ramas)' },
             {
                 t: 'p',
-                md: 'Cuando hay más de dos caminos, en vez de encadenar «Si / sino» usa **Según el valor de…**: eliges **de qué depende** (un campo del registro o una variable, como la respuesta de la IA) y armas una **rama por cada valor**. Gana la **primera** rama que coincide; si ninguna coincide, corre **En otro caso**. En el Lienzo cada rama es una columna.',
+                md: 'Cuando hay más de dos caminos, en vez de encadenar «Si / sino» usa **Según el valor de…**: eliges **de qué depende** (un campo del registro o una variable, como la respuesta de la IA) y armas una **rama por cada valor**. Gana la **primera** rama que coincide; si ninguna coincide, corre **En otro caso**. En el editor, cada rama tiene su propio recuadro con su nombre.',
             },
             {
                 t: 'settings',
@@ -829,10 +875,10 @@ export const articles: LearnArticle[] = [
                 t: 'p',
                 md: 'Dentro de una rama puedes **Esperar**: al terminar la espera, la automatización sigue en esa misma rama y después con el paso de abajo. **Probar** te dice qué rama tomaría con un registro real y por qué las demás no coincidieron.',
             },
-            { t: 'h', text: 'Condición de ejecución de un paso' },
+            { t: 'h', text: 'Hacer un paso sólo si…' },
             {
                 t: 'p',
-                md: 'Cada paso tiene, al final de su tarjeta, una **Condición de ejecución (opcional)**: si el registro no la cumple, **ese paso** se salta y la automatización sigue con el siguiente. En la tarjeta cerrada se ve como «N cond.». Es la forma rápida de «hacer esto sólo en ciertos casos» sin abrir una rama.',
+                md: 'Cada paso tiene, en su panel, la pestaña **Sólo si…**: si el registro no cumple esa condición, **ese paso** se salta y la automatización sigue con el siguiente. Su tarjeta lo avisa con la etiqueta «Sólo si…». Es la forma rápida de «hacer esto sólo en ciertos casos» sin abrir una rama.',
             },
             {
                 t: 'example',
@@ -842,7 +888,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Comprobar y detener' },
             {
                 t: 'p',
-                md: 'Un paso que revisa el registro **como quedó después de los pasos de arriba** (con lo que cambió «Actualizar un campo», la respuesta de la IA o de un webhook…) y decide si la automatización sigue. Si se cumplen **todas** sus reglas, sigue con el paso de abajo; si no, la automatización **termina ahí**. No es una falla: la corrida queda bien y el historial dice qué regla no se cumplió. En el Lienzo el paso lo avisa con «Si no: termina aquí».',
+                md: 'Un paso que revisa el registro **como quedó después de los pasos de arriba** (con lo que cambió «Actualizar un campo», la respuesta de la IA o de un webhook…) y decide si la automatización sigue. Si se cumplen **todas** sus reglas, sigue con el paso de abajo; si no, la automatización **termina ahí**. No es una falla: la corrida queda bien y el historial dice qué regla no se cumplió. Su tarjeta lo recuerda: «Si no, termina aquí».',
             },
             {
                 t: 'settings',
@@ -902,7 +948,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Si este paso falla' },
             {
                 t: 'p',
-                md: 'Al pie de cada paso está **Si este paso falla**. Sin tocar nada, un paso que falla **detiene la automatización** ahí (los pasos de abajo no corren con datos que nunca llegaron) y la corrida queda **Fallida**. Puedes elegir otra cosa:',
+                md: 'En el panel de cada paso está la pestaña **Si falla**. Sin tocar nada, un paso que falla **detiene la automatización** ahí (los pasos de abajo no corren con datos que nunca llegaron) y la corrida queda **Fallida**. Puedes elegir otra cosa:',
             },
             {
                 t: 'settings',
@@ -910,7 +956,7 @@ export const articles: LearnArticle[] = [
                     { name: 'Detener la automatización', what: 'Lo de siempre: termina ahí, queda **Fallida** y abre un problema.' },
                     { name: 'Seguir con el resto', what: 'Anota la falla y sigue con el paso de abajo. La corrida queda **Con errores**.' },
                     { name: 'Reintentar', what: 'Repite el paso 1, 2 o 3 veces, esperando cada vez un poco más (3, 10 y 30 segundos). Sólo en pasos que llaman a otro servicio: webhooks, apps conectadas, correos, WhatsApp, SMS, la IA. Si sigue fallando, eliges qué hacer.', tip: 'Ideal para un servicio que a veces tarda o se cae un momento.' },
-                    { name: 'Hacer otros pasos', what: 'Corre una lista de pasos sólo cuando falla: avisarle a alguien, marcar el registro, crear una tarea. Ahí tienes {{error.mensaje}} (qué falló) y {{error.paso}} (en qué paso). Después, sigue con el resto o termina ahí.' },
+                    { name: 'Hacer otros pasos', what: 'Corre otros pasos sólo cuando falla (se dibujan en un recuadro al lado): avisarle a alguien, marcar el registro, crear una tarea. Ahí tienes {{error.mensaje}} (qué falló) y {{error.paso}} (en qué paso). Después, sigue con el resto o termina ahí.' },
                 ],
             },
             {
@@ -922,7 +968,7 @@ export const articles: LearnArticle[] = [
                 t: 'faq',
                 items: [
                     { q: '¿Es mejor un filtro en el disparador o un «Si / sino»?', a: 'Si en los otros casos no hay que hacer nada, el filtro del disparador es más simple. Si hay algo distinto que hacer en cada caso, usa «Si / sino»; si son más de dos casos, «Según el valor de…».' },
-                    { q: 'Antes, si un paso fallaba, seguían los de abajo. ¿Por qué ahora se detiene?', a: 'Porque los pasos de abajo suelen usar lo que hizo el que falló (un número de factura, una respuesta). Si en tu caso no importa, en ese paso elige **Si este paso falla → Seguir con el resto**.' },
+                    { q: 'Antes, si un paso fallaba, seguían los de abajo. ¿Por qué ahora se detiene?', a: 'Porque los pasos de abajo suelen usar lo que hizo el que falló (un número de factura, una respuesta). Si en tu caso no importa, en ese paso abre **Si falla** y elige **Seguir con el resto**.' },
                     { q: '¿Cuántas corridas pueden estar esperando a la vez?', a: 'Todas las que hagan falta: cada registro tiene su propia corrida y su propia espera.' },
                 ],
             },
@@ -1041,10 +1087,11 @@ export const articles: LearnArticle[] = [
             {
                 t: 'steps',
                 items: [
-                    'En el editor toca **Probar** (no hace falta guardar: prueba lo que estás editando).',
+                    'En el editor, arriba al centro, toca **Probar** (no hace falta guardar: prueba lo que estás editando).',
                     'Deja **El último registro de la lista** o toca **Elegir otro** y búscalo.',
                     'Toca **Probar**.',
                     'Lee el resultado: si **El disparador coincidiría** (y qué regla no se cumple, si no), y por cada paso lo que haría: el correo armado con su vista previa, hasta cuándo esperaría, qué campos cambiaría (antes → después), qué rama tomaría, cuántos registros editaría el lote.',
+                    'Mira el flujo: el resultado queda **pintado en cada tarjeta**, paso a paso, y los caminos por los que no pasó se ven apagados. **Diseñar** vuelve a editar.',
                 ],
             },
             { t: 'demo', key: 'auto-probar', caption: 'Probar una automatización con una factura pendiente.', fallback: 'auto-probar' },
@@ -1060,7 +1107,7 @@ export const articles: LearnArticle[] = [
                 rows: [
                     { name: 'Éxito', what: 'Todos los pasos terminaron bien. Ábrela para ver el detalle de cada paso.' },
                     { name: 'Fallida', what: 'Algún paso no pudo hacerse; dice cuál y por qué (sin destinatario, valor inválido, la otra app respondió con error…).' },
-                    { name: 'Con errores', what: 'Falló un paso cuyo **Si este paso falla** decía seguir o hacer otros pasos: la automatización siguió. Se ve en ámbar, con los reintentos y su motivo.' },
+                    { name: 'Con errores', what: 'Falló un paso cuyo **Si falla** decía seguir o hacer otros pasos: la automatización siguió. Se ve en ámbar, con los reintentos y su motivo.' },
                     { name: 'En espera', what: 'Está en un paso «Esperar» o «Esperar aprobación». Muestra hasta cuándo y trae **Cancelar espera**.' },
                     { name: 'Ejecutando / Pendiente', what: 'Está corriendo o en cola.' },
                     { name: 'Cancelada', what: 'Se canceló la espera, se borró el registro o se pausó la automatización.' },
@@ -1068,7 +1115,7 @@ export const articles: LearnArticle[] = [
             },
             {
                 t: 'p',
-                md: 'El historial se abre con **Historial** en el editor o con el reloj de cada tarjeta. Trae **Refrescar** y **Cargar más**. En una repetición por vinculados muestra el estado de cada vinculado.',
+                md: 'El historial se abre con **Historial** en el editor o con el reloj de cada fila en las automatizaciones de la lista. En el editor, al elegir una corrida se pinta sobre el flujo por dónde pasó y qué hizo cada paso. Trae **Refrescar** y **Cargar más**. En una repetición por vinculados muestra el estado de cada vinculado.',
             },
             { t: 'h', text: 'Problemas: cuando algo falla' },
             {
@@ -1079,7 +1126,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'settings',
                 rows: [
-                    { name: 'Versiones', what: 'Cada guardado deja una versión (se conservan las últimas 50) con quién y cuándo y qué cambió en palabras. **Ver** la muestra en sólo lectura; **Restaurar** la carga en el editor: revísala y guarda para aplicarla.', tip: 'Los secretos (claves, contraseñas) no se guardan en las versiones: al restaurar se conservan los actuales.' },
+                    { name: '«⋯» → Versiones guardadas', what: 'Cada guardado deja una versión (se conservan las últimas 50) con quién y cuándo y qué cambió en palabras. **Ver** la muestra en sólo lectura; **Restaurar** la carga en el editor: revísala y guarda para aplicarla.', tip: 'Los secretos (claves, contraseñas) no se guardan en las versiones: al restaurar se conservan los actuales.' },
                     { name: 'Duplicar', what: 'Crea una copia **pausada** y la abre. Ideal para hacer una variante para otra lista o para probar un cambio grande.' },
                     { name: 'Guardar como plantilla', what: 'En el «…» de la tarjeta: la deja entre las recetas de tu empresa, con nombre, descripción y categoría.' },
                     { name: 'Ejecutar ahora', what: 'En las programadas: corre ya, sin esperar al horario.' },

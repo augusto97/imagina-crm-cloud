@@ -212,7 +212,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 | Vistas especiales | `workload` `gantt` (calendario y kanban en `records`) | `admin/records` | S53 S56 S57 S62 |
 | Consultas y agregados | `aggregate` (QueryBuilder en `records`) | — | S32 S33 |
 | Tableros e informes | `dashboards` `dashboard-sharing` (los informes se retiraron: ADR-S118) | `admin/dashboards` `public-dashboard/` | S50 S113 S116 S117 S118 |
-| Automatizaciones | `automations` `company-hours` | `admin/automations` | S47 S98 |
+| Automatizaciones | `automations` `company-hours` | `admin/automations` | S47 S98 S126 |
 | IA y MCP | `ai` (asistente, MCP, OAuth) `ai-agents` `ai-assist` `ai-fields` `list-suggestions` `onboarding` | `admin/assistant` `admin/agents` `admin/onboarding` | S21 S41 S60 S61 S71 S72 S89 S109 |
 | Páginas públicas | `forms` `booking` `contact-widgets` `shop` `public-lists` `public-cache` | `admin/forms` `admin/booking` `admin/widgets` `admin/shop` `public-form/` `public-widget/` `public-shop/` | S14 S39 S67 S94 S95 S97 S99 S102 S103 S123 S124 S125 |
 | Portal del cliente | `portal` | `portal/` `cloud-portal/` | S28 S48 |

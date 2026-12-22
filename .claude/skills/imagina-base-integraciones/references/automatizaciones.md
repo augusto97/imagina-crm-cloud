@@ -130,6 +130,8 @@ puede usarlas en automatizaciones pero no crear conexiones.
 - `continue`: sigue con el resto.
 - `steps`: corre otros pasos (p. ej. avisar a alguien).
 
+Cualquier paso puede llevar además `disabled: true` (apagado: el motor lo salta con todo lo que tiene adentro) y `note: { "text": "…", "by": "…" }` (nota del equipo, hasta 500 caracteres; no se envía a nadie).
+
 Las corridas fallidas quedan en el historial de la automatización
 (`list_automation_runs` por MCP).
 

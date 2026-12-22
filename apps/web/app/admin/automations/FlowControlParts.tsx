@@ -40,6 +40,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { __, sprintf } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 import type { ActionMeta, ActionSpec } from '@/types/automation';
 import type { FieldEntity } from '@/types/field';
 
@@ -623,7 +624,8 @@ const FALLBACK_LABELS: Record<OnErrorFallback, string> = {
 /**
  * El editor de «Si este paso falla» de cualquier paso (salvo los
  * contenedores, que no fallan por sí mismos). `nestedInline` = false en el
- * lienzo: los pasos de «Si falla» se arman ahí, en su columna.
+ * lienzo: los pasos de «Si falla» se arman ahí, en su columna. v0.1.522 —
+ * `plain`: ya vive en su propia pestaña, va abierto y sin el plegable.
  */
 export function OnErrorEditor({
     spec,
@@ -631,12 +633,14 @@ export function OnErrorEditor({
     fields,
     actionsCatalog,
     nestedInline = true,
+    plain = false,
 }: {
     spec: ActionSpec;
     onChange: (next: ActionSpec) => void;
     fields: FieldEntity[];
     actionsCatalog: ActionMeta[];
     nestedInline?: boolean;
+    plain?: boolean;
 }): JSX.Element | null {
     const stepPath = useStepPath() ?? [];
     if (ON_ERROR_EXEMPT_ACTIONS.includes(spec.type)) return null;
@@ -654,6 +658,96 @@ export function OnErrorEditor({
     const modes: OnErrorMode[] = ['stop', 'continue', ...(retryable ? (['retry'] as const) : []), ...(inFail ? [] : (['steps'] as const))];
     const fallbacks: OnErrorFallback[] = ['stop', 'continue', ...(inFail ? [] : (['steps'] as const))];
     const isDefault = cfg.mode === 'stop';
+    const body = (
+        <div className={cn('imcrm-flex imcrm-flex-col imcrm-gap-2.5', !plain && 'imcrm-mt-3')}>
+            {plain && <span className="imcrm-text-sm imcrm-font-medium">{__('Si este paso falla')}</span>}
+            <Select
+                value={cfg.mode}
+                onChange={(e) => write({ ...cfg, mode: e.target.value as OnErrorMode })}
+                className="imcrm-h-8"
+                aria-label={__('Si este paso falla')}
+                data-testid="on-error-mode"
+            >
+                {modes.map((m) => (
+                    <option key={m} value={m}>
+                        {m === 'retry' ? __('Reintentar (sirve si el otro servicio falla un momento)') : __(FALLBACK_LABELS[m as OnErrorFallback])}
+                    </option>
+                ))}
+            </Select>
+            <p className={cn('imcrm-leading-snug imcrm-text-muted-foreground', plain ? 'imcrm-text-xs' : 'imcrm-text-[11px]')}>
+                {cfg.mode === 'stop'
+                    ? __('La automatización se detiene aquí y queda «Falló» en el historial (y en Problemas).')
+                    : cfg.mode === 'continue'
+                      ? __('Sigue con los pasos siguientes; la corrida queda «Con errores» y no abre un problema.')
+                      : cfg.mode === 'retry'
+                        ? __('Lo vuelve a intentar con esperas que crecen (3 s, 10 s, 30 s). Si sale bien, sigue como si nada.')
+                        : __('Corre estos pasos en vez de detenerse (por ejemplo, avisarle al responsable). Puedes usar {{error.mensaje}} y {{error.paso}}.')}
+            </p>
+            {cfg.mode === 'retry' && (
+                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+                    <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                        <Label className="imcrm-text-xs">{__('Cuántas veces')}</Label>
+                        <Select value={cfg.retries} onChange={(e) => write({ ...cfg, retries: Number(e.target.value) })} className="imcrm-h-8" aria-label={__('Cuántas veces reintentar')} data-testid="on-error-retries">
+                            {Array.from({ length: ON_ERROR_RETRY_MAX }, (_, i) => i + 1).map((n) => (
+                                <option key={n} value={n}>
+                                    {n === 1 ? __('1 vez') : sprintf(__('%d veces'), n)}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+                    <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                        <Label className="imcrm-text-xs">{__('Si sigue fallando')}</Label>
+                        <Select value={cfg.ifStillFails} onChange={(e) => write({ ...cfg, ifStillFails: e.target.value as OnErrorFallback })} className="imcrm-h-8" aria-label={__('Si sigue fallando')} data-testid="on-error-still-fails">
+                            {fallbacks.map((f) => (
+                                <option key={f} value={f}>
+                                    {__(FALLBACK_LABELS[f])}
+                                </option>
+                            ))}
+                        </Select>
+                    </div>
+                </div>
+            )}
+            {final === 'steps' && (
+                <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-destructive/25 imcrm-bg-destructive/5 imcrm-p-3">
+                    <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
+                        <Badge variant="destructive" dot>
+                            {__('Si falla')}
+                        </Badge>
+                        {ERROR_VARIABLES.map((v) => (
+                            <code key={v.key} className="imcrm-rounded imcrm-bg-card imcrm-px-1.5 imcrm-py-0.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground" title={__(v.label)}>
+                                {`{{${v.key}}}`}
+                            </code>
+                        ))}
+                    </div>
+                    {nestedInline ? (
+                        <ActionsEditor
+                            value={cfg.actions as ActionSpec[]}
+                            onChange={(next) => write({ ...cfg, actions: next.slice(0, ON_ERROR_MAX_STEPS) })}
+                            actionsCatalog={actionsCatalog}
+                            fields={fields}
+                            seqPath={[...stepPath, 'fail']}
+                        />
+                    ) : (
+                        <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se arman en el lienzo, en su propio camino.')}</p>
+                    )}
+                    <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
+                        <Label className="imcrm-shrink-0 imcrm-text-xs">{__('Después')}</Label>
+                        <Select
+                            value={cfg.afterSteps}
+                            onChange={(e) => write({ ...cfg, afterSteps: e.target.value === 'continue' ? 'continue' : 'stop' })}
+                            className="imcrm-h-8 imcrm-flex-1"
+                            aria-label={__('Después de los pasos de «Si falla»')}
+                            data-testid="on-error-after"
+                        >
+                            <option value="stop">{__('Terminar la automatización')}</option>
+                            <option value="continue">{__('Seguir con el resto de los pasos')}</option>
+                        </Select>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+    if (plain) return body;
 
     return (
         <details
@@ -668,92 +762,7 @@ export function OnErrorEditor({
                     {cfg.mode === 'retry' ? sprintf(__('Reintentar %d'), cfg.retries) : __(FALLBACK_LABELS[cfg.mode])}
                 </Badge>
             </summary>
-            <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-2.5">
-                <Select
-                    value={cfg.mode}
-                    onChange={(e) => write({ ...cfg, mode: e.target.value as OnErrorMode })}
-                    className="imcrm-h-8"
-                    aria-label={__('Si este paso falla')}
-                    data-testid="on-error-mode"
-                >
-                    {modes.map((m) => (
-                        <option key={m} value={m}>
-                            {m === 'retry' ? __('Reintentar (sirve si el otro servicio falla un momento)') : __(FALLBACK_LABELS[m as OnErrorFallback])}
-                        </option>
-                    ))}
-                </Select>
-                <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
-                    {cfg.mode === 'stop'
-                        ? __('La automatización se detiene aquí y queda «Falló» en el historial (y en Problemas).')
-                        : cfg.mode === 'continue'
-                          ? __('Sigue con los pasos siguientes; la corrida queda «Con errores» y no abre un problema.')
-                          : cfg.mode === 'retry'
-                            ? __('Lo vuelve a intentar con esperas que crecen (3 s, 10 s, 30 s). Si sale bien, sigue como si nada.')
-                            : __('Corre estos pasos en vez de detenerse (por ejemplo, avisarle al responsable). Puedes usar {{error.mensaje}} y {{error.paso}}.')}
-                </p>
-                {cfg.mode === 'retry' && (
-                    <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
-                        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-                            <Label className="imcrm-text-xs">{__('Cuántas veces')}</Label>
-                            <Select value={cfg.retries} onChange={(e) => write({ ...cfg, retries: Number(e.target.value) })} className="imcrm-h-8" aria-label={__('Cuántas veces reintentar')} data-testid="on-error-retries">
-                                {Array.from({ length: ON_ERROR_RETRY_MAX }, (_, i) => i + 1).map((n) => (
-                                    <option key={n} value={n}>
-                                        {n === 1 ? __('1 vez') : sprintf(__('%d veces'), n)}
-                                    </option>
-                                ))}
-                            </Select>
-                        </div>
-                        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-                            <Label className="imcrm-text-xs">{__('Si sigue fallando')}</Label>
-                            <Select value={cfg.ifStillFails} onChange={(e) => write({ ...cfg, ifStillFails: e.target.value as OnErrorFallback })} className="imcrm-h-8" aria-label={__('Si sigue fallando')} data-testid="on-error-still-fails">
-                                {fallbacks.map((f) => (
-                                    <option key={f} value={f}>
-                                        {__(FALLBACK_LABELS[f])}
-                                    </option>
-                                ))}
-                            </Select>
-                        </div>
-                    </div>
-                )}
-                {final === 'steps' && (
-                    <div className="imcrm-flex imcrm-flex-col imcrm-gap-2.5 imcrm-rounded-xl imcrm-border imcrm-border-destructive/25 imcrm-bg-destructive/5 imcrm-p-3">
-                        <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
-                            <Badge variant="destructive" dot>
-                                {__('Si falla')}
-                            </Badge>
-                            {ERROR_VARIABLES.map((v) => (
-                                <code key={v.key} className="imcrm-rounded imcrm-bg-card imcrm-px-1.5 imcrm-py-0.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground" title={__(v.label)}>
-                                    {`{{${v.key}}}`}
-                                </code>
-                            ))}
-                        </div>
-                        {nestedInline ? (
-                            <ActionsEditor
-                                value={cfg.actions as ActionSpec[]}
-                                onChange={(next) => write({ ...cfg, actions: next.slice(0, ON_ERROR_MAX_STEPS) })}
-                                actionsCatalog={actionsCatalog}
-                                fields={fields}
-                                seqPath={[...stepPath, 'fail']}
-                            />
-                        ) : (
-                            <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se arman en el lienzo, a la derecha del paso.')}</p>
-                        )}
-                        <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                            <Label className="imcrm-shrink-0 imcrm-text-xs">{__('Después')}</Label>
-                            <Select
-                                value={cfg.afterSteps}
-                                onChange={(e) => write({ ...cfg, afterSteps: e.target.value === 'continue' ? 'continue' : 'stop' })}
-                                className="imcrm-h-8 imcrm-flex-1"
-                                aria-label={__('Después de los pasos de «Si falla»')}
-                                data-testid="on-error-after"
-                            >
-                                <option value="stop">{__('Terminar la automatización')}</option>
-                                <option value="continue">{__('Seguir con el resto de los pasos')}</option>
-                            </Select>
-                        </div>
-                    </div>
-                )}
-            </div>
+            {body}
         </details>
     );
 }

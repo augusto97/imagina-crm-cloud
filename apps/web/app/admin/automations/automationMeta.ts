@@ -364,7 +364,7 @@ function fieldLabel(fields: FieldEntity[], slug: string): string {
  * su etiqueta (también `item.slug` y las variables) y el valor de una opción
  * por su etiqueta.
  */
-function conditionRuleParts(
+export function conditionRuleParts(
     fields: FieldEntity[],
     field: string,
     op: string,
@@ -387,7 +387,7 @@ function conditionCount(value: unknown): number {
     return 0;
 }
 
-function offsetHuman(offsetMinutes: number): string {
+export function offsetHuman(offsetMinutes: number): string {
     if (offsetMinutes === 0) return __('el mismo día');
     const abs = Math.abs(offsetMinutes);
     const suffix = offsetMinutes < 0 ? __('antes') : __('después');

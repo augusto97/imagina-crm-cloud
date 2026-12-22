@@ -145,7 +145,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 |---|---|---|
 | E3 · Subflujos (una automatización que llama a otra, con sus datos) | medio · M | **Lo demás de E3 salió en v0.1.460**: «Según el valor de…» (varias ramas) y «Si este paso falla» (detener, seguir, reintentar hasta 3 veces u otros pasos). E2 salió completa: «Preguntarle a la IA» también en v0.1.460. |
 | E4 · Scripts en JavaScript aislado | medio-bajo · L | Necesita un sandbox serio. |
-| E7 · Editor de automatizaciones a pantalla completa (el flujo al centro y los ajustes del paso fijos a la derecha) | alto · L | De la revisión de v0.1.520, a pedido del usuario. El mismo formato del constructor de formularios y del editor de la tienda: hoy el panel del lienzo tapa y desenfoca el flujo, y en «Flujo» la configuración empuja los pasos. Con deshacer/rehacer, Ctrl+S, arrastrar pasos, avisos de error sobre cada paso y el resultado de una prueba pintado encima del flujo. Una sola vista en vez de Flujo y Lienzo. |
 
 ### F. Inteligencia artificial
 | Idea | Valor · esfuerzo | Nota |

@@ -84,7 +84,7 @@ import { useBookingPages } from '../booking/useBookingPages';
 import { EmailReceivedTriggerConfig, ReplyEmailActionConfig, SlaAlertTriggerConfig, cleanHelpdeskTriggerConfig } from '../helpdesk/helpdeskAutomation';
 import { useRecordTemplates } from '@/hooks/useRecordTemplates';
 import { ActionTypeMenu } from './ActionTypeMenu';
-import { ifElseDepth, insideFail, insideLoop, type SeqPath } from './actionsTree';
+import { excludedActionsAt, type SeqPath } from './actionsTree';
 import { AskAiConfig, OnErrorEditor, SwitchConfig } from './FlowControlParts';
 import { LoopItemProvider, StepScope, useAutomationFlow, useLoopItem, useRememberSample, useStepPath } from './flowContext';
 import {
@@ -1113,17 +1113,6 @@ interface ActionsEditorProps {
     seqPath?: SeqPath;
 }
 
-/** Lo que no se puede agregar en una secuencia (anidado máximo, bucle). */
-export function excludedActionsAt(seqPath: SeqPath): string[] {
-    const out: string[] = [];
-    if (ifElseDepth(seqPath) >= 4) out.push('if_else', 'switch', 'for_each_linked');
-    // Dentro de un bucle no se espera ni se repite otra vez.
-    if (insideLoop(seqPath)) out.push('wait', 'wait_approval', 'for_each_linked');
-    // v0.1.460 — en los pasos de «Si falla» no se espera (la corrida ya está fallando).
-    if (insideFail(seqPath)) out.push('wait', 'wait_approval');
-    return [...new Set(out)];
-}
-
 /**
  * Lista compacta y numerada de acciones — usada para las sub-listas
  * anidadas de `if_else` (then/else). El nivel superior del flujo usa
@@ -1238,7 +1227,16 @@ export interface ActionConfigEditorPropsExtended extends ActionConfigEditorProps
      * su marco, no dentro del panel.
      */
     nestedInline?: boolean;
+    /**
+     * v0.1.522 — sólo una parte, para las pestañas del panel del paso
+     * (`condition` y `error` van abiertas). Sin esto, las tres juntas: así la
+     * usan los pasos anidados.
+     */
+    section?: 'settings' | 'condition' | 'error';
 }
+
+/** v0.1.522 — Los pasos que no llevan «Sólo si…»: ya son una condición, o tienen la suya. */
+export const NO_CONDITION_ACTIONS: readonly string[] = ['if_else', 'switch', 'stop_unless', 'wait', 'wait_approval'];
 
 /**
  * Editor del config de una acción concreta. Conoce las acciones del
@@ -1252,8 +1250,11 @@ export function ActionConfigEditor({
     fields,
     actionsCatalog,
     nestedInline = true,
+    section,
 }: ActionConfigEditorPropsExtended): JSX.Element {
     const listId = useAutomationListId();
+    if (section === 'condition') return <ActionConditionEditor spec={spec} onChange={onChange} fields={fields} plain />;
+    if (section === 'error') return <OnErrorEditor spec={spec} onChange={onChange} fields={fields} actionsCatalog={actionsCatalog ?? []} nestedInline={nestedInline} plain />;
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
             {spec.type === 'update_field' ? (
@@ -1318,11 +1319,11 @@ export function ActionConfigEditor({
             {/* La condición a-nivel-acción no aplica a if_else (la lógica
                  de branch ya vive dentro de su propio config.condition) ni a
                  «Esperar», que tiene su «continuar sólo si…». */}
-            {spec.type !== 'if_else' && spec.type !== 'switch' && spec.type !== 'stop_unless' && spec.type !== 'wait' && spec.type !== 'wait_approval' && (
+            {section === undefined && !NO_CONDITION_ACTIONS.includes(spec.type) && (
                 <ActionConditionEditor spec={spec} onChange={onChange} fields={fields} />
             )}
             {/* v0.1.460 — «Si este paso falla» (los contenedores no fallan por sí mismos). */}
-            <OnErrorEditor spec={spec} onChange={onChange} fields={fields} actionsCatalog={actionsCatalog ?? []} nestedInline={nestedInline} />
+            {section === undefined && <OnErrorEditor spec={spec} onChange={onChange} fields={fields} actionsCatalog={actionsCatalog ?? []} nestedInline={nestedInline} />}
         </div>
     );
 }
@@ -1522,7 +1523,8 @@ function ActionConditionEditor({
     spec,
     onChange,
     fields,
-}: ActionConfigEditorProps): JSX.Element {
+    plain = false,
+}: ActionConfigEditorProps & { plain?: boolean }): JSX.Element {
     const conditionValue = spec.condition as ConditionRule[] | Record<string, unknown> | undefined;
     const ruleCount = Array.isArray(conditionValue)
         ? conditionValue.length
@@ -1531,6 +1533,24 @@ function ActionConditionEditor({
           : 0;
     const hasRows = ruleCount > 0;
     const condFields = useConditionFields(fields);
+    const editor = (
+        <ConditionEditor
+            value={conditionValue}
+            onChange={(next) => {
+                if (next.length === 0) {
+                    const { condition: _omit, ...rest } = spec;
+                    onChange(rest as ActionSpec);
+                    return;
+                }
+                onChange({ ...spec, condition: next });
+            }}
+            fields={condFields}
+            helperText={__(
+                'Esta acción sólo se hace si el registro cumple todas las condiciones. Sin condiciones, se hace siempre.',
+            )}
+        />
+    );
+    if (plain) return editor;
 
     return (
         <details
@@ -1547,21 +1567,7 @@ function ActionConditionEditor({
                 )}
             </summary>
             <div className="imcrm-mt-3 imcrm-flex imcrm-flex-col imcrm-gap-2">
-                <ConditionEditor
-                    value={conditionValue}
-                    onChange={(next) => {
-                        if (next.length === 0) {
-                            const { condition: _omit, ...rest } = spec;
-                            onChange(rest as ActionSpec);
-                            return;
-                        }
-                        onChange({ ...spec, condition: next });
-                    }}
-                    fields={condFields}
-                    helperText={__(
-                        'Esta acción sólo se hace si el registro cumple todas las condiciones. Sin condiciones, se hace siempre.',
-                    )}
-                />
+                {editor}
             </div>
         </details>
     );
@@ -3016,7 +3022,7 @@ function WebhookTestReport({ result }: { result: WebhookTestResult }): JSX.Eleme
  * v0.1.288 — Dentro de un bucle, las condiciones pueden mirar también el
  * registro VINCULADO de esa vuelta (`item.<slug>`).
  */
-function useConditionFields(fields: FieldEntity[]): FieldEntity[] {
+export function useConditionFields(fields: FieldEntity[]): FieldEntity[] {
     const item = useLoopItem();
     const flow = useAutomationFlow();
     const listId = useAutomationListId();

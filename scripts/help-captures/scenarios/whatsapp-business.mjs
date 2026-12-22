@@ -34,11 +34,11 @@ export default [
                         auto = res.data ?? res;
                     }
                     await page.goto(`${base}/#/lists/${slug}/automations/${auto.id}`);
-                    await page.getByText('Cuando llega un webhook entrante').first().waitFor({ state: 'visible', timeout: 20000 });
+                    await page.locator('[data-tour="automation-trigger"]').first().waitFor({ state: 'visible', timeout: 20000 });
                     await page.waitForTimeout(1500);
                 },
             },
-            { click: 'text=Cuando llega un webhook entrante', then: 'select[aria-label="Disparador"]', caption: 'En el editor de una automatización, abre la tarjeta «Cuando».' },
+            { click: '[data-tour="automation-trigger"]', then: 'select[aria-label="Disparador"]', caption: 'En el editor de una automatización, toca la tarjeta de inicio.' },
             {
                 run: async ({ page }) => {
                     await page.locator('select[aria-label="Disparador"]').first().selectOption('whatsapp_message_received');

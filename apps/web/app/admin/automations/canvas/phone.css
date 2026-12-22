@@ -1,0 +1,146 @@
+/*
+ * v0.1.522 — El flujo de una automatización en el celular. Usa las piezas y los
+ * colores de `canvas.css` (`.afx`), que en el lienzo van en posición absoluta:
+ * aquí van una debajo de la otra. Los selectores llevan las dos clases
+ * (`.afx.afx-ph`) para ganarle a `canvas.css` sin depender de cuál carga primero.
+ */
+.afx-ph {
+    --w-teal: #1393b3; --w-blue: #2f6beb; --w-violet: #7c4deb; --w-green: #1a9a55; --w-amber: #d97706; --w-pink: #d43c85; --w-slate: #a9b5c1;
+    --w-yes: #1a9a55; --w-no: #64748b; --w-case: #2f6beb; --w-each: #0d9488; --w-fail: #d97706;
+    --seg: rgba(15, 23, 42, 0.08);
+    position: relative; flex: 1 1 auto; width: 100%; height: 100%; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+    background-color: var(--bg); background-image: radial-gradient(var(--dot) 1.1px, transparent 1.2px); background-size: 22px 22px; background-attachment: local;
+    -webkit-tap-highlight-color: transparent;
+}
+[data-imcrm-theme='dark'] .afx-ph { --w-blue: #5b8df5; --w-violet: #9b78f2; --w-slate: #5b6b80; --w-no: #8694a8; --seg: rgba(255, 255, 255, 0.08); }
+.afx-ph-col { display: flex; flex-direction: column; align-items: stretch; max-width: 520px; margin: 0 auto; padding: 16px 14px calc(28px + env(safe-area-inset-bottom)); }
+
+/* ── La tarjeta ── */
+.afx.afx-ph .afx-nd { position: relative; z-index: 1; width: 100%; scroll-margin: 20px; }
+.afx.afx-ph .afx-nd:hover { transform: none; }
+.afx.afx-ph .afx-nd:active { transform: scale(0.985); }
+.afx.afx-ph .afx-nd-h { height: auto; min-height: 64px; padding: 9px 12px 9px 11px; gap: 12px; }
+.afx.afx-ph .afx-k { flex-wrap: wrap; gap: 3px 6px; font-size: 13px; line-height: 17px; }
+.afx-ph-kind { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.afx.afx-ph .afx-t { font-size: 15.5px; line-height: 20px; }
+.afx.afx-ph .afx-k + .afx-t { max-height: none; margin-top: 1px; }
+.afx-ph-go { flex: none; opacity: 0.55; }
+/* Los datos quedan encima de la zona que se toca: el toque tiene que llegar al botón. */
+.afx.afx-ph .afx-pv, .afx.afx-ph .afx-strip { pointer-events: none; }
+.afx.afx-ph .afx-pv { font-size: 14px; }
+.afx.afx-ph .afx-pv [data-c='label'] { width: auto; }
+/* Lo que se corta es el final de la frase: si se achica todo a la vez, «Hola» queda en «H.». */
+.afx.afx-ph .afx-rw > span[data-c='text'], .afx.afx-ph .afx-rw > span[data-c='mute']:last-child { flex-shrink: 100000; min-width: 34px; }
+.afx.afx-ph .afx-rw > span[data-c='mute']:nth-child(-n + 2):not(:last-child) { flex-shrink: 0; max-width: 55%; }
+.afx.afx-ph .afx-dates { height: 30px; font-size: 13px; }
+.afx.afx-ph .afx-badge { position: static; box-shadow: none; }
+/* Sin mouse no hay cómo leer lo que se corta: el resultado va entero. */
+.afx.afx-ph .afx-strip { height: auto; min-height: 34px; padding: 7px 11px; line-height: 19px; white-space: normal; }
+.afx.afx-ph .afx-strip > svg, .afx.afx-ph .afx-strip > span:first-child { flex: none; }
+.afx-ph-ring { width: 13px; height: 13px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 99px; }
+
+/* ── La nota, asomada por debajo de la tarjeta ── */
+.afx.afx-ph .afx-note { position: relative; z-index: 0; align-self: center; width: calc(100% - 26px); min-height: 52px; margin-top: -14px; padding: 24px 14px 11px; border-radius: 0 0 14px 14px; font-size: 13.5px; line-height: 19px; }
+.afx.afx-ph .afx-note[data-off='true'] { opacity: 0.6; }
+
+/* ── La línea entre pasos ── */
+.afx-ph-w { position: relative; z-index: 0; flex: none; align-self: center; display: block; width: 100%; height: 46px; }
+.afx-ph-w::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: var(--thick, 3px); transform: translateX(-50%); border-radius: 9px; background: linear-gradient(var(--from), var(--to)); transition: width 0.25s, opacity 0.25s; }
+.afx-ph-w[data-short='true'] { height: 24px; }
+.afx-ph-w[data-end='true'] { height: 18px; }
+.afx-ph-w[data-faded='true']::before { opacity: 0.28; }
+.afx-ph-w[data-lit='true']::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 1.4px, transparent 1.6px) 50% 0 / 3px 12px repeat-y; animation: afx-ph-flow 0.7s linear infinite; }
+.afx.afx-ph .afx-plus { left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+.afx.afx-ph .afx-plus::after { inset: -8px; }
+.afx.afx-ph .afx-cnt { left: calc(50% + 48px); top: 50%; }
+.afx-ph-w[data-short='true'] .afx-cnt { left: 50%; }
+
+/* ── Los caminos ── */
+.afx-ph-box { position: relative; display: flex; flex-direction: column; padding: 0 9px 9px; border: 1.5px solid var(--nol); border-radius: 24px; background: var(--no); }
+.afx-ph-box .afx-ph-box { padding: 0 6px 6px; border-radius: 23px; }
+.afx-ph-box[data-tone='yes'] { border-color: var(--yesl); background: var(--yes); }
+.afx-ph-box[data-tone='case'] { border-color: var(--casel); background: var(--case); }
+.afx-ph-box[data-tone='each'] { border-color: var(--eachl); background: var(--each); border-style: dashed; }
+.afx-ph-box[data-tone='fail'] { border-color: var(--faill); background: var(--fail); border-style: dashed; }
+.afx-ph-box > [role='tabpanel'] { display: flex; flex-direction: column; }
+.afx-ph-tag { align-self: center; z-index: 1; margin-top: -14px; padding: 4px 13px; border-radius: 99px; background: #526074; color: #fff; font-size: 13px; line-height: 20px; font-weight: 600; white-space: nowrap; box-shadow: 0 6px 12px -6px var(--drop); }
+.afx-ph-tag > b { margin-left: 7px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.4); font-variant-numeric: tabular-nums; }
+.afx-ph-tag[data-tone='each'] { background: #0f766e; }
+.afx-ph-tag[data-tone='fail'] { background: #b45309; }
+.afx-ph-w:has(+ .afx-ph-box:not([data-tabs])) { height: 28px; }
+
+.afx-ph-tabs { display: flex; gap: 4px; margin: 0 -3px; padding: 4px; margin-top: 6px; border-radius: 17px; background: linear-gradient(var(--seg), var(--seg)) var(--bg); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.afx-ph-box .afx-ph-box .afx-ph-tabs { margin: 6px 0 0; }
+.afx-ph-tabs::-webkit-scrollbar { display: none; }
+.afx-ph-tabs[data-right='true'] { mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+.afx-ph-tabs[data-left='true'] { mask-image: linear-gradient(90deg, transparent, #000 34px); -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px); }
+.afx-ph-tabs[data-left='true'][data-right='true'] { mask-image: linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px calc(100% - 34px), transparent); }
+.afx-ph .afx-ph-tab { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1 0 auto; min-width: 64px; max-width: 230px; height: 44px; padding: 0 15px; border: 0; border-radius: 13px; background: none; color: var(--t2); font-size: 14.5px; font-weight: 600; white-space: nowrap; transition: background 0.16s, color 0.16s; }
+.afx-ph-tab:first-child:nth-last-child(2), .afx-ph-tab:first-child:nth-last-child(2) ~ .afx-ph-tab { flex: 1 1 0; }
+.afx-ph-tab > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.afx-ph-tab > b { padding: 0 7px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 12.5px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.afx-ph-tab > i { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; border-radius: 99px; background: #b45309; color: #fff; font-size: 12px; font-style: normal; font-weight: 700; }
+.afx-ph .afx-ph-tab[aria-selected='true'] { background: #526074; color: #fff; box-shadow: 0 6px 12px -7px var(--drop); }
+.afx-ph .afx-ph-tab[aria-selected='true'][data-tone='yes'] { background: #15803d; }
+.afx-ph .afx-ph-tab[aria-selected='true'][data-tone='case'] { background: #2f6beb; }
+.afx-ph-tab[aria-selected='true'] > b { background: rgba(0, 0, 0, 0.24); color: #fff; }
+.afx-ph .afx-ph-tab:focus-visible { outline-offset: -3px; }
+.afx-ph .afx-ph-tab[aria-selected='true']:focus-visible { outline-color: #fff; }
+
+/* ── Agregar y sugerencia ── */
+.afx.afx-ph .afx-add { position: static; width: 100%; min-height: 50px; border-radius: 16px; font-size: 14.5px; }
+.afx.afx-ph .afx-ph-box .afx-add { min-height: 46px; }
+.afx-ph-empty { padding: 18px 8px 14px; text-align: center; font-size: 13.5px; line-height: 19px; color: var(--mut); }
+.afx.afx-ph .afx-hint { position: static; gap: 6px; padding: 14px; }
+.afx.afx-ph .afx-hint-t { display: block; font-size: 15px; line-height: 21px; }
+.afx.afx-ph .afx-hint-b { gap: 8px; margin-top: 6px; }
+.afx.afx-ph .afx-hint-b > button { flex: 1; height: 44px; border-radius: 12px; font-size: 14.5px; }
+
+/* ── La hoja que sale desde abajo ── */
+.afx-ph-veil { position: fixed; inset: 0; z-index: 60; background: rgba(8, 15, 28, 0.5); animation: afx-ph-veil 0.2s ease-out; }
+.afx-ph-veil[data-state='closed'] { animation: afx-ph-veil-out 0.17s ease-in forwards; }
+.afx-ph-sheet {
+    --kb: 0px;
+    position: fixed; z-index: 60; left: 0; right: 0; bottom: var(--kb); display: flex; flex-direction: column; max-width: 560px; margin: 0 auto;
+    height: min(660px, calc(100vh - var(--kb) - 44px)); padding-bottom: env(safe-area-inset-bottom);
+    height: min(660px, calc(100dvh - var(--kb) - 44px));
+    border-radius: 24px 24px 0 0; background: var(--card); box-shadow: 0 0 0 1px var(--line), 0 -18px 44px -18px var(--drop);
+    outline: 0; overflow: hidden; -webkit-tap-highlight-color: transparent;
+    transition: transform 0.2s cubic-bezier(0.22, 0.8, 0.3, 1); animation: afx-ph-up 0.28s cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.afx.afx-ph-sheet:focus-visible { outline: 0; }
+.afx-ph-sheet[data-pulling='true'] { transition: none; }
+.afx-ph-sheet[data-state='closed'] { animation: afx-ph-down 0.18s ease-in forwards; }
+.afx-ph-sheet-h { position: relative; display: flex; align-items: center; gap: 8px; flex: none; padding: 18px 8px 4px 18px; touch-action: none; cursor: grab; }
+.afx-ph-sheet-h > i { position: absolute; left: 50%; top: 8px; width: 38px; height: 4px; margin-left: -19px; border-radius: 99px; background: var(--edge); }
+.afx-ph-sheet-t { margin: 0; font-size: 17px; line-height: 22px; font-weight: 650; letter-spacing: -0.01em; }
+.afx-ph-sheet-s { display: block; font-size: 13px; line-height: 18px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.afx .afx-ph-x { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: none; color: var(--t2); }
+.afx-ph-x:active { background: var(--hov); }
+/* 16 px: con menos, el teléfono acerca la página al tocar el buscador. */
+.afx-ph-sheet .afx-pick-s { flex: none; height: 46px; margin: 6px 14px 4px; border-radius: 13px; }
+.afx-ph-sheet .afx-pick-s > input { font-size: 16px; }
+.afx.afx-ph-sheet .afx-pick-s > input:focus-visible { outline: 0; }
+.afx-ph-sheet .afx-pick-l { padding: 2px 10px 12px; }
+.afx-ph-sheet .afx-cap2 { padding: 12px 8px 6px; font-size: 13px; }
+.afx-ph-sheet .afx-opt { min-height: 88px; font-size: 13px; line-height: 17px; }
+.afx-ph-sheet .afx-pick-f { flex: none; min-height: 50px; padding: 12px 18px; font-size: 14px; }
+/* Con el teclado abierto queda poco alto: es todo para los resultados. */
+.afx-ph-sheet[data-kb='true'] .afx-pick-f { display: none; }
+
+@keyframes afx-ph-flow { from { background-position: 50% 0; } to { background-position: 50% 12px; } }
+@keyframes afx-ph-up { from { transform: translateY(100%); } }
+@keyframes afx-ph-down { to { transform: translateY(100%); } }
+@keyframes afx-ph-veil { from { opacity: 0; } }
+@keyframes afx-ph-veil-out { to { opacity: 0; } }
+/* En pantallas sin mouse el «hover» se queda pegado después de tocar. */
+@media (hover: none) {
+    .afx.afx-ph .afx-plus:hover:not([aria-expanded='true']) { background: var(--card); color: var(--mut); box-shadow: 0 0 0 1.5px var(--edge), 0 4px 8px -4px var(--drop); transform: none; }
+    .afx.afx-ph .afx-add:hover:not([aria-expanded='true']) { border-color: var(--edge); color: var(--mut); background: transparent; }
+    .afx-ph-sheet .afx-opt[data-active='true']:not(:active) { background: none; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .afx-ph-w[data-lit='true']::after, .afx-ph-veil, .afx-ph-veil[data-state='closed'], .afx-ph-sheet, .afx-ph-sheet[data-state='closed'] { animation: none; }
+    .afx-ph-w::before, .afx-ph-sheet, .afx-ph .afx-ph-tab { transition: none; }
+    .afx.afx-ph .afx-nd:active { transform: none; }
+}

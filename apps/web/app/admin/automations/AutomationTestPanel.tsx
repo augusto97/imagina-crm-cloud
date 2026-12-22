@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, CircleDashed, FlaskConical, Info, Loader2, MinusCircle, Play, Search, X, XCircle } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Bell, Check, CheckCircle2, CircleDashed, FlaskConical, Info, Loader2, MinusCircle, Play, Search, X, XCircle } from 'lucide-react';
 import {
     APPROVAL_RESULT_LABELS,
     APPROVAL_RESULTS,
@@ -12,6 +12,7 @@ import {
 } from '@imagina-base/shared';
 
 import { actionsUseApprovals } from '@/admin/approvals/approvalAutomation';
+import { renderCellValue } from '@/admin/records/renderCellValue';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,7 @@ import { cn } from '@/lib/utils';
 import type { ActionMeta, ActionSpec, TriggerConfig } from '@/types/automation';
 import type { FieldEntity } from '@/types/field';
 
-import { getNode, type BranchKey } from './actionsTree';
+import { getNode, parsePath } from './actionsTree';
 import { actionMetaFor } from './automationMeta';
 import { actionTitle } from './actionTypeOptions';
 
@@ -65,40 +66,111 @@ export interface AutomationTestPanelProps {
 }
 
 // v0.1.460 — «Preguntarle a la IA» también: en «Probar» no gasta un pedido salvo que se marque.
-const REAL_TYPES = new Set(['call_webhook', 'connector_action', 'ask_ai']);
+export const REAL_TYPES = new Set(['call_webhook', 'connector_action', 'ask_ai']);
 
-export function AutomationTestPanel(props: AutomationTestPanelProps): JSX.Element {
-    const { open, onOpenChange, listId, fields } = props;
-    const run = useAutomationTestRun(listId);
+export interface TestSessionInput {
+    listId: number;
+    automationId?: number;
+    triggerType: string;
+    triggerConfig: TriggerConfig;
+    actions: ActionSpec[];
+    onResponses: (responses: Record<string, unknown>) => void;
+    onResult?: (r: AutomationTestRunResult | null) => void;
+}
+
+export interface TestSession {
+    recordId: number | null;
+    recordLabel: string;
+    pickRecord: (id: number | null, label: string) => void;
+    /** C5 — hay una aprobación en juego (el disparador o «Esperar aprobación»). */
+    usesApprovals: boolean;
+    approvalResult: ApprovalResult | '';
+    setApprovalResult: (r: ApprovalResult | '') => void;
+    result: AutomationTestRunResult | null;
+    error: string | null;
+    busy: boolean;
+    /** Se cambió algo (los pasos, el registro…) después de la última prueba. */
+    stale: boolean;
+    /** Las rutas que se piden DE VERDAD; `record` prueba con otro registro que el elegido. */
+    run: (realSteps?: Iterable<string>, record?: number | null) => Promise<void>;
+}
+
+/**
+ * v0.1.522 — El estado de una prueba, aparte de cómo se muestra: con qué
+ * registro, el resultado y si ya quedó vieja. Si se lanzan dos seguidas vale
+ * la última (la primera puede volver después).
+ */
+export function useTestSession(p: TestSessionInput): TestSession {
+    const call = useAutomationTestRun(p.listId);
     const [recordId, setRecordId] = useState<number | null>(null);
     const [recordLabel, setRecordLabel] = useState<string>('');
-    const [real, setReal] = useState<Set<string>>(new Set());
+    const [approvalResult, setApprovalResult] = useState<ApprovalResult | ''>('');
     const [result, setResult] = useState<AutomationTestRunResult | null>(null);
     const [error, setError] = useState<string | null>(null);
-    // C5 — con qué resultado se simula una aprobación (disparador o «Esperar aprobación»).
-    const usesApprovals = props.triggerType === 'approval_resolved' || actionsUseApprovals(props.actions);
-    const [approvalResult, setApprovalResult] = useState<ApprovalResult | ''>('');
+    const [tested, setTested] = useState<string | null>(null);
+    // Estado propio y no `isPending`: en desarrollo StrictMode suelta la mutación
+    // que se lanzó al montar («Probar» solo) y se quedaba girando.
+    const [busy, setBusy] = useState(false);
+    const turn = useRef(0);
+    const usesApprovals = p.triggerType === 'approval_resolved' || actionsUseApprovals(p.actions);
+    const signature = useMemo(
+        () => JSON.stringify([p.triggerType, p.triggerConfig, p.actions, recordId, usesApprovals ? approvalResult : '']),
+        [p.triggerType, p.triggerConfig, p.actions, recordId, usesApprovals, approvalResult],
+    );
 
-    const execute = async (realSteps: Set<string> = real): Promise<void> => {
+    const run = async (realSteps: Iterable<string> = [], record: number | null = recordId): Promise<void> => {
+        const mine = ++turn.current;
         setError(null);
+        setBusy(true);
         try {
-            const out = await run.mutateAsync({
-                trigger_type: props.triggerType,
+            const out = await call.mutateAsync({
+                trigger_type: p.triggerType,
                 // Mismas formas que el guardado: el servidor las valida igual.
-                trigger_config: props.triggerConfig as AutomationTestRunInput['trigger_config'],
-                actions: props.actions as AutomationTestRunInput['actions'],
-                ...(recordId ? { record_id: recordId } : {}),
-                ...(props.automationId ? { automation_id: props.automationId } : {}),
+                trigger_config: p.triggerConfig as AutomationTestRunInput['trigger_config'],
+                actions: p.actions as AutomationTestRunInput['actions'],
+                ...(record ? { record_id: record } : {}),
+                ...(p.automationId ? { automation_id: p.automationId } : {}),
                 real_steps: [...realSteps],
                 ...(usesApprovals && approvalResult !== '' ? { approval_result: approvalResult } : {}),
             });
+            if (mine !== turn.current) return;
             setResult(out);
-            if (Object.keys(out.responses ?? {}).length > 0) props.onResponses(out.responses);
+            setTested(JSON.stringify([p.triggerType, p.triggerConfig, p.actions, record, usesApprovals ? approvalResult : '']));
+            p.onResult?.(out);
+            if (Object.keys(out.responses ?? {}).length > 0) p.onResponses(out.responses);
         } catch (err) {
+            if (mine !== turn.current) return;
             setResult(null);
             setError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
+            p.onResult?.(null);
+        } finally {
+            if (mine === turn.current) setBusy(false);
         }
     };
+
+    return {
+        recordId,
+        recordLabel,
+        pickRecord: (id, label) => {
+            setRecordId(id);
+            setRecordLabel(label);
+        },
+        usesApprovals,
+        approvalResult,
+        setApprovalResult,
+        result,
+        error,
+        busy,
+        stale: result !== null && tested !== signature,
+        run,
+    };
+}
+
+export function AutomationTestPanel(props: AutomationTestPanelProps): JSX.Element {
+    const { open, onOpenChange, listId, fields } = props;
+    const test = useTestSession(props);
+    const { result, error, busy } = test;
+    const [real, setReal] = useState<Set<string>>(new Set());
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>
@@ -116,34 +188,11 @@ export function AutomationTestPanel(props: AutomationTestPanelProps): JSX.Elemen
                     <SheetCloseButton aria-label={__('Cerrar')} />
                 </SheetHeader>
                 <SheetBody className="imcrm-flex imcrm-flex-col imcrm-gap-4">
-                    <RecordChooser
-                        listId={listId}
-                        fields={fields}
-                        recordId={recordId}
-                        label={recordLabel}
-                        onPick={(id, label) => {
-                            setRecordId(id);
-                            setRecordLabel(label);
-                        }}
-                    />
-                    {usesApprovals && (
-                        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1" data-testid="imcrm-test-approval-result">
-                            <Label htmlFor="imcrm-test-approval-result">{__('Probar como si la aprobación quedara')}</Label>
-                            <Select
-                                id="imcrm-test-approval-result"
-                                value={approvalResult}
-                                onChange={(e) => setApprovalResult(e.target.value as ApprovalResult | '')}
-                            >
-                                <option value="">{__('Como la última solicitud del registro (o aprobada)')}</option>
-                                {APPROVAL_RESULTS.map((r) => (
-                                    <option key={r} value={r}>{APPROVAL_RESULT_LABELS[r]}</option>
-                                ))}
-                            </Select>
-                        </div>
-                    )}
+                    <RecordChooser listId={listId} fields={fields} recordId={test.recordId} label={test.recordLabel} onPick={test.pickRecord} />
+                    {test.usesApprovals && <ApprovalResultSelect value={test.approvalResult} onChange={test.setApprovalResult} />}
                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
-                        <Button onClick={() => void execute()} disabled={run.isPending} className="imcrm-gap-1.5" data-testid="imcrm-test-run">
-                            {run.isPending ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <Play className="imcrm-h-4 imcrm-w-4" />}
+                        <Button onClick={() => void test.run(real)} disabled={busy} className="imcrm-gap-1.5" data-testid="imcrm-test-run">
+                            {busy ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <Play className="imcrm-h-4 imcrm-w-4" />}
                             {result ? __('Probar de nuevo') : __('Probar')}
                         </Button>
                         {real.size > 0 && (
@@ -175,9 +224,9 @@ export function AutomationTestPanel(props: AutomationTestPanelProps): JSX.Elemen
                                 const next = new Set(real);
                                 next.add(path);
                                 setReal(next);
-                                void execute(next);
+                                void test.run(next);
                             }}
-                            busy={run.isPending}
+                            busy={busy}
                         />
                     )}
                 </SheetBody>
@@ -186,17 +235,35 @@ export function AutomationTestPanel(props: AutomationTestPanelProps): JSX.Elemen
     );
 }
 
-function RecordChooser({
+/** C5 — con qué resultado se simula la aprobación (el disparador o «Esperar aprobación»). */
+export function ApprovalResultSelect({ value, onChange }: { value: ApprovalResult | ''; onChange: (r: ApprovalResult | '') => void }): JSX.Element {
+    return (
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1" data-testid="imcrm-test-approval-result">
+            <Label htmlFor="imcrm-test-approval-result">{__('Probar como si la aprobación quedara')}</Label>
+            <Select id="imcrm-test-approval-result" value={value} onChange={(e) => onChange(e.target.value as ApprovalResult | '')}>
+                <option value="">{__('Como la última solicitud del registro (o aprobada)')}</option>
+                {APPROVAL_RESULTS.map((r) => (
+                    <option key={r} value={r}>{APPROVAL_RESULT_LABELS[r]}</option>
+                ))}
+            </Select>
+        </div>
+    );
+}
+
+export function RecordChooser({
     listId,
     fields,
     recordId,
     label,
+    last,
     onPick,
 }: {
     listId: number;
     fields: FieldEntity[];
     recordId: number | null;
     label: string;
+    /** Con cuál se probó cuando no se eligió ninguno (el último de la lista). */
+    last?: string;
     onPick: (id: number | null, label: string) => void;
 }): JSX.Element {
     const [term, setTerm] = useState('');
@@ -216,21 +283,21 @@ function RecordChooser({
             <span className="imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground">{__('Registro de prueba')}</span>
             <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-px-3 imcrm-py-2 imcrm-text-sm">
                 <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">
-                    {recordId ? `${label} · #${recordId}` : __('El último registro de la lista')}
+                    {recordId ? `${label} · #${recordId}` : last ? sprintf(__('El último: %s'), last) : __('El último registro de la lista')}
                 </span>
                 {recordId && (
-                    <button type="button" className="imcrm-text-muted-foreground hover:imcrm-text-foreground" onClick={() => onPick(null, '')} aria-label={__('Usar el último')}>
+                    <button type="button" className="imcrm-inline-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded imcrm-text-muted-foreground hover:imcrm-text-foreground focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring" onClick={() => onPick(null, '')} aria-label={__('Usar el último')} title={__('Usar el último')}>
                         <X className="imcrm-h-3.5 imcrm-w-3.5" />
                     </button>
                 )}
-                <Button type="button" variant="ghost" size="sm" className="imcrm-h-7 imcrm-gap-1" onClick={() => setOpen((v) => !v)} data-testid="imcrm-test-record-change">
+                <Button type="button" variant="ghost" size="sm" className="imcrm-h-7 imcrm-shrink-0 imcrm-gap-1" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid="imcrm-test-record-change">
                     <Search className="imcrm-h-3.5 imcrm-w-3.5" />
                     {__('Elegir otro')}
                 </Button>
             </div>
             {open && (
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-2">
-                    <Input autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder={__('Buscar un registro…')} className="imcrm-h-8" data-testid="imcrm-test-record-search" />
+                    <Input autoFocus value={term} onChange={(e) => setTerm(e.target.value)} placeholder={__('Buscar un registro…')} aria-label={__('Buscar un registro')} className="imcrm-h-8" data-testid="imcrm-test-record-search" />
                     <div className="imcrm-flex imcrm-max-h-48 imcrm-flex-col imcrm-overflow-y-auto">
                         {(records.data?.data ?? []).map((r) => (
                             <button
@@ -257,6 +324,37 @@ function RecordChooser({
     );
 }
 
+/** ¿El disparador coincidiría con el registro de prueba, y por qué? */
+export function TriggerResult({ trigger: t, fields }: { trigger: AutomationTestRunResult['trigger']; fields?: FieldEntity[] }): JSX.Element {
+    return (
+        <section
+            className={cn(
+                'imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-p-3',
+                t.matches ? 'imcrm-border-success/30 imcrm-bg-success/5' : 'imcrm-border-warning/40 imcrm-bg-warning/5',
+            )}
+            data-testid="imcrm-test-trigger"
+            data-matches={t.matches ? 'true' : 'false'}
+        >
+            <div className="imcrm-flex imcrm-items-start imcrm-gap-2">
+                {t.matches ? <CheckCircle2 className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-success" /> : <AlertTriangle className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-warning" />}
+                <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
+                    <span className="imcrm-text-sm imcrm-font-medium">{t.matches ? __('El disparador coincidiría') : __('El disparador NO coincidiría')}</span>
+                    {!/^El disparador (NO )?coincidir/i.test(t.message) && (
+                        <span className="imcrm-text-xs imcrm-text-muted-foreground">{t.message}</span>
+                    )}
+                </div>
+            </div>
+            {t.checks.length > 0 && <ChecksTable checks={t.checks} fields={fields} />}
+            {t.notes.map((n) => (
+                <p key={n} className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground">
+                    <Info className="imcrm-mt-0.5 imcrm-h-3 imcrm-w-3 imcrm-shrink-0" />
+                    {n}
+                </p>
+            ))}
+        </section>
+    );
+}
+
 function TestResult({
     result,
     actions,
@@ -274,7 +372,6 @@ function TestResult({
     onRunReal: (path: string) => void;
     busy: boolean;
 }): JSX.Element {
-    const t = result.trigger;
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="imcrm-test-result">
             {result.record && (
@@ -282,31 +379,7 @@ function TestResult({
                     {sprintf(__('Con el registro «%1$s» (#%2$d).'), result.record.title, result.record.id)}
                 </p>
             )}
-            <section
-                className={cn(
-                    'imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-p-3',
-                    t.matches ? 'imcrm-border-success/30 imcrm-bg-success/5' : 'imcrm-border-warning/40 imcrm-bg-warning/5',
-                )}
-                data-testid="imcrm-test-trigger"
-                data-matches={t.matches ? 'true' : 'false'}
-            >
-                <div className="imcrm-flex imcrm-items-start imcrm-gap-2">
-                    {t.matches ? <CheckCircle2 className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-success" /> : <AlertTriangle className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-warning" />}
-                    <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
-                        <span className="imcrm-text-sm imcrm-font-medium">{t.matches ? __('El disparador coincidiría') : __('El disparador NO coincidiría')}</span>
-                        {!/^El disparador (NO )?coincidir/i.test(t.message) && (
-                            <span className="imcrm-text-xs imcrm-text-muted-foreground">{t.message}</span>
-                        )}
-                    </div>
-                </div>
-                {t.checks.length > 0 && <ChecksTable checks={t.checks} />}
-                {t.notes.map((n) => (
-                    <p key={n} className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground">
-                        <Info className="imcrm-mt-0.5 imcrm-h-3 imcrm-w-3 imcrm-shrink-0" />
-                        {n}
-                    </p>
-                ))}
-            </section>
+            <TriggerResult trigger={result.trigger} />
 
             {result.steps.length === 0 ? (
                 <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('No hay pasos para simular.')}</p>
@@ -316,7 +389,7 @@ function TestResult({
                         <StepResult
                             key={`${step.path}:${i}`}
                             step={step}
-                            spec={step.path ? getNode(actions, step.path.split('.').map((p) => (/^\d+$/.test(p) ? Number(p) : (p as BranchKey)))) : undefined}
+                            spec={specOf(actions, step.path)}
                             catalog={catalog}
                             real={real.has(step.path)}
                             onToggleReal={(on) => onToggleReal(step.path, on)}
@@ -338,7 +411,20 @@ const STATUS_LABEL: Record<string, string> = {
     info: 'Información',
 };
 
-function StepStatusBadge({ status }: { status: AutomationTestStep['status'] }): JSX.Element {
+/** El paso que hay en una ruta del resultado (`2.then.0`). */
+export function specOf(actions: ActionSpec[], key: string): ActionSpec | undefined {
+    const path = parsePath(key);
+    return path ? getNode(actions, path) : undefined;
+}
+
+/** El nombre de un paso del resultado. */
+export function testStepTitle(step: AutomationTestStep, spec: ActionSpec | undefined, catalog: ActionMeta[]): string {
+    const title = __(actionMetaFor(step.action).title);
+    if (spec) return actionTitle(spec, catalog, title);
+    return step.action === 'engine' ? __('Motor') : title;
+}
+
+export function StepStatusBadge({ status }: { status: AutomationTestStep['status'] }): JSX.Element {
     const variant = status === 'ran' ? 'success' : status === 'failed' ? 'destructive' : status === 'skipped' ? 'outline' : status === 'info' ? 'info' : 'default';
     return (
         <Badge variant={variant} className="imcrm-shrink-0">
@@ -347,7 +433,7 @@ function StepStatusBadge({ status }: { status: AutomationTestStep['status'] }): 
     );
 }
 
-function StatusIcon({ status }: { status: AutomationTestStep['status'] }): JSX.Element {
+export function StatusIcon({ status }: { status: AutomationTestStep['status'] }): JSX.Element {
     if (status === 'failed') return <XCircle className="imcrm-h-4 imcrm-w-4 imcrm-text-destructive" />;
     if (status === 'skipped') return <MinusCircle className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />;
     if (status === 'ran') return <CheckCircle2 className="imcrm-h-4 imcrm-w-4 imcrm-text-success" />;
@@ -372,9 +458,7 @@ function StepResult({
     onRunReal: () => void;
     busy: boolean;
 }): JSX.Element {
-    const meta = actionMetaFor(step.action);
-    const title = spec ? actionTitle(spec, catalog, __(meta.title)) : step.action === 'engine' ? __('Motor') : __(meta.title);
-    const d = step.details as Record<string, unknown>;
+    const title = testStepTitle(step, spec, catalog);
     const canBeReal = REAL_TYPES.has(step.action) && (step.status === 'would_run' || step.status === 'ran' || real);
     return (
         <li
@@ -395,42 +479,7 @@ function StepResult({
                 <StepStatusBadge status={step.status} />
             </div>
 
-            {Array.isArray(d.checks) && (d.checks as ConditionCheck[]).length > 0 && <ChecksTable checks={d.checks as ConditionCheck[]} />}
-            {step.action === 'add_comment' && typeof d.body === 'string' && (
-                <div className="imcrm-flex imcrm-flex-col imcrm-gap-1 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-2.5 imcrm-py-2 imcrm-text-xs" data-testid="imcrm-test-comment">
-                    <span className="imcrm-font-medium imcrm-text-muted-foreground">
-                        {d.visibility === 'client' ? __('Comentario visible para el cliente') : __('Nota interna')}
-                    </span>
-                    <p className="imcrm-whitespace-pre-wrap imcrm-break-words imcrm-text-foreground">{d.body}</p>
-                </div>
-            )}
-            {step.action === 'switch' && Array.isArray(d.cases) && <SwitchChecks cases={d.cases as SwitchCheck[]} branchLabel={typeof d.branch_label === 'string' ? d.branch_label : ''} />}
-            {(d.handled === 'continue' || d.handled === 'steps') && (
-                <p className="imcrm-rounded imcrm-bg-warning/10 imcrm-px-2 imcrm-py-1 imcrm-text-xs imcrm-text-[hsl(var(--imcrm-warning-ink))]" data-testid="imcrm-test-handled">
-                    {d.handled === 'continue'
-                        ? __('Si este paso falla: la automatización sigue con el resto y la corrida queda «con errores».')
-                        : __('Si este paso falla: hace los pasos de «Si falla» (abajo) y la corrida queda «con errores».')}
-                </p>
-            )}
-            {typeof d.retry_note === 'string' && d.retry_note !== '' && <p className="imcrm-text-xs imcrm-text-muted-foreground">{d.retry_note}</p>}
-            {d.email !== undefined && <EmailPreview email={d.email as EmailDetails} />}
-            {d.request !== undefined && <RequestPreview request={d.request as RequestDetails} response={d.response as ResponseDetails | undefined} />}
-            {Array.isArray(d.changes) && <ChangesList changes={d.changes as Array<{ label: string; before: unknown; after: unknown }>} />}
-            {Array.isArray(d.values) && <ValuesList values={d.values as Array<{ label: string; value: unknown }>} title={typeof d.list === 'string' ? sprintf(__('Valores del registro nuevo en «%s»'), d.list) : __('Valores del registro nuevo')} />}
-            {typeof d.resume_condition_now === 'boolean' && (
-                <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                    {d.resume_condition_now
-                        ? __('Hoy el registro cumple la condición para continuar.')
-                        : __('Hoy el registro NO cumple la condición para continuar: si sigue así, terminaría ahí.')}
-                </p>
-            )}
-            {Array.isArray(d.warnings) && (d.warnings as unknown[]).length > 0 && (
-                <ul className="imcrm-flex imcrm-flex-col imcrm-gap-0.5 imcrm-rounded imcrm-bg-warning/10 imcrm-px-2 imcrm-py-1 imcrm-text-[11px] imcrm-text-[hsl(var(--imcrm-warning-ink))]">
-                    {(d.warnings as unknown[]).map((w, i) => (
-                        <li key={i}>{String(w)}</li>
-                    ))}
-                </ul>
-            )}
+            <StepDetails step={step} />
 
             {canBeReal && (
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-pt-2">
@@ -452,6 +501,64 @@ function StepResult({
                 </div>
             )}
         </li>
+    );
+}
+
+/**
+ * Lo que resolvió un paso, según lo que hace: el correo armado, el aviso, la
+ * petición, los campos que cambiaría… v0.1.522 — también lo usa «Así queda con…»
+ * del panel del paso. Con `fields` los valores se ven como en la lista (la
+ * etiqueta de la opción, la fecha con el formato de la empresa); `checks={false}`
+ * deja las reglas para quien las muestra aparte.
+ */
+export function StepDetails({ step, fields, checks = true }: { step: AutomationTestStep; fields?: FieldEntity[]; checks?: boolean }): JSX.Element {
+    const d = step.details;
+    const values = Array.isArray(d.values) ? (d.values as unknown[]) : [];
+    const pairs = values.filter((v): v is { field?: string; label: string; value: unknown } => v !== null && typeof v === 'object');
+    const names = values.filter((v): v is string => typeof v === 'string');
+    return (
+        <>
+            {checks && Array.isArray(d.checks) && (d.checks as ConditionCheck[]).length > 0 && <ChecksTable checks={d.checks as ConditionCheck[]} fields={fields} />}
+            {step.action === 'add_comment' && typeof d.body === 'string' && (
+                <div className="imcrm-flex imcrm-flex-col imcrm-gap-1 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-2.5 imcrm-py-2 imcrm-text-xs" data-testid="imcrm-test-comment">
+                    <span className="imcrm-font-medium imcrm-text-muted-foreground">
+                        {d.visibility === 'client' ? __('Comentario visible para el cliente') : __('Nota interna')}
+                    </span>
+                    <p className="imcrm-whitespace-pre-wrap imcrm-break-words imcrm-text-foreground">{d.body}</p>
+                </div>
+            )}
+            {step.action === 'notify_in_app' && typeof d.title === 'string' && (
+                <NoticePreview title={d.title} message={typeof d.message === 'string' ? d.message : ''} recipients={Array.isArray(d.recipients) ? d.recipients.map(String) : []} />
+            )}
+            {step.action === 'switch' && Array.isArray(d.cases) && <SwitchChecks cases={d.cases as SwitchCheck[]} branchLabel={typeof d.branch_label === 'string' ? d.branch_label : ''} />}
+            {(d.handled === 'continue' || d.handled === 'steps') && (
+                <p className="imcrm-rounded imcrm-bg-warning/10 imcrm-px-2 imcrm-py-1 imcrm-text-xs imcrm-text-[hsl(var(--imcrm-warning-ink))]" data-testid="imcrm-test-handled">
+                    {d.handled === 'continue'
+                        ? __('Si este paso falla: la automatización sigue con el resto y la corrida queda «con errores».')
+                        : __('Si este paso falla: hace los pasos de «Si falla» (abajo) y la corrida queda «con errores».')}
+                </p>
+            )}
+            {typeof d.retry_note === 'string' && d.retry_note !== '' && <p className="imcrm-text-xs imcrm-text-muted-foreground">{d.retry_note}</p>}
+            {d.email !== undefined && <EmailPreview email={d.email as EmailDetails} />}
+            {d.request !== undefined && <RequestPreview request={d.request as RequestDetails} response={d.response as ResponseDetails | undefined} />}
+            {Array.isArray(d.changes) && <ChangesList changes={d.changes as FieldChangeDetails[]} fields={fields} />}
+            {pairs.length > 0 && <ValuesList values={pairs} fields={fields} title={typeof d.list === 'string' ? sprintf(__('Valores del registro nuevo en «%s»'), d.list) : __('Valores del registro nuevo')} />}
+            {names.length > 0 && <p className="imcrm-text-xs imcrm-text-muted-foreground">{sprintf(__('Cambiaría: %s'), names.join(', '))}</p>}
+            {typeof d.resume_condition_now === 'boolean' && (
+                <p className="imcrm-text-xs imcrm-text-muted-foreground">
+                    {d.resume_condition_now
+                        ? __('Hoy el registro cumple la condición para continuar.')
+                        : __('Hoy el registro NO cumple la condición para continuar: si sigue así, terminaría ahí.')}
+                </p>
+            )}
+            {Array.isArray(d.warnings) && (d.warnings as unknown[]).length > 0 && (
+                <ul className="imcrm-flex imcrm-flex-col imcrm-gap-0.5 imcrm-rounded imcrm-bg-warning/10 imcrm-px-2 imcrm-py-1 imcrm-text-[11px] imcrm-text-[hsl(var(--imcrm-warning-ink))]">
+                    {(d.warnings as unknown[]).map((w, i) => (
+                        <li key={i}>{String(w)}</li>
+                    ))}
+                </ul>
+            )}
+        </>
     );
 }
 
@@ -515,7 +622,7 @@ function showValue(v: unknown): string {
     return String(v);
 }
 
-function ChecksTable({ checks }: { checks: ConditionCheck[] }): JSX.Element {
+export function ChecksTable({ checks, fields }: { checks: ConditionCheck[]; fields?: FieldEntity[] }): JSX.Element {
     return (
         <ul className="imcrm-flex imcrm-flex-col imcrm-gap-1" data-testid="imcrm-test-checks">
             {checks.map((c, i) => (
@@ -524,16 +631,18 @@ function ChecksTable({ checks }: { checks: ConditionCheck[] }): JSX.Element {
                     <span className="imcrm-font-medium">{c.label}</span>
                     <span className="imcrm-text-muted-foreground">{__(OP_LABELS[c.op] ?? c.op)}</span>
                     {!['is_null', 'is_empty', 'is_not_null', 'is_not_empty', 'changed'].includes(c.op) && (
-                        <span>{c.op === 'between_relative' ? (relativeDateLabel(c.expected, (ymd) => formatDateStr(ymd)) ?? showValue(c.expected)) : showValue(c.expected)}</span>
+                        <span>{c.op === 'between_relative' ? (relativeDateLabel(c.expected, (ymd) => formatDateStr(ymd)) ?? showValue(c.expected)) : shownValue(c.expected, c.field, c.label, fields)}</span>
                     )}
-                    <span className="imcrm-text-muted-foreground">· {sprintf(__('tiene: %s'), showValue(c.actual))}</span>
+                    <span className="imcrm-inline-flex imcrm-min-w-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-1 imcrm-text-muted-foreground">
+                        · {__('tiene:')} {shownValue(c.actual, c.field, c.label, fields)}
+                    </span>
                 </li>
             ))}
         </ul>
     );
 }
 
-interface EmailDetails {
+export interface EmailDetails {
     to: string;
     cc: string | null;
     bcc: string | null;
@@ -544,7 +653,7 @@ interface EmailDetails {
     signature_note: string | null;
 }
 
-function EmailPreview({ email }: { email: EmailDetails }): JSX.Element {
+export function EmailPreview({ email }: { email: EmailDetails }): JSX.Element {
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-2" data-testid="imcrm-test-email">
             <dl className="imcrm-grid imcrm-grid-cols-[auto,1fr] imcrm-gap-x-2 imcrm-gap-y-0.5 imcrm-text-xs">
@@ -636,27 +745,70 @@ function RequestPreview({ request, response }: { request: RequestDetails; respon
     );
 }
 
-function ChangesList({ changes }: { changes: Array<{ label: string; before: unknown; after: unknown }> }): JSX.Element {
+/** v0.1.522 — El aviso como le llega a cada persona (la campana y su celular). */
+function NoticePreview({ title, message, recipients }: { title: string; message: string; recipients: string[] }): JSX.Element {
+    return (
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5" data-testid="imcrm-test-notice">
+            <div className="imcrm-flex imcrm-items-start imcrm-gap-2.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-2.5">
+                <span className="imcrm-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-full imcrm-bg-primary/10 imcrm-text-[color:var(--imcrm-primary-ink-color)]">
+                    <Bell className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
+                </span>
+                <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-text-xs">
+                    <span className="imcrm-break-words imcrm-font-semibold">{title}</span>
+                    {message !== '' && <span className="imcrm-whitespace-pre-wrap imcrm-break-words imcrm-text-muted-foreground">{message}</span>}
+                </span>
+            </div>
+            {recipients.length > 0 && (
+                <p className="imcrm-text-xs imcrm-text-muted-foreground">
+                    {sprintf(__('Para: %s'), recipients.length > 6 ? sprintf(__('%1$s y %2$d más'), recipients.slice(0, 6).join(', '), recipients.length - 6) : recipients.join(', '))}
+                </p>
+            )}
+        </div>
+    );
+}
+
+interface FieldChangeDetails {
+    field?: string;
+    label: string;
+    before: unknown;
+    after: unknown;
+}
+
+/** El valor como se ve en la lista si se sabe de qué campo es; si no, tal cual. */
+function shownValue(value: unknown, slug: string | undefined, label: string, fields: FieldEntity[] | undefined): React.ReactNode {
+    const empty = value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+    // Se compara también el nombre: el mismo slug puede existir en otra lista.
+    const field = empty ? undefined : fields?.find((f) => f.slug === slug && f.label === label);
+    // Una lista de valores en un campo de uno solo («es alguno de») no es un valor suyo.
+    if (!field || field.type === 'relation' || (Array.isArray(value) && field.type !== 'multi_select')) return showValue(value);
+    return renderCellValue(field, value);
+}
+
+export function ChangesList({ changes, fields }: { changes: FieldChangeDetails[]; fields?: FieldEntity[] }): JSX.Element {
     if (changes.length === 0) return <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('No cambiaría ningún campo.')}</p>;
     return (
-        <ul className="imcrm-flex imcrm-flex-col imcrm-gap-0.5 imcrm-text-xs" data-testid="imcrm-test-changes">
+        <ul className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-text-xs" data-testid="imcrm-test-changes">
             {changes.map((c, i) => (
-                <li key={i}>
-                    <span className="imcrm-font-medium">{c.label}:</span> <span className="imcrm-text-muted-foreground imcrm-line-through">{showValue(c.before)}</span> → <span>{showValue(c.after)}</span>
+                <li key={i} className="imcrm-flex imcrm-min-w-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
+                    <span className="imcrm-font-medium">{c.label}:</span>
+                    <span className="imcrm-min-w-0 imcrm-max-w-full imcrm-break-words imcrm-text-muted-foreground imcrm-line-through">{shownValue(c.before, c.field, c.label, fields)}</span>
+                    <span aria-label={__('pasa a')}>→</span>
+                    <span className="imcrm-min-w-0 imcrm-max-w-full imcrm-break-words">{shownValue(c.after, c.field, c.label, fields)}</span>
                 </li>
             ))}
         </ul>
     );
 }
 
-function ValuesList({ values, title }: { values: Array<{ label: string; value: unknown }>; title: string }): JSX.Element {
+function ValuesList({ values, title, fields }: { values: Array<{ field?: string; label: string; value: unknown }>; title: string; fields?: FieldEntity[] }): JSX.Element {
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5 imcrm-text-xs" data-testid="imcrm-test-values">
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1 imcrm-text-xs" data-testid="imcrm-test-values">
             <span className="imcrm-text-muted-foreground">{title}</span>
-            <ul className="imcrm-flex imcrm-flex-col imcrm-gap-0.5">
+            <ul className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                 {values.map((v, i) => (
-                    <li key={i}>
-                        <span className="imcrm-font-medium">{v.label}:</span> {showValue(v.value)}
+                    <li key={i} className="imcrm-flex imcrm-min-w-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
+                        <span className="imcrm-font-medium">{v.label}:</span>
+                        <span className="imcrm-min-w-0 imcrm-max-w-full imcrm-break-words">{shownValue(v.value, v.field, v.label, fields)}</span>
                     </li>
                 ))}
             </ul>

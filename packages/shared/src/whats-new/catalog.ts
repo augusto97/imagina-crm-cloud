@@ -26,17 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.491-tableros-compactos',
-        version: '0.1.491',
-        date: '2026-12-04',
-        kind: 'improvement',
-        title: 'Ves más tableros de un vistazo',
-        summary:
-            'La pantalla de tableros muestra hasta cinco por fila en pantallas anchas, con miniaturas más compactas en las que cada gráfico se reconoce mejor.',
-        media: { illustration: 'tab-hero' },
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.492-informes-a-tableros',
         version: '0.1.492',
         date: '2026-12-05',
@@ -554,5 +543,26 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             '- Las que no te sirven se borran solas, o bórralas todas de una vez.',
         ].join('\n'),
         action: { label: 'Ver mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.522-editor-de-automatizaciones',
+        version: '0.1.522',
+        date: '2026-12-22',
+        kind: 'feature',
+        title: 'Arma tus automatizaciones viendo todo el camino',
+        summary:
+            'El editor ahora ocupa toda la pantalla y cada paso muestra lo que hace: a quién le llega el correo, qué campo cambia, cuánto espera. Míralo como Tarjetas, Mapa o Momentos.',
+        media: { illustration: 'auto-lienzo' },
+        body: [
+            '- **Tres vistas del mismo flujo**: **Tarjetas** con los datos de cada paso, **Mapa** para ver la forma completa y **Momentos** para ver qué pasa al instante y qué pasa días después.',
+            '- **Agrega y mueve pasos en el lugar**: toca el **«+»** de una conexión o arrastra el paso a donde lo quieras. Con **Deshacer** vuelves atrás.',
+            '- **Probar** y **Historial** se ven sobre el flujo: qué hizo cada paso y por qué camino siguió.',
+            '- **Actividad**: por dónde pasaron tus registros en los últimos 30 días.',
+            '- **Apaga un paso** sin borrarlo, o déjale una **nota** a tu equipo.',
+            '- **En el celular** también: las tarjetas en una columna y cada paso a pantalla completa.',
+            '',
+            'Tus automatizaciones son las mismas y corren igual: sólo cambió cómo se ven y se editan.',
+        ].join('\n'),
+        action: { label: 'Conocer el editor', href: '/automations', tour: 'automation-basics' },
     },
 ];
