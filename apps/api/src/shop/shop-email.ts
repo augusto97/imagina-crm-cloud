@@ -292,3 +292,57 @@ export function shopOrderStatusEmail(o: ShopStatusEmailInput): ShopOrderEmail {
     ].join('\n');
     return { subject, html: shopEmailShell({ brand: o.brand, shopName: o.shopName, subject, body, sellerLine: o.sellerLine }), text };
 }
+
+export interface ShopCartEmailInput {
+    brand: PortalEmailBrand;
+    shopName: string;
+    /** El nombre de pila ya revisado ('' = sin nombre). */
+    greeting: string;
+    subject: string;
+    message: string;
+    items: string[];
+    total: string;
+    coupon: string;
+    url: string;
+    /** Para dejar de recibirlos. */
+    stopUrl: string;
+    sellerLine: string;
+}
+
+/** v0.1.521 (ADR-S124) — «Dejaste algo en tu carrito»: a quien pidió que le recordaran su compra sin terminar. */
+export function shopCartEmail(o: ShopCartEmailInput): ShopOrderEmail {
+    const e = escapeHtml;
+    const color = safeColor(o.brand.color);
+    const title = o.subject.trim() || 'Dejaste algo en tu carrito';
+    const subject = `${title} · ${o.shopName}`.slice(0, 200);
+    const hello = o.greeting ? `Hola, ${o.greeting}.` : 'Hola.';
+    const items = o.items.slice(0, 12);
+    const more = o.items.length - items.length;
+    const body = [
+        `<p style="margin:0 0 6px;font-size:20px;font-weight:700">${e(title)}</p>`,
+        `<p style="margin:0 0 12px;color:#4b5563">${e(hello)}</p>`,
+        o.message ? paragraphs(o.message) : '',
+        `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:14px 0 0;background:#f8fafc;border:1px solid #eef0f3;border-radius:10px;font-size:14px"><tr><td style="padding:12px 16px">${items.map((i) => e(i)).join('<br>')}${more > 0 ? `<br>y ${more} más` : ''}</td></tr><tr><td style="padding:10px 16px;border-top:1px solid #eef0f3;font-weight:600">Productos: ${e(o.total)}</td></tr></table>`,
+        o.coupon ? `<p style="margin:16px 0 0;color:#4b5563">Usa el cupón <strong>${e(o.coupon)}</strong> al terminar la compra: ya va puesto si entras por el botón.</p>` : '',
+        emailButton(o.brand, o.url, 'Terminar mi compra'),
+        `<p style="margin:16px 0 0;color:#6b7280;font-size:13px">El precio y la disponibilidad son los que tenga la tienda cuando compres. Te escribimos porque pediste que te recordáramos tu carrito. <a href="${e(o.stopUrl)}" style="color:${color}">No quiero recibir estos avisos</a>.</p>`,
+    ].join('\n');
+    const text = [
+        title,
+        '',
+        hello,
+        ...(o.message ? [o.message] : []),
+        '',
+        ...items,
+        ...(more > 0 ? [`y ${more} más`] : []),
+        `Productos: ${o.total}`,
+        ...(o.coupon ? ['', `Cupón: ${o.coupon}`] : []),
+        '',
+        `Terminar la compra: ${o.url}`,
+        '',
+        `Te escribimos porque pediste que te recordáramos tu carrito. Para dejar de recibirlos: ${o.stopUrl}`,
+        '',
+        o.sellerLine,
+    ].join('\n');
+    return { subject, html: shopEmailShell({ brand: o.brand, shopName: o.shopName, subject, body, sellerLine: o.sellerLine }), text };
+}

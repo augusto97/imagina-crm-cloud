@@ -6,6 +6,7 @@ import type {
     PlatformShopDto,
     PublicShopMeta,
     PublicShopProduct,
+    ShopCartsDto,
     ShopConfig,
     ShopCouponDto,
     ShopCouponInput,
@@ -41,6 +42,7 @@ export const shopKeys = {
     variants: (id: number, productId: number, attrs: string) => ['shops', id, 'variants', productId, attrs] as const,
     coupons: (id: number) => ['shops', id, 'coupons'] as const,
     orders: (id: number, tab: ShopOrderTab, q: string) => ['shops', id, 'orders', tab, q] as const,
+    carts: (id: number) => ['shops', id, 'carts'] as const,
     stats: (id: number, days: number) => ['shops', id, 'stats', days] as const,
 };
 
@@ -260,6 +262,36 @@ export function useCreateShopUnitColumns(id: number) {
             void qc.invalidateQueries({ queryKey: shopKeys.options(id) });
             void qc.invalidateQueries({ queryKey: ['fields'] });
         },
+    });
+}
+
+/** v0.1.521 — Crear la columna «Productos relacionados» en el catálogo (una relación con la misma lista). */
+export function useCreateShopRelatedColumn(id: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async () => (await api.post<ShopDto>(`/shops/${id}/related-column`, {})).data,
+        onSuccess: () => {
+            void qc.invalidateQueries({ queryKey: shopKeys.options(id) });
+            void qc.invalidateQueries({ queryKey: ['fields'] });
+        },
+    });
+}
+
+/** v0.1.521 — Los carritos sin terminar (se refrescan cada minuto mientras se miran). */
+export function useShopCarts(id: number) {
+    return useQuery({
+        queryKey: shopKeys.carts(id),
+        queryFn: async () => (await api.get<ShopCartsDto>(`/shops/${id}/carts`)).data,
+        enabled: id > 0,
+        refetchInterval: 60_000,
+    });
+}
+
+export function useDeleteShopCart(id: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async (cartId: number) => (await api.delete<{ ok: true }>(`/shops/${id}/carts/${cartId}`)).data,
+        onSuccess: () => void qc.invalidateQueries({ queryKey: shopKeys.carts(id) }),
     });
 }
 

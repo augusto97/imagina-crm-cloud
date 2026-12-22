@@ -17,6 +17,7 @@ import type { ShopCatalogFields, ShopCustomer, ShopDisplay, ShopPolicies, ShopSe
 import type { ShopDesignCheckout, ShopDesignProduct } from './shop-design';
 import type { TenantFormat } from './tenant';
 import type { PublicShopCheckoutFields } from './shop-checkout-fields';
+import type { PublicShopHome, PublicShopRelated } from './shop-merch-logic';
 
 /**
  * v0.1.412 (ADR-S103) — La lógica PURA de la tienda, sin validadores: la usan
@@ -367,6 +368,7 @@ export const SHOP_CATALOG_FIELD_TYPES: Record<keyof ShopCatalogFields, readonly 
     qty_min: ['number'],
     qty_max: ['number'],
     qty_step: ['number'],
+    related: ['relation'],
 };
 
 export const SHOP_CATALOG_ROLE_LABELS: Record<keyof ShopCatalogFields, string> = {
@@ -384,6 +386,7 @@ export const SHOP_CATALOG_ROLE_LABELS: Record<keyof ShopCatalogFields, string> =
     qty_min: 'Cantidad mínima',
     qty_max: 'Cantidad máxima',
     qty_step: 'De a cuánto',
+    related: 'Productos relacionados',
 };
 
 function foldName(s: string): string {
@@ -410,6 +413,8 @@ const ROLE_WORDS: Record<keyof ShopCatalogFields, string[]> = {
     qty_min: ['cantidad minima', 'minimo', 'minimo de compra', 'compra minima por producto'],
     qty_max: ['cantidad maxima', 'maximo', 'maximo de compra', 'tope'],
     qty_step: ['de a cuanto', 'incremento', 'multiplo', 'multiplos', 'paso', 'intervalo', 'se vende de a', 'step'],
+    // No se adivina: hay que saber a qué lista apunta (sólo sirve la misma).
+    related: [],
 };
 
 /**
@@ -448,6 +453,7 @@ export function suggestShopCatalog(
         qty_min: null,
         qty_max: null,
         qty_step: null,
+        related: null,
     };
     const used = new Set<number>();
     const score = (role: keyof ShopCatalogFields, f: { label: string; slug: string }): number => {
@@ -596,6 +602,8 @@ export interface PublicShopProduct {
      * tienda). El precio que se cobra cada período es el del producto.
      */
     subscription?: PublicShopSubscriptionPlan | null;
+    /** v0.1.521 — Los relacionados elegidos a mano (ids, en orden; sin ellos no viaja). */
+    related?: number[];
 }
 
 /** v0.1.417 — El plan de un producto de suscripción, como lo ve la tienda. */
@@ -1222,6 +1230,14 @@ export interface PublicShopMeta {
     truncated: boolean;
     /** v0.1.422 — El estilo (armado en el servidor: CSS y clases). */
     design?: ShopDesignView;
+    /** v0.1.521 (ADR-S124) — La página de inicio (sin el dato: el catálogo, como siempre). */
+    home?: PublicShopHome;
+    /** v0.1.521 — Relacionados en la ficha y en el carrito (sin el dato: no se muestran). */
+    related?: PublicShopRelated;
+    /** v0.1.521 — Qué filtros ofrece (sin el dato: ninguno). */
+    filters?: { price: boolean; attributes: boolean };
+    /** v0.1.521 — Al comprar se ofrece guardar el carrito y recordarlo por correo. */
+    recover?: boolean;
 }
 
 /** v0.1.422 — Lo que la página pública recibe del diseño (armado en el servidor). */

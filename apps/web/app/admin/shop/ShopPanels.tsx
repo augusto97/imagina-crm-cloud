@@ -84,7 +84,7 @@ import { cn } from '@/lib/utils';
 
 import { PanelBody, SubSection, Switch, SwitchRow } from '../widgets/widgetUi';
 import { ShopVariantsSheet } from './ShopVariantsSheet';
-import { useCreateShopKindColumn, useCreateShopUnitColumns } from './useShops';
+import { useCreateShopKindColumn, useCreateShopRelatedColumn, useCreateShopUnitColumns } from './useShops';
 import { SHOP_SECTION_INFO } from './shopEditor';
 
 export type Patch = (fn: (c: ShopConfig) => ShopConfig) => void;
@@ -757,7 +757,77 @@ function AfterAddChoice({ value, onChange }: { value: ShopAfterAdd; onChange: (v
     );
 }
 
-export function DesignPanel({ config, patch, onJump }: { config: ShopConfig; options?: ShopOptions; patch: Patch; onJump?: (section: ShopSection, tour: string) => void }): JSX.Element {
+/**
+ * v0.1.521 — Lo que la tienda sugiere junto a un producto y en el carrito: lo
+ * que la empresa eligió en la columna del catálogo y, si falta, lo de la
+ * misma categoría.
+ */
+function RelatedSection({ shopId, config, options, patch, onRelatedColumn }: { shopId: number; config: ShopConfig; options: ShopOptions; patch: Patch; onRelatedColumn: (fieldId: number | null) => void }): JSX.Element {
+    const toast = useToast();
+    const create = useCreateShopRelatedColumn(shopId);
+    const r = config.related;
+    const setR = (p: Partial<ShopConfig['related']>): void => patch((c) => ({ ...c, related: { ...c.related, ...p } }));
+    const fields = options.fields.filter((f) => f.type === 'relation');
+    const on = r.product || r.cart;
+    return (
+        <SubSection title={__('Productos relacionados')} hint={__('Lo que se sugiere mientras la persona ya está comprando.')} tour="shop-design-related" testId="shop-related-settings">
+            <SwitchRow label={__('En la ficha del producto')} hint={__('Debajo del botón de comprar y la descripción.')} checked={r.product} onChange={(product) => setR({ product })} testId="shop-related-product" />
+            <SwitchRow label={__('En el carrito')} hint={__('Con un botón para agregarlos ahí mismo.')} checked={r.cart} onChange={(cart) => setR({ cart })} testId="shop-related-cart" />
+            {on && (
+                <>
+                    <Field label={__('Título')}>
+                        <Input value={r.title} maxLength={60} placeholder={__('También te puede gustar')} onChange={(e) => setR({ title: e.target.value })} />
+                    </Field>
+                    <Field label={__('Cuáles se sugieren')} hint={__('Una columna del catálogo donde eliges, en cada producto, con cuáles se vende mejor.')} htmlFor="shop-role-related">
+                        <Select
+                            id="shop-role-related"
+                            value={config.catalog.related === null ? '' : String(config.catalog.related)}
+                            onChange={(e) => patch((c) => ({ ...c, catalog: { ...c.catalog, related: e.target.value === '' ? null : Number(e.target.value) } }))}
+                            data-testid="shop-role-related"
+                        >
+                            <option value="">{__('Los de la misma categoría')}</option>
+                            {fields.map((f) => (
+                                <option key={f.id} value={f.id}>
+                                    {f.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                    {config.catalog.related === null ? (
+                        <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-3 imcrm-py-2.5">
+                            <p className="imcrm-min-w-0 imcrm-flex-1 imcrm-text-[12px] imcrm-text-muted-foreground">{__('¿Prefieres elegirlos tú? Crea la columna «Productos relacionados» en la lista.')}</p>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={create.isPending}
+                                onClick={() =>
+                                    create.mutate(undefined, {
+                                        onSuccess: (doc) => {
+                                            onRelatedColumn(((doc.config as { catalog?: Partial<ShopCatalogFields> }).catalog ?? {}).related ?? null);
+                                            toast.success(__('Creamos la columna «Productos relacionados»'), __('Llénala en cada producto; los que queden vacíos sugieren los de su categoría.'));
+                                        },
+                                        onError: (e) => toast.error(__('No se pudo crear la columna'), e instanceof Error ? e.message : undefined),
+                                    })
+                                }
+                                data-testid="shop-related-create"
+                            >
+                                {create.isPending ? <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" /> : <Plus className="imcrm-h-3.5 imcrm-w-3.5" />}
+                                {__('Crear la columna')}
+                            </Button>
+                        </div>
+                    ) : (
+                        <SwitchRow label={__('Completar con los de la misma categoría')} hint={__('Si un producto tiene pocos relacionados o ninguno.')} checked={r.fill} onChange={(fill) => setR({ fill })} />
+                    )}
+                    <Field label={__('Cuántos, como máximo')}>
+                        <Segmented value={r.limit} onChange={(limit) => setR({ limit })} options={[[2, '2'], [4, '4'], [6, '6'], [8, '8']]} />
+                    </Field>
+                </>
+            )}
+        </SubSection>
+    );
+}
+
+export function DesignPanel({ shopId, config, options, patch, onJump, onRelatedColumn }: { shopId: number; config: ShopConfig; options: ShopOptions; patch: Patch; onJump?: (section: ShopSection, tour: string) => void; onRelatedColumn: (fieldId: number | null) => void }): JSX.Element {
     const d = config.display;
     const setD = (p: Partial<ShopConfig['display']>): void => patch((c) => ({ ...c, display: { ...c.display, ...p } }));
     const setT = (p: Partial<ShopConfig['texts']>): void => patch((c) => ({ ...c, texts: { ...c.texts, ...p } }));
@@ -815,7 +885,18 @@ export function DesignPanel({ config, patch, onJump }: { config: ShopConfig; opt
                 </Field>
                 <SwitchRow label={__('Buscador')} checked={d.show_search} onChange={(v) => setD({ show_search: v })} />
                 <SwitchRow label={__('Filtros por categoría')} hint={__('Salen del campo de categoría de los productos.')} checked={d.show_categories} onChange={(v) => setD({ show_categories: v })} />
+                {/* v0.1.521 — El panel «Filtros» de la tienda. */}
+                <SwitchRow label={__('Filtro por precio')} hint={__('«Desde» y «hasta», y «Sólo en oferta» si tienes productos rebajados. Aparece desde 6 productos.')} checked={config.filters.price} onChange={(price) => patch((c) => ({ ...c, filters: { ...c.filters, price } }))} testId="shop-filter-price" />
+                <SwitchRow
+                    label={__('Filtro por variantes')}
+                    hint={config.variants.enabled ? __('Talla, color… lo que distingue a tus variantes.') : __('Enciende antes los productos con variantes en Productos.')}
+                    checked={config.filters.attributes && config.variants.enabled}
+                    disabled={!config.variants.enabled}
+                    onChange={(attributes) => patch((c) => ({ ...c, filters: { ...c.filters, attributes } }))}
+                    testId="shop-filter-attributes"
+                />
             </SubSection>
+            <RelatedSection shopId={shopId} config={config} options={options} patch={patch} onRelatedColumn={onRelatedColumn} />
             <SubSection title={__('Al agregar al carrito')} hint={__('Qué ve la persona después de tocar «Agregar al carrito».')} tour="shop-design-after-add">
                 <AfterAddChoice value={d.after_add} onChange={(after_add) => setD({ after_add })} />
                 {d.after_add === 'checkout' && config.texts.add_to_cart === 'Agregar al carrito' && (

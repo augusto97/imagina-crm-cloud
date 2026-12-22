@@ -17,6 +17,14 @@ import {
     buildShopDesignCss,
     shopDesignClasses,
     shopDesignFileIds,
+    shopHomeBlockProducts,
+    shopHomeFileIds,
+    SHOP_HOME_BLOCK_TITLES,
+    SHOP_CART_CODE_RE,
+    shopLineText,
+    type PublicShopCartRestore,
+    type PublicShopCartSaveInput,
+    type PublicShopHome,
     SHOP_DESIGN_IMAGE_MIMES,
     publicRichDoc,
     shopPurchasables,
@@ -53,7 +61,7 @@ import { rateKeyForIp } from '../common/client-ip';
 import { submitOnce, submitOnceKey } from '../common/submit-once';
 import { DataConsentService } from '../data-consent/data-consent.service';
 import { DRIZZLE, type Db, type Tx } from '../db/client';
-import { attachments, bookingPages, lists, records, shops, tenants, type ShopRow } from '../db/schema';
+import { attachments, bookingPages, lists, records, relations, shops, tenants, type ShopRow } from '../db/schema';
 import { readBookingConfig } from '../booking/booking-config';
 import { FieldsService } from '../fields/fields.service';
 import { FilesService, assertNewAttachable } from '../files/files.service';
@@ -63,6 +71,7 @@ import { IncidentHub } from '../incidents/incident-hub';
 import { NO_PUBLIC_CACHE, type PublicCacheLike } from '../public-cache/public-cache';
 import { PublicCacheService } from '../public-cache/public-cache.service';
 import { REDIS } from '../redis/redis.module';
+import { ShopCartsService } from './shop-carts.service';
 import { ShopStatsService } from './shop-stats.service';
 import { incrWithTtl } from '../redis/redis.util';
 import { TenantDb } from '../tenancy/tenant-db.service';
@@ -143,6 +152,42 @@ function sortProducts(list: PublicShopProduct[], sort: ShopConfig['display']['so
     }
 }
 
+/**
+ * v0.1.521 (ADR-S124) — Los bloques encendidos de la página de inicio, con sus
+ * productos ya elegidos. Un bloque sin nada que mostrar no viaja; sin ninguno,
+ * la tienda abre en el catálogo, como siempre.
+ */
+export function publicShopHome(config: ShopConfig, products: readonly PublicShopProduct[], image: (fileId: number) => string | null): PublicShopHome | null {
+    const blocks: PublicShopHome['blocks'] = [];
+    for (const b of config.home.blocks) {
+        if (!b.active) continue;
+        if (b.type === 'banner') {
+            const img = b.image_file_id !== null ? image(b.image_file_id) : null;
+            if (!img && !b.title && !b.text) continue;
+            // Un enlace a algo que ya no está no lleva a ninguna parte: va al catálogo.
+            const link =
+                b.link === 'category' && products.some((p) => p.categories.includes(b.link_category))
+                    ? { type: 'category' as const, category: b.link_category }
+                    : b.link === 'product' && b.link_product_id !== null && products.some((p) => p.id === b.link_product_id)
+                      ? { type: 'product' as const, product_id: b.link_product_id }
+                      : { type: b.link === 'none' ? ('none' as const) : ('catalog' as const) };
+            blocks.push({ id: b.id, type: 'banner', title: b.title, text: b.text, button: b.button, image: img, height: b.height, align: b.align, overlay: b.overlay, link });
+            continue;
+        }
+        const ids = shopHomeBlockProducts(b, products);
+        if (ids.length === 0) continue;
+        blocks.push({
+            id: b.id,
+            type: b.type,
+            title: b.title || (b.type === 'collection' ? b.category : SHOP_HOME_BLOCK_TITLES[b.type]),
+            ...(b.text ? { text: b.text } : {}),
+            ...(b.type === 'collection' ? { category: b.category } : {}),
+            products: ids,
+        });
+    }
+    return blocks.length > 0 ? { blocks, show_catalog: config.home.show_catalog } : null;
+}
+
 /** Lo que recibe la página al hacer un pedido. */
 export interface PlacedShopOrder {
     order_token: string;
@@ -176,6 +221,8 @@ export class ShopPublicService {
         // v0.1.418 — estadísticas.
         @Optional() private readonly stats?: ShopStatsService,
         @Optional() private readonly incidents?: IncidentHub,
+        // v0.1.521 — la compra sin terminar.
+        @Optional() private readonly carts?: ShopCartsService,
     ) {
         this.pcache = cache ?? NO_PUBLIC_CACHE;
     }
@@ -235,8 +282,9 @@ export class ShopPublicService {
         const title = config.texts.title || hit.shop.name;
         // v0.1.422 — La foto de la portada se sirve por la misma ruta que las del catálogo.
         const heroId = shopDesignFileIds(config.design)[0] ?? null;
-        if (heroId !== null) built.images.set(shopImageKeyForFile(heroId), { kind: 'file', fileId: heroId });
+        for (const id of [...shopDesignFileIds(config.design), ...shopHomeFileIds(config.home)]) built.images.set(shopImageKeyForFile(id), { kind: 'file', fileId: id });
         const meta = this.buildMeta(config, {
+            home: publicShopHome(config, built.products, (id) => `img/${shopImageKeyForFile(id)}`),
             heroImage: heroId !== null ? `img/${shopImageKeyForFile(heroId)}` : null,
             coupons: hasCoupons,
             online: online ? online.provider : null,
@@ -337,6 +385,16 @@ export class ShopPublicService {
                 }
             }
             const attrs = config.variants.enabled ? resolveVariantAttributes(fields, config.variants.attributes) : [];
+            // v0.1.521 — Los relacionados elegidos a mano (una consulta para todos).
+            const related = new Map<number, number[]>();
+            if (rf.related && (config.related.product || config.related.cart) && top.length > 0) {
+                const links = await tx
+                    .select({ source: relations.sourceRecordId, target: relations.targetRecordId })
+                    .from(relations)
+                    .where(and(eq(relations.tenantId, tenantId), eq(relations.fieldId, rf.related.id), inArray(relations.sourceRecordId, top.map((r) => r.id))))
+                    .orderBy(asc(relations.position), asc(relations.id));
+                for (const l of links) related.set(l.source, [...(related.get(l.source) ?? []), l.target]);
+            }
             for (const r of top) {
                 let p = productFromRow({ id: r.id, data: r.data as Record<string, unknown>, createdAt: r.createdAt }, rf);
                 if (!p.active) continue;
@@ -375,7 +433,17 @@ export class ShopPublicService {
                     if (config.display.hide_sold_out && p.product.stock === 0) continue;
                 } else if (config.display.hide_sold_out && p.product.stock === 0) continue;
                 for (const [k, src] of p.images) images.set(k, src);
-                products.push(p.product);
+                const rel = related.get(r.id);
+                products.push(rel ? { ...p.product, related: rel.slice(0, 24) } : p.product);
+            }
+            // Un relacionado que no está en la tienda (apagado, borrado) no viaja.
+            if (related.size > 0) {
+                const shown = new Set(products.map((p) => p.id));
+                for (const p of products) {
+                    const keep = p.related?.filter((id) => shown.has(id)) ?? [];
+                    if (keep.length > 0) p.related = keep;
+                    else delete p.related;
+                }
             }
             const order = categoryOrder(rf.category);
             const used = new Set(products.flatMap((p) => p.categories));
@@ -432,6 +500,8 @@ export class ShopPublicService {
             subscribable?: boolean;
             /** v0.1.422 — La foto de la portada (clave de la página o URL firmada en la vista previa). */
             heroImage: string | null;
+            /** v0.1.521 — Los bloques de la página de inicio ya armados (null = el catálogo, como siempre). */
+            home: PublicShopHome | null;
         },
     ): PublicShopMeta {
         const p = config.payments;
@@ -501,6 +571,10 @@ export class ShopPublicService {
                 product: config.design.product,
                 checkout: config.design.checkout,
             },
+            ...(o.home ? { home: o.home } : {}),
+            ...(config.related.product || config.related.cart ? { related: config.related } : {}),
+            ...(config.filters.price || config.filters.attributes ? { filters: config.filters } : {}),
+            ...(config.recover.enabled ? { recover: true } : {}),
         };
     }
 
@@ -553,9 +627,12 @@ export class ShopPublicService {
         const consent = this.dataConsent ? await this.dataConsent.active(tenantId, settings) : null;
         const online = await this.onlineConnection(tenantId, config);
         const hasCoupons = this.coupons ? await this.tenantDb.withTenant(tenantId, (tx) => this.coupons!.hasActive(tx, tenantId, shop.id)) : false;
-        const heroId = await this.previewHero(tenantId, config, readShopConfig(shop.config), actor);
+        const usable = await this.previewFiles(tenantId, config, readShopConfig(shop.config), actor);
+        const signed = (id: number): string | null => (usable.has(id) ? this.files.signedUrl(tenantId, id, 3600) : null);
+        const heroId = shopDesignFileIds(config.design)[0] ?? null;
         const meta = this.buildMeta(config, {
-            heroImage: heroId !== null ? this.files.signedUrl(tenantId, heroId, 3600) : null,
+            heroImage: heroId !== null ? signed(heroId) : null,
+            home: publicShopHome(config, built.products, signed),
             coupons: hasCoupons,
             online: online ? online.provider : null,
             title: config.texts.title || shop.name,
@@ -579,23 +656,28 @@ export class ShopPublicService {
      * la empresa y, si no es la guardada, un archivo que quien edita puede
      * usar (si no, la vista previa sería una forma de bajar cualquier adjunto).
      */
-    private async previewHero(tenantId: number, config: ShopConfig, saved: ShopConfig, actor?: ShopActor): Promise<number | null> {
-        const id = shopDesignFileIds(config.design)[0] ?? null;
-        if (id === null) return null;
+    private async previewFiles(tenantId: number, config: ShopConfig, saved: ShopConfig, actor?: ShopActor): Promise<Set<number>> {
+        const ids = [...new Set([...shopDesignFileIds(config.design), ...shopHomeFileIds(config.home)])];
+        if (ids.length === 0) return new Set();
+        const own = new Set([...shopDesignFileIds(saved.design), ...shopHomeFileIds(saved.home)]);
         return this.tenantDb.withTenant(tenantId, async (tx) => {
-            if (actor && !actor.isAdmin && !shopDesignFileIds(saved.design).includes(id)) {
-                try {
-                    await assertNewAttachable(tx, tenantId, actor.file, [id]);
-                } catch {
-                    return null;
+            const ok = new Set<number>();
+            for (const id of ids) {
+                if (actor && !actor.isAdmin && !own.has(id)) {
+                    try {
+                        await assertNewAttachable(tx, tenantId, actor.file, [id]);
+                    } catch {
+                        continue;
+                    }
                 }
+                ok.add(id);
             }
-            const [a] = await tx
-                .select({ mime: attachments.mime })
+            if (ok.size === 0) return ok;
+            const rows = await tx
+                .select({ id: attachments.id, mime: attachments.mime })
                 .from(attachments)
-                .where(and(eq(attachments.tenantId, tenantId), eq(attachments.id, id)))
-                .limit(1);
-            return a && SHOP_DESIGN_IMAGE_MIMES.includes(a.mime.toLowerCase()) ? id : null;
+                .where(and(eq(attachments.tenantId, tenantId), inArray(attachments.id, [...ok])));
+            return new Set(rows.filter((a) => SHOP_DESIGN_IMAGE_MIMES.includes(a.mime.toLowerCase())).map((a) => a.id));
         });
     }
 
@@ -745,7 +827,10 @@ export class ShopPublicService {
         const info = await this.freshInfo(token);
         if (!info) return null;
         // v0.1.520 — un reintento del mismo pedido recibe el pedido que ya se hizo.
-        return submitOnce(this.redis, submitOnceKey('shop', info.shop.id, input.send_id), () => this.placeOrderNow(info, token, input, meta));
+        const placed = await submitOnce(this.redis, submitOnceKey('shop', info.shop.id, input.send_id), () => this.placeOrderNow(info, token, input, meta));
+        // v0.1.521 — Ya compró: su carrito guardado deja de estar pendiente.
+        await this.carts?.bought(info.tenantId, info.shop.id, input.customer.email, placed.total).catch((err: unknown) => this.logger.warn(`Tienda ${info.shop.id}: no se cerró el carrito guardado: ${String(err)}`));
+        return placed;
     }
 
     private async placeOrderNow(
@@ -878,6 +963,79 @@ export class ShopPublicService {
         }
         if (v.t !== info.tenantId || v.s !== info.shop.id || typeof v.e !== 'string') return null;
         return this.orders.myOrders(info.tenantId, info.shop.id, v.e);
+    }
+
+    // ─────────────────────────── La compra sin terminar (v0.1.521) ───────────────────────────
+
+    /**
+     * Guarda el carrito de quien marcó la casilla. Los productos y el total
+     * salen del catálogo (no de lo que diga el navegador). null = la tienda no
+     * existe; `undo: null` = no se guardó (apagado, o nada que recordar).
+     */
+    async saveCart(token: string, input: PublicShopCartSaveInput, ip: string): Promise<{ undo: string | null } | null> {
+        const info = await this.cachedInfo(token);
+        if (!info) return null;
+        if (!this.carts || !info.config.recover.enabled || info.meta.closed || input.website) return { undo: null };
+        this.checkStamp(info.shop.id, input.stamp);
+        await this.cartGuard(info.shop.id, ip, input.email);
+        const cart = computeShopCart(input.lines, shopPurchasables(info.products), { shipping: 0, freeOver: null, minOrder: null, coupon: null, decimals: shopCurrencyDecimals(info.config.currency) });
+        const lines = cart.lines.filter((l) => l.qty > 0 && l.problem !== 'unavailable' && l.problem !== 'no_price' && l.problem !== 'no_stock');
+        if (lines.length === 0) return { undo: null };
+        return this.carts.save(info.tenantId, info.shop.id, {
+            email: input.email,
+            name: input.name,
+            phone: input.phone,
+            lines: lines.map((l) => ({ product_id: l.product_id, qty: l.qty })),
+            items: lines.map((l) => shopLineText(l, info.meta.number_format)),
+            total: cart.subtotal,
+            currency: info.config.currency,
+            afterHours: info.config.recover.after_hours,
+        });
+    }
+
+    async undoCart(token: string, undo: string): Promise<boolean> {
+        const info = await this.cachedInfo(token);
+        if (!info) return false;
+        await this.carts?.undo(info.tenantId, info.shop.id, undo);
+        return true;
+    }
+
+    /** El carrito del enlace del correo, con el cupón que trae el recordatorio. */
+    async restoreCart(token: string, code: string): Promise<PublicShopCartRestore | null> {
+        if (!SHOP_CART_CODE_RE.test(code)) return null;
+        const info = await this.cachedInfo(token);
+        const cart = info && this.carts ? await this.carts.restore(info.tenantId, info.shop.id, code) : null;
+        return info && cart ? { lines: cart.lines, coupon: info.meta.coupons ? info.config.recover.coupon : '' } : null;
+    }
+
+    async stopCart(token: string, code: string): Promise<boolean> {
+        if (!SHOP_CART_CODE_RE.test(code)) return false;
+        const info = await this.cachedInfo(token);
+        return info && this.carts ? this.carts.stop(info.tenantId, info.shop.id, code) : false;
+    }
+
+    /** Los recordatorios que ya tocan, sólo de tiendas que siguen vendiendo. */
+    async sendCartReminders(now = new Date()): Promise<number> {
+        if (!this.carts) return 0;
+        const open = new Map<string, Promise<boolean>>();
+        return this.carts.sendDue((token) => {
+            const hit = open.get(token) ?? this.info(token).then((i) => i !== null && i.meta.closed === null);
+            open.set(token, hit);
+            return hit;
+        }, now);
+    }
+
+    /** Guardar un carrito manda un correo después: con freno por IP y por correo. */
+    private async cartGuard(shopId: number, ip: string, email: string): Promise<void> {
+        if (!this.redis) return;
+        try {
+            const now = Math.floor(Date.now() / 1000);
+            const byIp = await incrWithTtl(this.redis, `shoprl:cart:ip:${Math.floor(now / 600)}:${rateKeyForIp(ip)}:${shopId}`, 600);
+            const byMail = await incrWithTtl(this.redis, `shoprl:cart:mail:${Math.floor(now / 3600)}:${shopId}:${email}`, 3600);
+            if (byIp > 30 || byMail > 20) tooMany('Guardaste el carrito muchas veces seguidas. Espera unos minutos.');
+        } catch (err) {
+            if (err instanceof HttpException) throw err;
+        }
     }
 
     /** Consultar al proveedor tiene costo: a lo sumo 40 consultas cada 10 minutos por IP y tienda. */

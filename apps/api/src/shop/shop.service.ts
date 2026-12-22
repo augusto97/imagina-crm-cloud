@@ -41,6 +41,7 @@ import {
     SHOP_DESIGN_IMAGE_MIMES,
     sanitizePublicCss,
     shopDesignFileIds,
+    shopHomeFileIds,
 } from '@imagina-base/shared';
 import { and, asc, count, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db, type Tx } from '../db/client';
@@ -58,7 +59,7 @@ import { NO_PUBLIC_CACHE, type PublicCacheLike } from '../public-cache/public-ca
 import { PublicCacheService } from '../public-cache/public-cache.service';
 import { BlueprintService } from '../templates/blueprint.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
-import { productFromRow, resolveCatalogFields } from './shop-catalog';
+import { isSelfRelation, productFromRow, resolveCatalogFields } from './shop-catalog';
 import { LATER_ORDER_COLUMNS, LINE_ROLES, PROTECTED_ORDER_ROLES, packFieldIds, shopPackBlueprint } from './shop-pack';
 
 /**
@@ -220,7 +221,10 @@ export class ShopService {
             return {
                 list: { id: list.id, name: list.name, slug: list.slug },
                 brand_color: brandColor,
-                fields: fields.map((f) => ({ id: f.id, label: f.label, slug: f.slug, type: f.type, is_primary: f.id === titleId })),
+                fields: fields
+                    // v0.1.521 — De las relaciones sólo sirve la que apunta a esta misma lista (los relacionados).
+                    .filter((f) => f.type !== 'relation' || isSelfRelation(f))
+                    .map((f) => ({ id: f.id, label: f.label, slug: f.slug, type: f.type, is_primary: f.id === titleId })),
                 suggested: suggestShopCatalog(fields.map((f) => ({ id: f.id, type: f.type, label: f.label, slug: f.slug, is_primary: f.id === titleId }))),
                 members: await this.staff(tx, tenantId),
                 products_count: Number(products?.n ?? 0),
@@ -595,6 +599,7 @@ export class ShopService {
             const f = byId.get(fid);
             if (!f) badRequest('invalid_shop_catalog', 'Uno de los campos elegidos ya no está en la lista.');
             if (!SHOP_CATALOG_FIELD_TYPES[role].includes(f!.type)) badRequest('invalid_shop_catalog', `«${f!.label}» no sirve para ese papel: es de otro tipo.`);
+            if (role === 'related' && !isSelfRelation(f!)) badRequest('invalid_shop_catalog', `«${f!.label}» lleva a otra lista: los relacionados son productos de esta misma.`);
             const other = used.get(fid);
             if (other) badRequest('invalid_shop_catalog', `«${f!.label}» no puede cumplir dos papeles a la vez.`);
             used.set(fid, role);
@@ -747,15 +752,16 @@ export class ShopService {
             throw new ForbiddenException({ code: 'custom_css_admin_only', message: 'El CSS propio lo agrega un administrador de la empresa.', data: { status: 403 } });
         }
         config.design = { ...config.design, custom_css: css };
-        const ids = shopDesignFileIds(config.design);
+        // v0.1.521 — También las fotos de los banners de la página de inicio.
+        const ids = [...new Set([...shopDesignFileIds(config.design), ...shopHomeFileIds(config.home)])];
         if (ids.length === 0) return;
-        if (!actor.isAdmin) await assertNewAttachable(tx, tenantId, actor.file, ids, shopDesignFileIds(saved.design));
+        if (!actor.isAdmin) await assertNewAttachable(tx, tenantId, actor.file, ids, [...shopDesignFileIds(saved.design), ...shopHomeFileIds(saved.home)]);
         const rows = await tx
             .select({ id: attachments.id, mime: attachments.mime })
             .from(attachments)
             .where(and(eq(attachments.tenantId, tenantId), inArray(attachments.id, ids)));
         const ok = new Set(rows.filter((r) => SHOP_DESIGN_IMAGE_MIMES.includes(r.mime.toLowerCase())).map((r) => r.id));
-        if (ids.some((x) => !ok.has(x))) badRequest('invalid_image', 'La foto de la portada no se puede usar: sube una imagen PNG, JPG, GIF o WebP.');
+        if (ids.some((x) => !ok.has(x))) badRequest('invalid_image', 'Una de las fotos no se puede usar: sube una imagen PNG, JPG, GIF o WebP.');
     }
 
     private async problemsFor(tx: Tx, tenantId: number, listId: number, config: ShopConfig, team: CollectionConnection[]): Promise<ShopProblem[]> {
@@ -937,6 +943,37 @@ export class ShopService {
         });
         this.forget(token);
         await this.ensureLineUnitColumn(tenantId, id).catch(() => undefined);
+        return this.get(tenantId, id);
+    }
+
+    /**
+     * v0.1.521 — «Crear la columna» de los productos relacionados: una relación
+     * de la lista consigo misma (o la que ya exista con ese nombre); queda
+     * elegida en la tienda.
+     */
+    async createRelatedColumn(tenantId: number, id: number): Promise<ShopDto> {
+        const row = await this.row(tenantId, id);
+        if (readShopConfig(row.config).catalog.related !== null) return this.get(tenantId, id);
+        const current = await this.fields.listByListId(tenantId, row.listId);
+        const f =
+            current.find((x) => x.slug === 'productos_relacionados' && isSelfRelation(x)) ??
+            (await this.fields.create(tenantId, String(row.listId), {
+                label: 'Productos relacionados',
+                slug: current.some((x) => x.slug === 'productos_relacionados') ? undefined : 'productos_relacionados',
+                type: 'relation',
+                description: 'Lo que la tienda sugiere junto a este producto, en este orden.',
+                config: { target_list_id: row.listId },
+            } as never));
+        const token = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const r = await this.load(tx, tenantId, id, true);
+            const c = readShopConfig(r.config);
+            await tx
+                .update(shops)
+                .set({ config: { ...c, catalog: { ...c.catalog, related: f.id } }, updatedAt: new Date() })
+                .where(and(eq(shops.tenantId, tenantId), eq(shops.id, id)));
+            return r.token;
+        });
+        this.forget(token);
         return this.get(tenantId, id);
     }
 

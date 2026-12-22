@@ -64,6 +64,7 @@ export type AuditAction =
     | 'shop.orders_status'
     | 'shop.kind_column'
     | 'shop.unit_columns'
+    | 'shop.related_column'
     | 'shop.domain_change'
     | 'shop.domain_verified'
     | 'shop.origin_columns'

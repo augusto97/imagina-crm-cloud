@@ -29,6 +29,7 @@ import {
     shopWhatsappPhoneOk,
 } from './shop-logic';
 import { SEND_ID_RE } from './send-id';
+import { readShopHome, shopFiltersSchema, shopHomeSchema, shopRecoverSchema, shopRelatedSchema } from './shop-merch';
 import type { ShopOrderRowDto } from './shop-fulfillment';
 
 /**
@@ -86,6 +87,8 @@ export const shopCatalogFieldsSchema = z.object({
     qty_min: nullableRef,
     qty_max: nullableRef,
     qty_step: nullableRef,
+    /** v0.1.521 — Productos relacionados elegidos a mano: una relación con la MISMA lista. */
+    related: nullableRef,
 });
 export type ShopCatalogFields = z.infer<typeof shopCatalogFieldsSchema>;
 
@@ -514,6 +517,11 @@ export const shopConfigSchema = z.object({
     conversion: shopConversionSchema.catch(() => shopConversionSchema.parse({})).prefault({}),
     /** v0.1.423 — Cómo aparece en Google (sólo con dominio propio). */
     seo: shopSeoSchema.catch(() => shopSeoSchema.parse({})).prefault({}),
+    /** v0.1.521 (ADR-S124) — Vender más: la página de inicio, los relacionados, los filtros y el carrito sin terminar. */
+    home: shopHomeSchema.catch(() => shopHomeSchema.parse({})).prefault({}),
+    related: shopRelatedSchema.catch(() => shopRelatedSchema.parse({})).prefault({}),
+    filters: shopFiltersSchema.catch(() => shopFiltersSchema.parse({})).prefault({}),
+    recover: shopRecoverSchema.catch(() => shopRecoverSchema.parse({})).prefault({}),
 });
 export type ShopConfig = z.infer<typeof shopConfigSchema>;
 
@@ -536,15 +544,18 @@ export function readShopConfig(raw: unknown): ShopConfig {
         delivery.push(p.data);
         if (delivery.length >= SHOP_MAX_DELIVERY_METHODS) break;
     }
-    const base = shopConfigSchema.safeParse({ ...obj, delivery: [] });
+    const base = shopConfigSchema.safeParse({ ...obj, delivery: [], home: {} });
     const config = base.success ? base.data : shopConfigSchema.parse({});
-    return { ...config, delivery };
+    return { ...config, delivery, home: readShopHome(obj.home) };
 }
 
 export function defaultShopConfig(): ShopConfig {
     const c = shopConfigSchema.parse({});
     return {
         ...c,
+        // v0.1.521 — Una tienda NUEVA nace con relacionados y filtros; las que ya estaban publicadas no cambian solas.
+        related: { ...c.related, product: true, cart: true },
+        filters: { price: true, attributes: true },
         delivery: [
             { id: 'domicilio', name: 'Envío a domicilio', description: '', price: 0, needs_address: true, active: true, eta: '', free_over: null, zones: [] },
             { id: 'retiro', name: 'Recoger en el local', description: '', price: 0, needs_address: false, active: true, eta: '', free_over: null, zones: [] },
@@ -874,7 +885,7 @@ export const publicShopQuoteSchema = z.object({
 
 // ── Lo que falta para publicar ──────────────────────────────────────────
 
-export type ShopSection = 'catalog' | 'style' | 'orders' | 'payment' | 'coupons' | 'checkout' | 'seller' | 'design' | 'publish' | 'measure' | 'domain';
+export type ShopSection = 'catalog' | 'style' | 'orders' | 'payment' | 'coupons' | 'checkout' | 'seller' | 'design' | 'publish' | 'measure' | 'domain' | 'home' | 'recover';
 
 export interface ShopProblem {
     section: ShopSection;
@@ -935,6 +946,7 @@ export * from './shop-logic';
 export * from './shop-design';
 export * from './shop-stats-logic';
 export * from './shop-edit-targets';
+export * from './shop-merch';
 
 // ── v0.1.418 — Estadísticas de la tienda ──────────────────────────────────
 

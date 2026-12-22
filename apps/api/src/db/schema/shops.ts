@@ -143,3 +143,39 @@ export const shopStats = pgTable(
     },
     (t) => [primaryKey({ columns: [t.shopId, t.day] }), index('shop_stats_tenant_ix').on(t.tenantId, t.shopId, t.day)],
 );
+
+/**
+ * v0.1.521 (ADR-S124) — La compra que quedó sin terminar, sólo de quien marcó
+ * la casilla para que le recuerden (`consent_at`). Un carrito por correo y
+ * tienda. `remind_at` = cuándo se le escribe (null = no se le escribe).
+ */
+export const shopCarts = pgTable(
+    'shop_carts',
+    {
+        id: bigint('id', { mode: 'number' }).generatedAlwaysAsIdentity().primaryKey(),
+        tenantId: bigint('tenant_id', { mode: 'number' })
+            .notNull()
+            .references(() => tenants.id, { onDelete: 'cascade' }),
+        shopId: bigint('shop_id', { mode: 'number' })
+            .notNull()
+            .references(() => shops.id, { onDelete: 'cascade' }),
+        token: varchar('token', { length: 64 }).notNull(),
+        status: varchar('status', { length: 16 }).notNull().default('abierto'),
+        email: varchar('email', { length: 254 }).notNull(),
+        name: varchar('name', { length: 120 }).notNull().default(''),
+        phone: varchar('phone', { length: 40 }).notNull().default(''),
+        lines: jsonb('lines').$type<Array<{ product_id: number; qty: number }>>().notNull().default([]),
+        /** Los productos en palabras («2 × Café Origen»), para el correo y la lista del editor. */
+        items: jsonb('items').$type<string[]>().notNull().default([]),
+        total: numeric('total', { precision: 14, scale: 2, mode: 'number' }).notNull().default(0),
+        currency: varchar('currency', { length: 8 }).notNull().default(''),
+        consentAt: timestamp('consent_at', { withTimezone: true }).notNull().defaultNow(),
+        remindAt: timestamp('remind_at', { withTimezone: true }),
+        remindedAt: timestamp('reminded_at', { withTimezone: true }),
+        boughtAt: timestamp('bought_at', { withTimezone: true }),
+        createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+        updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [uniqueIndex('shop_carts_token_ux').on(t.token), uniqueIndex('shop_carts_email_ux').on(t.shopId, t.email), index('shop_carts_list_ix').on(t.tenantId, t.shopId, t.updatedAt)],
+);
+export type ShopCartRow = typeof shopCarts.$inferSelect;

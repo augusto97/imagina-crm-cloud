@@ -138,6 +138,7 @@ import {
     formDrafts,
     formStats,
     contactWidgets,
+    shopCarts,
     shopCoupons,
     shopOrders,
     shopStats,
@@ -730,6 +731,7 @@ export class PlatformService {
             await tx.delete(bookingPages).where(eq(bookingPages.tenantId, id));
             // v0.1.412 — tiendas y lo que saben de cada pedido.
             await tx.delete(shopStats).where(eq(shopStats.tenantId, id));
+            await tx.delete(shopCarts).where(eq(shopCarts.tenantId, id));
             await tx.delete(shopOrders).where(eq(shopOrders.tenantId, id));
             await tx.delete(shopCoupons).where(eq(shopCoupons.tenantId, id));
             await tx.delete(shops).where(eq(shops.tenantId, id));

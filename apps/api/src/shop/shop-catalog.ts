@@ -51,6 +51,11 @@ export interface ResolvedKinds {
 
 export type ResolvedCatalog = Record<CatalogRole, Field | null> & { kinds?: ResolvedKinds };
 
+/** v0.1.521 — Una relación con la MISMA lista (los relacionados son otros productos de la tienda). */
+export function isSelfRelation(f: Pick<Field, 'type' | 'list_id' | 'config'>): boolean {
+    return f.type === 'relation' && Number((f.config as { target_list_id?: unknown } | null)?.target_list_id) === f.list_id;
+}
+
 /** Cada papel con su campo, sólo si existe y es de un tipo que sirve. */
 export function resolveCatalogFields(
     fields: readonly Field[],
@@ -88,6 +93,7 @@ export function resolveCatalogFields(
         qty_min: pick('qty_min', catalog.qty_min),
         qty_max: pick('qty_max', catalog.qty_max),
         qty_step: pick('qty_step', catalog.qty_step),
+        related: ((f) => (f && isSelfRelation(f) ? f : null))(pick('related', catalog.related)),
     };
 }
 

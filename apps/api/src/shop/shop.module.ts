@@ -8,6 +8,7 @@ import { FilesModule } from '../files/files.module';
 import { ListsModule } from '../lists/lists.module';
 import { RecordsModule } from '../records/records.module';
 import { RelationsRepository } from '../records/relations.repository';
+import { ShopCartsService } from './shop-carts.service';
 import { ShopCouponsService } from './shop-coupons.service';
 import { ShopFulfillmentService } from './shop-fulfillment.service';
 import { ShopImagesService } from './shop-images.service';
@@ -29,7 +30,7 @@ import { ShopSiteService } from './shop-site.service';
 @Module({
     imports: [AuthModule, ActivityModule, DomainsModule, FieldsModule, FilesModule, ListsModule, RecordsModule],
     controllers: [ShopsController, RecordShopOrderController, PlatformShopsController, PublicShopPageController, PublicShopApiController],
-    providers: [ShopService, ShopPublicService, ShopOrdersService, ShopFulfillmentService, ShopImagesService, ShopTasksService, ShopVariantsService, ShopCouponsService, ShopStatsService, ShopAiTools, ShopPageAssets, ShopSiteService, RelationsRepository, SuperadminGuard],
+    providers: [ShopService, ShopPublicService, ShopOrdersService, ShopFulfillmentService, ShopImagesService, ShopTasksService, ShopVariantsService, ShopCartsService, ShopCouponsService, ShopStatsService, ShopAiTools, ShopPageAssets, ShopSiteService, RelationsRepository, SuperadminGuard],
     exports: [ShopService, ShopOrdersService, ShopSiteService],
 })
 export class ShopModule {}

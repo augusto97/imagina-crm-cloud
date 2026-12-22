@@ -7,7 +7,11 @@ import {
     generateShopVariantsSchema,
     publicShopMyOrdersRequestSchema,
     publicShopOrderSchema,
+    publicShopCartSaveSchema,
     publicShopQuoteSchema,
+    type PublicShopCartRestore,
+    type PublicShopCartSaveInput,
+    type ShopCartsDto,
     SHOP_STATS_RANGES,
     shopCouponInputSchema,
     shopStatEventsSchema,
@@ -70,6 +74,7 @@ import { aclOf } from '../tenancy/acl-of';
 import { PlanModule } from '../tenancy/plan-module.decorator';
 import { TenantGuard } from '../tenancy/tenant.guard';
 import { shopImageWidth } from './shop-images.service';
+import { ShopCartsService } from './shop-carts.service';
 import { ShopCouponsService } from './shop-coupons.service';
 import { ShopFulfillmentService } from './shop-fulfillment.service';
 import { ShopOrdersService } from './shop-orders.service';
@@ -100,6 +105,7 @@ export class ShopsController {
         private readonly domains: DomainsService,
         private readonly site: ShopSiteService,
         private readonly fulfillment: ShopFulfillmentService,
+        private readonly carts: ShopCartsService,
         @Inject(DRIZZLE) private readonly db: Db,
     ) {}
 
@@ -234,6 +240,24 @@ export class ShopsController {
         const out = await this.fulfillment.bulk(tenantId, id, actorOf(req), input);
         await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.orders_status', targetType: 'shop', targetId: id, targetLabel: shop.name, meta: { status: input.status, updated: out.updated, notified: out.notified } });
         return out;
+    }
+
+    /** v0.1.521 (ADR-S124) — Las compras sin terminar de quienes pidieron que les recordaran. */
+    @Get(':id/carts')
+    @RequireCapability('manage_lists')
+    async listCarts(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number): Promise<ShopCartsDto> {
+        const tenantId = req.tenant!.tenantId;
+        await this.shops.get(tenantId, id);
+        return this.carts.list(tenantId, id);
+    }
+
+    @Delete(':id/carts/:cartId')
+    @RequireCapability('manage_lists')
+    async removeCart(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number, @Param('cartId', ParseIntPipe) cartId: number): Promise<{ ok: true }> {
+        const tenantId = req.tenant!.tenantId;
+        await this.shops.get(tenantId, id);
+        await this.carts.remove(tenantId, id, cartId);
+        return { ok: true };
     }
 
     /** v0.1.414 — Los productos para elegir a cuál crearle variantes. */
@@ -401,6 +425,19 @@ export class ShopsController {
         }
         const dto = await this.shops.createUnitColumns(tenantId, id);
         await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.unit_columns', targetType: 'shop', targetLabel: dto.name, meta: { shop_id: id } });
+        return dto;
+    }
+
+    /** v0.1.521 — Crear la columna «Productos relacionados» (la lista consigo misma) y dejarla elegida. */
+    @Post(':id/related-column')
+    @RequireCapability('manage_lists')
+    async createRelatedColumn(@Req() req: FastifyRequest, @Param('id', ParseIntPipe) id: number): Promise<ShopDto> {
+        const tenantId = req.tenant!.tenantId;
+        if (!can({ role: req.tenant!.role, ...aclOf(req) }, 'manage_fields')) {
+            throw new ForbiddenException({ code: 'forbidden', message: 'Crear una columna requiere poder gestionar los campos.', data: { status: 403 } });
+        }
+        const dto = await this.shops.createRelatedColumn(tenantId, id);
+        await this.audit.log({ tenantId, userId: req.authUserId ?? null, action: 'shop.related_column', targetType: 'shop', targetLabel: dto.name, meta: { shop_id: id } });
         return dto;
     }
 
@@ -835,6 +872,47 @@ export class PublicShopApiController {
         const out = await this.publicSvc.placeOrder(token, input, { ip: req.ip, userAgent: typeof ua === 'string' ? ua.slice(0, 400) : null });
         if (!out) throw notFound();
         return out;
+    }
+
+    /**
+     * v0.1.521 (ADR-S124) — Guardar el carrito de quien marcó «recordarme»:
+     * sin la casilla el cuerpo no valida. Devuelve con qué deshacerlo.
+     */
+    @Post(':token/cart')
+    @HttpCode(200)
+    async saveCart(
+        @Req() req: FastifyRequest,
+        @Param('token') token: string,
+        @Body(new ZodValidationPipe(publicShopCartSaveSchema)) input: PublicShopCartSaveInput,
+        @Res({ passthrough: true }) reply: FastifyReply,
+    ): Promise<{ undo: string | null }> {
+        reply.header('Cache-Control', 'no-store');
+        const out = await this.publicSvc.saveCart(token, input, req.ip);
+        if (!out) throw notFound();
+        return out;
+    }
+
+    @Post(':token/cart/undo')
+    @HttpCode(200)
+    async undoCart(@Param('token') token: string, @Body(new ZodValidationPipe(z.object({ undo: z.string().max(200) }))) input: { undo: string }): Promise<{ ok: true }> {
+        if (!(await this.publicSvc.undoCart(token, input.undo))) throw notFound();
+        return { ok: true };
+    }
+
+    /** El enlace del correo: los productos del carrito (nunca los datos de contacto). */
+    @Get(':token/cart/:code')
+    async restoreCart(@Param('token') token: string, @Param('code') code: string, @Res({ passthrough: true }) reply: FastifyReply): Promise<PublicShopCartRestore> {
+        reply.header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex').header('Referrer-Policy', 'no-referrer');
+        const out = await this.publicSvc.restoreCart(token, code);
+        if (!out) throw new NotFoundException({ code: 'cart_not_found', message: 'Ese carrito ya no está guardado.', data: { status: 404 } });
+        return out;
+    }
+
+    @Post(':token/cart/:code/stop')
+    @HttpCode(200)
+    async stopCart(@Param('token') token: string, @Param('code') code: string): Promise<{ ok: true }> {
+        if (!(await this.publicSvc.stopCart(token, code))) throw new NotFoundException({ code: 'cart_not_found', message: 'Ese carrito ya no está guardado.', data: { status: 404 } });
+        return { ok: true };
     }
 
     /**

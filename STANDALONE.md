@@ -8934,7 +8934,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.181.0 (Despachar los pedidos de la tienda — ADR-S123)
+**Versión del documento:** 1.182.0 (Vender más en la tienda — ADR-S124)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11777,3 +11777,38 @@ se enteraba de que su pedido había salido.
    en el `body` + `@media print`), sin ventanas nuevas. `useMediaQuery` conserva
    su respuesta mientras se imprime: el ancho de la hoja remontaba la app en su
    versión de celular.
+
+### ADR-S124 — Vender más en la tienda: portada, relacionados, filtros y carritos sin terminar (v0.1.521)
+
+**Pedido** (2026-12-22): las propuestas D12 a D15 del banco de ideas («haz todo
+lo que dijiste»).
+
+**Decisión.**
+1. **Una tienda publicada no cambia sola.** Todo vive en `config` (`home`,
+   `related`, `filters`, `recover`) con valores por defecto APAGADOS; sólo
+   `defaultShopConfig()` (una tienda nueva) nace con relacionados y filtros. El
+   recordatorio nace apagado siempre: escribirle a la gente lo decide la empresa.
+2. **La portada son bloques** (banner, categoría, ofertas, lo más nuevo, elegidos;
+   hasta 10). El servidor manda sólo ids de productos ya publicados: la página no
+   recibe nada que no esté en el catálogo. Un bloque sin productos no se muestra.
+   Buscar, filtrar o elegir categoría la aparta; «Inicio» o el logo la devuelven.
+3. **Los relacionados son una relación del catálogo consigo mismo** (rol
+   `catalog.related`), no una tabla aparte: se editan en el registro, viajan en la
+   exportación y respetan permisos. Vacíos, se completan con la misma categoría.
+   La lógica (`shopRelatedProducts`) es pura y corre en el navegador.
+4. **Los filtros salen de lo que hay**: `shopFacets` sólo ofrece los que separan
+   los productos, y desde 6. Nada se consulta al servidor.
+5. **El carrito sin terminar es un dato personal y se trata como tal** (tabla
+   `shop_carts`, migración 0150, RLS):
+   - Se guarda SÓLO si la persona marca la casilla (nunca viene marcada; el
+     servidor exige `consent: true`). Desmarcarla lo borra (`/cart/undo`, firmado).
+   - Un solo correo por carrito, y ninguno más a esa persona en 7 días. Sale en el
+     horario de la Ley 2300 de 2023 (lunes a viernes 8-19, sábado 8-15, ni domingos
+     ni festivos: `shopReminderAt`), y trae «no recibir más avisos».
+   - Comprar lo cierra; sin movimiento, se borra a los 30 días (retención).
+   - El enlace lleva un código al azar y devuelve SÓLO los productos y el cupón:
+     nunca los datos de quien lo dejó. Se quita de la barra al abrirlo.
+   - WhatsApp es un botón para la empresa (enlace `wa.me` con el mensaje), no un
+     envío automático: no depende de tener un número conectado.
+6. **No viaja al mover una empresa** (las tiendas tampoco) y no se expone por API,
+   webhooks ni MCP.

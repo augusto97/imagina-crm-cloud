@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { BarChart3, Code2, CreditCard, Globe, LayoutGrid, Paintbrush, Megaphone, Eye, EyeOff, Loader2, Moon, Package, PackageCheck, ReceiptText, Send, ShieldCheck, ShoppingBag, SlidersHorizontal, Sun, Ticket, UserRound, type LucideIcon } from 'lucide-react';
+import { BarChart3, Code2, CreditCard, Globe, LayoutGrid, LayoutTemplate, MailQuestion, Paintbrush, Megaphone, Eye, EyeOff, Loader2, Moon, Package, PackageCheck, ReceiptText, Send, ShieldCheck, ShoppingBag, SlidersHorizontal, Sun, Ticket, UserRound, type LucideIcon } from 'lucide-react';
 import { SHOP_EDIT_TARGETS, readShopConfig, shopProblems, type ShopConfig, type ShopDto, type ShopEditTargetId, type ShopOptions, type ShopProblem, type ShopSection } from '@imagina-base/shared';
 
 import {
@@ -37,6 +37,8 @@ import { ShareDialog, type ShareTab } from '../forms/ShareDialog';
 import { ShopBuyButtons } from './ShopBuyButtons';
 import { CatalogPanel, catalogNeedsDelivery, DesignPanel, OrdersPanel, PaymentPanel, PublishPanel, SellerPanel } from './ShopPanels';
 import { CheckoutPanel } from './ShopCheckoutFields';
+import { HomePanel } from './ShopHomePanel';
+import { RecoverPanel } from './ShopRecoverPanel';
 import { StylePanel } from './ShopStylePanel';
 import { CouponsPanel } from './ShopCouponsPanel';
 import { ShopDomainPanel } from './ShopDomainPanel';
@@ -51,6 +53,8 @@ const SECTION_ICON: Record<ShopSection, LucideIcon> = {
     catalog: Package,
     style: Paintbrush,
     design: LayoutGrid,
+    home: LayoutTemplate,
+    recover: MailQuestion,
     payment: CreditCard,
     checkout: ReceiptText,
     coupons: Ticket,
@@ -312,7 +316,25 @@ function Editor({ shop, options }: { shop: ShopDto; options: ShopOptions }): JSX
             case 'style':
                 return <StylePanel config={config} options={options} patch={patch} onPreview={showInPreview} onJump={jumpTo} />;
             case 'design':
-                return <DesignPanel config={config} options={options} patch={patch} onJump={jumpTo} />;
+                return (
+                    <DesignPanel
+                        shopId={shop.id}
+                        config={config}
+                        options={options}
+                        patch={patch}
+                        onJump={jumpTo}
+                        onRelatedColumn={(fieldId) => {
+                            // v0.1.521 — La columna ya quedó guardada en la tienda: no cuenta como cambio sin guardar.
+                            saved.current = { ...saved.current, config: { ...saved.current.config, catalog: { ...saved.current.config.catalog, related: fieldId } } };
+                            patch((c) => ({ ...c, catalog: { ...c.catalog, related: fieldId } }));
+                            setCatalogVersion((n) => n + 1);
+                        }}
+                    />
+                );
+            case 'home':
+                return <HomePanel shopId={shop.id} config={config} options={options} patch={patch} />;
+            case 'recover':
+                return <RecoverPanel shopId={shop.id} config={config} patch={patch} coupons={coupons.data ?? []} />;
             case 'payment':
                 return <PaymentPanel config={config} options={options} patch={patch} />;
             case 'checkout':

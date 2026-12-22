@@ -64,6 +64,7 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'shop.orders_status': { text: 'cambió el estado de varios pedidos de la tienda' },
     'shop.variants_create': { text: 'creó variantes de un producto de la tienda' },
     'shop.kind_column': { text: 'creó una columna de tipo o descarga en el catálogo de la tienda' },
+    'shop.related_column': { text: 'creó la columna de productos relacionados en el catálogo de la tienda' },
     'shop.unit_columns': { text: 'creó las columnas de unidades de venta en el catálogo de la tienda' },
     'shop.domain_change': { text: 'cambió el dominio de una tienda' },
     'shop.domain_verified': { text: 'verificó el dominio de una tienda' },

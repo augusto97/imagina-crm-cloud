@@ -5,12 +5,14 @@ import { ENV, type Env } from '../config/env';
 import { createWorker, registerScheduler } from '../redis/queue-runtime';
 import { QUEUE_JOB_RETENTION, guardRedis } from '../redis/redis.util';
 import { ShopOrdersService } from './shop-orders.service';
+import { ShopPublicService } from './shop-public.service';
 
 const QUEUE = 'shop-tasks';
 
 /**
  * v0.1.413 (ADR-S103) — Lo que la tienda hace sola: cada minuto vence los
- * pedidos de pago en línea cuyo tiempo para pagar pasó (vuelve el stock). Un
+ * pedidos de pago en línea cuyo tiempo para pagar pasó (vuelve el stock) y
+ * manda los recordatorios de la compra sin terminar (v0.1.521). Un
  * scheduler de BullMQ (vive en Redis: corre en UN nodo por disparo y
  * sobrevive reinicios); cancelar es idempotente con la fila bloqueada.
  */
@@ -24,6 +26,7 @@ export class ShopTasksService implements OnModuleInit, OnApplicationShutdown {
     constructor(
         @Inject(ENV) private readonly env: Env,
         private readonly orders: ShopOrdersService,
+        private readonly publicSvc: ShopPublicService,
     ) {}
 
     onModuleInit(): void {
@@ -41,6 +44,9 @@ export class ShopTasksService implements OnModuleInit, OnApplicationShutdown {
                 async () => {
                     const n = await this.orders.expireDue();
                     if (n > 0) this.logger.log(`Tienda: ${n} pedido(s) sin pagar a tiempo se cancelaron.`);
+                    // v0.1.521 — Los recordatorios de la compra sin terminar.
+                    const m = await this.publicSvc.sendCartReminders();
+                    if (m > 0) this.logger.log(`Tienda: ${m} recordatorio(s) de carrito enviados.`);
                 },
                 { connection: conn() },
             );

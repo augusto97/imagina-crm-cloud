@@ -73,6 +73,17 @@ import {
     shopPhoneOk,
     shopQuestionAsked,
 } from '@imagina-base/shared/src/schemas/shop-logic';
+import {
+    SHOP_CART_CODE_RE,
+    SHOP_RECOVER_CONSENT_TEXT,
+    countShopFilters,
+    emptyShopFilters,
+    shopFacets,
+    shopMatchesFilters,
+    shopRelatedProducts,
+    type PublicShopHomeBlock,
+    type ShopFilters,
+} from '@imagina-base/shared/src/schemas/shop-merch-logic';
 import { subscriptionFrequencyText, subscriptionPlanExtras } from '@imagina-base/shared/src/schemas/form-logic';
 import { formStatSource } from '@imagina-base/shared/src/schemas/form-stats-logic';
 import { attributionFromSearch, cleanAttribution, type AttributionData } from '@imagina-base/shared/src/schemas/conversion-logic';
@@ -120,6 +131,8 @@ const PAGE = `/api/v1/public/s/${encodeURIComponent(BOOT.token)}`;
 const CART_KEY = `imb-shop-cart:${BOOT.token}${DEMO ? ':demo' : ''}`;
 const CUSTOMER_KEY = `imb-shop-customer:${BOOT.token}`;
 /** v0.1.415 — El cupón de la sesión (escrito o llegado por `?cupon=`). */
+/** v0.1.521 — Lo que devuelve el servidor al guardar el carrito (con eso se borra al desmarcar la casilla). */
+const RECOVER_KEY = `imb-shop-recover:${BOOT.token}`;
 const COUPON_KEY = `imb-shop-coupon:${BOOT.token}`;
 /** v0.1.416 — El enlace de «Mis pedidos» de esta pestaña (para volver a la lista). */
 const MY_KEY = `imb-shop-my:${BOOT.token}`;
@@ -157,6 +170,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs & { cls?
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ICONS: Record<string, string> = {
+    filter: 'M4 6h16M7 12h10M10 18h4',
     cart: 'M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2M9.5 20a1 1 0 1 0 0-.01M17 20a1 1 0 1 0 0-.01',
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
     x: 'M6 6l12 12M18 6L6 18',
@@ -663,7 +677,10 @@ function setQty(id: number, qty: number): void {
     }
     if (view === 'cart') paintCartPage();
     if (overlay?.kind === 'product' && overlay.id === productId) renderOverlay();
-    if (view === 'checkout') paintSummary();
+    if (view === 'checkout') {
+        paintSummary();
+        scheduleRecover();
+    }
 }
 
 /** Cuántas unidades de un producto (todas sus variantes) hay en el carrito. */
@@ -800,7 +817,8 @@ const app = document.getElementById('app') ?? document.body.appendChild(el('div'
 const ovRoot = document.body.appendChild(el('div', { id: 'ov' }));
 
 const cartButtons: HTMLElement[] = [];
-const cardEls = new Map<number, { card: HTMLElement; actions: HTMLElement }>();
+/** v0.1.521 — Un producto puede verse en varias secciones a la vez: el botón de cada tarjeta. */
+const cardEls = new Map<number, Set<HTMLElement>>();
 let gridEl: HTMLElement | null = null;
 let mbar: HTMLElement | null = null;
 
@@ -858,7 +876,7 @@ function header(): HTMLElement {
         m.logo_url ? el('img', { cls: 's-logo', src: m.logo_url, alt: m.company || m.title }) : null,
         !m.logo_url || m.title ? el('span', { cls: 's-name', text: m.title || m.company }) : null,
     ]);
-    brand.addEventListener('click', () => goCatalog());
+    brand.addEventListener('click', goHome);
     const btn = el('button', { cls: 's-cart-btn', type: 'button', 'data-testid': 'shop-cart-open' }, [icon('cart'), el('span', { cls: 's-cart-l', text: 'Carrito' }), el('span', { cls: 's-badge', text: '0' })]);
     btn.addEventListener('click', () => openCart());
     cartButtons.push(btn);
@@ -924,6 +942,7 @@ function visibleProducts(): PublicShopProduct[] {
     let list = products.filter((p) => {
         if (m.display.hide_sold_out && !isService(p) && p.stock !== null && p.stock <= 0) return false;
         if (category && !p.categories.includes(category)) return false;
+        if (!shopMatchesFilters(p, filters)) return false;
         if (q) {
             const hay = fold(`${p.title} ${p.summary ?? ''} ${p.description} ${p.sku} ${p.categories.join(' ')}`);
             if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
@@ -1136,7 +1155,7 @@ function productCard(p: PublicShopProduct): HTMLElement {
             actions,
         ]),
     ]);
-    cardEls.set(p.id, { card, actions });
+    cardEls.set(p.id, (cardEls.get(p.id) ?? new Set<HTMLElement>()).add(actions));
     return card;
 }
 
@@ -1148,29 +1167,286 @@ function cardControl(p: PublicShopProduct): HTMLElement {
 }
 
 function paintCard(id: number): void {
-    const c = cardEls.get(id);
     const p = byId.get(id);
-    if (!c || !p) return;
-    c.actions.replaceChildren(cardControl(p));
+    if (!p) return;
+    for (const actions of cardEls.get(id) ?? []) actions.replaceChildren(cardControl(p));
 }
 
 function paintGrid(): void {
     if (!gridEl || !meta) return;
-    cardEls.clear();
+    // Las tarjetas que se van a rehacer (y las que ya no están en la página); las de la página de inicio quedan.
+    for (const [id, set] of cardEls) {
+        for (const a of set) if (!a.isConnected || gridEl.contains(a)) set.delete(a);
+        if (set.size === 0) cardEls.delete(id);
+    }
+    paintHome();
+    if (gridEl.hidden) {
+        gridEl.replaceChildren();
+        return;
+    }
     const list = visibleProducts();
     const d = meta.display;
+    if (countEl) countEl.textContent = list.length === 1 ? '1 producto' : `${list.length} productos`;
     gridEl.className = `s-grid s-ar-${d.image_ratio}${d.image_fit === 'contain' ? ' s-contain' : ''}`;
     if (list.length === 0) {
         gridEl.replaceChildren(
             el('p', {
                 cls: 's-empty',
                 style: 'grid-column:1/-1',
-                text: products.length === 0 ? 'Todavía no hay productos en esta tienda.' : 'No encontramos productos con esa búsqueda.',
+                text: products.length === 0 ? 'Todavía no hay productos en esta tienda.' : countShopFilters(filters) > 0 ? 'Ningún producto cumple esos filtros.' : 'No encontramos productos con esa búsqueda.',
             }),
+            ...(countShopFilters(filters) > 0 ? [el('div', { style: 'grid-column:1/-1;display:flex;justify-content:center' }, [actionButton('Quitar los filtros', clearFilters, 's-btn s-ghost s-auto', 'shop-filters-clear-empty')])] : []),
         );
         return;
     }
     gridEl.replaceChildren(...list.map(productCard));
+}
+
+// ── v0.1.521 (ADR-S124): la página de inicio, los filtros y los relacionados ──
+
+let filters: ShopFilters = emptyShopFilters();
+/** El panel de filtros está abierto (se conserva al volver del carrito). */
+let filtersOpen = false;
+/** «Ver todos los productos» en una tienda que abre sólo con sus secciones. */
+let browseAll = false;
+let searchEl: HTMLInputElement | null = null;
+let homeEl: HTMLElement | null = null;
+let listHeadEl: HTMLElement | null = null;
+let listTitleEl: HTMLElement | null = null;
+let filterPanelEl: HTMLElement | null = null;
+let filterBtnEl: HTMLElement | null = null;
+let chipsEl: HTMLElement | null = null;
+let countEl: HTMLElement | null = null;
+let clearEl: HTMLElement | null = null;
+
+/** Está en la portada: sin buscar, sin categoría, sin filtros y sin haber pedido ver todo. */
+function atHome(): boolean {
+    return !!meta?.home && !browseAll && query.trim() === '' && category === null && countShopFilters(filters) === 0;
+}
+
+/** Muestra u oculta las secciones según lo que la persona está haciendo. */
+function paintHome(): void {
+    const home = meta?.home;
+    // Con página de inicio, «Inicio» sólo está elegido cuando se ve la portada.
+    const chosen = home && category === null && !atHome() ? null : (category ?? '');
+    for (const c of chipsEl?.children ?? []) c.setAttribute('aria-pressed', (c as HTMLElement).dataset.v === chosen ? 'true' : 'false');
+    if (!gridEl || !home || !homeEl) return;
+    const on = atHome();
+    homeEl.hidden = !on;
+    gridEl.hidden = on && !home.show_catalog;
+    if (listHeadEl) listHeadEl.hidden = gridEl.hidden;
+    if (listTitleEl) listTitleEl.textContent = category ?? (query.trim() !== '' ? 'Resultados' : 'Todos los productos');
+}
+
+/** Todo lo que hace dejar la portada (buscar, filtrar, «ver todos»), apagado. */
+function resetHome(): void {
+    query = '';
+    category = null;
+    browseAll = false;
+    filters = emptyShopFilters();
+    filtersOpen = false;
+    if (searchEl) searchEl.value = '';
+    paintFilterPanel();
+}
+
+function setCategory(value: string | null): void {
+    category = value;
+    paintGrid();
+}
+
+/** Ver una categoría, o todo, desde una sección: arriba de la lista. */
+function browse(value: string | null): void {
+    browseAll = value === null;
+    setCategory(value);
+    (listHeadEl ?? gridEl)?.scrollIntoView({ block: 'start' });
+    listTitleEl?.focus({ preventScroll: true });
+}
+
+function homeBanner(b: PublicShopHomeBlock): HTMLElement {
+    const link = b.link ?? { type: 'none' as const };
+    const go = (): void => {
+        if (link.type === 'category') browse(link.category ?? null);
+        else if (link.type === 'product' && link.product_id !== undefined) openOverlay({ kind: 'product', id: link.product_id, image: 0 });
+        else browse(null);
+    };
+    const linked = link.type !== 'none';
+    const label = b.button || b.title || b.text || 'Ver productos';
+    const img = b.image
+        ? el('img', { cls: 's-hb-img', src: imgUrl(b.image, 1200), srcset: b.image.startsWith('img/') ? `${imgUrl(b.image, 640)} 640w, ${imgUrl(b.image, 1200)} 1200w, ${imgUrl(b.image, 1600)} 1600w` : undefined, sizes: '(max-width:1180px) 100vw, 1180px', alt: '', decoding: 'async' })
+        : null;
+    const text = [
+        b.title ? el('h2', { cls: 's-hb-title', text: b.title }) : null,
+        b.text ? el('p', { cls: 's-hb-text', text: b.text }) : null,
+    ].filter((x) => x !== null);
+    const btn = linked ? el('button', { type: 'button', cls: b.button ? 's-btn s-auto s-hb-btn' : 's-hb-all', 'aria-label': b.button ? undefined : label }, b.button ? [b.button] : []) : null;
+    btn?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        go();
+    });
+    const box = el('section', { cls: `s-hb s-hb-${b.height ?? 'medium'}${b.align === 'center' ? ' s-hb-center' : ''}${img ? ' s-hb-photo' : ''}${linked ? ' s-hb-link' : ''}`, 'data-testid': 'shop-home-banner' }, [
+        img,
+        // Sin texto encima, la foto se ve tal cual (suele traer el mensaje adentro).
+        img && (text.length > 0 || b.button) ? el('span', { cls: 's-hb-veil', 'aria-hidden': 'true' }) : null,
+        text.length > 0 || b.button ? el('div', { cls: 's-hb-in' }, [...text, b.button ? btn : null]) : null,
+        b.button ? null : btn,
+    ]);
+    box.style.setProperty('--s-hb-ov', String((b.overlay ?? 0) / 100));
+    if (linked) box.addEventListener('click', go);
+    return box;
+}
+
+function homeSection(b: PublicShopHomeBlock): HTMLElement | null {
+    const list = (b.products ?? []).map((id) => byId.get(id)).filter((p): p is PublicShopProduct => !!p);
+    if (list.length === 0) return null;
+    const d = meta!.display;
+    const id = `hs_${b.id}`;
+    const all = b.category ? el('button', { type: 'button', cls: 's-link', text: 'Ver todo', 'aria-label': `Ver todo: ${b.category}` }) : null;
+    all?.addEventListener('click', () => browse(b.category ?? null));
+    return el('section', { cls: 's-hs', 'aria-labelledby': id, 'data-testid': 'shop-home-section' }, [
+        el('div', { cls: 's-hs-head' }, [el('div', {}, [el('h2', { id, text: b.title }), b.text ? el('p', { text: b.text }) : null]), all]),
+        el('div', { cls: `s-grid s-ar-${d.image_ratio}${d.image_fit === 'contain' ? ' s-contain' : ''}` }, list.map(productCard)),
+    ]);
+}
+
+function homeView(): HTMLElement | null {
+    const home = meta?.home;
+    if (!home) return null;
+    const kids = home.blocks.map((b) => (b.type === 'banner' ? homeBanner(b) : homeSection(b))).filter((x): x is HTMLElement => x !== null);
+    if (!home.show_catalog) kids.push(actionButton('Ver todos los productos', () => browse(null), 's-btn s-ghost s-auto s-hs-more', 'shop-home-all'));
+    return el('div', { cls: 's-home', 'data-testid': 'shop-home' }, kids);
+}
+
+function clearFilters(): void {
+    filters = emptyShopFilters();
+    paintFilterPanel();
+    paintGrid();
+    // El botón que se acaba de tocar ya no está.
+    filterBtnEl?.focus();
+}
+
+function filtersChanged(): void {
+    if (clearEl) clearEl.hidden = countShopFilters(filters) === 0;
+    paintFilterButton();
+    paintGrid();
+}
+
+function paintFilterButton(): void {
+    if (!filterBtnEl) return;
+    const n = countShopFilters(filters);
+    filterBtnEl.replaceChildren(icon('filter'), n > 0 ? `Filtros (${n})` : 'Filtros');
+    filterBtnEl.setAttribute('aria-expanded', filtersOpen ? 'true' : 'false');
+}
+
+/** Sólo los filtros que separan estos productos (sin ninguno, ni el botón). */
+function facetsNow(): ReturnType<typeof shopFacets> {
+    const f = meta?.filters;
+    return shopFacets(products, { price: !!f?.price, attributes: !!f?.attributes });
+}
+
+function paintFilterPanel(): void {
+    paintFilterButton();
+    if (!filterPanelEl) return;
+    filterPanelEl.hidden = !filtersOpen;
+    if (!filtersOpen) return;
+    const facets = facetsNow();
+    const kids: HTMLElement[] = [];
+    if (facets.price) {
+        const { min, max } = facets.price;
+        const box = (key: 'min' | 'max', label: string, hint: number): HTMLElement => {
+            const input = el('input', { type: 'text', inputmode: 'decimal', id: `f_${key}`, placeholder: money(hint), value: filters[key] === null ? '' : String(filters[key]), autocomplete: 'off', 'data-testid': `shop-filter-${key}` });
+            input.addEventListener('input', () => {
+                filters = { ...filters, [key]: parseShopNumberInput(input.value.replace(/[$\s]/g, ''), meta?.number_format) };
+                filtersChanged();
+            });
+            return el('label', { cls: 's-fl-price', for: `f_${key}` }, [el('span', { text: label }), input]);
+        };
+        kids.push(el('fieldset', { cls: 's-fl' }, [el('legend', { text: 'Precio' }), el('div', { cls: 's-fl-row' }, [box('min', 'Desde', min), box('max', 'Hasta', max)])]));
+    }
+    const chip = (label: string, on: () => boolean, toggle: () => void): HTMLElement => {
+        const b = el('button', { type: 'button', cls: 's-chip', text: label, 'aria-pressed': on() ? 'true' : 'false' });
+        b.addEventListener('click', () => {
+            toggle();
+            b.setAttribute('aria-pressed', on() ? 'true' : 'false');
+            filtersChanged();
+        });
+        return b;
+    };
+    for (const a of facets.attributes) {
+        const chosen = (): string[] => filters.attributes[a.name] ?? [];
+        kids.push(
+            el('fieldset', { cls: 's-fl' }, [
+                el('legend', { text: a.name }),
+                el(
+                    'div',
+                    { cls: 's-fl-row' },
+                    a.values.map((v) =>
+                        chip(v, () => chosen().includes(v), () => {
+                            filters.attributes[a.name] = chosen().includes(v) ? chosen().filter((x) => x !== v) : [...chosen(), v];
+                        }),
+                    ),
+                ),
+            ]),
+        );
+    }
+    if (facets.offers) {
+        kids.push(
+            el('fieldset', { cls: 's-fl' }, [
+                el('legend', { text: 'Ofertas' }),
+                el('div', { cls: 's-fl-row' }, [
+                    chip('Sólo en oferta', () => filters.offers, () => {
+                        filters = { ...filters, offers: !filters.offers };
+                    }),
+                ]),
+            ]),
+        );
+    }
+    countEl = el('span', { cls: 's-fl-n', role: 'status', 'data-testid': 'shop-filter-count' });
+    const clear = el('button', { type: 'button', cls: 's-link', text: 'Quitar los filtros', 'data-testid': 'shop-filters-clear' });
+    clear.addEventListener('click', clearFilters);
+    clearEl = clear;
+    clear.hidden = countShopFilters(filters) === 0;
+    kids.push(el('div', { cls: 's-fl-foot' }, [countEl, clear]));
+    filterPanelEl.replaceChildren(...kids);
+}
+
+/** Una tarjeta chica (ficha y carrito): la foto, el nombre y el precio; en el carrito, también agregarla. */
+function relatedCard(p: PublicShopProduct, withAdd: boolean): HTMLElement {
+    const img = p.images[0];
+    const open = el('button', { type: 'button', cls: 's-rel-c', 'data-testid': 'shop-related-card' }, [
+        el('span', { cls: 's-rel-i' }, [img ? el('img', { src: imgUrl(img, 320), alt: '', loading: 'lazy', decoding: 'async' }) : el('span', { cls: 's-noimg' }, [icon('image')])]),
+        el('span', { cls: 's-rel-t', text: p.title }),
+        priceNode(p, 's-price', hasVariants(p) && priceFrom(p)),
+    ]);
+    open.addEventListener('click', () => openOverlay({ kind: 'product', id: p.id, image: 0 }));
+    const simple = withAdd && !meta!.closed && buyable.has(p.id) && !hasVariants(p) && !isService(p) && !isSubscription(p);
+    const add = simple ? actionButton('Agregar', () => addRelated(p.id), 's-btn s-ghost s-rel-add', 'shop-related-add') : null;
+    add?.setAttribute('aria-label', `Agregar ${p.title}`);
+    return el('div', { cls: 's-rel' }, [open, add]);
+}
+
+/** Agregar desde el carrito: la persona ya está ahí, no se abre nada más. */
+function addRelated(id: number): void {
+    const r = pickRule(buyable.get(id)!, 0);
+    setQty(id, Math.max(cart.get(id) ?? 0, pickedQty(r, undefined)));
+}
+
+function relatedBlock(of: PublicShopProduct[], withAdd: boolean): HTMLElement | null {
+    const r = meta?.related;
+    if (!r || !(withAdd ? r.cart : r.product)) return null;
+    const list = shopRelatedProducts(of, products, { fill: r.fill, limit: r.limit }).map((id) => byId.get(id)!);
+    if (list.length === 0) return null;
+    return el('section', { cls: 's-relbox', 'data-testid': 'shop-related' }, [el('h3', { text: r.title || 'También te puede gustar' }), el('div', { cls: 's-rels' }, list.map((p) => relatedCard(p, withAdd)))]);
+}
+
+/** Lo relacionado con todo lo que hay en el carrito. */
+function cartRelated(): HTMLElement | null {
+    const of = new Map<number, PublicShopProduct>();
+    for (const id of cart.keys()) {
+        const p = buyable.get(id)?.product;
+        const full = p ? byId.get(p.id) : undefined;
+        if (full) of.set(full.id, full);
+    }
+    return relatedBlock([...of.values()], true);
 }
 
 function catalogView(): HTMLElement[] {
@@ -1180,8 +1456,10 @@ function catalogView(): HTMLElement[] {
     kids.push(hero);
     if (m.closed) kids.push(el('div', { cls: 's-closed', role: 'status', text: m.closed }));
     const tools: HTMLElement[] = [];
+    searchEl = null;
     if (m.display.show_search) {
         const input = el('input', { type: 'search', placeholder: 'Buscar productos', 'aria-label': 'Buscar productos', value: query, 'data-testid': 'shop-search' });
+        searchEl = input;
         input.addEventListener('input', () => {
             query = input.value;
             paintGrid();
@@ -1201,23 +1479,50 @@ function catalogView(): HTMLElement[] {
         sort = sortSel.value as typeof sort;
         paintGrid();
     });
-    tools.push(sortSel);
-    kids.push(el('div', { cls: 's-tools' }, tools));
+    // v0.1.521 — Los filtros, sólo si hay algo que filtrar.
+    const facets = facetsNow();
+    filterBtnEl = null;
+    filterPanelEl = null;
+    countEl = null;
+    if (facets.price || facets.attributes.length > 0 || facets.offers) {
+        const b = el('button', { type: 'button', cls: 's-sort s-filter', 'aria-controls': 's_filters', 'data-testid': 'shop-filters' });
+        b.addEventListener('click', () => {
+            filtersOpen = !filtersOpen;
+            paintFilterPanel();
+            if (filtersOpen) paintGrid();
+        });
+        filterBtnEl = b;
+        filterPanelEl = el('div', { cls: 's-fls', id: 's_filters', hidden: true });
+    } else filters = emptyShopFilters();
+    const listTools = [filterBtnEl, sortSel].filter((x): x is HTMLElement => x !== null);
+    // Con página de inicio, ordenar y filtrar van con la lista (abajo de las secciones), no arriba de los banners.
+    homeEl = homeView();
+    listHeadEl = null;
+    listTitleEl = null;
+    if (!homeEl) tools.push(...listTools);
+    if (tools.length > 0) kids.push(el('div', { cls: 's-tools' }, tools));
+    chipsEl = null;
     if (m.display.show_categories && m.categories.length > 0) {
-        const chips = el('div', { cls: 's-cats', role: 'group', 'aria-label': 'Categorías' });
+        chipsEl = el('div', { cls: 's-cats', role: 'group', 'aria-label': 'Categorías' });
         const chip = (label: string, value: string | null): HTMLElement => {
-            const b = el('button', { type: 'button', cls: 's-chip', text: label, 'aria-pressed': category === value ? 'true' : 'false' });
+            const b = el('button', { type: 'button', cls: 's-chip', text: label, 'aria-pressed': category === value ? 'true' : 'false', 'data-v': value ?? '' });
             b.addEventListener('click', () => {
-                category = value;
-                for (const c of chips.children) c.setAttribute('aria-pressed', 'false');
-                b.setAttribute('aria-pressed', 'true');
-                paintGrid();
+                browseAll = false;
+                if (homeEl && value === null) resetHome();
+                setCategory(value);
             });
             return b;
         };
-        chips.append(chip('Todo', null), ...m.categories.map((c) => chip(c, c)));
-        kids.push(chips);
+        chipsEl.append(chip(homeEl ? 'Inicio' : 'Todo', null), ...m.categories.map((c) => chip(c, c)));
+        kids.push(chipsEl);
     }
+    if (homeEl) {
+        listTitleEl = el('h2', { cls: 's-lh-t', tabindex: '-1', text: 'Todos los productos' });
+        listHeadEl = el('div', { cls: 's-lh' }, [listTitleEl, el('div', { cls: 's-lh-tools' }, listTools)]);
+        kids.push(homeEl, listHeadEl);
+    }
+    if (filterPanelEl) kids.push(filterPanelEl);
+    paintFilterPanel();
     gridEl = el('div', { cls: 's-grid', 'data-testid': 'shop-grid' });
     kids.push(gridEl);
     if (m.truncated) kids.push(el('p', { cls: 's-more', text: 'Usa el buscador para encontrar más productos.' }));
@@ -1371,7 +1676,9 @@ function renderOverlay(): void {
     // v0.1.414 — Redibujar la misma capa (elegir talla, sumar una unidad) no
     // repite la animación de entrada, conserva el scroll y deja el foco donde estaba.
     const prev = ovRoot.querySelector<HTMLElement>('.s-sheet');
-    const same = prev !== null && prev.dataset.testid === box.dataset.testid;
+    // v0.1.521 — Otro producto (un relacionado) empieza desde arriba.
+    if (overlay.kind === 'product') box.dataset.id = String(overlay.id);
+    const same = prev !== null && prev.dataset.testid === box.dataset.testid && prev.dataset.id === box.dataset.id;
     const scroll = same ? (prev.querySelector<HTMLElement>('.s-sb')?.scrollTop ?? 0) : 0;
     const focusKey = keepFocus ? ((document.activeElement as HTMLElement | null)?.dataset.k ?? null) : null;
     if (same) {
@@ -1841,6 +2148,8 @@ function productSheet(id: number, imageIdx: number, selIn?: Array<string | null>
         body.push(el('div', { cls: 's-detail' }, [gallery, el('div', { cls: 's-d-info' }, info)]));
         if (layout === 'wide' && descSection) body.push(descSection);
     }
+    const rel = relatedBlock([p], false);
+    if (rel) body.push(rel);
     // v0.1.424 — En el celular: el precio y el botón quedan fijos abajo.
     let foot: Node[] | null = null;
     if (look.sticky_bar && buyItem && barPrice && !meta!.closed && !soldOut(buyItem) && buyItem.price !== null) {
@@ -1937,6 +2246,8 @@ function cartSheet(flash?: number): HTMLElement {
     const body: Node[] = [];
     if (added) body.push(el('div', { cls: 's-added', role: 'status', 'data-testid': 'shop-added' }, [icon('check'), el('span', { text: `Agregaste «${added.title}» al carrito` })]));
     body.push(...est.lines.map((l) => cartLine(l, flash)));
+    const rel = cartRelated();
+    if (rel) body.push(rel);
     const keep = actionButton('Seguir comprando', closeOverlay, 's-link s-keep', 'shop-keep-shopping');
     return sheet('drawer', `Tu carrito (${cartCount()})`, body, [...cartSummary(est), keep], 'shop-cart');
 }
@@ -1963,7 +2274,7 @@ function paintCartPage(): void {
     }
     cartPageEl.replaceChildren(
         head,
-        el('div', { cls: 's-cp' }, [el('div', { cls: 's-cp-lines' }, est.lines.map((l) => cartLine(l))), el('aside', { cls: 's-cp-sum' }, cartSummary(est))]),
+        el('div', { cls: 's-cp' }, [el('div', { cls: 's-cp-lines' }, [...est.lines.map((l) => cartLine(l)), cartRelated()]), el('aside', { cls: 's-cp-sum' }, cartSummary(est))]),
     );
 }
 
@@ -2139,7 +2450,7 @@ function cxHead(home: { label: string; go: () => void }): HTMLElement {
         m.logo_url ? el('img', { src: m.logo_url, alt: m.company || m.title }) : null,
         !m.logo_url || m.title ? el('span', { text: m.title || m.company }) : null,
     ]);
-    brand.addEventListener('click', () => goCatalog());
+    brand.addEventListener('click', goHome);
     const bag = el('button', { cls: 's-cx-bag', type: 'button', 'aria-label': home.label, title: home.label, 'data-testid': 'shop-cx-bag' }, [icon('bag')]);
     bag.addEventListener('click', home.go);
     // Las dos mitades siguen a las columnas de abajo: el logo sobre el formulario y la bolsa sobre el resumen.
@@ -2690,7 +3001,7 @@ function checkoutView(): HTMLElement[] {
     const back = el('button', { type: 'button', cls: 's-back' }, [icon('back'), 'Seguir comprando']);
     back.addEventListener('click', goCatalog);
 
-    const you = pv(el('section', { cls: 's-sec' }, [el('h3', { 'aria-level': '2', text: 'Tus datos' }), el('div', { cls: 's-fields' }, ownFields())]), 'cx-you');
+    const you = pv(el('section', { cls: 's-sec' }, [el('h3', { 'aria-level': '2', text: 'Tus datos' }), el('div', { cls: 's-fields' }, ownFields()), recoverBlock()]), 'cx-you');
 
     const deliveryOpts = el('div', { cls: 's-opts', role: 'radiogroup', 'aria-label': 'Cómo recibes tu pedido' });
     for (const d of m.delivery) {
@@ -3146,6 +3457,103 @@ function ensureStamp(): void {
     });
 }
 
+/** El sello firmado de la página, ya con los 3 segundos que pide el servidor. */
+async function readyStamp(): Promise<string> {
+    if (!co.stamp) {
+        const r = await api<{ stamp: string }>('/stamp');
+        if (r.ok) {
+            co.stamp = r.data.stamp;
+            co.stampAt = Date.now();
+        }
+    }
+    const wait = 3200 - (Date.now() - co.stampAt);
+    if (wait > 0) await new Promise((r) => window.setTimeout(r, wait));
+    return co.stamp ?? '';
+}
+
+// ── v0.1.521 (ADR-S124): recordar la compra sin terminar ──
+//
+// La casilla NUNCA viene marcada: marcarla es la autorización para escribirle.
+// Desmarcarla borra lo guardado. Si vuelve a esta página en la misma pestaña,
+// se ve como la dejó.
+
+let recoverCb: HTMLInputElement | null = null;
+let recoverMsg: HTMLElement | null = null;
+let recoverTimer = 0;
+let recoverSaved = '';
+
+function recoverBlock(): HTMLElement | null {
+    recoverCb = null;
+    recoverMsg = null;
+    if (!meta?.recover || subscribingId !== null) return null;
+    recoverCb = el('input', { type: 'checkbox', id: 'c_recover', checked: sessionGet(RECOVER_KEY) !== null, 'data-testid': 'shop-recover', 'aria-describedby': 'c_recover_m' });
+    recoverMsg = el('div', { cls: 's-fhelp', id: 'c_recover_m', role: 'status' });
+    recoverSaved = '';
+    recoverCb.addEventListener('change', () => {
+        if (recoverCb?.checked) void saveRecover();
+        else void undoRecover();
+    });
+    for (const k of ['email', 'name', 'phone']) inputs[k]?.addEventListener('change', scheduleRecover);
+    return pv(el('div', { cls: 's-recover' }, [el('label', { cls: 's-check', for: 'c_recover' }, [recoverCb, el('span', { text: SHOP_RECOVER_CONSENT_TEXT })]), recoverMsg]), 'cx-recover');
+}
+
+function scheduleRecover(): void {
+    if (!recoverCb?.checked || DRY) return;
+    window.clearTimeout(recoverTimer);
+    recoverTimer = window.setTimeout(() => void saveRecover(), 700);
+}
+
+async function saveRecover(): Promise<void> {
+    const cb = recoverCb;
+    const msg = recoverMsg;
+    if (!cb || !msg || DRY || co.sending) return;
+    const v = (k: string): string => (inputs[k]?.value ?? '').trim();
+    const email = v('email').toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+        msg.textContent = 'Escribe tu correo arriba y lo guardamos.';
+        return;
+    }
+    const body = { email, name: v('name'), phone: v('phone'), lines: [...cart].map(([product_id, qty]) => ({ product_id, qty })), consent: true };
+    const key = JSON.stringify(body);
+    if (body.lines.length === 0 || key === recoverSaved) return;
+    const stamp = await readyStamp();
+    // Mientras se esperaba la desmarcó, o ya está haciendo el pedido.
+    if (!cb.checked || co.sending) return;
+    const r = await api<{ undo: string | null }>('/cart', { method: 'POST', body: JSON.stringify({ ...body, stamp, website: trapValue(hpInput) }) });
+    if (r.ok && r.data.undo) {
+        recoverSaved = key;
+        sessionSet(RECOVER_KEY, r.data.undo);
+        // La desmarcó justo mientras se guardaba.
+        if (!cb.checked) return void undoRecover();
+        msg.textContent = `Listo. Si no terminas la compra, te escribimos una vez a ${email}.`;
+    } else msg.textContent = r.ok ? '' : r.error.message || 'No se pudo guardar el carrito. Puedes seguir con tu compra.';
+}
+
+async function undoRecover(): Promise<void> {
+    window.clearTimeout(recoverTimer);
+    recoverSaved = '';
+    if (recoverMsg) recoverMsg.textContent = '';
+    const undo = sessionGet(RECOVER_KEY);
+    sessionSet(RECOVER_KEY, null);
+    if (undo && !DRY) await api('/cart/undo', { method: 'POST', body: JSON.stringify({ undo }) });
+}
+
+/** `?carrito=<código>` (el enlace del correo): devuelve el carrito; con `&avisos=no`, deja de escribirle. */
+async function openSavedCart(code: string, stop: boolean): Promise<void> {
+    if (stop) {
+        const r = await api(`/cart/${code}/stop`, { method: 'POST', body: '{}' });
+        toast(r.ok ? 'Listo: no te escribimos más por este carrito.' : 'Ese carrito ya no está guardado: no te vamos a escribir.');
+        return;
+    }
+    const r = await api<{ lines: Array<{ product_id: number; qty: number }>; coupon: string }>(`/cart/${code}`);
+    if (!r.ok) {
+        toast('Ese carrito ya no está guardado.');
+        return;
+    }
+    if (r.data.coupon) sessionSet(COUPON_KEY, r.data.coupon);
+    handleCartLink(r.data.lines.map((l) => ({ id: l.product_id, qty: l.qty })), true);
+}
+
 interface CaptchaApi {
     render: (el: HTMLElement, opts: Record<string, unknown>) => unknown;
     reset: (id?: unknown) => void;
@@ -3282,16 +3690,8 @@ async function placeOrder(): Promise<void> {
     co.sending = true;
     paintSubmit();
     try {
-        if (!co.stamp) {
-            const r = await api<{ stamp: string }>('/stamp');
-            if (r.ok) {
-                co.stamp = r.data.stamp;
-                co.stampAt = Date.now();
-            }
-        }
         // El servidor rechaza un pedido hecho en menos de 3 s desde que se abrió la compra.
-        const wait = 3200 - (Date.now() - co.stampAt);
-        if (wait > 0) await new Promise((r) => window.setTimeout(r, wait));
+        await readyStamp();
         const v = (k: string): string => (inputs[k]?.value ?? '').trim();
         const customer = { name: v('name'), email: v('email').toLowerCase(), phone: v('phone'), document: v('document'), address: needsAddress() ? v('address') : '', city: needsAddress() ? v('city') : '', notes: v('notes') };
         storageSet(CUSTOMER_KEY, JSON.stringify({ name: customer.name, email: customer.email, phone: customer.phone, document: customer.document, address: customer.address, city: customer.city }));
@@ -3318,7 +3718,11 @@ async function placeOrder(): Promise<void> {
             method: 'POST',
             body: JSON.stringify({ ...body, send_id }),
         });
-        if (res.ok) sendIds.reset();
+        if (res.ok) {
+            sendIds.reset();
+            // Ya compró: el servidor cerró su carrito guardado.
+            sessionSet(RECOVER_KEY, null);
+        }
         if (!res.ok) {
             if (meta.captcha) resetCaptcha();
             const e = res.error;
@@ -3816,6 +4220,12 @@ function goCatalog(): void {
     window.scrollTo({ top: 0 });
 }
 
+/** v0.1.521 — El logo: con página de inicio, vuelve a ella (sin la búsqueda ni los filtros de antes). */
+function goHome(): void {
+    if (meta?.home) resetHome();
+    goCatalog();
+}
+
 /** v0.1.421 — La página del carrito. */
 function goCart(): void {
     view = 'cart';
@@ -3923,6 +4333,15 @@ function render(): void {
     // v0.1.423 — Llegó a la dirección de un producto (`/p/…`): abre en su ficha.
     if (SITE && SITE.product_id !== null && byId.has(SITE.product_id) && view === 'catalog') {
         openOverlay({ kind: 'product', id: SITE.product_id, image: 0 });
+    }
+    // v0.1.521 — El enlace del recordatorio (se quita de la dirección: recargar no lo repite).
+    const saved = qs.get('carrito');
+    if (saved !== null && !DRY) {
+        const url = new URL(location.href);
+        url.searchParams.delete('carrito');
+        url.searchParams.delete('avisos');
+        history.replaceState(null, '', url.pathname + url.search);
+        if (SHOP_CART_CODE_RE.test(saved)) void openSavedCart(saved, qs.get('avisos') === 'no');
     }
     const wanted = Number(qs.get('producto'));
     if (qs.has('producto') && !BOOT.preview) {
@@ -4052,6 +4471,12 @@ const PV_MARKS: ReadonlyArray<readonly [string, ShopEditTargetId]> = [
     ['.s-hero', 'hero'],
     ['.s-tools', 'browse'],
     ['.s-cats', 'categories'],
+    ['.s-hb', 'home'],
+    ['.s-hs-head', 'home'],
+    ['.s-hs-more', 'home'],
+    ['.s-filter', 'filters'],
+    ['.s-fls', 'filters'],
+    ['.s-relbox', 'related'],
     ['.s-card .s-media', 'image'],
     ['.s-card .s-title', 'name'],
     ['.s-card .s-price', 'price'],
