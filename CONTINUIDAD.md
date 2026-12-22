@@ -458,6 +458,26 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Skill de Mercado Pago (2026-12-22, sin release)** — pedido: «analiza todo lo
+que se hizo… para hacer una skill para yo poder integrar mercadopago a otras de
+mis apps… y en lo de suscripciones con cobro recurrente automatizado». Está en
+`.claude/skills/mercadopago-integracion/`: guía, código suelto para copiar
+(TypeScript y PHP/WordPress, PostgreSQL y MySQL), Mercado Pago simulado y
+pruebas (`node --test scripts/pruebas/*.test.mjs`; las de bases piden
+`PRUEBA_PG_URL` / `PRUEBA_MYSQL`). No es código de la app ni lo importa nadie. Se
+le mandó el `.skill`. **Al compararla con la documentación oficial salieron
+diferencias en NUESTRO código, sin corregir (espera respuesta del usuario)**:
+(1) el nombre de la suscripción admite 60 caracteres y mandamos hasta 200
+(`subscription-gateway.ts:135`) o sin tope (`mercadopago.provider.ts:132`): uno
+largo daría 400 al crearla; (2) la revisión de respaldo de pagos pide páginas
+de 100 y Mercado Pago documenta 50 (`mercadopago.provider.ts:433`): si las
+recorta, corta tras la primera; (3) una suscripción que Mercado Pago pausa SOLO
+por falta de pago se muestra «Pausada» en vez de vencida, y a una pausada se le
+deja cambiar el valor (responde 400); (4) la ayuda dice que el token `TEST-`
+sirve para ensayar suscripciones y que aceptan débito: la documentación dice
+que no (en Colombia sólo crédito y saldo). Sigue sin probarse un cobro ni una
+suscripción creados con credenciales reales.
+
 **Estilos de la ficha diseñada (2026-12-20) — v0.1.517, ADR-S122**: el
 usuario dijo que los diseños actuales «no me gustan»; se analizó (el editor y
 el modelo v3 alcanzan, lo feo era la capa visual), se hizo la maqueta con tres
