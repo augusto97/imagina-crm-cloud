@@ -471,6 +471,17 @@ maqueta del editor de automatizaciones a pantalla completa (E7 de
 construirlo hasta que la apruebe. Siguen en el banco de ideas, sin pedir:
 favoritos (D15), D16, D17 y D18.
 
+**Segunda ronda de esa maqueta (2026-12-22)**: al usuario no le gustó el
+LIENZO («viejito», «básico», «simple»); las barras de arriba y de los lados
+le parecen bien. Se rehízo sólo el lienzo, en la misma maqueta, con tres
+formas de ver el mismo flujo que se cambian desde su barra: **A · Tarjetas**
+(cada paso muestra lo que hace: a quién va el correo, los días de la espera,
+la condición), **B · Mapa** (de izquierda a derecha, con «Actividad»: cuántos
+pasaron por cada camino) y **C · Momentos** (agrupado por cuándo pasa).
+Además: `+` en cada unión con menú de pasos, sugerencia de paso siguiente,
+notas, acercar y mover, minimapa, prueba animada con el resultado sobre cada
+paso y modo oscuro. **Esperando su elección; no construirlo antes.**
+
 **Revisión general de la app (2026-12-22) — v0.1.519** — pedido: «has una
 revisión de todos los módulos… corregir y mejorar todo lo que veas mejorable».
 Se recorrió toda la app y la consola de plataforma (más de 100 pantallas en
