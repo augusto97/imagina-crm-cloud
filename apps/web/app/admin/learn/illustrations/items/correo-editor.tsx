@@ -71,7 +71,7 @@ export default function CorreoEditor(): JSX.Element {
                     {/* Panel izquierdo */}
                     <div style={{ position: 'absolute', left: 0, top: 30, bottom: 0, width: 118, borderRight: `1px solid ${C.border}`, padding: 7 }}>
                         <span style={{ display: 'flex', gap: 2, marginBottom: 7 }}>
-                            {['Agregar', 'Estructura', 'Estilo'].map((o, i) => (
+                            {['Agregar', 'Estructura'].map((o, i) => (
                                 <span key={o} style={{ flex: 1, height: 16, borderRadius: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', background: i === 0 ? primary(0.12) : 'transparent' }}>
                                     <T size={6.5} weight={700} color={i === 0 ? primary() : C.mutedFg}>
                                         {o}
@@ -125,7 +125,7 @@ export default function CorreoEditor(): JSX.Element {
 
                     <div data-a="" style={{ position: 'absolute', left: 326, top: 110, right: 10, textAlign: 'center', opacity: 0, animationName: 'cd-hint' }}>
                         <T size={7.5} color={C.mutedFg} style={{ whiteSpace: 'normal', display: 'block', lineHeight: 1.4 }}>
-                            Toca un bloque en la vista previa para editarlo.
+                            Estilo general: vale para todo el correo.
                         </T>
                     </div>
                     {/* Inspector */}
@@ -155,7 +155,7 @@ export default function CorreoEditor(): JSX.Element {
                         </T>
                         <span style={{ height: 19, borderRadius: 5, border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', padding: '0 6px' }}>
                             <T size={7.5} weight={700} color={primary()}>
-                                {'{{pago.link}}'}
+                                Link de pago
                             </T>
                         </span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>

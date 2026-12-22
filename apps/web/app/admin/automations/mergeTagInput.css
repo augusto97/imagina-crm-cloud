@@ -1,0 +1,156 @@
+/* v0.1.524 — La casilla con variables (MergeTagInput): el texto y sus etiquetas. */
+.imtag-box {
+    container-type: inline-size;
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid hsl(var(--imcrm-input));
+    border-radius: 8px;
+    background: hsl(var(--imcrm-card));
+    box-shadow: var(--imcrm-shadow-inset);
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--imcrm-foreground));
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+.imtag-box:focus-within {
+    border-color: hsl(var(--imcrm-primary));
+    box-shadow: 0 0 0 4px hsl(var(--imcrm-primary) / 0.15);
+}
+.imtag-multi {
+    flex-direction: column;
+    align-items: stretch;
+}
+.imtag-bare,
+.imtag-bare:focus-within {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+}
+.imtag-content {
+    flex: 1;
+    min-width: 0;
+}
+.imtag-editor {
+    min-height: calc(var(--imtag-min) + 14px);
+    max-height: var(--imtag-max);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 7px 0 7px 12px;
+    outline: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.imtag-multi .imtag-editor {
+    padding-right: 12px;
+}
+.imtag-bare .imtag-editor {
+    padding-left: 0;
+}
+.imtag-editor p {
+    margin: 0;
+}
+.imtag-editor p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: hsl(var(--imcrm-muted-foreground));
+}
+
+.imtag {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0 6px;
+    margin: 0 1px;
+    border-radius: 5px;
+    background: hsl(var(--imcrm-primary) / 0.12);
+    color: color-mix(in srgb, hsl(var(--imcrm-primary)) 78%, hsl(var(--imcrm-foreground)));
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.93em;
+    font-weight: 500;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.imtag:hover {
+    background: hsl(var(--imcrm-primary) / 0.2);
+}
+.imtag-still {
+    line-height: 1.5;
+    vertical-align: baseline;
+    overflow: visible;
+    font-size: 1em;
+    cursor: help;
+}
+.imtag-missing,
+.imtag-missing:hover {
+    background: hsl(var(--imcrm-warning) / 0.18);
+    color: hsl(var(--imcrm-warning-ink));
+}
+.imtag-selected,
+.imtag-editor .imtag.ProseMirror-selectednode {
+    outline: 2px solid hsl(var(--imcrm-primary));
+    outline-offset: 0;
+}
+
+.imtag-add {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 26px;
+    min-width: 26px;
+    margin: 4px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: hsl(var(--imcrm-muted-foreground));
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.imtag-add:hover,
+.imtag-add[data-state='open'] {
+    background: hsl(var(--imcrm-accent));
+    color: hsl(var(--imcrm-foreground));
+}
+.imtag-add:focus-visible {
+    outline: 2px solid hsl(var(--imcrm-ring));
+}
+.imtag-multi .imtag-add {
+    align-self: flex-start;
+    margin-top: 0;
+    margin-left: 6px;
+}
+.imtag-bare.imtag-multi .imtag-add {
+    margin-left: -6px;
+}
+.imtag-add-text {
+    display: none;
+}
+@container (min-width: 230px) {
+    .imtag-box:is(:not(.imtag-bare), .imtag-multi) > .imtag-add .imtag-add-text {
+        display: inline;
+    }
+}
+@media (pointer: coarse) {
+    .imtag-add {
+        height: 34px;
+        min-width: 34px;
+        margin: 2px;
+    }
+    .imtag-editor {
+        /* Con menos de 16 px, el iPhone hace zoom al tocar la casilla. */
+        font-size: 16px;
+        line-height: 24px;
+        padding-block: 6px;
+    }
+}

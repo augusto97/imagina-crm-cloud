@@ -458,6 +458,11 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Panel del paso y editor de correos (2026-12-22) — v0.1.524** — pedido: «Esa
+barra lateral derecha creo que también se podría mejorar. Y el editor de correos
+también». Hecho (§11). Pendiente: ver las plantillas nuevas en Gmail y Outlook
+reales; aquí sólo se probó la vista previa y el envío de prueba.
+
 **Automatizaciones, tienda, formularios y demás módulos (2026-12-22) —
 v0.1.520** — pedido: «¿Y qué más se puede mejorar u optimizar? Ejemplo, el
 módulo de automatizaciones… no sé si se siente incompleto… el de tienda… Haz
@@ -1907,6 +1912,39 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.524 (panel del paso y editor de correos rediseñados)**
+  — Pedido, con captura del editor de automatizaciones: «Esa barra lateral derecha
+  creo que también se podría mejorar. Y el editor de correos también». Sin
+  migración ni endpoint. Notas en ADR-S126 (punto 10) y ADR-S34.
+  **Variables con nombre**: toda casilla de texto con variables es un editor
+  pequeño (`MergeTagInput.tsx`, TipTap) que dibuja `{{cliente}}` como la etiqueta
+  «Cliente»; el texto guardado es EXACTAMENTE el mismo (`mergeTagText.ts`, ida y
+  vuelta con prueba). `{{` y unas letras sugiere campos (`TagSuggest.tsx`, también
+  sobre el correo); tocar la etiqueta cambia cómo se escribe (`|larga`,
+  `|moneda`…) con un ejemplo. Las ayudas usan `TagText`, sin
+  códigos a la vista. Lo usan automatizaciones, documentos, mesa de ayuda y el
+  campo Botón.
+  **Panel del paso**: el tipo se cambia desde el encabezado, duplicar y quitar van
+  en «⋯», lo que casi no se toca queda en renglones (`OptionRow.tsx`) y «Enviar
+  email» es un redactor (Para, Asunto, mensaje). Las grillas del panel miden su
+  propio ancho (`auto-fit`), no el de la pantalla: con `sm:` se encimaban.
+  **Editor de correos** (`email/`): cabecera de bandeja con el asunto y el texto de
+  vista previa editables (entran en deshacer; `onApply(design, {subject,
+  preheader})`), «Estilo general» a la derecha cuando no hay bloque elegido, 12
+  secciones listas, «+» entre bloques, escribir sobre el correo con doble clic (el
+  editor vive en la app y sólo se MONTA en un nodo del iframe, que sigue sin
+  `allow-scripts`) y 11 plantillas, 4 nuevas. En el celular, barra de abajo.
+  `renderEmailHtml` sólo suma `tagLabel`, para la vista previa: el HTML que se
+  envía no cambia (con prueba).
+  **Queda**: probar la entrega real de las plantillas nuevas en Gmail y Outlook.
+- **2026-12-22 · v0.1.523 (la barra del grupo ya no se transparenta; sale junto con la v0.1.524)**
+  — Pedido, con captura: «en las listas cuando paso el mouse por la barra fija
+  de la lista veo que se está transparentando». En la tabla agrupada, el gris del
+  mouse (`hover:bg-muted/40`) REEMPLAZABA el fondo sólido de la barra fija y se
+  veían pasar las filas detrás; ahora se pinta encima, como imagen de fondo
+  (`GroupedTableView.tsx`). Mismo defecto en el encabezado fijo de la tabla de los
+  tableros (`TableWidget.tsx`, fondo al 60 %): sólido. Comprobado en el navegador,
+  claro y oscuro (la barra de la lista). Sin novedad ni migración.
 - **2026-12-22 · v0.1.522 (editor de automatizaciones a pantalla completa, con tres vistas)**
   — Pedido, tras dos rondas de maqueta: «me gustan todas, déjalas como vistas y
   constrúyelo». Sin migración. ADR-S126. Se retiran los modos «Flujo» y «Lienzo».

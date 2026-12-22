@@ -404,6 +404,8 @@ export interface EmailRenderOptions {
      * seleccionarlo con un click.
      */
     preview?: boolean;
+    /** v0.1.524 — en la vista previa del editor, el nombre de una variable (`{{cliente}}` → «Cliente»). */
+    tagLabel?: (raw: string) => string;
     /** Bloque seleccionado en el editor (se resalta). */
     selectedId?: string | null;
     /**
@@ -491,7 +493,9 @@ function inline(ctx: Ctx, template: string): string {
         TAG_RE.lastIndex = 0;
         for (let m = TAG_RE.exec(template); m; m = TAG_RE.exec(template)) {
             out += escapeEmailHtml(template.slice(last, m.index));
-            out += `<span style="background-color:#e0f2fe;color:#075985;border-radius:4px;padding:0 4px;font-family:Menlo,Consolas,monospace;font-size:0.85em;">${escapeEmailHtml(m[0])}</span>`;
+            out += ctx.o.tagLabel
+                ? `<span title="${escapeEmailHtml(m[0])}" style="background-color:#e0f2fe;color:#075985;border-radius:5px;padding:0 5px;">${escapeEmailHtml(ctx.o.tagLabel(m[0]))}</span>`
+                : `<span style="background-color:#e0f2fe;color:#075985;border-radius:4px;padding:0 4px;font-family:Menlo,Consolas,monospace;font-size:0.85em;">${escapeEmailHtml(m[0])}</span>`;
             last = m.index + m[0].length;
         }
         TAG_RE.lastIndex = 0;

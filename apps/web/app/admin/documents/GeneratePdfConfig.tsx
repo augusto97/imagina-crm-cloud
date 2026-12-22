@@ -1,18 +1,20 @@
 import { lazy, Suspense, useContext, useState } from 'react';
-import { FileText, Paintbrush, Plus } from 'lucide-react';
+import { Paintbrush, Paperclip, Plus } from 'lucide-react';
 import type { DocDesign } from '@imagina-base/shared';
 
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import { __ } from '@/lib/i18n';
+import { __, sprintf } from '@/lib/i18n';
 import type { ActionSpec } from '@/types/automation';
 import type { FieldEntity } from '@/types/field';
 
 import { AutomationEditorListContext } from '../automations/config-editors';
 import { MergeTagInput } from '../automations/MergeTagInput';
+import { OptionRow } from '../automations/OptionRow';
 import { DocumentStarterDialog } from './DocumentStarterDialog';
 import { useDocumentTemplates } from './useDocuments';
+import { TagText } from '../automations/TagText';
 
 const DocumentDesigner = lazy(() => import('./DocumentDesigner'));
 
@@ -126,7 +128,7 @@ export function GeneratePdfConfig({
                     </Select>
                 )}
                 <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
-                    {__('Sin guardar no ocupa espacio: {{pdf.link}} es un enlace de 30 días que arma el PDF al abrirlo (con los datos de ese momento). Guardado queda como archivo del registro: ocupa espacio del plan, salvo que la empresa use su propio almacenamiento (Ajustes → Almacenamiento).')}
+                    <TagText>{__('Sin guardar no ocupa espacio: {{pdf.link}} es un enlace de 30 días que arma el PDF al abrirlo (con los datos de ese momento). Guardado queda como archivo del registro: ocupa espacio del plan, salvo que la empresa use su propio almacenamiento (Ajustes → Almacenamiento).')}</TagText>
                 </p>
             </div>
 
@@ -162,34 +164,36 @@ export function EmailPdfAttachments({
     const templates = useDocumentTemplates(listId);
     const launcher = useDesignerLauncher(listId, fields, (id) => !value.includes(id) && onChange([...value, id]));
     const list = templates.data ?? [];
+    const chosen = list.filter((t) => value.includes(t.id));
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5" data-testid="email-pdf-attachments">
-            <Label className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs">
-                <FileText className="imcrm-h-3.5 imcrm-w-3.5" />
-                {__('Adjuntar PDF')}
-            </Label>
+        <OptionRow
+            icon={Paperclip}
+            title={__('Adjuntar PDF')}
+            summary={chosen.length === 0 ? __('Ninguno') : chosen.length === 1 ? chosen[0]!.name : sprintf(__('%d archivos'), chosen.length)}
+            on={chosen.length > 0}
+            testId="email-pdf-attachments"
+        >
             {list.length === 0 ? (
-                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Diseña una plantilla de documento (cuenta de cobro, recibo) y mándala adjunta en este correo.')}</p>
+                <p className="imcrm-m-0 imcrm-text-xs imcrm-text-muted-foreground">{__('Diseña una plantilla de documento (cuenta de cobro, recibo) y mándala adjunta en este correo.')}</p>
             ) : (
-                <div className="imcrm-flex imcrm-flex-col imcrm-gap-0.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-1">
+                <div className="imcrm--mx-1 imcrm-flex imcrm-flex-col">
                     {list.map((t) => (
-                        <label key={t.id} className="imcrm-flex imcrm-cursor-pointer imcrm-items-center imcrm-gap-2 imcrm-rounded imcrm-px-2 imcrm-py-1 imcrm-text-xs hover:imcrm-bg-accent">
+                        <label key={t.id} className="imcrm-flex imcrm-min-h-8 imcrm-cursor-pointer imcrm-items-center imcrm-gap-2 imcrm-rounded imcrm-px-1 imcrm-text-[13px] hover:imcrm-bg-accent">
                             <input
                                 type="checkbox"
                                 checked={value.includes(t.id)}
                                 onChange={(e) => onChange(e.target.checked ? [...value, t.id] : value.filter((x) => x !== t.id))}
                             />
-                            <span className="imcrm-flex-1 imcrm-truncate">{t.name}</span>
-                            <span className="imcrm-text-[10px] imcrm-text-muted-foreground">PDF</span>
+                            <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">{t.name}</span>
                         </label>
                     ))}
                 </div>
             )}
-            <Button type="button" variant="ghost" size="sm" className="imcrm-self-start imcrm-gap-1.5 imcrm-px-1 imcrm-text-primary" onClick={launcher.create} disabled={listId === undefined}>
+            <Button type="button" variant="outline" size="sm" className="imcrm-self-start imcrm-gap-1.5" onClick={launcher.create} disabled={listId === undefined}>
                 <Plus className="imcrm-h-3.5 imcrm-w-3.5" />
                 {__('Nueva plantilla de documento')}
             </Button>
             {launcher.ui}
-        </div>
+        </OptionRow>
     );
 }

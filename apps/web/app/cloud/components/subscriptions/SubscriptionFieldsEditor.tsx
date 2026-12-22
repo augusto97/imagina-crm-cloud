@@ -86,7 +86,7 @@ export function SubscriptionFieldsEditor({
                     const value = choices[role];
                     const compatible = fields.filter((f) => (SUBSCRIPTION_FIELD_TYPES[role] as readonly string[]).includes(f.type));
                     return (
-                        <label key={role} className="imcrm-grid imcrm-gap-1 sm:imcrm-grid-cols-[11rem_1fr] sm:imcrm-items-center">
+                        <label key={role} className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] imcrm-items-center imcrm-gap-1">
                             <span className="imcrm-text-xs">
                                 <span className="imcrm-font-medium imcrm-text-foreground">{__(SUBSCRIPTION_FIELD_LABELS[role])}</span>
                                 <span className="imcrm-block imcrm-text-[11px] imcrm-text-muted-foreground">{__(SUB_ROLE_HINTS[role])}</span>
@@ -129,7 +129,7 @@ export function SubscriptionFieldsEditor({
                         data-testid="imcrm-subscription-fields-save"
                     >
                         <Columns3 className="imcrm-h-3.5 imcrm-w-3.5" />
-                        {current === null ? __('Guardar las suscripciones en estas columnas') : __('Guardar cambios')}
+                        {current === null ? __('Guardar en estas columnas') : __('Guardar cambios')}
                     </Button>
                     {!dirty && current !== null && <span className="imcrm-text-xs imcrm-text-muted-foreground">{__('Listo: así quedan.')}</span>}
                 </div>

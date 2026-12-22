@@ -110,6 +110,9 @@ export function variableLabel(path: string, fields: FieldEntity[]): string {
     const clean = path.split('|')[0]!.trim();
     const field = fields.find((f) => f.slug === clean.replace(/^before\./, ''));
     if (field) return field.label;
+    const person = /^(?:before\.)?([^.]+)\.(nombre|email)$/.exec(clean);
+    const who = person ? fields.find((f) => f.slug === person[1]) : undefined;
+    if (who && person) return person[2] === 'email' ? `${who.label} · ${__('correo')}` : who.label;
     if (clean === 'record.id') return __('ID del registro');
     if (clean === 'date.today') return __('Hoy');
     const parts = clean.split('.').filter((p) => !/^\d+$/.test(p));

@@ -32,16 +32,16 @@ async function openDesigner(ctx) {
     await newAutomation(ctx);
     await addEmailAction(ctx);
     await page.locator('[data-testid="email-mode"] button:has-text("Diseño visual")').first().click();
-    await page.locator('button:has-text("Recordatorio de pago")').first().waitFor({ state: 'visible', timeout: 60000 });
+    await page.locator('[data-template="payment"]').first().waitFor({ state: 'visible', timeout: 60000 });
     await sleep(1200);
-    await page.locator('button:has-text("Recordatorio de pago")').first().click();
+    await page.locator('[data-template="payment"]').first().click();
     await page.locator(FRAME).first().waitFor({ state: 'visible', timeout: 30000 });
     await sleep(2500);
 }
 
 /** Cierra el editor sin aplicar nada. */
 async function closeDesigner({ page, sleep }) {
-    await page.locator('button:has-text("Cancelar")').first().click().catch(() => {});
+    await page.locator('[data-testid="email-designer-cancel"]').first().click().catch(() => {});
     await sleep(600);
     const discard = page.locator('[role="alertdialog"] button:has-text("Descartar"), [role="dialog"] button:has-text("Descartar")');
     if (await discard.count()) await discard.first().click().catch(() => {});
@@ -62,11 +62,11 @@ export default [
                     await sleep(800);
                 },
             },
-            { click: '[data-testid="email-mode"] button:has-text("Diseño visual")', then: 'button:has-text("Recordatorio de pago")', caption: 'En los ajustes del paso, a la derecha, cambia el formato a «Diseño visual».' },
+            { click: '[data-testid="email-mode"] button:has-text("Diseño visual")', then: '[data-template="payment"]', caption: 'En los ajustes del paso, a la derecha, cambia el formato a «Diseño visual».' },
             { wait: 1500 },
-            { click: 'button:has-text("Recordatorio de pago")', then: FRAME, caption: 'Se abre el editor con las plantillas. Elige una para empezar, por ejemplo «Recordatorio de pago».' },
+            { click: '[data-template="payment"]', then: FRAME, caption: 'Se abre el editor con las plantillas. Elige una para empezar, por ejemplo «Recordatorio de pago».' },
             { wait: 2500 },
-            { click: 'button[aria-label="Ver con datos de un registro"]', caption: 'La plantilla llega armada: a la izquierda los bloques, al centro el correo. Los «—» los cambias por variables (Monto, Vencimiento). Toca el ícono de datos para verlo con una factura real.' },
+            { click: 'button[aria-label="Ver con datos de un registro"]', caption: 'La plantilla llega armada: a la izquierda lo que puedes agregar, al centro el correo con su asunto y a la derecha el estilo general. Toca «Con datos» para verlo con una factura real.' },
             { wait: 3000 },
             { click: 'button[aria-label="Celular"]', caption: 'Así se ve con los datos de esa factura. Toca el ícono del celular para revisarlo en una pantalla chica.' },
             { wait: 2500 },
@@ -79,9 +79,7 @@ export default [
         title: 'Cambiar el estilo del correo y de un bloque',
         steps: [
             { run: openDesigner },
-            { click: '[data-testid="email-left-style"]', caption: 'En «Estilo general» cambias lo que vale para todo el correo.' },
-            { wait: 1200 },
-            { shot: true, caption: 'Colores (acento, fondos), fuentes, tamaño, interlineado, el ancho, las esquinas, la sombra y el modo oscuro.' },
+            { shot: true, caption: 'Con nada elegido, a la derecha está «Estilo general»: lo que vale para todo el correo (colores, fuentes, ancho, esquinas, sombra y modo oscuro).' },
             {
                 run: async ({ page, sleep }) => {
                     const hex = page.locator('input[value="#15803d"]').first();

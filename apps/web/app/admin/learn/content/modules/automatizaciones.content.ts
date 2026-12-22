@@ -694,12 +694,13 @@ export const articles: LearnArticle[] = [
             {
                 t: 'settings',
                 rows: [
-                    { name: 'Para', what: 'Uno o varios correos separados por coma. Acepta variables: un campo Email ({{email}}), el correo de un campo Persona ({{responsable.email}}) o direcciones fijas.', tip: 'Máximo 25 destinatarios por correo.' },
-                    { name: 'Asunto', what: 'Con variables: «Tu factura {{numero}} está por vencer».' },
-                    { name: 'Formato del correo', what: '**Diseño visual** (recomendado), **Texto** o **HTML**.' },
-                    { name: 'Texto de vista previa', what: 'Sólo en diseño visual: lo que se lee junto al asunto en la bandeja de entrada.' },
-                    { name: 'Avanzado: remitente, Cc, Cco', what: '**Nombre remitente**, **Cc** y **Cco** (separados por coma).' },
-                    { name: 'Agregar la firma al final del correo', what: 'Agrega la firma de quien elijas en **Firma de**. Cada persona edita la suya en **Ajustes → Firma de email**.' },
+                    { name: 'Para', what: 'Uno o varios correos separados por coma. Escribe direcciones fijas o toca **{ }** para insertar un campo Correo o el correo de una persona del registro.', tip: 'Máximo 25 destinatarios por correo.' },
+                    { name: 'Asunto', what: 'Texto y campos mezclados: «Tu factura {{numero}} está por vencer».' },
+                    { name: 'El mensaje', what: '**Diseño visual** (recomendado), **Texto** o **HTML**.' },
+                    { name: 'Texto de vista previa', what: 'Dentro del diseño visual, debajo del asunto: lo que se lee junto al asunto en la bandeja de entrada.' },
+                    { name: 'Cc / Cco', what: 'A la derecha de **Para**: abre los cuadros de copia y copia oculta (separados por coma).' },
+                    { name: 'Remitente', what: 'El nombre que se lee en la bandeja. Si no lo cambias, el de la empresa.' },
+                    { name: 'Firma', what: 'Actívala y elige de quién es: va al final del correo. Cada persona edita la suya en **Ajustes → Firma de email**.' },
                     { name: 'Adjuntar PDF', what: 'Hasta 5 plantillas de documento (cuenta de cobro, recibo) armadas con los datos del registro.' },
                     { name: 'Enviarme una prueba', what: 'Te llega a **tu correo**, con los datos del último registro de la lista. Ábrela en Gmail y en Outlook para ver cómo queda.' },
                 ],
@@ -708,7 +709,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'cards',
                 items: [
-                    { icon: 'Palette', title: 'Diseño visual', md: 'Toca **Diseñar el correo**: armas el correo con bloques (título, texto con formato, botón, imagen, datos del registro, columnas, firma) y ves el resultado real, en computador y celular. Se ve bien en Gmail y Outlook sin que hagas nada.', tone: 'violet' },
+                    { icon: 'Palette', title: 'Diseño visual', md: 'Toca **Editar diseño**: armas el correo con bloques (título, texto con formato, botón, imagen, datos del registro, columnas, firma) y ves el resultado real, en computador y celular. Se ve bien en Gmail y Outlook sin que hagas nada.', tone: 'violet' },
                     { icon: 'Type', title: 'Texto', md: 'Un mensaje simple, como un correo escrito a mano. La firma va sin formato.', tone: 'blue' },
                     { icon: 'Code', title: 'HTML', md: 'Para quien trae su propio diseño. Usa tablas y estilos en línea para que Outlook y Gmail lo muestren bien.', tone: 'slate' },
                 ],
@@ -716,7 +717,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'callout',
                 tone: 'tip',
-                md: 'En el diseño visual, el bloque **Datos del registro** muestra los campos que elijas ya con su formato (montos con puntos de miles, fechas en tu formato, etiquetas de las opciones). Y **Ver con datos de un registro** te muestra el correo como le llegaría a un cliente real.',
+                md: 'En el diseño visual, el bloque **Datos del registro** muestra los campos que elijas ya con su formato (montos con puntos de miles, fechas en tu formato, etiquetas de las opciones). Y **Con datos** te muestra el correo como le llegaría a un cliente real.',
             },
             { t: 'anim', key: 'auto-variables', caption: 'Asunto y mensaje con variables: cada cliente recibe su nombre, su monto y su fecha ya formateados.' },
             { t: 'h', text: 'Desde qué correo sale y cuántos puedes enviar' },
@@ -990,14 +991,14 @@ export const articles: LearnArticle[] = [
         blocks: [
             {
                 t: 'p',
-                md: 'Las **variables** son los campos entre llaves dobles: {{cliente}}, {{monto}}. Las escribes una vez en un asunto, un mensaje o un valor, y en cada corrida se reemplazan por los datos de ese registro. No hace falta saberlas de memoria: debajo de cada cuadro que las acepta hay chips con los **Campos** de la lista y un botón **Más variables** con todo lo demás, con buscador.',
+                md: 'Las **variables** son los campos entre llaves dobles: {{cliente}}, {{monto}}. Las escribes una vez en un asunto, un mensaje o un valor, y en cada corrida se reemplazan por los datos de ese registro. No hace falta saberlas de memoria: en cada cuadro que las acepta toca **{ } Campo** (o escribe {{ y las primeras letras) y elige de la lista, con buscador. Quedan como etiquetas con el nombre del campo.',
             },
             { t: 'anim', key: 'auto-variables', caption: 'El mensaje se escribe una vez y cada envío sale con sus datos ya formateados.' },
             { t: 'h', text: 'Las básicas' },
             {
                 t: 'settings',
                 rows: [
-                    { name: '{{campo}}', what: 'El valor del campo del registro (el nombre interno del campo, sin espacios ni tildes; los chips lo escriben por ti).' },
+                    { name: '{{campo}}', what: 'El valor del campo del registro (el nombre interno del campo, sin espacios ni tildes; al elegirlo de la lista se escribe solo).' },
                     { name: '{{campo|label}}', what: 'En selecciones: la **etiqueta** («Pendiente de pago») en vez del valor interno («pendiente»). En casillas: Sí / No.', tip: 'Usa la etiqueta en mensajes para personas; el valor en webhooks y al copiar a otra selección.' },
                     { name: '{{before.campo}}', what: 'El valor que tenía el campo **antes** del cambio (disparadores de cambios).' },
                     { name: '{{record.id}}', what: 'El número del registro. En un campo de relación vincula al registro que disparó.' },
@@ -1022,6 +1023,10 @@ export const articles: LearnArticle[] = [
                 md: 'Las variables no son sólo para mensajes. En **Actualizar un campo** y **Crear un registro**, cada valor puede ser una variable o una mezcla de texto y variables: «Factura de {{cliente|label}}», un monto {{monto_mensual}}, una fecha {{date.today|+30d}}. La app convierte el resultado al tipo del campo destino (un número, una fecha, una opción) y, si no encaja, salta ese valor y lo dice en el historial.',
             },
             { t: 'h', text: 'Formatos para que se lean bien' },
+            {
+                t: 'p',
+                md: 'Toca una etiqueta ya insertada y elige cómo se escribe: el nombre de la opción o su valor, la fecha corta o en palabras, el monto con su moneda o en letras. Cada forma trae un ejemplo. Estos son los códigos, por si prefieres escribirlos en **Código**:',
+            },
             {
                 t: 'settings',
                 rows: [
@@ -1056,10 +1061,10 @@ export const articles: LearnArticle[] = [
             {
                 t: 'faq',
                 items: [
-                    { q: '¿Por qué mi mensaje dice «pendiente» y no «Pendiente de pago»?', a: 'Usaste el valor interno de la selección. Cambia {{estado}} por {{estado|label}}.' },
-                    { q: '¿Las variables funcionan en el asunto, en la URL y en los valores?', a: 'Sí: en todo cuadro que muestre los chips de variables.' },
+                    { q: '¿Por qué mi mensaje dice «pendiente» y no «Pendiente de pago»?', a: 'Usaste el valor interno de la selección. Toca la etiqueta **Estado** y elige «El nombre de la opción» (es lo mismo que escribir {{estado|label}}).' },
+                    { q: '¿Las variables funcionan en el asunto, en la URL y en los valores?', a: 'Sí: en todo cuadro que tenga el botón **{ }**.' },
                     { q: '¿Puedo usar un campo de otra lista vinculada?', a: 'Dentro de **Repetir por cada registro vinculado**, con {{item.campo}}. Fuera de una repetición, trae el dato a esta lista con un campo de búsqueda (lookup) o de resumen (rollup) y revisa con **Probar** que llegue con valor.' },
-                    { q: 'Escribí la variable a mano y sale vacía.', a: 'Seguramente el nombre interno no es el que crees (no lleva espacios ni tildes). Usa los chips de **Campos** o el buscador de **Más variables**: escriben el nombre exacto.' },
+                    { q: 'Escribí la variable a mano y sale vacía.', a: 'Seguramente el nombre interno no es el que crees (no lleva espacios ni tildes). El cuadro la marca y te avisa. Elígela con el botón **{ } Campo**: queda con el nombre exacto.' },
                 ],
             },
             {

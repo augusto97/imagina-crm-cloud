@@ -666,7 +666,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'steps',
                 items: [
-                    'En la acción **Enviar email**, busca **Adjuntar PDF**.',
+                    'En la acción **Enviar email**, abre **Adjuntar PDF** (debajo del mensaje).',
                     'Elige hasta 5 plantillas. Si una acción anterior ya generó esa plantilla, se reutiliza ese mismo PDF.',
                     'Con **Enviarme una prueba** te llega el correo con los adjuntos, para revisarlo antes de activar.',
                 ],

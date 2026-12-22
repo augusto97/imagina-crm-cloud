@@ -2985,6 +2985,14 @@ compositor del motor contra un registro real y lo manda SÓLO a la casilla de
 quien prueba. Los modos texto y HTML de siempre siguen (las acciones viejas no
 cambian: sin `body_mode`, `is_html` decide).
 
+**v0.1.524 — escribir sobre el correo.** Un título, un texto o un botón se editan
+en su lugar: el editor (TipTap) corre en la app y se monta en un nodo del iframe de
+la vista previa, que sigue con `sandbox="allow-same-origin"`, sin `allow-scripts` y
+con la misma CSP. El asunto y el texto de vista previa se editan ahí mismo y
+comparten el «Deshacer» del diseño; al terminar viajan juntos
+(`onApply(design, { subject, preheader })`). `tagLabel` sólo cambia cómo se ven las
+variables en la vista previa: el HTML enviado es el mismo.
+
 **Alternativas descartadas.** Guardar HTML generado por el editor (el diseño
 quedaría congelado: cada mejora del renderizador sólo valdría para correos
 nuevos, y editar sería re-parsear HTML); un editor de terceros tipo
@@ -8934,7 +8942,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.184.0 (Editor de automatizaciones: un lienzo con tres vistas — ADR-S126)
+**Versión del documento:** 1.185.0 (Variables con nombre y escribir sobre el correo — notas en ADR-S126 y ADR-S34)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11896,3 +11904,9 @@ empujaba los pasos) y «Lienzo» (el panel tapaba y desenfocaba el diagrama).
    editor se deshace sin escribir su inverso.
 9. **En el celular no hay lienzo**: la misma tarjeta en una columna y un camino a la
    vez. Las vistas, «Actividad» y la lista de pasos son del escritorio.
+10. **Las variables se ven con su nombre, se guardan como texto** (v0.1.524): las
+   casillas del panel dibujan `{{slug|modificador}}` como una etiqueta, pero lo que
+   entra y sale es el mismo texto de siempre (`mergeTagText.ts`: ida y vuelta exacta,
+   incluso de lo que no reconoce). Ni el motor, ni el asistente, ni el MCP cambian.
+   El panel es angosto en cualquier pantalla: sus grillas miden su propio ancho, no
+   el de la ventana.

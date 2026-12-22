@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import { DERIVED_FIELD_TYPES } from '@/lib/fieldTypeCatalog';
-import { ChevronRight, Play, Plus, Send, Trash2 } from 'lucide-react';
+import { ChevronRight, Play, Plus, Reply, Send, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,7 @@ import { SubscriptionPlanPicker, SubscriptionTriggerConfig } from './Subscriptio
 import { RequestSignatureConfig, SignatureTriggerConfig } from './SignatureAutomationParts';
 import { SubscriptionFieldsEditor } from '@/cloud/components/subscriptions/SubscriptionFieldsEditor';
 import { MergeTagInput } from './MergeTagInput';
+import { OptionGroup, OptionRow } from './OptionRow';
 import { ConditionEditor, type ConditionRule } from './ConditionEditor';
 import { FilterOptionPicker } from '../records/FilterOptionPicker';
 import { extractFieldOptions } from '../records/fieldOptions';
@@ -31,7 +32,7 @@ import { useFields } from '@/hooks/useFields';
 import { IncomingWebhookConfig } from './IncomingWebhookConfig';
 import { useLists } from '@/hooks/useLists';
 import { api } from '@/lib/api';
-import { __, sprintf } from '@/lib/i18n';
+import { __, _n, sprintf } from '@/lib/i18n';
 import {
     BOOKING_DEFAULT_EVENTS,
     BOOKING_EVENT_LABELS,
@@ -83,6 +84,7 @@ import { EmailReceivedTriggerConfig, ReplyEmailActionConfig, SlaAlertTriggerConf
 import { useRecordTemplates } from '@/hooks/useRecordTemplates';
 import { AskAiConfig, OnErrorEditor, SwitchConfig } from './FlowControlParts';
 import { useAutomationFlow, useLoopItem, useRememberSample } from './flowContext';
+import { TagText } from './TagText';
 import {
     ApprovalTriggerConfig,
     RequestApprovalConfig,
@@ -644,7 +646,7 @@ function FormSubmittedConfig({
                     }}
                 />
                 <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
-                    {__('Varias palabras separadas por coma: alcanza con que la dirección tenga una (sin importar mayúsculas ni tildes). Vacío = cualquier página. La página es la de tu sitio donde estaba el formulario, o el enlace directo si lo abrieron así. Variables: {{formulario.pagina}} y {{formulario.llego_desde}}.')}
+                    <TagText>{__('Varias palabras separadas por coma: alcanza con que la dirección tenga una (sin importar mayúsculas ni tildes). Vacío = cualquier página. La página es la de tu sitio donde estaba el formulario, o el enlace directo si lo abrieron así. Variables: {{formulario.pagina}} y {{formulario.llego_desde}}.')}</TagText>
                 </p>
             </div>
         </div>
@@ -679,7 +681,7 @@ function FieldChangedConfig({
                     </option>
                 ))}
             </Select>
-            <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                     <Label className="imcrm-text-xs imcrm-text-muted-foreground">{__('De (valor anterior)')}</Label>
                     <ChangeEndInput field={selected} value={config.from_value} onChange={(v) => onChange({ ...config, from_value: v })} />
@@ -1256,12 +1258,12 @@ function AddCommentConfig({ spec, onChange, fields }: ActionConfigEditorProps): 
                     onChange={(v) => set({ body: v === '' ? undefined : v })}
                     fields={fields}
                     rows={3}
-                    autoGrow
+                    use="text"
                     placeholder={__('Se envió la cotización a {{correo}}. @ventas revisen el seguimiento.')}
                     aria-label={__('Comentario')}
                 />
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                    {__('Para avisarle a alguien, menciónalo con @ y su correo (por ejemplo @ana@empresa.com o @{{responsable.email}}), o a un equipo con @ y su nombre.')}
+                    {__('Para avisarle a alguien, menciónalo con @ y su correo (por ejemplo @ana@empresa.com, o @ y el campo Persona con su correo), o a un equipo con @ y su nombre.')}
                 </p>
             </div>
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
@@ -1357,8 +1359,8 @@ function UpdateFieldConfig({
             )}
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
                 {onItem
-                    ? __('Elige qué campos cambiar en cada registro vinculado y su valor nuevo. Acepta variables como {{item.slug}} (del vinculado) o {{slug}} (del que disparó).')
-                    : __('Elige qué campos cambiar en el registro que disparó la automatización y su valor nuevo. Acepta variables como {{slug}} o {{record.id}}.')}
+                    ? __('Elige qué campos cambiar en cada registro vinculado y su valor nuevo: fijo, o tomado de un campo del vinculado o del que disparó.')
+                    : __('Elige qué campos cambiar en este registro y su valor nuevo: fijo o tomado de otro campo.')}
             </p>
             {/* Misma estructura de fila que CreateRecordConfig: selector +
                 eliminar arriba, valor a ancho completo abajo. */}
@@ -1533,10 +1535,10 @@ function CreateRecordConfig({
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                {__('Crea un registro en la lista elegida. Los valores aceptan variables del registro que disparó la automatización ({{slug}}, {{record.id}}); en un campo de relación, {{record.id}} lo vincula a ese registro.')}
+                {__('Crea un registro en la lista elegida. Los valores pueden venir del registro que disparó la automatización; en un campo de relación, «ID del registro» lo vincula a él.')}
             </p>
             <p className="imcrm-rounded-md imcrm-bg-muted/40 imcrm-px-2 imcrm-py-1.5 imcrm-text-[11px] imcrm-text-muted-foreground">
-                {__('Fechas con aritmética: |+1m suma un mes, |-1d resta un día — ej. {{before.proximo_cobro|+1m|-1d}} = fin del período anticipado. Etiquetas: {{campo|label}} escribe el texto de la opción en vez de su valor interno (aquí, para un select destino, conviene el valor).')}
+                {__('Toca un campo insertado para elegir cómo se escribe. Para sumar o restar a una fecha, agrega en su «Código» |+1m (un mes más) o |-1d (un día menos).')}
             </p>
             <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
                 <Label className="imcrm-shrink-0 imcrm-text-xs">{__('Lista destino')}</Label>
@@ -1714,7 +1716,7 @@ function ChoiceValueInput({
                     value={typeof value === 'string' ? value : ''}
                     onChange={onChange}
                     fields={availableFields}
-                    placeholder={__('{{campo}} del registro que disparó')}
+                    placeholder={__('Un campo del registro que disparó')}
                     aria-label={__('Valor')}
                 />
                 {switchLink(__('Elegir de la lista'), false)}
@@ -1773,7 +1775,7 @@ function ChoiceValueInput({
  * - checkbox: select marcado/desmarcado
  * - date / datetime / number / currency: MergeTagInput con placeholder
  *   del formato (un input tipado no acepta ni muestra merge tags)
- * - resto: MergeTagInput con chips
+ * - resto: MergeTagInput
  *
  * `field` puede ser undefined si el campo aún no fue elegido — en ese
  * caso mostramos placeholder.
@@ -1836,8 +1838,8 @@ export function FieldValueInput({
                 fields={availableFields ?? []}
                 placeholder={
                     field.type === 'date'
-                        ? __('AAAA-MM-DD o {{campo}}')
-                        : __('AAAA-MM-DD HH:MM o {{campo}}')
+                        ? __('AAAA-MM-DD o un campo')
+                        : __('AAAA-MM-DD HH:MM o un campo')
                 }
                 className="imcrm-w-full"
                 aria-label={__('Valor')}
@@ -1863,10 +1865,10 @@ export function FieldValueInput({
                 fields={availableFields ?? []}
                 placeholder={
                     field.type === 'duration'
-                        ? __('1h 30m o {{campo}}')
+                        ? __('1h 30m o un campo')
                         : field.type === 'phone'
-                            ? __('+57300… o {{campo}}')
-                            : __('0 o {{campo}}')
+                            ? __('+57300… o un campo')
+                            : __('0 o un campo')
                 }
                 className="imcrm-w-full"
                 aria-label={__('Valor')}
@@ -1875,18 +1877,18 @@ export function FieldValueInput({
     }
 
     // text / long_text / email / url / relation / user / file:
-    // MergeTagInput con chips para insertar variables al cursor. Los de texto
+    // MergeTagInput. Los de texto
     // CRECEN con el contenido (v0.1.156): un mensaje largo no entra en un
     // renglón y quedaba imposible de revisar.
     const growable = field.type === 'text' || field.type === 'long_text';
     return (
         <div className="imcrm-w-full">
             <MergeTagInput
-                {...(growable ? { rows: 1, autoGrow: true } : {})}
+                {...(growable ? { rows: 1 } : {})}
                 value={textValue}
                 onChange={onChange}
                 fields={availableFields ?? []}
-                placeholder={__('Valor o usa los chips para insertar variables')}
+                placeholder={__('Un valor o un campo')}
                 aria-label={__('Valor')}
             />
         </div>
@@ -2014,8 +2016,7 @@ function KeyValueEditor({
                         onChange={(next) => patch(i, { value: next })}
                         fields={fields}
                         rows={1}
-                        autoGrow
-                        placeholder={valuePlaceholder ?? __('valor o {{campo}}')}
+                        placeholder={valuePlaceholder ?? __('Un valor o un campo')}
                     />
                 </div>
             ))}
@@ -2190,7 +2191,7 @@ function ConnectorActionConfig({
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-3" data-testid="imcrm-subscription-link-columns">
                     <p className="imcrm-text-sm imcrm-font-medium">{__('Dónde queda la suscripción')}</p>
                     <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                        {__('La suscripción aparece en «Suscripción» de la ficha y en estas columnas de la lista: el estado, el próximo cobro y los rechazos se escriben solos. En un paso siguiente (un WhatsApp o un correo) el link para autorizarla es {{suscripcion.link}}.')}
+                        <TagText>{__('La suscripción aparece en «Suscripción» de la ficha y en estas columnas de la lista: el estado, el próximo cobro y los rechazos se escriben solos. En un paso siguiente (un WhatsApp o un correo) el link para autorizarla es {{suscripcion.link}}.')}</TagText>
                     </p>
                     <SubscriptionFieldsEditor listId={listId} fields={fields} />
                 </div>
@@ -2204,7 +2205,7 @@ function ConnectorActionConfig({
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-3" data-testid="imcrm-payment-link-columns">
                         <p className="imcrm-text-sm imcrm-font-medium">{__('Dónde queda el link')}</p>
                         <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                            {__('El link aparece en «Cobros» de la ficha del registro y en estas columnas de la lista. Cuando el cliente paga, el estado, la fecha y el monto se escriben solos. En un paso siguiente (un WhatsApp o un correo) el link es {{pago.link}}.')}
+                            <TagText>{__('El link aparece en «Cobros» de la ficha del registro y en estas columnas de la lista. Cuando el cliente paga, el estado, la fecha y el monto se escriben solos. En un paso siguiente (un WhatsApp o un correo) el link es {{pago.link}}.')}</TagText>
                         </p>
                         <CollectionFieldsEditor listId={listId} fields={fields} />
                     </div>
@@ -2228,8 +2229,6 @@ function ConnectorActionConfig({
             </div>
 
             {test && <WebhookTestReport result={test} />}
-
-            <ResponseNameInput spec={spec} onChange={onChange} />
         </div>
     );
 }
@@ -2297,7 +2296,7 @@ function ConnectorParamField({
                 </Label>
                 <TeamsChannelField connectionId={teamsConnectionId} value={value} onChange={onChange} fields={fields} />
                 {value.trim() === '' && param.help !== '' && (
-                    <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{param.help}</p>
+                    <p className="imcrm-text-[11px] imcrm-text-muted-foreground"><TagText>{param.help}</TagText></p>
                 )}
             </div>
         );
@@ -2324,12 +2323,12 @@ function ConnectorParamField({
             {param.type === 'boolean' ? (
                 // Vacío vale lo que dice el default (el motor también lo usa así):
                 // antes se mostraba «No» y la reunión de Teams o Meet igual se creaba.
-                <Select value={value === '' ? (param.default === 'true' ? 'true' : 'false') : value} onChange={(e) => onChange(e.target.value)}>
+                <Select aria-label={param.label || param.key} value={value === '' ? (param.default === 'true' ? 'true' : 'false') : value} onChange={(e) => onChange(e.target.value)}>
                     <option value="true">{__('Sí')}</option>
                     <option value="false">{__('No')}</option>
                 </Select>
             ) : hasOptions && !asTag ? (
-                <Select value={value} onChange={(e) => onChange(e.target.value)}>
+                <Select aria-label={param.label || param.key} value={value} onChange={(e) => onChange(e.target.value)}>
                     <option value="">{__('(sin elegir)')}</option>
                     {param.options.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -2342,7 +2341,8 @@ function ConnectorParamField({
                     value={value}
                     onChange={onChange}
                     fields={fields}
-                    autoGrow={param.type === 'long_text'}
+                    rows={param.type === 'long_text' ? 3 : undefined}
+                    use={param.type === 'long_text' ? 'text' : 'raw'}
                     placeholder={
                         param.default !== ''
                             ? sprintf(
@@ -2351,7 +2351,7 @@ function ConnectorParamField({
                                   param.default,
                               )
                             : param.type === 'number'
-                              ? __('0 o {{campo}}')
+                              ? __('0 o un campo')
                               : ''
                     }
                 />
@@ -2360,7 +2360,7 @@ function ConnectorParamField({
             {teamsConnectionId !== null && param.key === 'chat' && <TeamsChatStatus value={value} />}
 
             {param.help !== '' && (
-                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{param.help}</p>
+                <p className="imcrm-text-[11px] imcrm-text-muted-foreground"><TagText>{param.help}</TagText></p>
             )}
         </div>
     );
@@ -2392,6 +2392,7 @@ function ConnectionSelect({
             <Select
                 value={value === null ? '' : String(value)}
                 onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+                aria-label={__('Conexión')}
                 data-testid="imcrm-action-connection"
             >
                 <option value="">{__('Sin conexión (escribir la credencial aquí abajo)')}</option>
@@ -2463,6 +2464,7 @@ function CallWebhookConfig({
     // campos de secreto de la acción dejan de tener sentido.
     const connectionId = Number(spec.config.connection_id) > 0 ? Number(spec.config.connection_id) : null;
     const hasBody = method !== 'GET' && method !== 'HEAD';
+    const extras = headerRows.length + queryRows.length + (secret !== '' ? 1 : 0);
     const [showRaw, setShowRaw] = useState(rawBody !== '' && bodyRows.length === 0);
     const [test, setTest] = useState<WebhookTestResult | null>(null);
     const remember = useRememberSample();
@@ -2513,6 +2515,7 @@ function CallWebhookConfig({
                 </Select>
                 <div className="imcrm-flex-1">
                     <MergeTagInput
+                        aria-label={__('Dirección (URL)')}
                         placeholder="https://api.tu-proveedor.com/enviar"
                         value={url}
                         onChange={(next) => set({ url: next })}
@@ -2526,7 +2529,7 @@ function CallWebhookConfig({
                     <Label className="imcrm-text-xs imcrm-text-muted-foreground">
                         {__('Tipo de contenido')}
                     </Label>
-                    <Select value={contentType} onChange={(e) => set({ content_type: e.target.value })}>
+                    <Select aria-label={__('Tipo de contenido')} value={contentType} onChange={(e) => set({ content_type: e.target.value })}>
                         <option value="json">JSON (application/json)</option>
                         <option value="form">
                             {__('Datos de formulario codificados (x-www-form-urlencoded)')}
@@ -2544,7 +2547,7 @@ function CallWebhookConfig({
             {hasBody && !showRaw && !rawOnly && (
                 <KeyValueEditor
                     label={__('Cuerpo — datos que pide la API')}
-                    hint={__('Una fila por dato. El valor acepta variables del registro; {{record.id}} es su id (mándalo para que el otro sistema te lo devuelva y un «Webhook entrante» encuentre este registro).')}
+                    hint={__('Una fila por dato. Si mandas el «ID del registro», el otro sistema te lo puede devolver y un «Webhook entrante» encuentra este registro.')}
                     rows={bodyRows}
                     onChange={(next) => set({ body_params: next })}
                     fields={fields}
@@ -2559,7 +2562,6 @@ function CallWebhookConfig({
                     </Label>
                     <MergeTagInput
                         rows={3}
-                        autoGrow
                         value={rawBody}
                         onChange={(next) => set({ body_template: next })}
                         fields={fields}
@@ -2579,12 +2581,8 @@ function CallWebhookConfig({
                 </Button>
             )}
 
-            <details className="imcrm-group imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-px-3 imcrm-py-2 [&[open]]:imcrm-bg-card">
-                <summary className="imcrm-flex imcrm-cursor-pointer imcrm-list-none imcrm-items-center imcrm-gap-2 imcrm-text-[12px] imcrm-font-medium imcrm-text-foreground/80 [&::-webkit-details-marker]:imcrm-hidden">
-                    <ChevronRight className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground imcrm-transition-transform group-open:imcrm-rotate-90" />
-                    <span>{__('Cabeceras, parámetros de la URL y firma')}</span>
-                </summary>
-                <div className="imcrm-mt-2 imcrm-flex imcrm-flex-col imcrm-gap-3">
+            <OptionGroup>
+                <OptionRow icon={SlidersHorizontal} title={__('Cabeceras, URL y firma')} summary={extras === 0 ? __('Nada extra') : sprintf(_n('%d puesta', '%d puestas', extras), extras)} on={extras > 0}>
                     <KeyValueEditor
                         label={__('Cabeceras (headers)')}
                         hint={__('Por ejemplo Authorization: Bearer tu-token.')}
@@ -2623,8 +2621,9 @@ function CallWebhookConfig({
                             {__('La credencial y el secreto de firma los pone la conexión elegida arriba. No hace falta escribirlos aquí.')}
                         </p>
                     )}
-                </div>
-            </details>
+                </OptionRow>
+                <ResponseNameRow spec={spec} onChange={onChange} />
+            </OptionGroup>
 
             {/* Probador: ejecuta la MISMA petición que hará el motor. */}
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
@@ -2645,8 +2644,6 @@ function CallWebhookConfig({
             </div>
 
             {test && <WebhookTestReport result={test} />}
-
-            <ResponseNameInput spec={spec} onChange={onChange} />
         </div>
     );
 }
@@ -2656,46 +2653,40 @@ function CallWebhookConfig({
  * siguientes la leen como `{{respuestas.<nombre>.body.campo}}` aunque en el
  * medio haya otros webhooks (el último siempre está en `{{webhook…}}`).
  */
-function ResponseNameInput({ spec, onChange }: { spec: ActionSpec; onChange: (next: ActionSpec) => void }): JSX.Element {
+function ResponseNameRow({ spec, onChange }: { spec: ActionSpec; onChange: (next: ActionSpec) => void }): JSX.Element {
     const name = typeof spec.config.response_name === 'string' ? spec.config.response_name : '';
     const invalid = name !== '' && !RESPONSE_NAME_RE.test(name);
     return (
-        <details className="imcrm-group imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-px-3 imcrm-py-2 [&[open]]:imcrm-bg-card" open={name !== '' || undefined}>
-            <summary className="imcrm-flex imcrm-cursor-pointer imcrm-list-none imcrm-items-center imcrm-gap-2 imcrm-text-[12px] imcrm-font-medium imcrm-text-foreground/80 [&::-webkit-details-marker]:imcrm-hidden">
-                <ChevronRight className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground imcrm-transition-transform group-open:imcrm-rotate-90" />
-                <span>{__('Usar la respuesta en los pasos siguientes')}</span>
-            </summary>
-            <div className="imcrm-mt-2 imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                    {__('Los pasos de abajo leen la respuesta de este paso con {{webhook.status}} y {{webhook.body.campo}} (por ejemplo {{webhook.body.data.id}} o {{webhook.body.items.0.precio}}). Si en el medio hay otro webhook, ponle un nombre a éste y úsalo con {{respuestas.nombre.body.campo}}.')}
-                </p>
-                <Label className="imcrm-text-xs imcrm-text-muted-foreground">{__('Nombre de la respuesta (opcional)')}</Label>
-                <Input
-                    value={name}
-                    placeholder="cotizacion"
-                    onChange={(e) => {
-                        const v = e.target.value.trim().toLowerCase();
-                        const config = { ...spec.config };
-                        if (v === '') delete config.response_name;
-                        else config.response_name = v;
-                        onChange({ ...spec, config });
-                    }}
-                    aria-invalid={invalid || undefined}
-                    className={invalid ? 'imcrm-border-destructive' : undefined}
-                    data-testid="imcrm-response-name"
-                />
-                {invalid ? (
-                    <span className="imcrm-text-[11px] imcrm-text-destructive">
-                        {__('Usa minúsculas, números y guiones bajos, empezando con una letra (máximo 40).')}
-                    </span>
-                ) : name !== '' ? (
-                    <span className="imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">{`{{respuestas.${name}.body…}}`}</span>
-                ) : null}
-                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                    {__('Se guardan hasta 64 KB de la respuesta (también si la automatización espera en el medio). Si es más larga se corta, y lo que quede afuera llega vacío.')}
-                </p>
-            </div>
-        </details>
+        <OptionRow icon={Reply} title={__('Usar la respuesta')} summary={name !== '' ? name : __('En los pasos siguientes')} on={name !== ''}>
+            <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                {__('Los pasos de abajo leen la respuesta de este paso con {{webhook.status}} y {{webhook.body.campo}} (por ejemplo {{webhook.body.data.id}} o {{webhook.body.items.0.precio}}). Si en el medio hay otro webhook, ponle un nombre a éste y úsalo con {{respuestas.nombre.body.campo}}.')}
+            </p>
+            <Label className="imcrm-text-xs imcrm-text-muted-foreground">{__('Nombre de la respuesta (opcional)')}</Label>
+            <Input
+                value={name}
+                placeholder="cotizacion"
+                onChange={(e) => {
+                    const v = e.target.value.trim().toLowerCase();
+                    const config = { ...spec.config };
+                    if (v === '') delete config.response_name;
+                    else config.response_name = v;
+                    onChange({ ...spec, config });
+                }}
+                aria-invalid={invalid || undefined}
+                className={invalid ? 'imcrm-border-destructive' : undefined}
+                data-testid="imcrm-response-name"
+            />
+            {invalid ? (
+                <span className="imcrm-text-[11px] imcrm-text-destructive">
+                    {__('Usa minúsculas, números y guiones bajos, empezando con una letra (máximo 40).')}
+                </span>
+            ) : name !== '' ? (
+                <span className="imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">{`{{respuestas.${name}.body…}}`}</span>
+            ) : null}
+            <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
+                {__('Se guardan hasta 64 KB de la respuesta (también si la automatización espera en el medio). Si es más larga se corta, y lo que quede afuera llega vacío.')}
+            </p>
+        </OptionRow>
     );
 }
 
@@ -2788,7 +2779,7 @@ function RequestApprovalHost({ spec, onChange, fields }: ActionConfigEditorProps
             spec={spec}
             onChange={onChange}
             renderNote={(value, set) => (
-                <MergeTagInput value={value} onChange={set} fields={fields} rows={2} autoGrow placeholder={__('Por ejemplo: gasto de {{monto|moneda}} de {{solicitante.nombre}}')} />
+                <MergeTagInput value={value} onChange={set} fields={fields} rows={2} use="text" placeholder={__('Por ejemplo: gasto de {{monto|moneda}} de {{solicitante.nombre}}')} />
             )}
         />
     );
@@ -2802,7 +2793,7 @@ function AskAgentHost({ spec, onChange, fields }: ActionConfigEditorProps): JSX.
             spec={spec}
             onChange={onChange}
             renderInstruction={(value, set) => (
-                <MergeTagInput value={value} onChange={set} fields={fields} rows={2} autoGrow placeholder={__('Por ejemplo: el cliente escribió {{asunto}}; fíjate si es urgente.')} />
+                <MergeTagInput value={value} onChange={set} fields={fields} rows={2} use="text" placeholder={__('Por ejemplo: el cliente escribió {{asunto}}; fíjate si es urgente.')} />
             )}
         />
     );

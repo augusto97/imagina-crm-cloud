@@ -57,6 +57,7 @@ import {
 } from '@/components/design/DesignStyleControls';
 
 import { MergeTagInput } from '../MergeTagInput';
+import { TagText } from '../TagText';
 import { EMAIL_BLOCK_LABELS, INNER_BLOCK_TYPES, makeInner } from './emailDesignOps';
 import { EmailTextEditor } from './EmailTextEditor';
 import { HEADING_SIZES, levelPreset, spacingDefaults, spacingPreset } from './inspectorPresets';
@@ -125,7 +126,7 @@ function contentFor(p: InspectorProps): React.ReactNode {
         case 'heading':
             return (
                 <Field label={__('Texto')}>
-                    <MergeTagInput value={block.text} onChange={(v) => onPatch({ text: v })} fields={fields} />
+                    <MergeTagInput value={block.text} onChange={(v) => onPatch({ text: v })} fields={fields} use="text" />
                 </Field>
             );
         case 'text':
@@ -134,9 +135,9 @@ function contentFor(p: InspectorProps): React.ReactNode {
             return (
                 <>
                     <Field label={__('Texto del botón')}>
-                        <MergeTagInput value={block.label} onChange={(v) => onPatch({ label: v })} fields={fields} />
+                        <MergeTagInput value={block.label} onChange={(v) => onPatch({ label: v })} fields={fields} use="text" />
                     </Field>
-                    <Field label={__('Enlace')} hint={__('https://…, mailto:… o una variable como {{pago.link}}')}>
+                    <Field label={__('Enlace')} hint={<TagText>{__('https://…, mailto:… o una variable como {{pago.link}}')}</TagText>}>
                         <MergeTagInput value={block.url} onChange={(v) => onPatch({ url: v })} fields={fields} placeholder="https://" />
                     </Field>
                 </>
@@ -665,7 +666,7 @@ function FieldsContent(p: InspectorProps): JSX.Element {
     return (
         <>
             <Field label={__('Título (opcional)')}>
-                <MergeTagInput value={block.title} onChange={(v) => p.onPatch({ title: v })} fields={p.fields} />
+                <MergeTagInput value={block.title} onChange={(v) => p.onPatch({ title: v })} fields={p.fields} use="text" />
             </Field>
             <Field label={__('Campos a mostrar')} hint={__('Se muestran con su nombre y el valor como se ve en la ficha (montos, fechas y opciones legibles).')}>
                 <div className="imcrm-flex imcrm-max-h-56 imcrm-flex-col imcrm-gap-0.5 imcrm-overflow-y-auto imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-1">
@@ -697,7 +698,7 @@ export function Section({ title, children }: { title: string; children: React.Re
     );
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }): JSX.Element {
+export function Field({ label, hint, children }: { label: string; hint?: React.ReactNode; children: React.ReactNode }): JSX.Element {
     const { ref, labelId, focusFirst } = useLabelledControls<HTMLDivElement>();
     return (
         <div ref={ref} className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">

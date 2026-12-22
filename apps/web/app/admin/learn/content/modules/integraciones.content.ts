@@ -678,7 +678,7 @@ export const articles: LearnArticle[] = [
                 t: 'callout',
                 tone: 'tip',
                 title: 'Cambiar una sola acción',
-                md: 'Si sólo quieres cambiar una, ábrela en el editor y elige la otra acción en **Tipo de acción**: el número, el mensaje y la condición se quedan donde estaban.',
+                md: 'Si sólo quieres cambiar una, ábrela en el editor, toca el tipo de paso que aparece arriba de su nombre y elige la otra acción: el número, el mensaje y la condición se quedan donde estaban.',
             },
             { t: 'h', text: 'Cuando una conexión falla' },
             {

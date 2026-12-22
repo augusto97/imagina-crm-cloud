@@ -4,6 +4,7 @@ import {
     ASSIGN_MODE_LABELS,
     ASSIGN_MODES,
     COPY_RECORD_DEFAULT_NAME,
+    COPY_RECORD_OUTPUTS,
     FILE_KIND_LABELS,
     FILE_KINDS,
     FILE_VARIABLES,
@@ -35,6 +36,7 @@ import type { FilterTree } from '@/types/record';
 import { FieldValueInput, readValueRows, useAutomationListId, valueRowsToConfig, type ValueRow } from './config-editors';
 import { MergeTagInput } from './MergeTagInput';
 import { ResultName } from './RecordActionsConfig';
+import { TagPills, TagText } from './TagText';
 
 /**
  * v0.1.455 — Editores de los dos disparadores («Cuando un registro empieza a
@@ -127,7 +129,7 @@ export function FileAddedTriggerConfig({ config, onChange, fields }: TriggerProp
     };
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-pt-3" data-testid="trigger-file-added">
-            <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                     <Label className="imcrm-text-xs">{__('En el campo')}</Label>
                     <Select
@@ -162,9 +164,7 @@ export function FileAddedTriggerConfig({ config, onChange, fields }: TriggerProp
             {fileFields.length === 0 && <p className="imcrm-text-[11px] imcrm-text-destructive">{__('Esta lista no tiene campos de archivos todavía: agrega uno para que este disparador tenga qué mirar.')}</p>}
             <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
                 {__('Dispara una vez por guardado, aunque lleguen varios archivos juntos. En las acciones puedes usar:')}{' '}
-                {FILE_VARIABLES.map((v) => (
-                    <code key={v.key} className="imcrm-mr-1 imcrm-rounded imcrm-bg-muted imcrm-px-1 imcrm-font-mono">{`{{archivo.${v.key}}}`}</code>
-                ))}
+                <TagText>{FILE_VARIABLES.map((v) => `{{archivo.${v.key}}}`).join(' ')}</TagText>
             </p>
         </div>
     );
@@ -182,20 +182,11 @@ export function NotifyInAppConfig({ spec, onChange, fields }: EditorProps): JSX.
         set({ [key]: next.length > 0 ? next : undefined });
     };
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-2" data-testid="action-notify-in-app">
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-3.5" data-testid="action-notify-in-app">
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                {__('Llega a la campana de la app (y al celular, si la persona activó las notificaciones) con un enlace al registro. Ideal para avisos internos que no merecen un correo.')}
+                {__('Llega a la campana de la app (y al celular, si la persona lo activó) con un enlace al registro.')}
             </p>
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-                <Label className="imcrm-text-xs">{__('Título')}</Label>
-                <MergeTagInput value={c.title} onChange={(v) => set({ title: v === '' ? undefined : v })} fields={fields} placeholder={__('Nuevo pedido de {{cliente}}')} aria-label={__('Título')} />
-            </div>
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
-                <Label className="imcrm-text-xs">{__('Mensaje (opcional)')}</Label>
-                <MergeTagInput value={c.message} onChange={(v) => set({ message: v === '' ? undefined : v })} fields={fields} rows={2} autoGrow placeholder={__('Total: {{total}}. Revísalo antes de las 5.')} aria-label={__('Mensaje')} />
-            </div>
-
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/20 imcrm-p-2" data-tour="automation-notify-recipients">
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-2" data-tour="automation-notify-recipients">
                 <Label className="imcrm-text-xs">{__('A quién')}</Label>
                 {personFields.length > 0 && (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
@@ -231,6 +222,14 @@ export function NotifyInAppConfig({ spec, onChange, fields }: EditorProps): JSX.
                     <input type="checkbox" checked={c.includeActor} onChange={(e) => set({ include_actor: e.target.checked ? true : undefined })} />
                     {__('También a quien hizo el cambio que disparó la automatización')}
                 </label>
+            </div>
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <Label className="imcrm-text-xs">{__('Título')}</Label>
+                <MergeTagInput value={c.title} onChange={(v) => set({ title: v === '' ? undefined : v })} fields={fields} use="text" placeholder={__('Nuevo pedido de {{cliente}}')} aria-label={__('Título')} />
+            </div>
+            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+                <Label className="imcrm-text-xs">{__('Mensaje (opcional)')}</Label>
+                <MergeTagInput value={c.message} onChange={(v) => set({ message: v === '' ? undefined : v })} fields={fields} rows={2} use="text" placeholder={__('Revísalo antes de las 5.')} aria-label={__('Mensaje')} />
             </div>
             <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
                 {sprintf(
@@ -337,11 +336,7 @@ export function AssignRoundRobinConfig({ spec, onChange, fields }: EditorProps):
                 <input type="checkbox" checked={c.onlyIfEmpty} onChange={(e) => set({ only_if_empty: e.target.checked ? undefined : false })} data-testid="assign-only-if-empty" />
                 {__('Sólo si el campo está vacío (no le quita el registro a nadie)')}
             </label>
-            <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-1">
-                {['nombre', 'email', 'id'].map((k) => (
-                    <code key={k} className="imcrm-rounded imcrm-bg-muted imcrm-px-1.5 imcrm-py-0.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">{`{{asignado.${k}}}`}</code>
-                ))}
-            </div>
+            <TagPills tags={[{ tag: 'asignado.nombre', label: __('A quién le tocó') }, { tag: 'asignado.email', label: __('Su correo') }, { tag: 'asignado.id', label: __('Su ID') }]} />
         </div>
     );
 }
@@ -513,7 +508,7 @@ export function CopyRecordConfig({ spec, onChange, fields }: EditorProps): JSX.E
             <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
                 {__('Respeta el límite de registros del plan. En una lista que viene de una tienda o de un sitio no copia nada: allá es donde se crea lo nuevo.')}
             </p>
-            <ResultName spec={spec} onChange={onChange} fallback={COPY_RECORD_DEFAULT_NAME} outputs={['id', 'titulo', 'lista']} />
+            <ResultName spec={spec} onChange={onChange} fallback={COPY_RECORD_DEFAULT_NAME} outputs={COPY_RECORD_OUTPUTS} />
         </div>
     );
 }

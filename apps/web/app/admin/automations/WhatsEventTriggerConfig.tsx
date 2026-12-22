@@ -18,6 +18,7 @@ import type { TriggerConfig } from '@/types/automation';
 import type { FieldEntity } from '@/types/field';
 
 import { useWhatsappConnections } from './WhatsappActionConfig';
+import { TagPills } from './TagText';
 
 /**
  * v0.1.402 — Editor del disparador «Cuando pasa algo en Whats»: la conexión,
@@ -208,16 +209,7 @@ export function WhatsEventTriggerConfig({
             {tags.length > 0 && (
                 <div className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/30 imcrm-p-2.5" data-testid="whats-event-variables">
                     <p className="imcrm-text-xs imcrm-font-medium">{__('Variables para las acciones')}</p>
-                    <div className="imcrm-mt-1.5 imcrm-flex imcrm-flex-wrap imcrm-gap-1">
-                        {tags.map((t) => (
-                            <code key={t.tag} title={t.label} className="imcrm-rounded imcrm-bg-background imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[11px]">
-                                {`{{${t.tag}}}`}
-                            </code>
-                        ))}
-                        <code title={__('Cualquier dato del aviso')} className="imcrm-rounded imcrm-bg-background imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[11px]">
-                            {'{{payload.…}}'}
-                        </code>
-                    </div>
+                    <TagPills className="imcrm-mt-1.5" tags={[...tags, { tag: 'payload.…', label: __('Cualquier dato del aviso') }]} />
                 </div>
             )}
         </div>

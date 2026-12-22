@@ -92,7 +92,7 @@ function Body({
 
     return (
         <table className="imcrm-w-full imcrm-text-sm">
-            <thead className="imcrm-sticky imcrm-top-0 imcrm-z-[1] imcrm-bg-muted/60 imcrm-backdrop-blur">
+            <thead className="imcrm-sticky imcrm-top-0 imcrm-z-[1] imcrm-bg-muted">
                 <tr className="imcrm-border-b imcrm-border-border/70">
                     {shown.map((col) => (
                         <th

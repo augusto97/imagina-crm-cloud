@@ -1627,7 +1627,9 @@ const GroupHeaderButton = forwardRef<
             aria-expanded={isOpen}
             style={{ top }}
             className={cn(
-                'imcrm-sticky imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-3 imcrm-rounded-md imcrm-bg-background imcrm-text-left imcrm-transition-colors hover:imcrm-bg-muted/40',
+                // El gris del mouse va ENCIMA del fondo (como imagen), no en su
+                // lugar: con un color a medias se veían pasar las filas detrás.
+                'imcrm-sticky imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-3 imcrm-rounded-md imcrm-bg-background imcrm-text-left hover:imcrm-bg-[linear-gradient(hsl(var(--imcrm-muted)/0.4),hsl(var(--imcrm-muted)/0.4))]',
                 // El del subgrupo va por DEBAJO del de su grupo (que lo tapa
                 // cuando la sección termina y se va).
                 level === 1 ? 'imcrm-z-[29] imcrm-py-1.5 imcrm-pl-7 imcrm-pr-2' : 'imcrm-z-30 imcrm-px-2 imcrm-py-2',

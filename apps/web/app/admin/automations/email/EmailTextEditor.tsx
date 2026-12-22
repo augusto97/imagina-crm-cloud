@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { EditorContent, useEditor, type Editor, type Extensions } from '@tiptap/react';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { Highlight } from '@tiptap/extension-highlight';
 import { StarterKit } from '@tiptap/starter-kit';
@@ -22,14 +22,19 @@ import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
-import { MergeTagPicker, type MergeTagContext, type MergeTagSection } from '../MergeTagInput';
+import { MergeTagPicker } from '../MergeTagPicker';
+import { useMergeTagSections, type MergeTagContext, type MergeTagSection } from '../mergeTagCatalog';
+import { TagSuggest } from '../TagSuggest';
+import { emailTagNode, insertTag, useLiveTagLabel, useTagLabel, type TagLabeler } from './emailTagNode';
+import { packTags, unpackTags } from './emailTags';
 
 /**
  * v0.1.265 — Editor de texto de un bloque del correo (ADR-S34). TipTap con
  * SÓLO lo que el renderizador de correos sabe traducir a HTML compatible:
  * párrafos, títulos, listas, cita, negrita/cursiva/subrayado/tachado, enlaces
- * y color. Las variables se insertan como texto `{{slug}}` (el motor las
- * resuelve al enviar). Guarda el ÁRBOL del documento, nunca HTML.
+ * y color. Las variables se guardan como texto `{{slug}}` (el motor las
+ * resuelve al enviar) y se ven como etiquetas con el nombre del campo. Guarda
+ * el ÁRBOL del documento, nunca HTML.
  */
 const TEXT_COLORS: Array<{ label: string; value: string | null }> = [
     { label: 'Normal', value: null },
@@ -40,6 +45,30 @@ const TEXT_COLORS: Array<{ label: string; value: string | null }> = [
     { label: 'Azul', value: '#2563eb' },
     { label: 'Violeta', value: '#7c3aed' },
 ];
+
+/** Las extensiones del texto de un correo: las mismas en el panel y al escribir sobre el correo. */
+export function emailTextExtensions(tags: { label: TagLabeler; views: Set<() => void>; className: string }): Extensions {
+    return [
+        StarterKit.configure({
+            heading: { levels: [2, 3] },
+            codeBlock: false,
+            code: false,
+            horizontalRule: false,
+            link: {
+                openOnClick: false,
+                autolink: true,
+                protocols: ['http', 'https', 'mailto', 'tel'],
+            },
+        }),
+        TextStyle,
+        Color,
+        Highlight.configure({ multicolor: true }),
+        emailTagNode(tags),
+    ];
+}
+
+/** La misma etiqueta de las casillas con variables (`mergeTagInput.css`). */
+const PANEL_TAG = 'imtag';
 
 export function EmailTextEditor({
     value,
@@ -57,31 +86,17 @@ export function EmailTextEditor({
 }): JSX.Element {
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
+    const tags = useLiveTagLabel(useTagLabel(fields, tagContext, extraTags));
     const editor = useEditor({
-        extensions: [
-            StarterKit.configure({
-                heading: { levels: [2, 3] },
-                codeBlock: false,
-                code: false,
-                horizontalRule: false,
-                link: {
-                    openOnClick: false,
-                    autolink: true,
-                    protocols: ['http', 'https', 'mailto', 'tel'],
-                },
-            }),
-            TextStyle,
-            Color,
-            Highlight.configure({ multicolor: true }),
-        ],
-        content: value ?? { type: 'doc', content: [{ type: 'paragraph' }] },
+        extensions: emailTextExtensions({ ...tags, className: PANEL_TAG }),
+        content: value ? unpackTags(value) : { type: 'doc', content: [{ type: 'paragraph' }] },
         editorProps: {
             attributes: {
                 class: 'imcrm-prose imcrm-min-h-[110px] imcrm-px-3 imcrm-py-2 imcrm-text-sm focus:imcrm-outline-none',
                 'data-testid': 'email-text-editor',
             },
         },
-        onUpdate: ({ editor: ed }) => onChangeRef.current(ed.getJSON() as EmailRichDoc),
+        onUpdate: ({ editor: ed }) => onChangeRef.current(packTags(ed.getJSON() as EmailRichDoc)),
     });
 
     // Un bloque distinto con el editor ya montado (el padre usa `key` por id,
@@ -90,28 +105,45 @@ export function EmailTextEditor({
     useEffect(() => {
         if (!editor || value === lastExternal.current) return;
         lastExternal.current = value;
-        const current = JSON.stringify(editor.getJSON());
-        if (value && JSON.stringify(value) !== current) editor.commands.setContent(value, { emitUpdate: false });
+        const current = JSON.stringify(packTags(editor.getJSON() as EmailRichDoc));
+        if (value && JSON.stringify(value) !== current) editor.commands.setContent(unpackTags(value), { emitUpdate: false });
     }, [editor, value]);
 
     return (
         <div className="imcrm-overflow-hidden imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background focus-within:imcrm-ring-2 focus-within:imcrm-ring-ring">
-            {editor && <Toolbar editor={editor} fields={fields} tagContext={tagContext} extraTags={extraTags} />}
+            {editor && <EmailTextToolbar editor={editor} fields={fields} tagContext={tagContext} extraTags={extraTags} />}
             <EditorContent editor={editor} />
+            {editor && <EmailTagSuggest editor={editor} fields={fields} tagContext={tagContext} extraTags={extraTags} />}
         </div>
     );
 }
 
-function Toolbar({
+/** Al escribir `{{` en el texto de un correo, los mismos campos del botón «Variable». */
+export function EmailTagSuggest({ editor, fields, tagContext, extraTags }: { editor: Editor; fields: FieldEntity[]; tagContext?: MergeTagContext; extraTags?: MergeTagSection[] }): JSX.Element {
+    const usable = useMemo(() => fields.filter((f) => f.type !== 'relation'), [fields]);
+    const sections = useMergeTagSections({ fields: usable, context: tagContext, extra: extraTags, use: tagContext === 'document' ? undefined : 'text' });
+    return <TagSuggest editor={editor} sections={sections} onPick={(tag, range) => insertTag(editor, tag, range)} />;
+}
+
+/** Al cerrar un desplegable de la barra se sigue escribiendo (salvo que se haya tocado otra cosa). */
+export function backToText(e: Event, editor: Editor): void {
+    e.preventDefault();
+    if (document.activeElement === document.body) editor.commands.focus();
+}
+
+/** La barra de formato. `floating` (sobre el correo): sin fondo ni borde, en una sola línea. */
+export function EmailTextToolbar({
     editor,
     fields,
     tagContext,
     extraTags,
+    floating = false,
 }: {
     editor: Editor;
     fields: FieldEntity[];
     tagContext?: MergeTagContext;
     extraTags?: MergeTagSection[];
+    floating?: boolean;
 }): JSX.Element {
     const [, force] = useState(0);
     useEffect(() => {
@@ -142,7 +174,7 @@ function Toolbar({
     };
 
     return (
-        <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-0.5 imcrm-border-b imcrm-border-border imcrm-bg-muted/40 imcrm-px-1 imcrm-py-1">
+        <div className={cn('imcrm-flex imcrm-items-center imcrm-gap-0.5', !floating && 'imcrm-flex-wrap imcrm-border-b imcrm-border-border imcrm-bg-muted/40 imcrm-px-1 imcrm-py-1')}>
             <Tool label={__('Negrita')} active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()} icon={Bold} />
             <Tool label={__('Cursiva')} active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()} icon={Italic} />
             <Tool label={__('Subrayado')} active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()} icon={UnderlineIcon} />
@@ -169,7 +201,7 @@ function Toolbar({
                         <Link2 className="imcrm-h-3.5 imcrm-w-3.5" />
                     </button>
                 </PopoverTrigger>
-                <PopoverContent className="imcrm-w-72 imcrm-p-2" align="start" data-testid="email-link-popover">
+                <PopoverContent className="imcrm-w-72 imcrm-p-2" align="start" onCloseAutoFocus={(e) => backToText(e, editor)} data-testid="email-link-popover">
                     <form
                         className="imcrm-flex imcrm-flex-col imcrm-gap-2"
                         onSubmit={(e) => {
@@ -224,7 +256,7 @@ function Toolbar({
                         />
                     </button>
                 </PopoverTrigger>
-                <PopoverContent className="imcrm-w-40 imcrm-p-1" align="start">
+                <PopoverContent className="imcrm-w-40 imcrm-p-1" align="start" onCloseAutoFocus={(e) => backToText(e, editor)}>
                     {TEXT_COLORS.map((c) => (
                         <button
                             key={c.label}
@@ -255,13 +287,14 @@ function Toolbar({
                         {__('Variable')}
                     </button>
                 </PopoverTrigger>
-                <PopoverContent className="imcrm-w-[340px] imcrm-p-0" align="end">
+                <PopoverContent className="imcrm-w-[340px] imcrm-p-0" align="end" onCloseAutoFocus={(e) => backToText(e, editor)}>
                     <MergeTagPicker
                         fields={fields.filter((f) => f.type !== 'relation')}
                         context={tagContext}
                         extra={extraTags}
+                        use={tagContext === 'document' ? undefined : 'text'}
                         onPick={(tag) => {
-                            editor.chain().focus().insertContent(`{{${tag}}}`).run();
+                            insertTag(editor, tag);
                             setTagsOpen(false);
                         }}
                     />

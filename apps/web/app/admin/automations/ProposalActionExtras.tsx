@@ -20,6 +20,7 @@ import { api } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import type { FieldEntity } from '@/types/field';
 import type { ActionSpec } from '@/types/automation';
+import { TagText } from './TagText';
 
 /**
  * v0.1.512 (ADR-S120) — Proposals en el editor de automatizaciones:
@@ -150,11 +151,11 @@ export function ProposalSaveFields({
                 {__('Guardar en el registro')}
             </p>
             <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                {kind === 'create'
+                <TagText>{kind === 'create'
                     ? __('Guarda el id para enviarla después desde otra automatización. En un paso siguiente tienes {{propuesta.id}}, {{propuesta.numero}}, {{propuesta.enlace}} (para el cliente) y {{propuesta.editar}} (para abrirla en Proposals).')
-                    : __('Al enviarla se actualizan el enlace y el estado. En un paso siguiente (un WhatsApp, por ejemplo) el enlace es {{propuesta.enlace}}.')}
+                    : __('Al enviarla se actualizan el enlace y el estado. En un paso siguiente (un WhatsApp, por ejemplo) el enlace es {{propuesta.enlace}}.')}</TagText>
             </p>
-            <div className="imcrm-grid imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 {keys.map((key) => {
                     const allowed = PROPOSAL_SAVE_FIELD_TYPES[key];
                     const options = fields.filter((f) => allowed.includes(f.type));

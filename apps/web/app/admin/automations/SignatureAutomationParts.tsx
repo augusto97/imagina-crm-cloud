@@ -23,6 +23,7 @@ import { useDocumentTemplates } from '../documents/useDocuments';
 import { SignatureCodeChannelPicker } from '../signatures/SignatureCodeChannelPicker';
 import { AutomationEditorListContext } from './config-editors';
 import { MergeTagInput } from './MergeTagInput';
+import { TagText } from './TagText';
 
 /**
  * v0.1.447 (D6, ADR-S107) — Piezas del editor de automatizaciones para la
@@ -177,7 +178,7 @@ export function RequestSignatureConfig({ spec, onChange, fields }: { spec: Actio
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                 <Label className="imcrm-text-xs">{__('Nombre del documento (opcional)')}</Label>
-                <MergeTagInput value={c.title} onChange={(v) => set({ title: v })} fields={fields} placeholder={__('El de la plantilla o del archivo')} aria-label={__('Nombre del documento')} />
+                <MergeTagInput value={c.title} onChange={(v) => set({ title: v })} fields={fields} use="text" placeholder={__('El de la plantilla o del archivo')} aria-label={__('Nombre del documento')} />
             </div>
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
@@ -206,14 +207,14 @@ export function RequestSignatureConfig({ spec, onChange, fields }: { spec: Actio
                                 )}
                             </span>
                         </div>
-                        <MergeTagInput value={s.name} onChange={(v) => setSigner(i, { name: v })} fields={fields} placeholder={__('Nombre o {{nombre}}')} aria-label={__('Nombre de quien firma')} />
-                        <MergeTagInput value={s.email} onChange={(v) => setSigner(i, { email: v })} fields={fields} placeholder={__('Correo o {{correo}}')} aria-label={__('Correo de quien firma')} />
+                        <MergeTagInput value={s.name} onChange={(v) => setSigner(i, { name: v })} fields={fields} use="text" placeholder={__('Nombre o un campo')} aria-label={__('Nombre de quien firma')} />
+                        <MergeTagInput value={s.email} onChange={(v) => setSigner(i, { email: v })} fields={fields} use="email" placeholder={__('Correo o un campo')} aria-label={__('Correo de quien firma')} />
                         {needsPhone && (
                             <MergeTagInput
                                 value={s.phone}
                                 onChange={(v) => setSigner(i, { phone: v })}
                                 fields={fields}
-                                placeholder={__('Celular o {{celular}}')}
+                                placeholder={__('Celular o un campo')}
                                 aria-label={__('Celular de quien firma')}
                             />
                         )}
@@ -227,11 +228,11 @@ export function RequestSignatureConfig({ spec, onChange, fields }: { spec: Actio
                     </Button>
                 )}
                 <p className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                    {__('Un campo Persona en el correo ({{responsable}}) usa el correo de esa persona. Si un correo queda vacío o no es válido al correr, la acción falla y lo dice en el historial.')}
+                    {__('Un campo Persona en el correo usa el correo de esa persona. Si un correo queda vacío o no es válido al correr, la acción falla y lo dice en el historial.')}
                 </p>
             </div>
 
-            <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+            <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                     <Label className="imcrm-text-xs">{__('Cómo firman')}</Label>
                     <Select value={c.order} onChange={(e) => set({ order: e.target.value })} aria-label={__('Cómo firman')} className="imcrm-h-8">
@@ -274,7 +275,7 @@ export function RequestSignatureConfig({ spec, onChange, fields }: { spec: Actio
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                 <Label className="imcrm-text-xs">{__('Mensaje para quienes firman (opcional)')}</Label>
-                <MergeTagInput value={c.message} onChange={(v) => set({ message: v })} fields={fields} rows={3} autoGrow placeholder={__('Hola {{nombre}}, te mandamos el contrato para firmar.')} aria-label={__('Mensaje')} />
+                <MergeTagInput value={c.message} onChange={(v) => set({ message: v })} fields={fields} rows={3} use="text" placeholder={__('Hola {{nombre}}, te mandamos el contrato para firmar.')} aria-label={__('Mensaje')} />
             </div>
 
             <label className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-sm">
@@ -282,14 +283,14 @@ export function RequestSignatureConfig({ spec, onChange, fields }: { spec: Actio
                 <span>
                     {__('Mandarles el enlace por correo')}
                     <span className="imcrm-block imcrm-text-[11px] imcrm-text-muted-foreground">
-                        {__('Sin marcar, no sale ningún correo: manda {{firma.enlace}} en un paso siguiente (por WhatsApp, por ejemplo). Con «En orden», el siguiente enlace llega cuando firma el anterior.')}
+                        <TagText>{__('Sin marcar, no sale ningún correo: manda {{firma.enlace}} en un paso siguiente (por WhatsApp, por ejemplo). Con «En orden», el siguiente enlace llega cuando firma el anterior.')}</TagText>
                     </span>
                 </span>
             </label>
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-p-2">
                 <span className="imcrm-text-xs imcrm-font-medium">{__('Cuando firmen todos (opcional)')}</span>
-                <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-2 sm:imcrm-grid-cols-2">
+                <div className="imcrm-grid imcrm-grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] imcrm-gap-2">
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                         <Label className="imcrm-text-[11px]">{__('Guardar el PDF firmado en')}</Label>
                         <Select value={c.save_field} onChange={(e) => set({ save_field: e.target.value })} aria-label={__('Guardar el PDF firmado en')} className="imcrm-h-8">
@@ -342,7 +343,7 @@ export function RequestSignatureConfig({ spec, onChange, fields }: { spec: Actio
 
             <div className="imcrm-rounded-md imcrm-bg-muted/50 imcrm-p-2 imcrm-text-[11px] imcrm-text-muted-foreground">
                 <span className="imcrm-font-medium imcrm-text-foreground">{__('Para los pasos siguientes:')}</span>{' '}
-                {REQUEST_SIGNATURE_OUTPUTS.map((o) => `{{${o.tag}}}`).join(' · ')}
+                <TagText>{REQUEST_SIGNATURE_OUTPUTS.map((o) => `{{${o.tag}}}`).join(' · ')}</TagText>
             </div>
         </div>
     );

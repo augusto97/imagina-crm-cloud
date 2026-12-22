@@ -152,6 +152,15 @@ describe('utilidades', () => {
         expect(formatEmailFieldValue({ type: 'user' }, 3, fmt, (id) => (id === 3 ? 'Ana' : null))).toBe('Ana');
     });
 
+    it('v0.1.524 — en la vista previa las variables pueden mostrarse con su nombre; en el envío no cambia nada', () => {
+        const d = emailDesignSchema.parse({ blocks: [{ id: 'h', type: 'heading', text: 'Hola {{cliente}}' }] });
+        const label = (raw: string): string => (raw === '{{cliente}}' ? 'Cliente <b>' : raw);
+        const html = renderEmailHtml(d, { resolve, preview: true, tagLabel: label });
+        expect(html).toContain('>Cliente &lt;b&gt;</span>');
+        expect(renderEmailHtml(d, { resolve, preview: true })).toContain('>{{cliente}}</span>');
+        expect(renderEmailHtml(d, { resolve, tagLabel: label })).toBe(renderEmailHtml(d, { resolve }));
+    });
+
     it('todas las plantillas validan y renderizan', () => {
         for (const t of EMAIL_TEMPLATES) {
             const d = parseEmailDesign(emailTemplateDesign(t.key, '#123456'));
@@ -159,6 +168,11 @@ describe('utilidades', () => {
             expect(renderEmailHtml(d!, { resolve })).toContain('</html>');
         }
         expect(emailTemplateDesign('notice', '#123456').blocks[0]!.background).toBe('#123456');
+        // El color de la marca llega también a los detalles y a los fondos suaves; pago y novedades conservan el suyo.
+        const quote = JSON.stringify(emailTemplateDesign('quote', '#123456'));
+        expect(quote).not.toMatch(/#0e7490|#ecf4f6/);
+        expect(quote).toContain('#eceff1');
+        expect(emailTemplateDesign('payment', '#123456').theme.accent).toBe('#15803d');
     });
 
     it('v0.1.270 — la imagen es fluida: nunca fija el ancho de su tabla (scroll lateral en el teléfono)', () => {
