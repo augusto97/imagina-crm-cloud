@@ -4,6 +4,7 @@ import {
     type SubscriptionFrequencyType,
     type SubscriptionProviderStatus,
 } from '@imagina-base/shared';
+import { mpReason } from '../common/mercadopago-limits';
 import type { IntegrationCreds, IntegrationRequest } from '../connectors/integration-calls';
 import { isTestCreds, mpMethodText, mpRejectionText, providerError, type GatewayBases } from '../collections/collection-gateways';
 
@@ -132,7 +133,7 @@ export function createPreapprovalRequest(creds: IntegrationCreds, input: Preappr
             'x-idempotency-key': input.reference,
         },
         body: JSON.stringify({
-            reason: input.title.slice(0, 200),
+            reason: mpReason(input.title),
             external_reference: input.reference,
             payer_email: input.payerEmail,
             auto_recurring: auto,

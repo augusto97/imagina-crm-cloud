@@ -20,6 +20,15 @@ describe('textos de suscripciones', () => {
         expect(statusSentence({ status: 'expired', last_failure_reason: null, consecutive_failed: 3, cancel_reason: null })).toContain('suspender');
     });
 
+    it('v0.1.518 — la detenida por falta de pago dice cómo vuelve a cobrar; la pausada avisa si debe', () => {
+        const base = { last_failure_reason: null, consecutive_failed: 1, cancel_reason: null, provider: 'mercadopago' };
+        expect(statusSentence({ ...base, status: 'expired', provider_status: 'suspended' })).toMatch(/Vencida.*Mercado Pago dejó de cobrarla.*reanudarla/);
+        expect(statusSentence({ ...base, status: 'past_due', provider_status: 'suspended' })).toMatch(/En mora.*días de gracia.*reanudarla/);
+        expect(statusSentence({ ...base, status: 'expired', provider_status: 'authorized' })).not.toMatch(/reanudarla/);
+        expect(statusSentence({ ...base, status: 'paused', last_charge_status: 'rejected' })).toMatch(/quedó sin pagar/);
+        expect(statusSentence({ ...base, status: 'paused', last_charge_status: 'approved' })).not.toMatch(/sin pagar/);
+    });
+
     it('v0.1.373 — cada texto nombra a quien cobra (Mercado Pago o PayPal)', () => {
         const pending = { status: 'pending' as const, last_failure_reason: null, consecutive_failed: 0, cancel_reason: null };
         expect(statusSentence({ ...pending, provider: 'paypal' })).toMatch(/PayPal/);

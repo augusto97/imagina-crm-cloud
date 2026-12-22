@@ -458,6 +458,25 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Mercado Pago al día con su documentación (2026-12-22) — v0.1.518** — al
+comparar nuestro código con la documentación oficial (para la skill de abajo)
+salieron cuatro diferencias y el usuario pidió corregirlas «en una versión
+pequeña»: detalle en §11. **Pendiente de saber**: las suscripciones que Mercado
+Pago YA había detenido por falta de pago antes de esta versión siguen
+«Pausada» (no hay cómo distinguirlas de las que pausó la empresa); la ficha
+avisa «El último cobro quedó sin pagar» y al reanudarlas entran al
+comportamiento nuevo. Sigue sin probarse un cobro ni una suscripción creados
+con credenciales reales.
+
+**Skill de Mercado Pago (2026-12-22, sin release)** — pedido: «analiza todo lo
+que se hizo… para hacer una skill para yo poder integrar mercadopago a otras de
+mis apps… y en lo de suscripciones con cobro recurrente automatizado». Está en
+`.claude/skills/mercadopago-integracion/`: guía, código suelto para copiar
+(TypeScript y PHP/WordPress, PostgreSQL y MySQL), Mercado Pago simulado y
+pruebas (`node --test scripts/pruebas/*.test.mjs`; las de bases piden
+`PRUEBA_PG_URL` / `PRUEBA_MYSQL`). No es código de la app ni lo importa nadie. Se
+le mandó el `.skill`.
+
 **Estilos de la ficha diseñada (2026-12-20) — v0.1.517, ADR-S122**: el
 usuario dijo que los diseños actuales «no me gustan»; se analizó (el editor y
 el modelo v3 alcanzan, lo feo era la capa visual), se hizo la maqueta con tres
@@ -524,7 +543,7 @@ todo menos el importador de ClickUp (G5 → descartado); salió entre v0.1.502 y
 v0.1.508 (y A18b en v0.1.511). El resto del análisis queda en el banco.
 
 **Estado**: todas las fases F0–F12 completas, y las fases 1-7 del estudio de
-funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.516** (el aviso de Redis explica el arreglo desde el panel de ServerAvatar). Antes **v0.1.515** (`shared/` se cierra sola en cada actualización). Antes **v0.1.514** (auditoría de seguridad IV, ADR-S121). Antes **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
+funcionalidades (ver `CLAUDE.md` §5 y `docs/historial.md`). Última versión publicada: **v0.1.518** (Mercado Pago según su documentación: mora en vez de «Pausada», nombres largos). Antes **v0.1.517** (estilos de la ficha diseñada, ADR-S122). Antes **v0.1.516** (el aviso de Redis explica el arreglo desde el panel de ServerAvatar). Antes **v0.1.515** (`shared/` se cierra sola en cada actualización). Antes **v0.1.514** (auditoría de seguridad IV, ADR-S121). Antes **v0.1.513** (Proposals, fase 2: avisos de vuelta — la propuesta vista, aceptada, firmada, rechazada o pagada actualiza el registro y dispara automatizaciones). Antes **v0.1.512** (conector de Imagina Proposals: crear y enviar propuestas desde una automatización — ADR-S120). Antes **v0.1.511** (tiempo en el estado: columna «En el estado» en la tabla y «Días promedio en el estado» en los tableros). Antes **v0.1.510** (suscripciones como función de cada lista; app más liviana; CONTINUIDAD ordenada). Antes **v0.1.509** (ilustraciones propias en las novedades de v0.1.503 a v0.1.508; sólo las últimas 30 novedades). Antes **v0.1.508** (hoja de horas semanal con aprobación en Mi trabajo → Horas, migración 0147; y vacíos con acción en las vistas de registros y Mi trabajo). Antes **v0.1.507** (comentarios asignados: «Asignar a…», «Resolver» y «Comentarios para ti» en Mi trabajo; migración 0146). Antes **v0.1.506** (tiempo en cada estado: en la ficha y en el kanban, con el promedio por columna). Antes **v0.1.505** (mejorar de plan en el momento: ventana con los planes que lo desbloquean y el pago, «Pedírselo al administrador»). Antes **v0.1.504** (recetas de automatización de un clic, ocultar campos vacíos, fijar datos desde la tarjeta del kanban). Antes **v0.1.503** (calendario con «Sin fecha» y «Vencidos», esqueletos, franja de público, íconos de color, comandos en ⌘K, atajos de la ficha y «describe la vista»). Antes **v0.1.502** (estados con grupo, estado arriba en la ficha con ✓ y aviso al cerrar con pendientes — ADR-S119). Antes **v0.1.501** (la ficha diseñada abre sin recargar la página tras una actualización y más rápido). Antes **v0.1.500**
 (el PDF del tablero copia su armado: columnas, anchos y altos, en hoja
 horizontal — anexo ADR-S116). Antes **v0.1.499** (PDF y correo de los tableros
 rediseñados, portada con la marca). Antes **v0.1.498**
@@ -1850,6 +1869,18 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-22 · v0.1.518 (cambio menor: Mercado Pago según su documentación)**
+  — Pedido: «sí, corrige esas cuatro diferencias en una versión pequeña».
+  (1) El nombre de una suscripción se recorta a 60 caracteres (`mpReason`,
+  `common/mercadopago-limits.ts`; con más, Mercado Pago responde 400), en la
+  plataforma y en las empresas. (2) La revisión de respaldo pide de a 50 (el
+  tope documentado) y avanza por lo que LLEGÓ, no por lo pedido. (3) Una
+  suscripción que Mercado Pago detiene por falta de pago ya no es «Pausada»:
+  `provider_status = 'suspended'` (sin migración) → «En mora» / «Vencida» por
+  calendario, con **Reanudar**. La que pausa la empresa queda anotada en
+  `patchInMp` y sigue «Pausada». Cambiar el valor de una detenida se frena
+  antes de llamar. (4) Ayuda: `TEST-` no sirve para suscripciones (cuenta de
+  prueba) y en Colombia no aceptan débito. 88 pruebas de API + navegador.
 - **2026-12-20 · v0.1.517 (arreglo del release, sin versión nueva)** — El
   primer intento de publicar la v0.1.517 falló en «Armar bundle autocontenido»
   con `tar: stdout: write error`: `tar -tzf … | grep -q` con `pipefail` falla

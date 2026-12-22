@@ -17,6 +17,7 @@ import {
     readSubscriptionFields,
     relationTargetListId,
     subscriptionFrequencyText,
+    subscriptionStopped,
     type AiProposal,
     type AiProposalKind,
     type AiProposalPreview,
@@ -65,7 +66,7 @@ const listSpec = z.object({
         .max(8)
         .optional()
         .describe(
-            'Filtrar por estado: pending = por autorizar (el cliente no puso la tarjeta), active = al día, retrying = falló el cobro y Mercado Pago o PayPal reintenta, past_due = en mora (sigue en los días de gracia), expired = vencida (pasó la gracia: hay que cortar el servicio), paused, cancelled, finished (se cobraron todas las cuotas)',
+            'Filtrar por estado: pending = por autorizar (el cliente no puso la tarjeta), active = al día, retrying = falló el cobro y Mercado Pago o PayPal reintenta, past_due = en mora (sigue en los días de gracia), expired = vencida (pasó la gracia: hay que cortar el servicio), paused = la pausó la empresa (la que Mercado Pago detiene por falta de pago sale como past_due o expired), cancelled, finished (se cobraron todas las cuotas)',
         ),
     plan: ref.optional().describe('Sólo de este plan (id o nombre)'),
     record_id: z.number().int().positive().optional().describe('Sólo la(s) de este registro'),
@@ -623,9 +624,12 @@ export class SubscriptionTools implements AiProposalApplier {
             throw new AiToolError(`La suscripción ya terminó (${stateLabel}): para volver a cobrar, crea una nueva con "subscribe".`);
         const payload = { ...base, subscriptionId: sub.id };
         const spn = sub.provider === 'paypal' ? 'PayPal' : 'Mercado Pago';
+        // Pausada por la empresa, o detenida por Mercado Pago porque no se pagó.
+        const stopped = subscriptionStopped(sub);
         switch (input.action) {
             case 'pause':
                 if (sub.status === 'paused') throw new AiToolError('Ya está pausada.');
+                if (stopped) throw new AiToolError(`${spn} ya la detuvo por falta de pago (está ${stateLabel}): no está cobrando.`);
                 if (sub.status === 'pending') throw new AiToolError('El cliente todavía no autorizó la tarjeta: no hay nada que pausar.');
                 return this.save(ctx, {
                     kind: 'manage_subscription',
@@ -638,7 +642,7 @@ export class SubscriptionTools implements AiProposalApplier {
                     payload,
                 });
             case 'resume':
-                if (sub.status !== 'paused') throw new AiToolError(`No está pausada (está ${stateLabel}).`);
+                if (!stopped) throw new AiToolError(`No está pausada (está ${stateLabel}).`);
                 return this.save(ctx, {
                     kind: 'manage_subscription',
                     capability: null,
@@ -646,7 +650,7 @@ export class SubscriptionTools implements AiProposalApplier {
                     summary: `${spn} vuelve a cobrar en la próxima fecha.`,
                     destructive: false,
                     listSlug: list.slug,
-                    preview: { changes: [{ label: 'Estado', from: stateLabel, to: 'Al día' }] },
+                    preview: { changes: [{ label: 'Estado', from: stateLabel, to: sub.status === 'paused' ? 'Al día' : `${stateLabel} hasta que pague la próxima cuota` }] },
                     payload,
                 });
             case 'cancel':
@@ -664,6 +668,9 @@ export class SubscriptionTools implements AiProposalApplier {
                 });
             case 'change_amount': {
                 if (input.amount === undefined) throw new AiToolError('change_amount necesita amount (el valor nuevo).');
+                if (stopped && sub.provider === 'mercadopago') {
+                    throw new AiToolError('Mercado Pago no deja cambiar el valor de una suscripción pausada: primero reanúdala (action "resume") y después cambia el valor.');
+                }
                 if (input.amount === sub.amount) throw new AiToolError('Ese ya es el valor de la suscripción.');
                 return this.save(ctx, {
                     kind: 'manage_subscription',
