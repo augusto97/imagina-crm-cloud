@@ -377,7 +377,7 @@ function PlanDialog({
                             <Dialog.Description className="imcrm-text-sm imcrm-text-muted-foreground">
                                 {provider === 'paypal'
                                     ? __('Cuánto se cobra y cada cuánto. PayPal cobra con la cuenta PayPal del cliente o con tarjeta, en dólares u otra moneda que acepte (nunca en pesos colombianos).')
-                                    : __('Cuánto se cobra y cada cuánto. Mercado Pago cobra recurrente sólo con tarjeta de crédito o débito.')}
+                                    : __('Cuánto se cobra y cada cuánto. Mercado Pago cobra las suscripciones con tarjeta de crédito o el dinero que el cliente tenga en su cuenta; la tarjeta débito sólo en algunos países (en Colombia no).')}
                             </Dialog.Description>
                         </div>
                         <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>

@@ -206,6 +206,11 @@ describe('Mercado Pago (pasarela, red simulada)', () => {
         expect(body.status).toBe('pending');
         expect(body.auto_recurring).toMatchObject({ frequency: 1, frequency_type: 'months', transaction_amount: 199_000, currency_id: 'COP' });
         expect(body.auto_recurring.start_date).toBe(start.toISOString());
+        // v0.1.518 — un nombre de más de 60 caracteres lo rechaza Mercado Pago: se recorta.
+        await new MercadoPagoGateway(source(), f.impl).createSubscription({ ...sub, title: `Plan Pro (mensual) — ${'Comercializadora '.repeat(5)}` });
+        const reason = (f.calls[1]!.body as { reason: string }).reason;
+        expect(reason.length).toBeLessThanOrEqual(60);
+        expect(reason).toMatch(/^Plan Pro \(mensual\) — .*…$/);
     });
 
     it('aviso de pago: firma + relectura → cobro con método legible', async () => {

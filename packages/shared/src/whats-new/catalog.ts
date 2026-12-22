@@ -26,22 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.485-widgets-formas',
-        version: '0.1.485',
-        date: '2026-12-03',
-        kind: 'feature',
-        title: 'Formas nuevas para tus gráficos: cifra principal, lista, anillo y barra de meta',
-        summary:
-            'Al editar un widget, la opción «Forma» trae diseños nuevos: la línea como cifra principal con su gráfico comparado, las barras como lista con el nombre adentro, y el medidor como anillo o como barra con marcador.',
-        media: { illustration: 'tab-tipos' },
-        body: [
-            '- **Cifra principal con gráfico**: el total grande, cuánto subió o bajó y cuánto era antes, arriba de la curva.',
-            '- **Lista**: ideal para rankings con nombres largos.',
-            '- **Anillo** y **Barra con marcador**: el avance hacia una meta, con una marca de dónde estabas antes.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.486-widgets-nuevos',
         version: '0.1.486',
         date: '2026-12-03',
@@ -536,5 +520,23 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         action: { label: 'Ir a mis listas', href: '/lists' },
         audience: { roles: ['admin', 'manager'] },
         featured: true,
+    },
+    {
+        key: 'v0.1.518-suscripcion-detenida',
+        version: '0.1.518',
+        date: '2026-12-22',
+        kind: 'fix',
+        title: 'Si Mercado Pago detiene una suscripción por falta de pago, ahora se ve como mora',
+        summary:
+            'Antes quedaba «Pausada» y parecía que alguien la había parado. Ahora pasa a «En mora» y después a «Vencida», y se disparan tus automatizaciones de cobro.',
+        media: { illustration: 'cobro-suscripcion' },
+        body: [
+            '- En la ficha del cliente aparece **Reanudar**: Mercado Pago vuelve a cobrar desde la próxima fecha, no la cuota que quedó sin pagar.',
+            '- Las que pausas tú siguen en **Pausada**. Si ya tenías alguna detenida por falta de pago, su ficha avisa que el último cobro quedó sin pagar.',
+            '- Para cambiar el valor de una suscripción pausada de Mercado Pago, primero reanúdala.',
+            '- Los nombres largos ya no impiden crear el link: se recortan a lo que acepta Mercado Pago.',
+        ].join('\n'),
+        action: { label: 'Ver mis cobros', href: '/settings?s=conectores' },
+        audience: { roles: ['admin', 'manager'] },
     },
 ];

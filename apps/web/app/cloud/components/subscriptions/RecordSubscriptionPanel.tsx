@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     SUBSCRIPTION_CHARGE_STATUS_LABELS,
     isLiveSubscriptionStatus,
+    subscriptionStopped,
     type RecordSubscriptions,
     type Subscription,
     type SubscriptionWithCharges,
@@ -216,8 +217,10 @@ function SubscriptionCard({ sub, canEdit, onChanged }: { sub: SubscriptionWithCh
         onError: (err) => toast.error(__('No se pudo'), errText(err)),
     });
     const live = isLiveSubscriptionStatus(sub.status);
+    // Detenida en el proveedor: pausada, o parada por él porque no se pagó.
+    const stopped = subscriptionStopped(sub);
     const details: string[] = [];
-    if (sub.next_charge_at && live && sub.status !== 'paused') details.push(`${__('próximo cobro')} ${formatDate(new Date(sub.next_charge_at))}`);
+    if (sub.next_charge_at && live && !stopped) details.push(`${__('próximo cobro')} ${formatDate(new Date(sub.next_charge_at))}`);
     if (sub.paid_until) details.push(`${__('pagado hasta')} ${formatDate(new Date(sub.paid_until))}`);
     if (sub.charges_paid > 0) details.push(sprintf(__('%d cuotas pagadas'), sub.charges_paid));
     if (sub.cycles) details.push(cyclesText(sub.cycles));
@@ -268,7 +271,7 @@ function SubscriptionCard({ sub, canEdit, onChanged }: { sub: SubscriptionWithCh
                 )}
                 {canEdit && live && sub.connection_id !== null && (
                     <>
-                        {sub.status === 'paused' ? (
+                        {stopped ? (
                             <SmallAction onClick={() => act.mutate('resume')} disabled={act.isPending} testId="imcrm-subscription-resume">
                                 <Play className="imcrm-h-3.5 imcrm-w-3.5" />
                                 {__('Reanudar')}
@@ -282,7 +285,12 @@ function SubscriptionCard({ sub, canEdit, onChanged }: { sub: SubscriptionWithCh
                             )
                         )}
                         {sub.status !== 'pending' && (
-                            <SmallAction onClick={() => setDialog('amount')} testId="imcrm-subscription-amount-change">
+                            <SmallAction
+                                onClick={() => setDialog('amount')}
+                                disabled={stopped && sub.provider === 'mercadopago'}
+                                title={stopped && sub.provider === 'mercadopago' ? __('Mercado Pago no deja cambiar el valor de una suscripción pausada: reanúdala primero.') : undefined}
+                                testId="imcrm-subscription-amount-change"
+                            >
                                 <Pencil className="imcrm-h-3.5 imcrm-w-3.5" />
                                 {__('Cambiar el valor')}
                             </SmallAction>

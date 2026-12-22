@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { AutoRenewStatus, BillingPaymentStatus } from '@imagina-base/shared';
 import type { MercadoPagoCreds } from '../platform-payments.service';
+import { mpReason } from '../../common/mercadopago-limits';
 import { timedFetch } from '../../common/timed-fetch';
 import {
     decodeReference,
@@ -129,7 +130,7 @@ export class MercadoPagoGateway implements PaymentGateway {
             method: 'POST',
             headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
             body: JSON.stringify({
-                reason: req.title,
+                reason: mpReason(req.title),
                 external_reference: req.reference,
                 payer_email: req.payerEmail,
                 auto_recurring: autoRecurring,
@@ -334,6 +335,7 @@ export class MercadoPagoGateway implements PaymentGateway {
 
         // 1. Lo que cambió en la cuenta.
         const days = Math.min(30, Math.max(1, Math.ceil((input.now.getTime() - input.since.getTime()) / DAY)));
+        let offset = 0;
         for (let page = 0; page < MAX_SEARCH_PAGES; page++) {
             const q = new URLSearchParams({
                 sort: 'date_last_updated',
@@ -342,14 +344,17 @@ export class MercadoPagoGateway implements PaymentGateway {
                 begin_date: `NOW-${days}DAYS`,
                 end_date: 'NOW',
                 limit: String(SEARCH_PAGE),
-                offset: String(page * SEARCH_PAGE),
+                offset: String(offset),
             });
             try {
                 const res = await this.get<MpSearch<MpPayment>>(token, `/v1/payments/search?${q.toString()}`);
                 const results = Array.isArray(res.results) ? res.results : [];
                 for (const p of results) add(p);
+                // Se avanza por lo que LLEGÓ, no por lo pedido: si Mercado Pago
+                // entrega menos por página, una página corta no es la última.
+                offset += results.length;
                 const total = Number(res.paging?.total);
-                if (results.length < SEARCH_PAGE || (Number.isFinite(total) && (page + 1) * SEARCH_PAGE >= total)) break;
+                if (results.length === 0 || (Number.isFinite(total) ? offset >= total : results.length < SEARCH_PAGE)) break;
             } catch (err) {
                 fail('buscar los pagos recientes', err);
                 break;
@@ -428,9 +433,9 @@ export class MercadoPagoGateway implements PaymentGateway {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Páginas de la búsqueda de pagos recientes (de a 100). */
-const MAX_SEARCH_PAGES = 5;
-const SEARCH_PAGE = 100;
+/** Páginas de la búsqueda de pagos recientes (de a 50: el tope que documenta Mercado Pago). */
+const MAX_SEARCH_PAGES = 10;
+const SEARCH_PAGE = 50;
 /** Renovaciones vivas que se releen por vez. */
 const MAX_SUBSCRIPTIONS = 200;
 /** Cuánto se sigue mirando un pago abierto (PSE y efectivo pueden tardar). */

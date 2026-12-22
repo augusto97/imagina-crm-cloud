@@ -244,11 +244,14 @@ http.createServer((req, res) => {
             if (ref !== null) return json(res, 200, { results: Object.values(state.payments).filter((x) => x.external_reference === ref).reverse() });
             // v0.1.382 — búsqueda amplia de la revisión de respaldo (`range=date_last_updated`).
             const offset = Number(u.searchParams.get('offset') ?? 0);
-            const limit = Number(u.searchParams.get('limit') ?? 30);
+            // v0.1.518 — como el real: 50 por página como máximo.
+            const limit = Math.min(50, Number(u.searchParams.get('limit') ?? 30));
             const all = Object.values(state.payments).sort((a, b) => String(b.date_last_updated ?? b.date_created ?? '').localeCompare(String(a.date_last_updated ?? a.date_created ?? '')));
             return json(res, 200, { paging: { offset, limit, total: all.length }, results: all.slice(offset, offset + limit) });
         }
         if (p === '/mp/preapproval' && req.method === 'POST') {
+            // v0.1.518 — como el real: el nombre tiene un tope de 60 caracteres.
+            if (String(body?.reason ?? '').length > 60) return json(res, 400, { message: 'reason must be at most 60 characters', status: 400 });
             const id = `pre-${++n}`;
             state.pre[id] = { id, ...body, status: 'pending', init_point: `http://127.0.0.1:4898/pay/${id}`, date_created: new Date().toISOString() };
             return json(res, 201, state.pre[id]);
@@ -275,6 +278,8 @@ http.createServer((req, res) => {
             const cur = state.pre[m[1]];
             if (!cur) return json(res, 404, { message: 'not found' });
             if (req.method === 'PUT') {
+                // v0.1.518 — como el real: pausada no acepta otro valor.
+                if (body?.auto_recurring && cur.status === 'paused') return json(res, 400, { message: 'You can not modify a paused preapproval.', status: 400 });
                 if (body?.status) cur.status = body.status;
                 if (body?.auto_recurring) cur.auto_recurring = { ...cur.auto_recurring, ...body.auto_recurring };
             }

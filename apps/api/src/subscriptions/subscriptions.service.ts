@@ -22,9 +22,11 @@ import {
     isLiveSubscriptionStatus,
     jsonbKeyForField,
     monthlySubscriptionAmount,
+    readPausedStatus,
     readSubscriptionFields,
     resolveTitleFieldId,
     subscriptionStatusEvents,
+    subscriptionStopped,
     suggestSubscriptionFields,
     validateFieldValue,
     type CreateSubscriptionInput,
@@ -808,13 +810,19 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
      */
     async patchInMp(tenantId: number, sub: SubscriptionRowDb, patch: PreapprovalPatch, cancelReason: string | null): Promise<void> {
         const status = sub.status as SubscriptionStatus;
+        // Detenida en Mercado Pago: la pausó la empresa o la detuvo él por falta de pago.
+        const stopped = subscriptionStopped({ status, provider_status: sub.providerStatus });
         if (patch.kind === 'status') {
             if (status === 'cancelled' || status === 'finished') throw new SubscriptionError('La suscripción ya terminó: para volver a cobrar, crea una nueva.');
             if (patch.status === 'paused' && status === 'paused') throw new SubscriptionError('Ya está pausada.');
-            if (patch.status === 'authorized' && status !== 'paused') throw new SubscriptionError('Sólo se reanuda una suscripción pausada.');
+            if (patch.status === 'paused' && stopped) throw new SubscriptionError('Mercado Pago ya la detuvo por falta de pago: no está cobrando.');
+            if (patch.status === 'authorized' && !stopped) throw new SubscriptionError('Sólo se reanuda una suscripción pausada.');
             if (patch.status === 'paused' && status === 'pending') throw new SubscriptionError('Todavía no se autorizó: no hay nada que pausar.');
         } else if (status === 'cancelled' || status === 'finished') {
             throw new SubscriptionError('La suscripción ya terminó.');
+        } else if (stopped && sub.provider === 'mercadopago') {
+            // Lo rechaza con un 400 en inglés: se dice antes y con la salida.
+            throw new SubscriptionError('Mercado Pago no deja cambiar el valor de una suscripción pausada: reanúdala, cambia el valor y vuelve a pausarla si hace falta.');
         }
         if (!sub.connectionId || !sub.externalId) throw new SubscriptionError('La conexión de esta suscripción ya no existe.');
         const conn = await this.connectors.integrationCredsFor(tenantId, sub.connectionId);
@@ -840,7 +848,9 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
                         ? { amount: Math.round(patch.amount * 100) / 100, updatedAt: new Date() }
                         : patch.status === 'cancelled'
                           ? { cancelReason: cancelReason ?? 'La canceló la empresa.', updatedAt: new Date() }
-                          : { updatedAt: new Date() },
+                          : // Queda anotado que la pausa (o la vuelta) la pidió la empresa: la
+                            // relectura la distingue de la que Mercado Pago detiene por mora.
+                            { providerStatus: patch.status, updatedAt: new Date() },
                 )
                 .where(and(eq(subscriptions.tenantId, tenantId), eq(subscriptions.id, sub.id))),
         );
@@ -1109,12 +1119,23 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
             );
             // Una pendiente que la empresa canceló sigue cancelada aunque el
             // proveedor la muestre «por aprobar» (PayPal no cancela lo que nunca se aprobó).
-            const providerStatus =
+            let providerStatus =
                 remote?.providerStatus === 'pending' && sub.providerStatus === 'cancelled'
                     ? 'cancelled'
                     : ((remote?.providerStatus ?? (sub.providerStatus as SubscriptionProviderStatus | null)) ?? null);
             // Una cuota aprobada después de la rechazada «apaga» la mora.
             if (summary.lastChargeStatus === 'approved') failedFinal = false;
+            // v0.1.518 — Pausada en Mercado Pago sin que nadie lo pidiera y con
+            // la cuota sin pagar: la detuvo él. Es mora, no una pausa. (La que
+            // pausa la empresa queda anotada en `patchInMp`; con PayPal lo
+            // resuelve `paypalChargeState`.)
+            if (sub.provider === 'mercadopago' && remote?.providerStatus === 'paused') {
+                providerStatus = readPausedStatus({
+                    known: sub.providerStatus,
+                    firstRead: sub.status === 'pending',
+                    unpaid: retrying || failedFinal || summary.lastChargeStatus === 'rejected',
+                });
+            }
             // Mercado Pago cuenta TODOS los cobros (también los de antes de traerla a la app).
             const chargedByProvider = summary0?.chargedQuantity ?? 0;
             if (chargedByProvider > summary.chargesPaid) summary.chargesPaid = chargedByProvider;
@@ -1138,7 +1159,7 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
                         : `La canceló el cliente o ${providerName(sub.provider)}.`
                     : sub.cancelReason;
             const nextChargeAt =
-                status === 'cancelled' || status === 'finished' || status === 'paused'
+                status === 'cancelled' || status === 'finished' || status === 'paused' || providerStatus === 'suspended'
                     ? null
                     : (remote?.nextPaymentAt ?? sub.nextChargeAt ?? (summary.paidUntil ? summary.paidUntil : null));
             const [updated] = await tx

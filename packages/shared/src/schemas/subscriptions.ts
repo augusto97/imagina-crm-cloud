@@ -154,9 +154,30 @@ export function isLiveSubscriptionStatus(status: SubscriptionStatus): boolean {
     return status !== 'cancelled' && status !== 'finished';
 }
 
-/** Lo que dice Mercado Pago de la suscripción (lo leemos, no lo decidimos). */
-export const SUBSCRIPTION_PROVIDER_STATUSES = ['pending', 'authorized', 'paused', 'cancelled'] as const;
+/**
+ * Lo que dice Mercado Pago de la suscripción (lo leemos, no lo decidimos).
+ * `suspended` (v0.1.518) es nuestra lectura de un `paused` que no pidió nadie:
+ * Mercado Pago la detuvo porque no pudo cobrar.
+ */
+export const SUBSCRIPTION_PROVIDER_STATUSES = ['pending', 'authorized', 'paused', 'suspended', 'cancelled'] as const;
 export type SubscriptionProviderStatus = (typeof SUBSCRIPTION_PROVIDER_STATUSES)[number];
+
+/** ¿Está detenida en el proveedor (a pedido o por falta de pago)? No cobra hasta reanudarla. */
+export function subscriptionStopped(sub: { status: string; provider_status: string | null }): boolean {
+    return sub.status === 'paused' || (sub.status !== 'cancelled' && sub.status !== 'finished' && (sub.provider_status === 'paused' || sub.provider_status === 'suspended'));
+}
+
+/**
+ * v0.1.518 — Mercado Pago dice `paused` en dos casos que no son lo mismo: la
+ * pausó la empresa, o la detuvo él porque la cuota quedó sin pagar (en su
+ * panel, «Vencida»). Aquí se separan: la que pausó la empresa ya estaba
+ * anotada como pausada al llegar la relectura; la que aparece pausada sin que
+ * nadie lo pidiera y con la última cuota sin pagar es mora.
+ */
+export function readPausedStatus(f: { known: string | null; firstRead: boolean; unpaid: boolean }): 'paused' | 'suspended' {
+    if (!f.unpaid) return 'paused';
+    return f.known === 'paused' && !f.firstRead ? 'paused' : 'suspended';
+}
 
 export const SUBSCRIPTION_CHARGE_STATUSES = ['approved', 'rejected', 'pending', 'refunded'] as const;
 export type SubscriptionChargeStatus = (typeof SUBSCRIPTION_CHARGE_STATUSES)[number];
@@ -580,7 +601,8 @@ export interface SubscriptionFacts {
 /**
  * El estado de la app a partir de lo que dice Mercado Pago y del calendario
  * (puro). El orden importa: lo terminado y lo que Mercado Pago dice que no
- * cobra (pendiente, pausada, cancelada) manda sobre el calendario.
+ * cobra (pendiente, pausada, cancelada) manda sobre el calendario. Una detenida
+ * por falta de pago (`suspended`) NO es una pausa: sigue el calendario.
  */
 export function deriveSubscriptionStatus(f: SubscriptionFacts): SubscriptionStatus {
     if (f.cycles !== null && f.cycles > 0 && f.chargesPaid >= f.cycles) return 'finished';
@@ -590,16 +612,21 @@ export function deriveSubscriptionStatus(f: SubscriptionFacts): SubscriptionStat
         case 'paused':
             return 'paused';
         case 'authorized':
+        case 'suspended':
             break;
         default:
             return 'pending';
     }
+    // Detenida por falta de pago: no hay reintentos en camino, así que es mora
+    // (o vencida, si pasaron los días de gracia).
+    const suspended = f.providerStatus === 'suspended';
     const covered = subscriptionCoveredUntil(f.startAt, f.paidUntil);
-    if (!covered || f.now.getTime() <= covered.getTime()) return 'active';
+    if (!covered) return suspended ? 'expired' : 'active';
+    if (f.now.getTime() <= covered.getTime()) return 'active';
     const graceEnd = covered.getTime() + Math.max(1, f.graceDays) * DAY_MS;
     if (f.now.getTime() > graceEnd) return 'expired';
-    if (f.retrying) return 'retrying';
-    if (f.failedFinal) return 'past_due';
+    if (f.retrying && !suspended) return 'retrying';
+    if (f.failedFinal || suspended) return 'past_due';
     // El período empezó y todavía no hay resultado del cobro (Mercado Pago
     // cobra durante el día): sigue al día mientras dure la gracia.
     return 'active';

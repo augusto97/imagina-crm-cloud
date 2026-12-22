@@ -206,6 +206,22 @@ describe('Mercado Pago: revisión de respaldo (red simulada)', () => {
         expect(batch.notices[0]).toMatchObject({ tenantId: 7, plan: 'pro', months: 3, method: 'PSE' });
     });
 
+    it('v0.1.518 — pide de a 50 (el tope documentado) y sigue por lo que llegó: una página recortada no es la última', async () => {
+        const all = Array.from({ length: 73 }, (_, i) => ({ id: 1000 + i, status: 'approved', external_reference: `p:${i + 1}:pro:1:59000`, transaction_amount: 59_000, currency_id: 'COP' }));
+        const f = fakeFetch((u) => {
+            if (u.pathname !== '/v1/payments/search') return null;
+            const offset = Number(u.searchParams.get('offset'));
+            // Entrega 30 por página aunque se pidan 50.
+            return { status: 200, body: { paging: { total: all.length, offset, limit: 30 }, results: all.slice(offset, offset + 30) } };
+        });
+        const batch = await new MercadoPagoGateway(source, f.impl).reconcile(input());
+        expect(batch.errors).toEqual([]);
+        expect(batch.notices).toHaveLength(73);
+        const pages = f.calls.map((c) => new URL(c, 'https://mp.test').searchParams);
+        expect(pages.map((q) => q.get('offset'))).toEqual(['0', '30', '60']);
+        expect(pages.every((q) => q.get('limit') === '50')).toBe(true);
+    });
+
     it('un pago abierto que la búsqueda amplia no trajo se busca por su referencia; cobrado o viejo se deja de mirar', async () => {
         const f = fakeFetch((u) => {
             if (u.pathname !== '/v1/payments/search') return null;

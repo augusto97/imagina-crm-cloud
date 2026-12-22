@@ -41,8 +41,13 @@ export function statusOption(status: SubscriptionStatus): { label: string; color
 }
 
 /** Una frase de qué pasa ahora con la suscripción. */
-export function statusSentence(sub: Pick<Subscription, 'status' | 'last_failure_reason' | 'consecutive_failed' | 'cancel_reason'> & { provider?: string }): string {
+export function statusSentence(
+    sub: Pick<Subscription, 'status' | 'last_failure_reason' | 'consecutive_failed' | 'cancel_reason'> & { provider?: string } & Partial<Pick<Subscription, 'provider_status' | 'last_charge_status'>>,
+): string {
     const provider = sub.provider === 'paypal' ? 'PayPal' : 'Mercado Pago';
+    // Detenida por falta de pago: hay que reanudarla para que vuelva a cobrar.
+    const suspended = sub.provider_status === 'suspended';
+    const resumeHint = ` ${provider} dejó de cobrarla: al reanudarla cobra desde la próxima fecha, no la cuota que quedó sin pagar.`;
     switch (sub.status) {
         case 'pending':
             return sub.provider === 'paypal' ? 'Esperando que el cliente apruebe la suscripción en PayPal con el link.' : 'Esperando que el cliente autorice su tarjeta con el link.';
@@ -51,11 +56,12 @@ export function statusSentence(sub: Pick<Subscription, 'status' | 'last_failure_
         case 'retrying':
             return `Falló el último cobro${sub.last_failure_reason ? ` (${sub.last_failure_reason})` : ''}: ${provider} lo vuelve a intentar en los próximos días.`;
         case 'past_due':
+            if (suspended) return `En mora: no se pagó la última cuota. Sigue en los días de gracia.${resumeHint}`;
             return `En mora: ${sub.consecutive_failed > 1 ? `${sub.consecutive_failed} cuotas rechazadas` : 'se agotaron los reintentos'}. Sigue en los días de gracia.`;
         case 'expired':
-            return 'Vencida: pasaron los días de gracia sin pago. Es momento de suspender el servicio.';
+            return `Vencida: pasaron los días de gracia sin pago. Es momento de suspender el servicio.${suspended ? resumeHint : ''}`;
         case 'paused':
-            return 'Pausada: no se cobra hasta reanudarla.';
+            return `Pausada: no se cobra hasta reanudarla.${sub.last_charge_status === 'rejected' ? ' El último cobro quedó sin pagar.' : ''}`;
         case 'cancelled':
             return `Cancelada${sub.cancel_reason ? `: ${sub.cancel_reason}` : '.'}`;
         case 'finished':

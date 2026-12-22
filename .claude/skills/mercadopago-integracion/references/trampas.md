@@ -67,4 +67,4 @@ En el repositorio de Imagina Base (`imagina-crm-cloud`), si está a mano: `apps/
 (cobro de la plataforma y conciliación), `collections/` (links por empresa), `subscriptions/`
 (suscripciones por empresa e importación), `agency/agency-debit.service.ts` (débito automático de un
 total que cambia) y los ADR S30, S31, S96 y S108 de `STANDALONE.md`. El código de esta skill es una
-reescritura que además respeta límites documentados que aquél no contempla todavía.
+reescritura más corta; los dos respetan los mismos límites documentados (desde su v0.1.518).

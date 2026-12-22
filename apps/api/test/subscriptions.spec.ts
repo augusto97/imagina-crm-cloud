@@ -46,6 +46,7 @@ import { AutomationsService, type HookCaptureStore } from '../src/automations/au
 import { BillingService } from '../src/billing/billing.service';
 import { PlansService } from '../src/billing/plans.service';
 import { CollectionsService } from '../src/collections/collections.service';
+import { mpReason } from '../src/common/mercadopago-limits';
 import { DashboardsService } from '../src/dashboards/dashboards.service';
 import { EmailQuotaService } from '../src/mail/email-quota.service';
 import { TenantSmtpService } from '../src/mail/tenant-smtp.service';
@@ -411,6 +412,21 @@ describe('Suscripciones de las empresas — Mercado Pago (v0.1.367)', () => {
         );
         expect((JSON.parse(past.body!) as { auto_recurring: Record<string, unknown> }).auto_recurring.start_date).toBeUndefined();
 
+        // v0.1.518 — Mercado Pago rechaza (400) un nombre de más de 60 caracteres.
+        const long = createPreapprovalRequest(
+            { secret: 'APP_USR-x' } as never,
+            { reference: 'r', title: `Mantenimiento web mensual con copias de seguridad · ${'Panadería Sol '.repeat(4)}`, payerEmail: 'a@b.co', amount: 1, currency: 'COP', frequency: 1, frequencyType: 'months', startAt: null, cycles: null, backUrl: 'x' },
+            { mercadopago: MP } as never,
+            now,
+        );
+        const reason = (JSON.parse(long.body!) as { reason: string }).reason;
+        expect(reason.length).toBeLessThanOrEqual(60);
+        expect(reason).toMatch(/^Mantenimiento web mensual con copias de seguridad · Panade.*…$/);
+        expect(mpReason('Plan  mensual ')).toBe('Plan mensual');
+        expect(mpReason('x'.repeat(60))).toBe('x'.repeat(60));
+        // Un emoji justo en el corte no queda partido por la mitad.
+        expect(mpReason(`${'x'.repeat(58)}🎉🎉`)).toBe(`${'x'.repeat(58)}…`);
+
         expect(mpNotice({}, { type: 'subscription_preapproval', data: { id: 'pre-1' } })).toEqual({ topic: 'subscription_preapproval', id: 'pre-1' });
         expect(mpNotice({ topic: 'authorized_payment', id: '77' }, {})).toEqual({ topic: 'subscription_authorized_payment', id: '77' });
         expect(mpNotice({}, { type: 'payment', data: { id: '1;drop' } })).toBeNull();
@@ -576,6 +592,61 @@ describe('Suscripciones de las empresas — Mercado Pago (v0.1.367)', () => {
         const cancelled = await subs.cancel(tenantId, admin, sub.id, 'Cerró el local');
         expect(cancelled).toMatchObject({ status: 'cancelled', cancel_reason: 'Cerró el local' });
         await expect(subs.resume(tenantId, admin, sub.id)).rejects.toThrow(/ya terminó/);
+    });
+
+    it('v0.1.518 — si Mercado Pago la detiene por falta de pago queda en mora y vencida (no «Pausada») y se reanuda', async () => {
+        const mp = fakeMercadoPago();
+        const connId = await connectMp();
+        const p = await plan(connId, { grace_days: 5 });
+        const c = await seedClient();
+        const mapping = await subs.setupFields(tenantId, admin, c.slug);
+        const sub = await subs.createForRecord(tenantId, admin, c.slug, c.recordId, { plan_id: p.id, payer_email: 'pagos@panaderiasol.test' });
+        authorize(mp, 'pre-1', '2026-11-05T12:00:00.000Z');
+        invoice(mp, 'inv-1', 'pre-1', { status: 'processed', paymentId: 1, paymentStatus: 'approved', debit: '2026-10-05T12:00:00.000Z' });
+        await subs.sync(tenantId, sub.id, new Date('2026-10-20T12:00:00Z'));
+
+        // Noviembre se rechaza y Mercado Pago la pausa por su cuenta.
+        invoice(mp, 'inv-2', 'pre-1', { status: 'processed', paymentId: 2, paymentStatus: 'rejected', detail: 'cc_rejected_insufficient_amount', debit: '2026-11-05T12:00:00.000Z', retry: 4 });
+        mp.pre.get('pre-1')!.status = 'paused';
+        let out = await subs.sync(tenantId, sub.id, new Date('2026-11-08T12:00:00Z'));
+        expect(out).toMatchObject({ status: 'past_due', provider_status: 'suspended', next_charge_at: null });
+        out = await subs.sync(tenantId, sub.id, new Date('2026-11-11T12:00:00Z'));
+        expect(out).toMatchObject({ status: 'expired', provider_status: 'suspended' });
+        expect((await recordData(c.listId, c.recordId))[`f${mapping.status}`]).toBe(SUBSCRIPTION_STATUS_OPTIONS.expired.value);
+        const events = dispatcher.events.map((e) => e.subscription?.evento);
+        expect(events).toEqual(expect.arrayContaining(['past_due', 'expired']));
+        expect(events).not.toContain('paused');
+
+        // Detenida: no se pausa ni se le cambia el valor (Mercado Pago lo rechaza), se reanuda.
+        const before = mp.puts.length;
+        await expect(subs.pause(tenantId, admin, sub.id)).rejects.toThrow(/ya la detuvo por falta de pago/);
+        await expect(subs.changeAmount(tenantId, admin, sub.id, 175000)).rejects.toThrow(/reanúdala, cambia el valor/);
+        expect(mp.puts).toHaveLength(before);
+        const back = await subs.resume(tenantId, admin, sub.id);
+        expect(mp.puts.at(-1)).toEqual({ id: 'pre-1', body: { status: 'authorized' } });
+        // Vuelve a cobrar desde la próxima fecha: hasta que pague sigue debiendo.
+        expect(back).toMatchObject({ provider_status: 'authorized', status: 'expired' });
+        expect((await subs.changeAmount(tenantId, admin, sub.id, 175000)).amount).toBe(175000);
+    });
+
+    it('v0.1.518 — la que pausa la empresa sigue «Pausada» aunque deba una cuota, y pausada no cambia de valor', async () => {
+        const mp = fakeMercadoPago();
+        const connId = await connectMp();
+        const p = await plan(connId, { grace_days: 5, on_expire: 'cancel' });
+        const c = await seedClient();
+        const sub = await subs.createForRecord(tenantId, admin, c.slug, c.recordId, { plan_id: p.id, payer_email: 'pagos@panaderiasol.test' });
+        const at = (days: number) => new Date(Date.now() + days * DAY);
+        authorize(mp, 'pre-1', at(28).toISOString());
+        invoice(mp, 'inv-1', 'pre-1', { status: 'processed', paymentId: 1, paymentStatus: 'approved', debit: at(-32).toISOString() });
+        invoice(mp, 'inv-2', 'pre-1', { status: 'recycling', paymentId: 2, paymentStatus: 'rejected', debit: at(-1).toISOString(), retry: 1 });
+        expect((await subs.sync(tenantId, sub.id)).status).toBe('retrying');
+
+        expect((await subs.pause(tenantId, admin, sub.id)).status).toBe('paused');
+        await expect(subs.changeAmount(tenantId, admin, sub.id, 175000)).rejects.toThrow(/suscripción pausada/);
+        // Meses después sigue en pausa: no vence ni se cancela sola.
+        const later = await subs.sync(tenantId, sub.id, at(90));
+        expect(later).toMatchObject({ status: 'paused', provider_status: 'paused' });
+        expect(mp.puts.some((x) => x.body.status === 'cancelled')).toBe(false);
     });
 
     it('la revisión periódica se entera sola (sin avisos) de lo que está por cobrarse', async () => {

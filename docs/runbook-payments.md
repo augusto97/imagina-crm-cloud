@@ -21,6 +21,8 @@
 1. En https://www.mercadopago.com.co/developers/panel/app crea una aplicación
    (Pagos online / Checkout Pro) y copia el **Access Token** de producción
    (`APP_USR-…`). Para probar, el de prueba (`TEST-…`): la consola marca el modo.
+   Sirve para pagar un período, NO para la renovación automática (las
+   suscripciones de Mercado Pago no aceptan credenciales `TEST-`).
 2. En la aplicación → **Webhooks → Configurar notificaciones**: pega la URL que
    muestra la consola (`https://<tu-dominio>/api/v1/billing/webhook/mercadopago`)
    y marca los eventos **Pagos** y **Planes y suscripciones** (suscripciones y
@@ -89,7 +91,9 @@ desde Ajustes, o que el operador les fije un corte en la consola.
 2. Ajustes → Suscripción → pagar 1 mes con una cuenta de prueba.
 3. Confirmar en la consola → Cobros → "Pagos recientes" que el pago figura
    **Aprobado** y en Ajustes → Suscripción "Pagado hasta el …".
-4. Activar la renovación automática con una tarjeta de prueba y verificar que
+4. Con el Access Token de producción de una **cuenta de prueba** de vendedor
+   (no con `TEST-`), activar la renovación automática con una cuenta de prueba
+   de comprador del mismo país y verificar que
    pase a "Renovación automática activa"; cancelarla.
 
 ## Cobros de las EMPRESAS a sus clientes (v0.1.251, ADR-S31)

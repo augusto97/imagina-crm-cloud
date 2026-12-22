@@ -11,6 +11,8 @@ import {
     suggestSubscriptionFields,
     SUBSCRIPTION_STATUS_OPTIONS,
     type SubscriptionFacts,
+    readPausedStatus,
+    subscriptionStopped,
 } from './subscriptions';
 
 const d = (iso: string) => new Date(iso);
@@ -73,6 +75,29 @@ describe('v0.1.367 — suscripciones (puro)', () => {
         expect(deriveSubscriptionStatus(facts({ cycles: 3, chargesPaid: 3, providerStatus: 'cancelled' }))).toBe('finished');
         expect(deriveSubscriptionStatus(facts({ cycles: 3, chargesPaid: 2 }))).toBe('active');
         expect(subscriptionExpiresAt(d('2026-01-10T00:00:00Z'), d('2026-02-10T00:00:00Z'), 5)?.toISOString()).toBe('2026-02-15T00:00:00.000Z');
+    });
+
+    it('v0.1.518 — la que Mercado Pago detuvo por falta de pago es mora, no una pausa', () => {
+        // Sin pagar y sin que nadie la pausara: la detuvo Mercado Pago.
+        expect(readPausedStatus({ known: 'authorized', firstRead: false, unpaid: true })).toBe('suspended');
+        expect(readPausedStatus({ known: 'suspended', firstRead: false, unpaid: true })).toBe('suspended');
+        // Recién importada: todavía nadie la pausó desde aquí.
+        expect(readPausedStatus({ known: 'paused', firstRead: true, unpaid: true })).toBe('suspended');
+        // La pausó la empresa (aunque deba una cuota), o está pagada.
+        expect(readPausedStatus({ known: 'paused', firstRead: false, unpaid: true })).toBe('paused');
+        expect(readPausedStatus({ known: 'authorized', firstRead: false, unpaid: false })).toBe('paused');
+
+        const off = { providerStatus: 'suspended' as const, paidUntil: d('2026-02-10T12:00:00Z'), chargesPaid: 1 };
+        expect(deriveSubscriptionStatus(facts({ ...off, now: d('2026-02-05T00:00:00Z') }))).toBe('active');
+        // Ya no hay reintentos en camino, diga lo que diga la última cuota.
+        expect(deriveSubscriptionStatus(facts({ ...off, retrying: true, now: d('2026-02-15T00:00:00Z') }))).toBe('past_due');
+        expect(deriveSubscriptionStatus(facts({ ...off, now: d('2026-02-21T00:00:00Z') }))).toBe('expired');
+        expect(deriveSubscriptionStatus(facts({ providerStatus: 'suspended', startAt: null }))).toBe('expired');
+
+        expect(subscriptionStopped({ status: 'expired', provider_status: 'suspended' })).toBe(true);
+        expect(subscriptionStopped({ status: 'paused', provider_status: 'paused' })).toBe(true);
+        expect(subscriptionStopped({ status: 'expired', provider_status: 'authorized' })).toBe(false);
+        expect(subscriptionStopped({ status: 'cancelled', provider_status: 'paused' })).toBe(false);
     });
 
     it('los eventos de cada cambio de estado', () => {

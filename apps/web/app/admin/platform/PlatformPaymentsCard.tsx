@@ -115,7 +115,7 @@ function CredentialsCard(): JSX.Element | null {
                     <li>
                         {__('En Mercado Pago → Tus integraciones, crea una aplicación (producto «Pagos online» / Checkout Pro) y copia el ')}
                         <strong>Access Token</strong>
-                        {__(' de producción (empieza con APP_USR-). Para probar, el de prueba (TEST-).')}{' '}
+                        {__(' de producción (empieza con APP_USR-). Para probar, el de prueba (TEST-): sirve para pagar un período, no para la renovación automática.')}{' '}
                         <a className="imcrm-inline-flex imcrm-items-center imcrm-gap-0.5 imcrm-text-primary hover:imcrm-underline" href="https://www.mercadopago.com.co/developers/panel/app" target="_blank" rel="noreferrer">
                             {__('Abrir el panel')} <ExternalLink className="imcrm-h-3 imcrm-w-3" />
                         </a>

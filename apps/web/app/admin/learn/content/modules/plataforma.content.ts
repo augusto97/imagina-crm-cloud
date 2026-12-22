@@ -492,7 +492,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'steps',
                 items: [
-                    'En el panel de desarrolladores de Mercado Pago, en **Tus integraciones**, crea una aplicación de pagos online (Checkout Pro) y copia el **Access Token** de producción (empieza con `APP_USR-`). Para probar, usa el de prueba (`TEST-`).',
+                    'En el panel de desarrolladores de Mercado Pago, en **Tus integraciones**, crea una aplicación de pagos online (Checkout Pro) y copia el **Access Token** de producción (empieza con `APP_USR-`). Para probar, usa el de prueba (`TEST-`): sirve para pagar un período, pero no para la renovación automática.',
                     'En **Plataforma → Cobros** pégalo y guarda.',
                     'En la misma aplicación de Mercado Pago, en **Webhooks → Configurar notificaciones**, pega la URL que te muestra la consola (con **Copiar**) y marca los eventos **Pagos** (en el panel puede decir «Pagos (legacy)») y **Planes y suscripciones**.',
                     'Mercado Pago te muestra una **Clave secreta**: pégala en **Clave secreta de los webhooks** y toca **Guardar**.',
