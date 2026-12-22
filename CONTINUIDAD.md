@@ -1896,6 +1896,7 @@ aquí, en el apéndice de `docs/historial.md`.
   (`auditActions.ts`), `fieldset` sin la sangría del navegador, etapas y ficha en
   el celular, cabecera del editor de automatizaciones, «Editar plan», diálogo de
   nuevo registro, listas ancladas, cifras de listas con marcador de carga.
+  **Arranque**: `/recuperar` se carga a pedido (login de 286 a 281 KB; tope 285).
   Pruebas: shared 1.324, web completa, API de lo tocado y navegador.
 - **2026-12-22 · v0.1.518 (cambio menor: Mercado Pago según su documentación)**
   — Pedido: «sí, corrige esas cuatro diferencias en una versión pequeña».

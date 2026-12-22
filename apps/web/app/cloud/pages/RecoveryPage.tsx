@@ -8,15 +8,6 @@ import { Input } from '@/components/ui/input';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
 
-/** `/recuperar` (v0.1.283, ADR-S43): fuera del router, como /verify y /reset. */
-export function isRecoveryPath(): boolean {
-    try {
-        return /\/recuperar\/?$/.test(window.location.pathname);
-    } catch {
-        return false;
-    }
-}
-
 const STEP_LABEL: Record<string, string> = {
     download: 'Bajando la copia',
     decrypt: 'Descifrando',

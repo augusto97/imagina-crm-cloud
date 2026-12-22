@@ -8,7 +8,7 @@ import { initDomainBoot } from '@/cloud/domainBoot';
 import { getOauthRequestId, OauthConsentPage } from '@/cloud/pages/OauthConsentPage';
 import { getResetToken, ResetPasswordPage } from '@/cloud/pages/ResetPasswordPage';
 import { getVerifyToken, VerifyEmailPage } from '@/cloud/pages/VerifyEmailPage';
-import { isRecoveryPath, RecoveryPage } from '@/cloud/pages/RecoveryPage';
+import { isRecoveryPath } from '@/cloud/pages/recoveryPath';
 import { getSignToken } from '@/cloud/pages/signToken';
 import { FilePreviewHost } from '@/components/files/FilePreviewHost';
 import { AppErrorBoundary } from '@/components/ErrorBoundary';
@@ -77,6 +77,9 @@ installErrorReporter('app');
  */
 // D6 — la página de firma se baja sólo cuando se abre un enlace de firma.
 const SignPage = lazy(() => import('@/cloud/pages/SignPage'));
+// v0.1.519 — la de recuperar un servidor (ADR-S43), igual: se abre una vez en la
+// vida y pesaba en cada inicio de sesión.
+const RecoveryPage = lazy(() => import('@/cloud/pages/RecoveryPage').then((m) => ({ default: m.RecoveryPage })));
 
 const container = document.getElementById('root');
 // v0.1.227 — encuadrada por otro sitio (clickjacking) la app no se monta.
@@ -108,10 +111,10 @@ if (container && !framedByOther) {
                                 <BootSplashDone />
                             </Suspense>
                         ) : isRecoveryPath() ? (
-                            <>
+                            <Suspense fallback={null}>
                                 <RecoveryPage />
                                 <BootSplashDone />
-                            </>
+                            </Suspense>
                         ) : resetToken ? (
                             <>
                                 <ResetPasswordPage token={resetToken} />
