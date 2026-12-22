@@ -374,7 +374,7 @@ export function SwitchConfig({
                 )}
             </div>
             {!nestedInline && (
-                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de cada rama se arman en el lienzo, en su columna.')}</p>
+                <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de cada rama se agregan en el flujo, en su propio camino.')}</p>
             )}
         </div>
     );
@@ -728,7 +728,7 @@ export function OnErrorEditor({
                             seqPath={[...stepPath, 'fail']}
                         />
                     ) : (
-                        <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se arman en el lienzo, en su propio camino.')}</p>
+                        <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Los pasos de «Si falla» se agregan en el flujo, en su propio camino.')}</p>
                     )}
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2">
                         <Label className="imcrm-shrink-0 imcrm-text-xs">{__('Después')}</Label>
@@ -753,7 +753,6 @@ export function OnErrorEditor({
         <details
             className="imcrm-group imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-px-3 imcrm-py-2.5 [&[open]]:imcrm-bg-card [&[open]]:imcrm-shadow-imcrm-sm"
             open={!isDefault}
-            data-tour="automation-on-error"
         >
             <summary className="imcrm-flex imcrm-cursor-pointer imcrm-list-none imcrm-items-center imcrm-gap-2 imcrm-text-[12px] imcrm-font-medium imcrm-text-foreground/80 [&::-webkit-details-marker]:imcrm-hidden">
                 <AlertTriangle className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground" />

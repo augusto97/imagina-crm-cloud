@@ -193,8 +193,16 @@ function markOfTestStep(s: AutomationTestStep, now: number): StepMark {
     return testText(s, now);
 }
 
-function add(out: FlowMarks, key: string, mark: StepMark): void {
-    out.marks[key] = mark;
+/** Por qué camino siguió un paso que decide, que repite o que falló con «Si falla». */
+function branchTaken(action: string, status: string, d: Details): string | undefined {
+    if (status === 'failed') return d.handled === 'steps' ? 'fail' : undefined;
+    if (status === 'skipped') return undefined;
+    if (action === 'for_each_linked') return 'each';
+    return typeof d.branch === 'string' ? d.branch : undefined;
+}
+
+function add(out: FlowMarks, key: string, mark: StepMark, branch?: string): void {
+    out.marks[key] = branch === undefined ? mark : { ...mark, branch };
     if (!out.order.includes(key)) out.order.push(key);
 }
 
@@ -203,7 +211,7 @@ export function marksFromTest(r: AutomationTestRunResult, now: number = Date.now
     const out: FlowMarks = { marks: {}, order: [] };
     add(out, TRIGGER, r.trigger.matches ? { status: 'ok', text: __('Coincide con este registro') } : { status: 'bad', text: __('No coincidiría con este registro') });
     // Sin ruta: avisos del motor o lo que hizo el disparador; se leen en el panel.
-    for (const s of r.steps) if (s.path !== '') add(out, s.path, markOfTestStep(s, now));
+    for (const s of r.steps) if (s.path !== '') add(out, s.path, markOfTestStep(s, now), branchTaken(s.action, s.status, s.details));
     return out;
 }
 
@@ -334,13 +342,13 @@ export function marksFromRun(run: AutomationRunEntity, actions: ActionSpec[]): F
     add(out, TRIGGER, triggerMark(run, log.find((e) => pathOf(e) === '' && e.status !== 'success'), located.length > 0));
     for (const e of located) {
         if (!stillThere(e, actions)) return null;
-        add(out, pathOf(e), markOfEntry(e));
+        add(out, pathOf(e), markOfEntry(e), branchTaken(e.action, e.status, obj(e.details)));
         for (const inner of loopEntries(e)) {
             const key = pathOf(inner);
             if (key === '') continue;
             if (!stillThere(inner, actions)) return null;
             // Con que falle en uno de los vinculados, el paso queda marcado.
-            if (out.marks[key]?.status !== 'bad') add(out, key, markOfEntry(inner));
+            if (out.marks[key]?.status !== 'bad') add(out, key, markOfEntry(inner), branchTaken(inner.action, inner.status, obj(inner.details)));
         }
     }
 

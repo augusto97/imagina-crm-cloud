@@ -10,6 +10,8 @@ import type { StepPreview, Tone } from './stepPreview';
 export interface StepMark {
     status: 'ok' | 'bad' | 'skip' | 'wait' | 'idle';
     text: string;
+    /** El camino que tomó (`then`, `case1`, `each`, `fail`…): sólo ése se enciende. */
+    branch?: string;
 }
 
 /** La app conectada de un paso (su logo va en vez del ícono). */
@@ -63,9 +65,9 @@ export function PreviewBody({ preview }: { preview: StepPreview }): JSX.Element 
             {preview.mark && <span className="afx-mark" aria-hidden>{preview.mark === 'person' ? <UserRound size={17} /> : <Check size={17} />}</span>}
             <span className="afx-rows">
                 {preview.rows.map((row, i) => (
-                    <span key={i} className="afx-rw">
+                    <span key={i} className="afx-rw" title={row.reduce((n, p) => n + p.t.length, 0) > 36 ? row.map((p) => p.t).join(' ') : undefined}>
                         {row.map((p, j) => (
-                            <span key={j} data-c={p.c} title={p.t.length > 22 ? p.t : undefined}>
+                            <span key={j} data-c={p.c} data-tight={/^[,.;:!?)]/.test(p.t) || undefined}>
                                 {p.t}
                             </span>
                         ))}

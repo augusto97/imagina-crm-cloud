@@ -46,3 +46,6 @@ export function redo<T>(h: History<T>): History<T> {
 export function mapHistory<T>(h: History<T>, fn: (s: T) => T): History<T> {
     return { ...h, past: h.past.map(fn), present: fn(h.present), future: h.future.map(fn) };
 }
+
+export const canUndo = <T,>(h: History<T>): boolean => h.past.length > 0;
+export const canRedo = <T,>(h: History<T>): boolean => h.future.length > 0;

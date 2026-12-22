@@ -44,7 +44,7 @@ describe('marksFromTest', () => {
         expect(out.order).toEqual(['trigger', '0', '1', '2', '2.then.0', '2.then.1', '3']);
         expect(out.marks['0']).toEqual({ status: 'ok', text: 'Enviaría el correo' });
         expect(out.marks['1']).toEqual({ status: 'wait', text: 'Esperaría 2 días' });
-        expect(out.marks['2']).toEqual({ status: 'ok', text: 'Fue por «Sí»' });
+        expect(out.marks['2']).toEqual({ status: 'ok', text: 'Fue por «Sí»', branch: 'then' });
         expect(out.marks['2.then.0']!.text).toBe('Cambiaría «Estado»');
         expect(out.marks['2.then.1']!.text).toBe('Avisaría a Laura Gómez');
         // Se corta el nombre de la rama, no la frase.

@@ -705,7 +705,7 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
             '- **Mapa**: de izquierda a derecha, para ver la forma completa.',
             '- **Momentos**: qué pasa al instante y qué pasa después de cada espera.',
             'Además:',
-            '- **Mover un paso**: arrástralo, o tócalo y usa **Subir** y **Bajar**. Con **Deshacer** vuelves atrás.',
+            '- **Mover un paso**: arrástralo, o tócalo y usa **Subir** y **Bajar** en el menú «…» del panel. Con **Deshacer** vuelves atrás.',
             '- **Apagar este paso**: deja de hacerse sin perder su configuración. **Poner una nota** deja un recado para el equipo pegado al paso.',
             '- **Actividad**: pinta sobre el flujo por dónde pasaron los registros en los últimos 30 días.',
         ].join('\n'),

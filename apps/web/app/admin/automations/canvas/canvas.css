@@ -31,8 +31,8 @@
 }
 .afx *, .afx *::before, .afx *::after { box-sizing: border-box; }
 .afx p { margin: 0; }
-.afx button { font: inherit; color: inherit; cursor: pointer; }
-.afx :focus-visible { outline: 2px solid var(--br); outline-offset: 2px; }
+:where(.afx) button { font: inherit; color: inherit; cursor: pointer; }
+:where(.afx) :focus-visible { outline: 2px solid var(--br); outline-offset: 2px; }
 
 .afx-stage {
     position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; cursor: grab;
@@ -61,15 +61,18 @@
 }
 .afx-nd:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line), 0 4px 8px rgba(15, 23, 42, 0.06), 0 26px 40px -18px var(--drop); }
 .afx-nd[data-drag='true'], .afx-shape[data-drag='true'] { opacity: 0.35; }
+/* Apagado, o sin pasar por ahí: se aplana y pierde el color, pero el texto se sigue leyendo. */
+.afx-nd[data-off='true'] { filter: grayscale(1); background: color-mix(in srgb, var(--card) 62%, var(--bg)); box-shadow: 0 0 0 1px var(--line); }
+.afx-nd[data-off='true'] .afx-tile { opacity: 0.5; }
+.afx-nd[data-off='true'] .afx-t { color: var(--mut); }
+.afx-nd[data-off='true'][data-ini='true'] .afx-t { color: #fff; }
 .afx-nd[data-on='true'] { box-shadow: 0 0 0 2px #1393b3, 0 0 0 7px var(--halo), 0 22px 36px -18px var(--drop); }
 .afx-nd[data-bad='true'] { box-shadow: 0 0 0 2px #e08a1e, 0 18px 32px -18px var(--drop); }
 .afx-nd[data-bad='true'][data-on='true'] { box-shadow: 0 0 0 2px #e08a1e, 0 0 0 7px rgba(224, 138, 30, 0.22), 0 22px 36px -18px var(--drop); }
 .afx-nd[data-ini='true'] { background: #0e7490; color: #fff; }
-.afx-nd[data-ini='true'] .afx-k { color: #d5f0f7; }
-.afx-nd[data-ini='true'] .afx-pv { background: rgba(255, 255, 255, 0.14); }
-.afx-nd[data-ini='true'] .afx-pv [data-c='mute'], .afx-nd[data-ini='true'] .afx-pv [data-c='label'] { color: #d5f0f7; }
-.afx-nd[data-ini='true'] .afx-strip { background: rgba(255, 255, 255, 0.16); color: #fff; }
-.afx-nd[data-off='true'] { filter: grayscale(1); opacity: 0.72; }
+/* Sobre el azul del inicio: con el velo más claro el texto no llegaba a 4,5 de contraste. */
+.afx-nd[data-ini='true'] :is(.afx-k, .afx-pv [data-c='mute'], .afx-pv [data-c='label']) { color: #fff; }
+.afx-nd[data-ini='true'] :is(.afx-pv, .afx-strip) { background: rgba(255, 255, 255, 0.08); color: #fff; }
 .afx-nd[data-run='true'] { box-shadow: 0 0 0 2px #1393b3, 0 0 0 9px var(--halo); }
 .afx-nd-h { display: flex; align-items: center; gap: 11px; width: 100%; height: 64px; padding: 0 12px; border: 0; border-radius: 18px; background: none; text-align: left; }
 .afx-nd-h::after { content: ''; position: absolute; inset: 0; border-radius: 18px; }
@@ -94,16 +97,17 @@
 
 .afx-pv { position: relative; margin: 0 9px 9px; padding: 9px 11px; border-radius: 12px; background: var(--in); font-size: 13px; line-height: 22px; display: flex; align-items: center; gap: 10px; }
 .afx-rows { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.afx-rw { display: flex; align-items: center; gap: 6px; height: 24px; white-space: nowrap; overflow: hidden; }
-.afx-rw > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.afx-rw > span[data-c='text'], .afx-rw > span[data-c='mute'] { flex-shrink: 4; }
+/* Una frase corrida: lo que no entra se corta al final, con sus puntos suspensivos. */
+.afx-rw { display: block; height: 24px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.afx-rw > span + span { margin-left: 5px; }
+.afx-rw > span[data-tight='true'] { margin-left: 0; }
 .afx-pv [data-c='mute'] { color: var(--mut); }
-.afx-pv [data-c='label'] { flex: none; width: 38px; color: var(--mut); }
-.afx-pv [data-c='var'] { padding: 0 7px; border-radius: 6px; background: var(--v); color: var(--vi); font-weight: 500; }
-.afx-pv [data-c='warn'] { padding: 0 8px; border-radius: 6px; background: var(--w); color: var(--wi); font-weight: 600; }
-.afx-pv [data-c='slate'] { padding: 0 9px; border-radius: 99px; background: var(--slate); color: var(--slatei); font-weight: 500; }
-.afx-pv [data-c='violet'] { padding: 0 9px; border-radius: 99px; background: var(--vio); color: var(--vioi); font-weight: 600; }
-.afx-pv [data-c='green'] { padding: 0 9px; border-radius: 99px; background: var(--grn); color: var(--grni); font-weight: 600; }
+.afx-pv [data-c='label'] { color: var(--mut); }
+.afx-pv [data-c='var'] { padding: 3px 7px; border-radius: 6px; background: var(--v); color: var(--vi); font-weight: 500; }
+.afx-pv [data-c='warn'] { padding: 3px 8px; border-radius: 6px; background: var(--w); color: var(--wi); font-weight: 600; }
+.afx-pv [data-c='slate'] { padding: 3px 9px; border-radius: 99px; background: var(--slate); color: var(--slatei); font-weight: 500; }
+.afx-pv [data-c='violet'] { padding: 3px 9px; border-radius: 99px; background: var(--vio); color: var(--vioi); font-weight: 600; }
+.afx-pv [data-c='green'] { padding: 3px 9px; border-radius: 99px; background: var(--grn); color: var(--grni); font-weight: 600; }
 .afx-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border-radius: 99px; background: var(--slate); color: var(--slatei); }
 .afx-dates { display: flex; align-items: center; gap: 8px; width: 100%; height: 44px; font-size: 12.5px; font-weight: 600; }
 .afx-dates > span { white-space: nowrap; }
@@ -204,7 +208,8 @@
 .afx .afx-pick-f[data-kind='link'] { color: var(--t2); font-weight: 500; }
 .afx-pick-f:hover { background: var(--hov); }
 
-.afx-mini { position: absolute; right: 14px; top: 14px; padding: 7px; border-radius: 13px; cursor: pointer; touch-action: none; }
+.afx-corner { position: absolute; right: 14px; top: 14px; z-index: 6; }
+.afx-mini { position: absolute; right: 14px; bottom: 16px; z-index: 6; padding: 7px; border-radius: 13px; cursor: pointer; touch-action: none; }
 .afx-mini svg { display: block; }
 .afx-pill { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; max-width: calc(100% - 28px); min-height: 40px; padding: 4px 14px; border-radius: 13px; font-size: 13px; line-height: 18px; cursor: default; }
 .afx-pill[data-tone='warn'] { background: var(--bads); color: var(--bad); }
@@ -212,6 +217,9 @@
 .afx .afx-dot { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 99px; background: var(--edge); cursor: pointer; position: relative; }
 .afx-dot::after { content: ''; position: absolute; inset: -8px -2px; }
 .afx-dot[aria-current='step'] { box-shadow: 0 0 0 2.5px var(--halo); }
+/* Mapa: al pasar por una figura se asoma su tarjeta, con los datos. */
+.afx-peek { position: absolute; z-index: 4; pointer-events: none; transform-origin: 50% 0; animation: afx-in 0.14s ease-out; }
+.afx-peek > .afx-nd { position: static; }
 .afx-ghost { position: fixed; z-index: 90; left: 0; top: 0; display: flex; align-items: center; gap: 9px; padding: 8px 14px 8px 8px; border-radius: 13px; background: var(--card); color: var(--ink); font-size: 13.5px; font-weight: 600; pointer-events: none; box-shadow: 0 0 0 1px var(--line), 0 24px 40px -16px var(--drop); }
 
 .afx-spin { animation: afx-spin 0.8s linear infinite; }
@@ -220,6 +228,6 @@
 @keyframes afx-spin { to { transform: rotate(360deg); } }
 @keyframes afx-in { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-    .afx-flow, .afx-spin, .afx-in, .afx-pick { animation: none; }
+    .afx-flow, .afx-spin, .afx-in, .afx-pick, .afx-peek { animation: none; }
     .afx-nd, .afx-shape, .afx-plus, .afx-world[data-ease='true'] { transition: none; }
 }

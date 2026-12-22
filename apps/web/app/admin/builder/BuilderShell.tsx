@@ -96,15 +96,16 @@ export function BuilderModeSwitch<T extends string>({
 }
 
 /** El nombre del formulario o la agenda: se ve como texto y se edita al tocarlo. */
-export function InlineName({ value, onChange, label, testId }: { value: string; onChange: (v: string) => void; label: string; testId?: string }): JSX.Element {
+export function InlineName({ value, onChange, label, testId, placeholder }: { value: string; onChange: (v: string) => void; label: string; testId?: string; placeholder?: string }): JSX.Element {
     return (
         <input
             value={value}
             onChange={(e) => onChange(e.target.value)}
             aria-label={label}
             title={__('Toca para cambiar el nombre')}
+            placeholder={placeholder}
             data-testid={testId}
-            className="imcrm-h-8 imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-rounded-md imcrm-border imcrm-border-transparent imcrm-bg-transparent imcrm-px-2 imcrm-text-[15px] imcrm-font-semibold imcrm-tracking-tight imcrm-text-foreground imcrm-outline-none imcrm-transition-colors hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-card"
+            className="imcrm-h-8 imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-rounded-md imcrm-border imcrm-border-transparent placeholder:imcrm-font-medium placeholder:imcrm-text-muted-foreground imcrm-bg-transparent imcrm-px-2 imcrm-text-[15px] imcrm-font-semibold imcrm-tracking-tight imcrm-text-foreground imcrm-outline-none imcrm-transition-colors hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-card"
         />
     );
 }

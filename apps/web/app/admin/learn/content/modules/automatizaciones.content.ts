@@ -203,7 +203,7 @@ export const articles: LearnArticle[] = [
             },
             {
                 t: 'p',
-                md: 'Junto al paso elegido aparecen sus botones: **Probar**, **Poner una nota**, **Duplicar**, **Apagar este paso**, **Subir**, **Bajar** y **Quitar**. Para moverlo también puedes arrastrarlo a otro lugar del camino.',
+                md: 'Junto al paso elegido aparecen sus botones: **Probar**, **Poner una nota**, **Duplicar**, **Apagar este paso** y **Quitar**. Para moverlo, arrástralo a otro lugar (o usa **Alt** con las flechas, o **Subir** y **Bajar** en el menú «…» del panel).',
             },
             {
                 t: 'settings',

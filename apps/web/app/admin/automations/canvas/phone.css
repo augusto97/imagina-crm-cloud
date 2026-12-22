@@ -28,10 +28,6 @@
 /* Los datos quedan encima de la zona que se toca: el toque tiene que llegar al botón. */
 .afx.afx-ph .afx-pv, .afx.afx-ph .afx-strip { pointer-events: none; }
 .afx.afx-ph .afx-pv { font-size: 14px; }
-.afx.afx-ph .afx-pv [data-c='label'] { width: auto; }
-/* Lo que se corta es el final de la frase: si se achica todo a la vez, «Hola» queda en «H.». */
-.afx.afx-ph .afx-rw > span[data-c='text'], .afx.afx-ph .afx-rw > span[data-c='mute']:last-child { flex-shrink: 100000; min-width: 34px; }
-.afx.afx-ph .afx-rw > span[data-c='mute']:nth-child(-n + 2):not(:last-child) { flex-shrink: 0; max-width: 55%; }
 .afx.afx-ph .afx-dates { height: 30px; font-size: 13px; }
 .afx.afx-ph .afx-badge { position: static; box-shadow: none; }
 /* Sin mouse no hay cómo leer lo que se corta: el resultado va entero. */

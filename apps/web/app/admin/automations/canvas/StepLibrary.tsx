@@ -43,6 +43,9 @@ export function StepLibrary({ catalog, exclude, onAdd, drag, onAskAi, onCollapse
     return (
         <aside
             className="afx imcrm-flex imcrm-h-full imcrm-min-h-0 imcrm-w-[248px] imcrm-shrink-0 imcrm-flex-col imcrm-border-0 imcrm-border-r imcrm-border-solid imcrm-border-border imcrm-bg-card"
+            // Es una columna de la app, no del lienzo: el buscador y las filas toman los grises de la app
+            // (en oscuro los del lienzo son azulados y sobre este fondo se notan).
+            style={{ '--in': 'hsl(var(--imcrm-muted))', '--hov': 'hsl(var(--imcrm-accent))', '--line': 'hsl(var(--imcrm-border))' } as React.CSSProperties}
             aria-label={__('Pasos para agregar')}
             data-tour="automation-library"
             data-testid="imcrm-step-library"
@@ -106,7 +109,7 @@ export function StepLibrary({ catalog, exclude, onAdd, drag, onAskAi, onCollapse
                 {catalog.some((a) => a.connector) ? __('Conectar otra app') : __('Conectar una app')}
             </Link>
             {onAskAi && (
-                <button type="button" className="afx-pick-f imcrm-shrink-0" onClick={onAskAi} data-testid="imcrm-library-ai">
+                <button type="button" className="afx-pick-f imcrm-shrink-0" style={{ fontSize: 13, fontWeight: 600 }} onClick={onAskAi} data-testid="imcrm-library-ai">
                     <Sparkles size={16} aria-hidden />
                     {__('Descríbelo y lo arma la IA')}
                 </button>

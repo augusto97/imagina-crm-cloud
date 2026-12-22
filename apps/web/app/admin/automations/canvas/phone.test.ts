@@ -50,9 +50,9 @@ describe('qué camino se ve en el celular', () => {
         // En una repetición se pasa por los dos: manda el de ahora.
         expect(takenBranches(flow, { '1': ok, '1.then.0': ok }, '1.else.0')).toEqual({ '1': 'else' });
     });
-    it('un camino vacío no deja marcas: se deduce si es el único', () => {
+    it('un camino vacío no deja pasos: lo dice el que decide', () => {
         const oneEmpty = [decide([mail('sí')], [])];
-        expect(takenBranches(oneEmpty, { trigger: ok, '0': ok }, null)).toEqual({ '0': 'else' });
+        expect(takenBranches(oneEmpty, { trigger: ok, '0': { ...ok, branch: 'else' } }, null)).toEqual({ '0': 'else' });
         expect(takenBranches(oneEmpty, { trigger: ok, '0': { status: 'skip', text: '' } }, null)).toEqual({});
         // Con dos vacíos no se sabe por cuál fue.
         expect(takenBranches([decide([], [])], { '0': ok }, null)).toEqual({});

@@ -46,6 +46,8 @@ export interface PlacedWire {
     ghost: boolean;
     /** Los pasos que une: con los dos hechos en la prueba, la conexión se enciende. */
     ends: [string | null, string | null];
+    /** El camino del que sale (`2.then`), cuando une el final de un camino con lo que sigue. */
+    via?: string;
     /** De dónde sale el número de «Actividad»: del paso al que llega o de la rama. */
     count: { step?: string; branch?: string } | null;
 }
@@ -293,7 +295,7 @@ function cardsLayout(input: LayoutInput): FlowLayout {
         const inner = seqPath.length > 0;
         let y = top;
         /** Lo que baja hasta el próximo elemento: el paso anterior, o el final de sus caminos. */
-        let from: Array<{ x: number; y: number; tone: WireTone; key: string | null }> = lead ? [{ x: cx, y: lead.y, tone: lead.tone, key: lead.key }] : [];
+        let from: Array<{ x: number; y: number; tone: WireTone; key: string | null; via?: string }> = lead ? [{ x: cx, y: lead.y, tone: lead.tone, key: lead.key }] : [];
         const connect = (toY: number, tone: WireTone, key: string | null, ghost: boolean, index: number): void => {
             for (const [i, f] of from.entries()) {
                 out.wires.push({
@@ -307,6 +309,7 @@ function cardsLayout(input: LayoutInput): FlowLayout {
                     to: tone,
                     ghost,
                     ends: [f.key, key],
+                    via: f.via,
                     count: key ? { step: key } : null,
                 });
             }
@@ -339,7 +342,7 @@ function cardsLayout(input: LayoutInput): FlowLayout {
                     const sx = cx + (li - (n - 1) / 2) * spread;
                     out.boxes.push({ key: `b:${it.key}.${lane.key}`, x, y: laneY, w: e.l + e.r, h: box.h, tone: lane.tone, owner: it.key });
                     placeLane(it, lane, lx, laneY, { x: sx, y: bottom, tone });
-                    from.push({ x: lx, y: laneY + box.h, tone: lane.tone, key: null });
+                    from.push({ x: lx, y: laneY + box.h, tone: lane.tone, key: null, via: `${it.key}.${lane.key}` });
                     x += e.l + e.r + V.laneGap;
                 });
             }
@@ -537,9 +540,9 @@ class HorizontalEngine {
         seqPath: SeqPath,
         x: number,
         y: number,
-        from: Array<{ x: number; y: number; tone: WireTone; key: string | null }>,
+        from: Array<{ x: number; y: number; tone: WireTone; key: string | null; via?: string }>,
         opts: { end: boolean; root: boolean; lane?: Lane; owner?: string },
-    ): { x: number; y: number; exits: Array<{ x: number; y: number; tone: WireTone; key: string | null }> } {
+    ): { x: number; y: number; exits: Array<{ x: number; y: number; tone: WireTone; key: string | null; via?: string }> } {
         const s = this.s;
         let cx = x;
         let incoming = from;
@@ -556,6 +559,7 @@ class HorizontalEngine {
                     to: inLane ? opts.lane!.tone : tone,
                     ghost,
                     ends: [f.key, key],
+                    via: f.via,
                     count: inLane ? { branch: `${opts.owner}.${opts.lane!.key}` } : key ? { step: key } : null,
                 });
             }
@@ -587,11 +591,12 @@ class HorizontalEngine {
                         this.out.boxes.push({ key: `b:${it.key}.${b.lane.key}`, x: childX, y: by - b.ext.u, w: b.ext.w, h: b.ext.u + b.ext.d, tone: 'each', owner: it.key });
                         this.out.tags.push({ key: `t:${it.key}.${b.lane.key}`, x: childX + b.ext.w / 2, y: by - b.ext.u, text: b.lane.label, tone: b.lane.tone, branch: `${it.key}.${b.lane.key}` });
                     } else {
-                        this.out.tags.push({ key: `t:${it.key}.${b.lane.key}`, ...pointOn(right, y, inX, by, 0.42), text: b.lane.label, tone: b.lane.tone, branch: `${it.key}.${b.lane.key}` });
+                        this.out.tags.push({ key: `t:${it.key}.${b.lane.key}`, // Con tres caminos o más van más juntos: el nombre se corre hacia donde ya se separaron.
+                            ...pointOn(right, y, inX, by, l.boxes.length > 2 ? 0.56 : 0.42), text: b.lane.label, tone: b.lane.tone, branch: `${it.key}.${b.lane.key}` });
                     }
                     const res = this.placeSeq(b.lane.items, b.lane.seqPath, inX, by, start, { end: true, root: false, lane: b.lane, owner: it.key });
                     // «Si falla» termina ahí: no vuelve al camino principal.
-                    if (b.lane.tone !== 'fail') exits.push(framed ? { x: childX + b.ext.w, y: by, tone: 'each', key: null } : { ...res.exits[0]!, tone: b.lane.tone });
+                    if (b.lane.tone !== 'fail') exits.push({ ...(framed ? { x: childX + b.ext.w, y: by, key: null } : res.exits[0]!), tone: b.lane.tone, via: `${it.key}.${b.lane.key}` });
                 }
                 if (it.lanes.length > 0) incoming = exits;
             }
@@ -711,8 +716,8 @@ function placeBand(
     th: number,
     x0: number,
     style: HStyle,
-): { right: number; exits: Array<{ x: number; y: number; tone: WireTone; key: string | null; bottom?: number; cx?: number }> } {
-    let from: Array<{ x: number; y: number; tone: WireTone; key: string | null }> = [];
+): { right: number; exits: Array<{ x: number; y: number; tone: WireTone; key: string | null; via?: string; bottom?: number; cx?: number }> } {
+    let from: Array<{ x: number; y: number; tone: WireTone; key: string | null; via?: string }> = [];
     if (first) {
         out.nodes.push({ key: TRIGGER_KEY, path: null, spec: null, tone: 'teal', x: x0, y: axis - th / 2, w: MOMENT_W, h: th });
         from = [{ x: x0 + MOMENT_W, y: axis, tone: 'teal', key: TRIGGER_KEY }];
@@ -773,7 +778,7 @@ function placeBand(
 /** Del último paso de un momento a la espera que abre el siguiente. */
 function leadToWait(
     out: FlowLayout,
-    exits: Array<{ x: number; y: number; tone: WireTone; key: string | null; bottom?: number; cx?: number }>,
+    exits: Array<{ x: number; y: number; tone: WireTone; key: string | null; via?: string; bottom?: number; cx?: number }>,
     wait: Item,
     top: number,
     h: number,
@@ -811,7 +816,7 @@ function leadToWait(
             d = `M${n1(x1)} ${n1(y1)}H${n1(jointX - r)}Q${n1(jointX)} ${n1(y1)} ${n1(jointX)} ${n1(y1 + r)}V${n1(midY - r)}Q${n1(jointX)} ${n1(midY)} ${n1(jointX - r)} ${n1(midY)}H${n1(right)}`;
             plus = { x: right + 46, y: midY };
         }
-        out.wires.push({ key: `wt:${wait.key}:${i}`, d, x1, y1, x2, y2, from: e.tone, to: 'amber', ghost: false, ends: [e.key, wait.key], count: { step: wait.key } });
+        out.wires.push({ key: `wt:${wait.key}:${i}`, d, x1, y1, x2, y2, from: e.tone, to: 'amber', ghost: false, ends: [e.key, wait.key], via: e.via, count: { step: wait.key } });
     });
     out.pluses.push({ key: `p::${index}`, seqPath: [], index, ...plus });
     out.counts.push({ key: `c:${wait.key}`, step: wait.key, x: plus.x + (plain && plus.y !== midY ? 46 : 0), y: plus.y - (plain && plus.y !== midY ? 0 : 28) });
@@ -851,7 +856,7 @@ export interface Camera {
 export const ZOOM_MIN = 0.2;
 export const ZOOM_MAX = 1.6;
 /** Al abrir, el flujo se lee: si no entra entero, se ve el principio. */
-const OPEN_MIN = 0.62;
+const OPEN_MIN = 0.78;
 const OPEN_MAX = 1.1;
 
 export function clampZoom(z: number): number {
@@ -859,7 +864,7 @@ export function clampZoom(z: number): number {
 }
 
 /** Todo el flujo a la vista (`all`), o el principio a un tamaño que se lea. */
-export function fitCamera(b: Rect, w: number, h: number, all: boolean, pad = { t: 34, b: 96, x: 36 }): Camera {
+export function fitCamera(b: Rect, w: number, h: number, all: boolean, start: Rect = b, pad = { t: 34, b: 96, x: 36 }): Camera {
     if (w <= 0 || h <= 0 || b.w <= 0 || b.h <= 0) return { x: w / 2, y: pad.t, z: 1 };
     const zw = (w - pad.x * 2) / b.w;
     const zh = (h - pad.t - pad.b) / b.h;
@@ -869,8 +874,9 @@ export function fitCamera(b: Rect, w: number, h: number, all: boolean, pad = { t
     const tall = b.h * z > h - pad.t - pad.b;
     return {
         z,
-        // Lo que no entra se corta por el final: el principio queda siempre a la vista.
-        x: wide ? pad.x - b.x * z : (w - b.w * z) / 2 - b.x * z,
+        // Lo que no entra se corta por el final: el principio queda siempre a la vista
+        // (al centro si el flujo se abre hacia los dos lados).
+        x: wide ? Math.min(pad.x - b.x * z, Math.max(w - pad.x - (b.x + b.w) * z, start === b ? Number.NEGATIVE_INFINITY : w / 2 - (start.x + start.w / 2) * z)) : (w - b.w * z) / 2 - b.x * z,
         y: tall ? pad.t - b.y * z : pad.t + (h - pad.t - pad.b - b.h * z) / 2 - b.y * z,
     };
 }

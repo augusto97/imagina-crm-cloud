@@ -1,7 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-    ArrowDown,
-    ArrowUp,
     ChartNoAxesColumn,
     CopyPlus,
     GitCommitHorizontal,
@@ -25,17 +23,18 @@ import { __, _n, sprintf } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import type { ActionMeta, ActionSpec, TriggerConfig } from '@/types/automation';
 
-import { canPlaceAt, excludedActionsAt, getNode, moveStep, parsePath, pathKey, type NodePath, type SeqPath } from '../actionsTree';
+import { canPlaceAt, excludedActionsAt, moveStep, parsePath, pathKey, type NodePath, type SeqPath } from '../actionsTree';
 import { actionConditionCount, onErrorTitle, triggerMetaFor } from '../automationMeta';
 import { useCamera, useCameraStore, type CameraStore } from './camera';
+import { litBy } from './lit';
 import {
     buildLayout,
+    CARD_W,
     fitCamera,
     nearestSlot,
     NOTE_W,
     reveal,
     slotsOf,
-    TRIGGER_KEY,
     zoomAt,
     type Camera,
     type FlowLayout,
@@ -89,6 +88,8 @@ export interface FlowCanvasProps {
     onAskAi: (() => void) | null;
     /** Lo que va arriba al centro (la barra de la prueba, un aviso). */
     top?: React.ReactNode;
+    /** Un botón en la esquina de arriba a la derecha, sobre el mapa pequeño. */
+    corner?: React.ReactNode;
 }
 
 const LIGHT_LINE: Record<WireTone, string> = {
@@ -125,6 +126,14 @@ export function FlowCanvas(props: FlowCanvasProps): JSX.Element {
     const store = useCameraStore();
     const [size, setSize] = useState({ w: 0, h: 0 });
     const [picker, setPicker] = useState<Slot | null>(null);
+    const [hover, setHover] = useState<string | null>(null);
+    const hoverTimer = useRef(0);
+    const onHover = useCallback((key: string | null): void => {
+        window.clearTimeout(hoverTimer.current);
+        if (key === null) setHover(null);
+        else hoverTimer.current = window.setTimeout(() => setHover(key), 260);
+    }, []);
+    useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
     // ── Qué se dibuja ───────────────────────────────────────────────
     const strip = marks !== null;
@@ -183,21 +192,52 @@ export function FlowCanvas(props: FlowCanvasProps): JSX.Element {
     useLayoutEffect(() => {
         const el = stageRef.current;
         if (!el) return;
-        const measure = (): void => setSize({ w: el.clientWidth, h: el.clientHeight });
+        let left: number | null = null;
+        const measure = (): void => {
+            // Si se esconde la columna de la izquierda, el dibujo no salta: la cámara lo compensa.
+            const now = el.getBoundingClientRect().left;
+            if (left !== null && now !== left) {
+                const c = store.get();
+                moveCamera({ ...c, x: c.x + left - now }, false);
+            }
+            left = now;
+            setSize({ w: el.clientWidth, h: el.clientHeight });
+        };
         measure();
         const ro = new ResizeObserver(measure);
         ro.observe(el);
         return () => ro.disconnect();
-    }, []);
+    }, [store, moveCamera]);
 
-    // Al abrir y al cambiar de vista: el flujo entero si se lee; si no, el principio.
-    const framed = useRef<FlowView | null>(null);
+    // Al abrir, al cambiar de vista y al pasar a probar: el flujo entero si se lee;
+    // si no, el principio (y siempre con el paso elegido a la vista).
+    const hasTop = Boolean(props.top);
+    const topPad = hasTop ? 78 : 34;
+    // Lugar para las acciones rápidas: al lado de la tarjeta, o encima en las otras vistas.
+    const room = useMemo(
+        () => ({ t: (hasTop ? 70 : 24) + (view === 'cards' || readOnly ? 0 : 52), b: 92, x: view === 'cards' && !readOnly ? 76 : 28 }),
+        [hasTop, view, readOnly],
+    );
+    const framed = useRef<string | null>(null);
+    const selectedRef = useRef(selected);
+    selectedRef.current = selected;
     useLayoutEffect(() => {
-        if (size.w === 0 || framed.current === view) return;
+        const el = stageRef.current;
+        const key = `${view}:${readOnly}`;
+        if (!el || size.w === 0 || framed.current === key) return;
         const animated = framed.current !== null;
-        framed.current = view;
-        moveCamera(fitCamera(layoutRef.current.bounds, size.w, size.h, false), animated);
-    }, [size, view, moveCamera]);
+        framed.current = key;
+        const l = layoutRef.current;
+        const at = l.nodes.find((n) => n.key === selectedRef.current);
+        const c = fitCamera(l.bounds, el.clientWidth, el.clientHeight, false, l.nodes[0], { t: topPad, b: 96, x: 36 });
+        moveCamera(at ? reveal(c, at, el.clientWidth, el.clientHeight, room) : c, animated);
+    }, [size, view, readOnly, topPad, room, moveCamera]);
+    // La barra de arriba (un aviso, la prueba) no tapa el comienzo del flujo.
+    useEffect(() => {
+        const c = store.get();
+        const y = layoutRef.current.bounds.y * c.z + c.y;
+        if (topPad > 34 && y > -40 && y < topPad) moveCamera({ ...c, y: c.y + topPad - y }, true);
+    }, [topPad, store, moveCamera]);
     const fit = useCallback((): void => moveCamera(fitCamera(layoutRef.current.bounds, size.w, size.h, true), true), [moveCamera, size]);
 
     // El paso elegido siempre queda a la vista (también cuando se abre el panel).
@@ -206,10 +246,10 @@ export function FlowCanvas(props: FlowCanvasProps): JSX.Element {
             const n = key === null ? undefined : layoutRef.current.nodes.find((x) => x.key === key);
             if (!n || size.w === 0) return;
             const c = store.get();
-            const next = reveal(c, n, size.w, size.h);
+            const next = reveal(c, n, size.w, size.h, room);
             if (next !== c) moveCamera(next, true);
         },
-        [store, moveCamera, size],
+        [store, moveCamera, size, room],
     );
     useEffect(() => show(selected), [selected, show]);
     useEffect(() => show(props.runningKey), [props.runningKey, show]);
@@ -405,17 +445,22 @@ export function FlowCanvas(props: FlowCanvasProps): JSX.Element {
                     dragging={drag.active?.from ? pathKey(drag.active.from) : null}
                     suggestion={readOnly ? null : props.suggestion}
                     onSelect={select}
+                    onHover={view === 'map' ? onHover : null}
                     onOpenSlot={openPicker}
                     onDragStart={drag.begin}
                     onInsertSuggestion={(s) => onInsert([], actions.length, s.steps)}
                     onDismissSuggestion={props.onDismissSuggestion}
                     onEditNote={props.onEditNote}
                 />
-                {!readOnly && !drag.active && !picker && <QuickActions {...props} layout={layout} store={store} />}
+                {!readOnly && !drag.active && !picker && hover === null && <QuickActions {...props} layout={layout} store={store} />}
+                {view === 'map' && !drag.active && !picker && (
+                    <Peek nodeKey={hover ?? (marks && selected && marks[selected] ? selected : null)} layout={layout} info={info} store={store} height={size.h} catalog={props.catalog} triggerType={props.triggerType} marks={marks} />
+                )}
             </div>
 
             {props.top}
-            <MiniMap layout={layout} store={store} size={size} line={line} onMove={(c) => moveCamera(c, false)} shifted={!!props.top} />
+            {props.corner && <div className="afx-corner">{props.corner}</div>}
+            <MiniMap layout={layout} store={store} size={size} line={line} onMove={(c) => moveCamera(c, false)} />
             <Toolbar
                 view={view}
                 onViewChange={props.onViewChange}
@@ -481,6 +526,7 @@ interface SceneProps {
     dragging: string | null;
     suggestion: Suggestion | null;
     onSelect: (key: string) => void;
+    onHover: ((key: string | null) => void) | null;
     onOpenSlot: (s: Slot) => void;
     onDragStart: DragHandle['begin'];
     onInsertSuggestion: (s: Suggestion) => void;
@@ -502,8 +548,12 @@ const Scene = memo(function Scene(p: SceneProps): JSX.Element {
         if (!activity || !w.count) return null;
         return w.count.step !== undefined ? (activity.steps[w.count.step]?.runs ?? 0) : (activity.branches[w.count.branch!] ?? 0);
     };
-    const done = (k: string | null): boolean => k === null || k === TRIGGER_KEY || (marks?.[k] !== undefined && marks[k].status !== 'idle');
+    const lit = useMemo(() => (marks ? litBy(layout, marks) : null), [layout, marks]);
     const map = layout.view === 'map';
+    // Sólo mirando no hay «Agregar un paso»: la línea sigue derecho por donde iría.
+    const roots = p.readOnly ? layout.adds.filter((a) => a.root) : [];
+    const toEnd = (w: PlacedWire): boolean => w.ghost && roots.some((a) => w.x2 >= a.x - 1 && w.x2 <= a.x + a.w + 1 && w.y2 >= a.y - 1 && w.y2 <= a.y + a.h + 1);
+    const passes = p.readOnly ? layout.adds.filter((a) => !a.root) : [];
     return (
         <>
             {layout.boxes.map((b) => (
@@ -518,16 +568,30 @@ const Scene = memo(function Scene(p: SceneProps): JSX.Element {
                         </linearGradient>
                     ))}
                 </defs>
+                {passes.map((a) => {
+                    let d = `M ${a.x} ${a.y + a.h / 2} h ${a.w}`;
+                    if (a.label) {
+                        // Tarjetas: del último paso del camino (o de su nombre) al borde del cuadro.
+                        const lane = pathKey(a.seqPath);
+                        const box = layout.boxes.find((b) => b.key === `b:${lane}`);
+                        const last = layout.nodes.find((n) => n.key === `${lane}.${a.index - 1}`);
+                        const nested = layout.boxes.some((b) => b.owner === last?.key && b.tone !== 'fail');
+                        const top = last ? (nested ? a.y : last.y + last.h) : (box?.y ?? a.y) + 12;
+                        d = `M ${a.x + a.w / 2} ${top} V ${box && box.tone !== 'fail' ? box.y + box.h : top}`;
+                    }
+                    return <path key={a.key} d={d} stroke={p.line.slate} strokeWidth={map ? 4.5 : 3} opacity={(lit && !lit.through(pathKey(a.seqPath))) || activity ? 0.28 : 0.7} />;
+                })}
                 {layout.wires.map((w, i) => {
+                    if (toEnd(w)) return null;
                     const runs = runsOf(w);
-                    const lit = marks !== null && done(w.ends[0]) && w.ends[1] !== null && done(w.ends[1]);
+                    const walked = lit?.wire(w) ?? false;
                     const base = map ? 4.5 : 3;
-                    const width = w.ghost ? base - 1 : runs !== null ? 2.5 + 8 * (runs / max) : lit ? base + 2 : base;
-                    const faded = (marks !== null && !lit) || (runs === 0 && !w.ghost);
+                    const width = w.ghost ? base - 1 : runs !== null ? 2.5 + 8 * (runs / max) : walked ? base + 2 : base;
+                    const faded = (marks !== null && !walked) || (runs === 0 && !w.ghost);
                     return (
                         <g key={w.key}>
-                            <path d={w.d} stroke={`url(#afx-g${i})`} strokeWidth={width} strokeDasharray={w.ghost ? '2 8' : undefined} opacity={w.ghost ? 0.7 : faded ? 0.28 : 1} style={{ transition: 'stroke-width .25s, opacity .25s' }} />
-                            {lit && <path className="afx-flow" d={w.d} stroke="#fff" strokeWidth={3} opacity={0.85} />}
+                            <path d={w.d} stroke={`url(#afx-g${i})`} strokeWidth={width} strokeDasharray={w.ghost && !p.readOnly ? '2 8' : undefined} opacity={w.ghost ? (faded ? 0.28 : 0.7) : faded ? 0.28 : 1} style={{ transition: 'stroke-width .25s, opacity .25s' }} />
+                            {walked && <path className="afx-flow" d={w.d} stroke="#fff" strokeWidth={3} opacity={0.85} />}
                         </g>
                     );
                 })}
@@ -551,6 +615,7 @@ const Scene = memo(function Scene(p: SceneProps): JSX.Element {
                     dragging: p.dragging !== null && (n.key === p.dragging || n.key.startsWith(`${p.dragging}.`)),
                     draggable: !p.readOnly && n.path !== null,
                     onSelect: p.onSelect,
+                    onHover: p.onHover,
                     onDragStart: p.onDragStart,
                 };
                 return map ? <MapShape key={n.key} {...common} /> : <StepCard key={n.key} {...common} />;
@@ -669,6 +734,7 @@ interface NodeViewProps {
     dragging: boolean;
     draggable: boolean;
     onSelect: (key: string) => void;
+    onHover: ((key: string | null) => void) | null;
     onDragStart: DragHandle['begin'];
 }
 
@@ -698,18 +764,18 @@ function describeNode(p: NodeViewProps): string {
         .join('. ');
 }
 
-function StepCard(p: NodeViewProps): JSX.Element {
+function StepCard(p: NodeViewProps & { ghost?: boolean }): JSX.Element {
     const { node: n, info: it } = p;
     const { preview, spec } = it;
     const Icon = spec ? iconOf(spec) : triggerMetaFor(p.triggerType).icon;
     const conds = spec ? actionConditionCount(spec) : 0;
     const failText = spec ? onErrorText(spec) : null;
-    const idle = p.strip && (!p.mark || p.mark.status === 'idle') && n.path !== null;
+    const idle = !p.ghost && p.strip && (!p.mark || p.mark.status === 'idle') && n.path !== null;
     return (
         <div
             className="afx-nd"
             style={{ left: n.x, top: n.y, width: n.w, height: n.h }}
-            data-key={n.key}
+            data-key={p.ghost ? undefined : n.key}
             data-ini={spec === null}
             data-on={p.selected}
             data-bad={!!p.issues?.length || p.mark?.status === 'bad'}
@@ -717,11 +783,13 @@ function StepCard(p: NodeViewProps): JSX.Element {
             data-run={p.running}
             data-drag={p.dragging}
             data-solid
-            data-testid="imcrm-flow-step"
+            data-testid={p.ghost ? undefined : 'imcrm-flow-step'}
             data-type={spec?.type ?? 'trigger'}
             onPointerDown={(e) => startDrag(p, e)}
+            // Toda la tarjeta elige el paso (con el teclado, el botón del encabezado).
+            onClick={() => p.onSelect(n.key)}
         >
-            <button type="button" className="afx-nd-h" aria-label={describeNode(p)} aria-pressed={p.selected} onClick={() => p.onSelect(n.key)} data-tour={spec ? undefined : 'automation-trigger'}>
+            <button type="button" className="afx-nd-h" tabIndex={p.ghost ? -1 : undefined} aria-label={describeNode(p)} aria-pressed={p.selected} data-tour={spec || p.ghost ? undefined : 'automation-trigger'}>
                 {spec ? (
                     <StepTile tone={n.tone} icon={Icon} logo={connectorKeyOf(spec, p.catalog)} />
                 ) : (
@@ -782,7 +850,13 @@ function MapShape(p: NodeViewProps): JSX.Element {
                 aria-label={describeNode(p)}
                 aria-pressed={p.selected}
                 onClick={() => p.onSelect(n.key)}
-                onPointerDown={(e) => startDrag(p, e)}
+                onPointerDown={(e) => {
+                    p.onHover?.(null);
+                    startDrag(p, e);
+                }}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && p.onHover?.(n.key)}
+                onPointerLeave={() => p.onHover?.(null)}
+                onBlur={() => p.onHover?.(null)}
             >
                 {logo ? <StepTile tone={n.tone} icon={Icon} logo={logo} size={44} /> : <Icon size={38} strokeWidth={1.7} aria-hidden />}
             </button>
@@ -799,9 +873,68 @@ function MapShape(p: NodeViewProps): JSX.Element {
     );
 }
 
+const NOTHING = (): void => undefined;
+
+/** Mapa: la tarjeta de una figura, con sus datos (al pasar el mouse, o la elegida en una prueba). */
+function Peek({
+    nodeKey,
+    layout,
+    info,
+    store,
+    height,
+    catalog,
+    triggerType,
+    marks,
+}: {
+    nodeKey: string | null;
+    layout: FlowLayout;
+    info: Map<string, NodeInfo>;
+    store: CameraStore;
+    height: number;
+    catalog: ActionMeta[];
+    triggerType: string;
+    marks: Record<string, StepMark> | null;
+}): JSX.Element | null {
+    const node = nodeKey === null ? undefined : layout.nodes.find((n) => n.key === nodeKey);
+    const it = node && info.get(node.key);
+    if (!node || !it) return null;
+    const cam = store.get();
+    const scale = Math.max(1, 1 / cam.z);
+    const h = cardHeight(it.preview, marks !== null);
+    const above = (node.y + node.h / 2) * cam.z + cam.y > height * 0.55;
+    return (
+        <div
+            key={node.key}
+            className="afx-peek"
+            aria-hidden
+            style={{ left: node.x + node.w / 2 - CARD_W / 2, top: above ? node.y - 16 - h : node.y + node.h + 16, transformOrigin: above ? '50% 100%' : '50% 0', scale: String(scale) }}
+            data-testid="imcrm-flow-peek"
+        >
+            <StepCard
+                node={{ ...node, x: 0, y: 0, w: CARD_W, h }}
+                info={it}
+                catalog={catalog}
+                triggerType={triggerType}
+                selected={false}
+                issues={undefined}
+                off={false}
+                strip={marks !== null}
+                mark={marks?.[node.key]}
+                running={false}
+                dragging={false}
+                draggable={false}
+                onSelect={NOTHING}
+                onHover={null}
+                onDragStart={NOTHING}
+                ghost
+            />
+        </div>
+    );
+}
+
 // ─────────────────────────── Las barras del lienzo ───────────────────────────
 
-/** Junto al paso elegido: probar, notas, duplicar, apagar, mover y quitar. */
+/** Junto al paso elegido: probar, nota, duplicar, apagar y quitar (moverlo es arrastrarlo, o Alt + flechas). */
 function QuickActions(p: FlowCanvasProps & { layout: FlowLayout; store: CameraStore }): JSX.Element | null {
     const cam = useCamera(p.store);
     const node = p.layout.nodes.find((n) => n.key === p.selected);
@@ -809,16 +942,11 @@ function QuickActions(p: FlowCanvasProps & { layout: FlowLayout; store: CameraSt
     const { path, spec } = node;
     const vertical = p.layout.view === 'cards';
     const scale = Math.min(1.7, Math.max(0.8, 1 / cam.z));
-    const seq = path.slice(0, -1);
-    const index = path[path.length - 1] as number;
-    const last = getNode(p.actions, [...seq, index + 1]) === undefined;
-    const items: Array<{ icon: typeof Play; label: string; run: () => void; disabled?: boolean; danger?: boolean; id: string }> = [
+    const items: Array<{ icon: typeof Play; label: string; run: () => void; danger?: boolean; id: string }> = [
         { id: 'test', icon: Play, label: __('Probar'), run: p.onTest },
         { id: 'note', icon: StickyNote, label: spec.note ? __('Editar la nota') : __('Poner una nota'), run: () => p.onEditNote(path) },
         { id: 'duplicate', icon: CopyPlus, label: __('Duplicar'), run: () => p.onDuplicate(path) },
         { id: 'power', icon: spec.disabled ? Power : PowerOff, label: spec.disabled ? __('Encender este paso') : __('Apagar este paso'), run: () => p.onToggleDisabled(path) },
-        { id: 'up', icon: ArrowUp, label: __('Subir'), run: () => p.onMove(path, -1), disabled: index === 0 },
-        { id: 'down', icon: ArrowDown, label: __('Bajar'), run: () => p.onMove(path, 1), disabled: last },
         { id: 'remove', icon: Trash2, label: __('Quitar'), run: () => p.onRemove(path), danger: true },
     ];
     const place: React.CSSProperties = vertical
@@ -827,7 +955,7 @@ function QuickActions(p: FlowCanvasProps & { layout: FlowLayout; store: CameraSt
     return (
         <div className="afx-glass afx-tb afx-in" role="toolbar" aria-label={__('Acciones del paso')} aria-orientation={vertical ? 'vertical' : 'horizontal'} style={{ ...place, scale: String(scale), zIndex: 5, animation: 'none' }} data-solid data-testid="imcrm-flow-quick">
             {items.map(({ icon: Icon, ...a }) => (
-                <button key={a.id} type="button" className="afx-ib" aria-label={a.label} title={a.label} disabled={a.disabled} data-danger={a.danger} onClick={a.run} data-testid={`imcrm-quick-${a.id}`}>
+                <button key={a.id} type="button" className="afx-ib" aria-label={a.label} title={a.label} data-danger={a.danger} onClick={a.run} data-testid={`imcrm-quick-${a.id}`}>
                     <Icon size={16} aria-hidden />
                 </button>
             ))}
@@ -901,13 +1029,13 @@ function Toolbar(p: {
 const MINI = { w: 168, h: 104 };
 
 /** El mapa pequeño: aparece sólo cuando el flujo no entra en la pantalla. */
-function MiniMap({ layout, store, size, line, onMove, shifted }: { layout: FlowLayout; store: CameraStore; size: { w: number; h: number }; line: Record<WireTone, string>; onMove: (c: Camera) => void; shifted: boolean }): JSX.Element | null {
+function MiniMap({ layout, store, size, line, onMove }: { layout: FlowLayout; store: CameraStore; size: { w: number; h: number }; line: Record<WireTone, string>; onMove: (c: Camera) => void }): JSX.Element | null {
     const cam = useCamera(store);
     const ref = useRef<SVGSVGElement | null>(null);
     const b = layout.bounds;
     const seen: Rect = { x: -cam.x / cam.z, y: -cam.y / cam.z, w: size.w / cam.z, h: size.h / cam.z };
     const whole = b.x >= seen.x - 2 && b.y >= seen.y - 2 && b.x + b.w <= seen.x + seen.w + 2 && b.y + b.h <= seen.y + seen.h + 2;
-    if (size.w < 640 || whole || layout.nodes.length < 4) return null;
+    if (size.w < 1100 || whole || layout.nodes.length < 4) return null;
     const k = Math.min(MINI.w / b.w, MINI.h / b.h);
     const ox = (MINI.w - b.w * k) / 2 - b.x * k;
     const oy = (MINI.h - b.h * k) / 2 - b.y * k;
@@ -920,7 +1048,6 @@ function MiniMap({ layout, store, size, line, onMove, shifted }: { layout: FlowL
     return (
         <div
             className="afx-glass afx-mini"
-            style={shifted ? { top: 66 } : undefined}
             data-solid
             aria-hidden
             onPointerDown={(e) => {

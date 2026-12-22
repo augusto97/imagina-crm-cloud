@@ -149,11 +149,13 @@ export function fromAutomation(a: AutomationEntity): AutomationFormState {
         // silencio).
         // v0.1.460 — y `on_error` («Si este paso falla»), por la misma razón:
         // sin esto, reabrir el editor lo perdía y guardar lo borraba.
-        actions: a.actions.map((s) => ({
-            type: s.type,
+        // v0.1.522 — el paso se copia ENTERO (la nota y «apagado» se perdían
+        // igual): lo nuevo que traiga un paso ya no depende de esta lista.
+        actions: a.actions.map(({ condition, on_error, ...s }) => ({
+            ...s,
             config: { ...s.config },
-            ...(s.condition !== undefined && s.condition !== null ? { condition: s.condition } : {}),
-            ...(s.on_error !== undefined && s.on_error !== null ? { on_error: s.on_error } : {}),
+            ...(condition !== undefined && condition !== null ? { condition } : {}),
+            ...(on_error !== undefined && on_error !== null ? { on_error } : {}),
         })),
         isActive: a.is_active,
     };
@@ -2059,7 +2061,7 @@ export function FieldValueInput({
                 placeholder={__('Elige un campo primero')}
                 value={typeof value === 'string' ? value : ''}
                 onChange={(e) => onChange(e.target.value)}
-                className="imcrm-flex-1"
+                className="imcrm-w-full"
                 disabled
             />
         );
@@ -2098,7 +2100,7 @@ export function FieldValueInput({
                         ? __('AAAA-MM-DD o {{campo}}')
                         : __('AAAA-MM-DD HH:MM o {{campo}}')
                 }
-                className="imcrm-flex-1"
+                className="imcrm-w-full"
                 aria-label={__('Valor')}
             />
         );
@@ -2127,7 +2129,7 @@ export function FieldValueInput({
                             ? __('+57300… o {{campo}}')
                             : __('0 o {{campo}}')
                 }
-                className="imcrm-flex-1"
+                className="imcrm-w-full"
                 aria-label={__('Valor')}
             />
         );
@@ -2139,7 +2141,7 @@ export function FieldValueInput({
     // renglón y quedaba imposible de revisar.
     const growable = field.type === 'text' || field.type === 'long_text';
     return (
-        <div className="imcrm-flex-1">
+        <div className="imcrm-w-full">
             <MergeTagInput
                 {...(growable ? { rows: 1, autoGrow: true } : {})}
                 value={textValue}

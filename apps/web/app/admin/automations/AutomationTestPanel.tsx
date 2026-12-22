@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Bell, Check, CheckCircle2, CircleDashed, FlaskConical, Info, Loader2, MinusCircle, Play, Search, X, XCircle } from 'lucide-react';
+import { AlertTriangle, Bell, Check, CheckCircle2, CircleDashed, Info, MinusCircle, Search, X, XCircle } from 'lucide-react';
 import {
     APPROVAL_RESULT_LABELS,
     APPROVAL_RESULTS,
@@ -19,15 +19,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetBody,
-    SheetCloseButton,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { useAutomationTestRun } from '@/hooks/useAutomations';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useRecords } from '@/hooks/useRecords';
@@ -48,22 +39,14 @@ import { actionTitle } from './actionTypeOptions';
  * corrida de verdad pero en modo simulación: dice si el disparador
  * coincidiría (y por qué), resuelve las variables y muestra, paso por paso,
  * el correo que mandaría, la petición que haría, los campos que cambiaría…
- * Nada se envía, se escribe ni se llama, salvo los webhooks/conectores que se
- * marquen para ejecutar de verdad.
+ * Nada se envía, se escribe ni se llama, salvo el paso que se pida correr de
+ * verdad.
+ *
+ * v0.1.522 — Aquí quedan las piezas: la prueba en sí (`useTestSession`) y cómo
+ * se muestra cada resultado. La ventana es ahora un panel al lado del flujo
+ * (`canvas/TestPane`), y el panel del paso usa las mismas piezas en «Así queda
+ * con…».
  */
-export interface AutomationTestPanelProps {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    listId: number;
-    automationId?: number;
-    triggerType: string;
-    triggerConfig: TriggerConfig;
-    actions: ActionSpec[];
-    fields: FieldEntity[];
-    actionsCatalog: ActionMeta[];
-    /** Respuestas reales obtenidas (por ruta): sugieren variables en el editor. */
-    onResponses: (responses: Record<string, unknown>) => void;
-}
 
 // v0.1.460 — «Preguntarle a la IA» también: en «Probar» no gasta un pedido salvo que se marque.
 export const REAL_TYPES = new Set(['call_webhook', 'connector_action', 'ask_ai']);
@@ -91,8 +74,11 @@ export interface TestSession {
     busy: boolean;
     /** Se cambió algo (los pasos, el registro…) después de la última prueba. */
     stale: boolean;
-    /** Las rutas que se piden DE VERDAD; `record` prueba con otro registro que el elegido. */
-    run: (realSteps?: Iterable<string>, record?: number | null) => Promise<void>;
+    /**
+     * `realSteps`: las rutas que se piden DE VERDAD. `sameRecord`: con el registro
+     * del resultado que se está viendo, aunque ya se haya elegido otro.
+     */
+    run: (realSteps?: Iterable<string>, sameRecord?: boolean) => Promise<void>;
 }
 
 /**
@@ -112,14 +98,19 @@ export function useTestSession(p: TestSessionInput): TestSession {
     // que se lanzó al montar («Probar» solo) y se quedaba girando.
     const [busy, setBusy] = useState(false);
     const turn = useRef(0);
+    // Lo ELEGIDO en la última prueba (`null` = «el último»), no el que salió.
+    const testedRecord = useRef<number | null>(null);
     const usesApprovals = p.triggerType === 'approval_resolved' || actionsUseApprovals(p.actions);
-    const signature = useMemo(
-        () => JSON.stringify([p.triggerType, p.triggerConfig, p.actions, recordId, usesApprovals ? approvalResult : '']),
-        [p.triggerType, p.triggerConfig, p.actions, recordId, usesApprovals, approvalResult],
+    const flow = useMemo(
+        () => JSON.stringify([p.triggerType, p.triggerConfig, p.actions, usesApprovals ? approvalResult : '']),
+        [p.triggerType, p.triggerConfig, p.actions, usesApprovals, approvalResult],
     );
+    const signature = `${recordId ?? ''}|${flow}`;
 
-    const run = async (realSteps: Iterable<string> = [], record: number | null = recordId): Promise<void> => {
+    const run = async (realSteps: Iterable<string> = [], sameRecord = false): Promise<void> => {
         const mine = ++turn.current;
+        const chosen = sameRecord ? testedRecord.current : recordId;
+        const record = sameRecord ? (result?.record?.id ?? chosen) : chosen;
         setError(null);
         setBusy(true);
         try {
@@ -135,7 +126,8 @@ export function useTestSession(p: TestSessionInput): TestSession {
             });
             if (mine !== turn.current) return;
             setResult(out);
-            setTested(JSON.stringify([p.triggerType, p.triggerConfig, p.actions, record, usesApprovals ? approvalResult : '']));
+            testedRecord.current = chosen;
+            setTested(`${chosen ?? ''}|${flow}`);
             p.onResult?.(out);
             if (Object.keys(out.responses ?? {}).length > 0) p.onResponses(out.responses);
         } catch (err) {
@@ -164,75 +156,6 @@ export function useTestSession(p: TestSessionInput): TestSession {
         stale: result !== null && tested !== signature,
         run,
     };
-}
-
-export function AutomationTestPanel(props: AutomationTestPanelProps): JSX.Element {
-    const { open, onOpenChange, listId, fields } = props;
-    const test = useTestSession(props);
-    const { result, error, busy } = test;
-    const [real, setReal] = useState<Set<string>>(new Set());
-
-    return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent className="imcrm-w-full sm:imcrm-w-[560px]" data-testid="imcrm-test-panel">
-                <SheetHeader>
-                    <div>
-                        <SheetTitle className="imcrm-flex imcrm-items-center imcrm-gap-2">
-                            <FlaskConical className="imcrm-h-4 imcrm-w-4 imcrm-text-primary" />
-                            {__('Probar paso a paso')}
-                        </SheetTitle>
-                        <SheetDescription>
-                            {__('Corre la automatización como está ahora (aunque no la hayas guardado) con un registro real. No se envía, no se escribe ni se llama nada, salvo los pasos que marques para ejecutar de verdad.')}
-                        </SheetDescription>
-                    </div>
-                    <SheetCloseButton aria-label={__('Cerrar')} />
-                </SheetHeader>
-                <SheetBody className="imcrm-flex imcrm-flex-col imcrm-gap-4">
-                    <RecordChooser listId={listId} fields={fields} recordId={test.recordId} label={test.recordLabel} onPick={test.pickRecord} />
-                    {test.usesApprovals && <ApprovalResultSelect value={test.approvalResult} onChange={test.setApprovalResult} />}
-                    <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
-                        <Button onClick={() => void test.run(real)} disabled={busy} className="imcrm-gap-1.5" data-testid="imcrm-test-run">
-                            {busy ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <Play className="imcrm-h-4 imcrm-w-4" />}
-                            {result ? __('Probar de nuevo') : __('Probar')}
-                        </Button>
-                        {real.size > 0 && (
-                            <span className="imcrm-text-xs imcrm-text-amber-700 dark:imcrm-text-amber-400">
-                                {sprintf(__('%d paso(s) se ejecutarán de verdad.'), real.size)}
-                            </span>
-                        )}
-                    </div>
-
-                    {error && (
-                        <div className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive" role="alert">
-                            {error}
-                        </div>
-                    )}
-
-                    {result && (
-                        <TestResult
-                            result={result}
-                            actions={props.actions}
-                            catalog={props.actionsCatalog}
-                            real={real}
-                            onToggleReal={(path, on) => {
-                                const next = new Set(real);
-                                if (on) next.add(path);
-                                else next.delete(path);
-                                setReal(next);
-                            }}
-                            onRunReal={(path) => {
-                                const next = new Set(real);
-                                next.add(path);
-                                setReal(next);
-                                void test.run(next);
-                            }}
-                            busy={busy}
-                        />
-                    )}
-                </SheetBody>
-            </SheetContent>
-        </Sheet>
-    );
 }
 
 /** C5 — con qué resultado se simula la aprobación (el disparador o «Esperar aprobación»). */
@@ -355,54 +278,6 @@ export function TriggerResult({ trigger: t, fields }: { trigger: AutomationTestR
     );
 }
 
-function TestResult({
-    result,
-    actions,
-    catalog,
-    real,
-    onToggleReal,
-    onRunReal,
-    busy,
-}: {
-    result: AutomationTestRunResult;
-    actions: ActionSpec[];
-    catalog: ActionMeta[];
-    real: Set<string>;
-    onToggleReal: (path: string, on: boolean) => void;
-    onRunReal: (path: string) => void;
-    busy: boolean;
-}): JSX.Element {
-    return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="imcrm-test-result">
-            {result.record && (
-                <p className="imcrm-text-xs imcrm-text-muted-foreground">
-                    {sprintf(__('Con el registro «%1$s» (#%2$d).'), result.record.title, result.record.id)}
-                </p>
-            )}
-            <TriggerResult trigger={result.trigger} />
-
-            {result.steps.length === 0 ? (
-                <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('No hay pasos para simular.')}</p>
-            ) : (
-                <ol className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                    {result.steps.map((step, i) => (
-                        <StepResult
-                            key={`${step.path}:${i}`}
-                            step={step}
-                            spec={specOf(actions, step.path)}
-                            catalog={catalog}
-                            real={real.has(step.path)}
-                            onToggleReal={(on) => onToggleReal(step.path, on)}
-                            onRunReal={() => onRunReal(step.path)}
-                            busy={busy}
-                        />
-                    ))}
-                </ol>
-            )}
-        </div>
-    );
-}
-
 const STATUS_LABEL: Record<string, string> = {
     would_run: 'Se ejecutaría',
     ran: 'Se ejecutó de verdad',
@@ -439,69 +314,6 @@ export function StatusIcon({ status }: { status: AutomationTestStep['status'] })
     if (status === 'ran') return <CheckCircle2 className="imcrm-h-4 imcrm-w-4 imcrm-text-success" />;
     if (status === 'info') return <Info className="imcrm-h-4 imcrm-w-4 imcrm-text-info" />;
     return <CircleDashed className="imcrm-h-4 imcrm-w-4 imcrm-text-primary" />;
-}
-
-function StepResult({
-    step,
-    spec,
-    catalog,
-    real,
-    onToggleReal,
-    onRunReal,
-    busy,
-}: {
-    step: AutomationTestStep;
-    spec: ActionSpec | undefined;
-    catalog: ActionMeta[];
-    real: boolean;
-    onToggleReal: (on: boolean) => void;
-    onRunReal: () => void;
-    busy: boolean;
-}): JSX.Element {
-    const title = testStepTitle(step, spec, catalog);
-    const canBeReal = REAL_TYPES.has(step.action) && (step.status === 'would_run' || step.status === 'ran' || real);
-    return (
-        <li
-            className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3"
-            style={{ marginLeft: `${Math.min(step.depth, 4) * 14}px` }}
-            data-testid="imcrm-test-step"
-            data-action={step.action}
-            data-status={step.status}
-        >
-            <div className="imcrm-flex imcrm-items-start imcrm-gap-2">
-                <span className="imcrm-mt-0.5">
-                    <StatusIcon status={step.status} />
-                </span>
-                <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-0.5">
-                    <span className="imcrm-text-sm imcrm-font-medium">{title}</span>
-                    <span className="imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-test-step-message">{step.message}</span>
-                </div>
-                <StepStatusBadge status={step.status} />
-            </div>
-
-            <StepDetails step={step} />
-
-            {canBeReal && (
-                <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-pt-2">
-                    <label className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs">
-                        <input type="checkbox" checked={real} onChange={(e) => onToggleReal(e.target.checked)} data-testid="imcrm-test-real-toggle" />
-                        {__('Ejecutar de verdad')}
-                    </label>
-                    {!real && step.status === 'would_run' && (
-                        <Button type="button" size="sm" variant="outline" className="imcrm-h-7 imcrm-gap-1" disabled={busy} onClick={onRunReal} data-testid="imcrm-test-run-real">
-                            <Play className="imcrm-h-3 imcrm-w-3" />
-                            {__('Ejecutarlo ahora')}
-                        </Button>
-                    )}
-                    <span className="imcrm-text-[11px] imcrm-text-muted-foreground">
-                        {step.action === 'ask_ai'
-                            ? __('Le pregunta de verdad a la IA para ver qué responde (usa un pedido de la cuota de IA).')
-                            : __('Hace la llamada real para ver qué responde (los pasos siguientes la usan).')}
-                    </span>
-                </div>
-            )}
-        </li>
-    );
 }
 
 /**
@@ -655,7 +467,7 @@ export interface EmailDetails {
 
 export function EmailPreview({ email }: { email: EmailDetails }): JSX.Element {
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-2" data-testid="imcrm-test-email">
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-2" data-testid="imcrm-test-email">
             <dl className="imcrm-grid imcrm-grid-cols-[auto,1fr] imcrm-gap-x-2 imcrm-gap-y-0.5 imcrm-text-xs">
                 <dt className="imcrm-text-muted-foreground">{__('Para')}</dt>
                 <dd className="imcrm-break-all">{email.to}</dd>
@@ -689,7 +501,7 @@ export function EmailPreview({ email }: { email: EmailDetails }): JSX.Element {
                     data-testid="imcrm-test-email-html"
                 />
             ) : (
-                <pre className="imcrm-max-h-60 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-text-xs" data-testid="imcrm-test-email-text">
+                <pre className="imcrm-m-0 imcrm-max-h-60 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-break-words imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-sans imcrm-text-xs" data-testid="imcrm-test-email-text">
                     {email.text ?? ''}
                 </pre>
             )}
@@ -714,19 +526,19 @@ function RequestPreview({ request, response }: { request: RequestDetails; respon
     const headers = Object.entries(request.headers ?? {});
     const good = response ? response.status >= 200 && response.status < 300 : false;
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-p-2" data-testid="imcrm-test-request">
+        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-2" data-testid="imcrm-test-request">
             <span className="imcrm-break-all imcrm-font-mono imcrm-text-[11px]">
                 {request.method} {request.url}
             </span>
             {headers.length > 0 && (
-                <pre className="imcrm-max-h-24 imcrm-overflow-auto imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-mono imcrm-text-[11px]">
+                <pre className="imcrm-m-0 imcrm-max-h-24 imcrm-overflow-auto imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-mono imcrm-text-[11px]">
                     {headers.map(([k, v]) => `${k}: ${v}`).join('\n')}
                 </pre>
             )}
             {request.body !== null && request.body !== undefined && request.body !== '' && (
                 <>
                     <span className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Se enviaría')}</span>
-                    <pre className="imcrm-max-h-40 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-break-all imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-mono imcrm-text-[11px]">{request.body}</pre>
+                    <pre className="imcrm-m-0 imcrm-max-h-40 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-break-all imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-mono imcrm-text-[11px]">{request.body}</pre>
                 </>
             )}
             {response && (
@@ -735,7 +547,7 @@ function RequestPreview({ request, response }: { request: RequestDetails; respon
                         {__('Respondió')}
                         <Badge variant={good ? 'success' : 'warning'}>HTTP {response.status}</Badge>
                     </span>
-                    <pre className="imcrm-max-h-40 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-break-all imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-mono imcrm-text-[11px]" data-testid="imcrm-test-response">
+                    <pre className="imcrm-m-0 imcrm-max-h-40 imcrm-overflow-auto imcrm-whitespace-pre-wrap imcrm-break-all imcrm-rounded imcrm-bg-muted/50 imcrm-p-2 imcrm-font-mono imcrm-text-[11px]" data-testid="imcrm-test-response">
                         {response.body}
                     </pre>
                 </>
@@ -775,12 +587,12 @@ interface FieldChangeDetails {
 }
 
 /** El valor como se ve en la lista si se sabe de qué campo es; si no, tal cual. */
-function shownValue(value: unknown, slug: string | undefined, label: string, fields: FieldEntity[] | undefined): React.ReactNode {
+export function shownValue(value: unknown, slug: string | undefined, label: string, fields: FieldEntity[] | undefined): React.ReactNode {
     const empty = value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
     // Se compara también el nombre: el mismo slug puede existir en otra lista.
     const field = empty ? undefined : fields?.find((f) => f.slug === slug && f.label === label);
     // Una lista de valores en un campo de uno solo («es alguno de») no es un valor suyo.
-    if (!field || field.type === 'relation' || (Array.isArray(value) && field.type !== 'multi_select')) return showValue(value);
+    if (!field || field.type === 'relation' || (Array.isArray(value) && field.type !== 'multi_select' && field.type !== 'file')) return showValue(value);
     return renderCellValue(field, value);
 }
 

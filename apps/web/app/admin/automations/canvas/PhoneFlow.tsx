@@ -402,15 +402,8 @@ function Card({ s, spec, path, off, depth }: { s: Scene; spec: ActionSpec | null
     const conds = spec ? actionConditionCount(spec) : 0;
     const fail = spec && !branchesOf(spec, s.ctx.fields).some((b) => b.key === 'fail') ? onErrorBadge(spec) : null;
     const Icon = spec ? iconOf(spec) : triggerMetaFor(s.triggerType).icon;
-    const label = [
-        stepNumber(path),
-        `${preview.kind}: ${preview.title}`,
-        running ? __('Pasando por aquí…') : mark?.text,
-        spec?.disabled ? __('Apagado') : '',
-        issues.length > 0 ? `${__('Le falta algo')}: ${issues.join(' ')}` : '',
-    ]
-        .filter(Boolean)
-        .join('. ');
+    // El nombre del botón es lo que se ve, y además el número, el resultado y lo que falta (que van fuera o son un ícono).
+    const more = [strip ? (running ? __('Pasando por aquí…') : (mark?.text ?? '')) : '', issues.length > 0 ? `${__('Le falta algo')}: ${issues.join(' ')}` : ''].filter(Boolean).join('. ');
     return (
         <div
             className="afx-nd"
@@ -423,7 +416,8 @@ function Card({ s, spec, path, off, depth }: { s: Scene; spec: ActionSpec | null
             data-testid="imcrm-flow-step"
             data-type={spec?.type ?? 'trigger'}
         >
-            <button type="button" className="afx-nd-h" aria-label={label} aria-haspopup="dialog" onClick={() => s.onSelect(key)} data-tour={spec ? undefined : 'automation-trigger'}>
+            <button type="button" className="afx-nd-h" aria-haspopup="dialog" onClick={() => s.onSelect(key)} data-tour={spec ? undefined : 'automation-trigger'}>
+                <span className="imcrm-sr-only">{stepNumber(path)}. </span>
                 {spec ? (
                     <StepTile tone={toneOf(spec.type)} icon={Icon} logo={connectorKeyOf(spec, s.catalog)} size={depth > 1 ? 34 : 40} />
                 ) : (
@@ -440,8 +434,9 @@ function Card({ s, spec, path, off, depth }: { s: Scene; spec: ActionSpec | null
                     </span>
                     <span className="afx-t">{preview.title}</span>
                 </span>
+                {more !== '' && <span className="imcrm-sr-only">. {more}</span>}
                 {issues.length > 0 ? (
-                    <span className="afx-badge" data-status="bad" title={issues.join(' ')} data-testid="imcrm-step-issues">!</span>
+                    <span className="afx-badge" data-status="bad" title={issues.join(' ')} data-testid="imcrm-step-issues" aria-hidden>!</span>
                 ) : (
                     <ChevronRight size={17} aria-hidden className="afx-ph-go" />
                 )}

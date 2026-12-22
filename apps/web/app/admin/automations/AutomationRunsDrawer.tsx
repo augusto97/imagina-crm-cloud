@@ -329,7 +329,7 @@ function ActionLogRow({ entry, selected = null, onSelect }: { entry: ActionLogEn
     );
     return (
         <li
-            className={cn('imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-xs', onSelect && 'imcrm-rounded-md imcrm-px-1.5 imcrm-py-1', isSelected && 'imcrm-bg-primary/10')}
+            className={cn('imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-xs', onSelect && 'imcrm-rounded-md imcrm-px-1.5 imcrm-py-1 imcrm-transition-colors', isSelected ? 'imcrm-bg-primary/10' : onSelect && path !== '' && 'hover:imcrm-bg-accent/60')}
             style={{ marginLeft: Math.min(depthOf(entry), 4) * 12 }}
         >
             <ActionStatusIcon status={entry.status} warned={warnings.length > 0} />
@@ -340,7 +340,7 @@ function ActionLogRow({ entry, selected = null, onSelect }: { entry: ActionLogEn
                         onClick={() => onSelect(path)}
                         aria-current={isSelected || undefined}
                         title={__('Ver este paso en el flujo')}
-                        className="imcrm-flex imcrm-flex-col imcrm-rounded imcrm-text-left hover:imcrm-underline focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring"
+                        className="imcrm-flex imcrm-flex-col imcrm-rounded imcrm-text-left focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring"
                         data-testid="imcrm-run-step"
                         data-path={path}
                     >

@@ -50,11 +50,9 @@ export function takenBranches(actions: ActionSpec[], marks: Record<string, StepM
         const key = pathKey(path);
         const branches = branchesOf(spec, []);
         const under = (keys: string[]): FlowBranchInfo | undefined => branches.find((b) => keys.some((k) => k.startsWith(`${key}.${b.key}.`)));
-        let taken = (runningKey ? under([runningKey]) : undefined) ?? under(passed);
-        if (!taken && marks[key]?.status === 'ok') {
-            const empty = branches.filter((b) => b.steps.length === 0);
-            if (empty.length === 1) taken = empty[0];
-        }
+        // Lo que está pasando ahora; si no, el camino que tomó (aunque esté vacío).
+        const told = marks[key]?.branch;
+        const taken = (runningKey ? under([runningKey]) : undefined) ?? branches.find((b) => b.key === told) ?? under(passed);
         if (taken) out[key] = taken.key;
     });
     return out;
