@@ -104,3 +104,47 @@ describe('createHScrollGroup', () => {
         expect(writes).toBe(0);
     });
 });
+
+describe('posición del grupo', () => {
+    it('avisa la posición nueva una sola vez, también con ecos', () => {
+        const g = createHScrollGroup();
+        const [a, b] = [scroller(), scroller()];
+        g.add(a);
+        g.add(b);
+        const seen: number[] = [];
+        const off = g.subscribe((x) => seen.push(x));
+        userScroll(a, 100);
+        fire(b);
+        userScroll(a, 100);
+        expect(seen).toEqual([100]);
+        expect(g.position()).toBe(100);
+        off();
+        userScroll(a, 120);
+        expect(seen).toEqual([100]);
+        expect(g.position()).toBe(120);
+    });
+
+    it('`sync`: un salto por código se copia y se avisa en el acto', () => {
+        const g = createHScrollGroup();
+        const [body, head] = [scroller(), scroller()];
+        g.add(body);
+        g.add(head);
+        const seen: number[] = [];
+        g.subscribe((x) => seen.push(x));
+        body.scrollLeft = 700;
+        g.sync(body);
+        expect(head.scrollLeft).toBe(700);
+        fire(body); // el evento llega después: es un eco
+        expect(seen).toEqual([700]);
+    });
+
+    it('quien se suma con la tabla ya desplazada entra alineado', () => {
+        const g = createHScrollGroup();
+        const a = scroller();
+        g.add(a);
+        userScroll(a, 300);
+        const late = scroller();
+        g.add(late);
+        expect(late.scrollLeft).toBe(300);
+    });
+});

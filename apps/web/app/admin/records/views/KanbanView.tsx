@@ -11,11 +11,13 @@ import {
     MoreHorizontal,
     Plus,
     Settings2,
+    Table2,
 } from 'lucide-react';
 import {
     KANBAN_MAX_PER_CELL,
     KANBAN_PAGE_SIZE,
     formatElapsed,
+    kanbanRawKey,
     parseTeamGroupKey,
     readKanbanSettings,
     withKanbanSettings,
@@ -57,11 +59,13 @@ import type { FilterTree, RecordEntity } from '@/types/record';
 import type { SavedViewEntity } from '@/types/view';
 
 import { isCloseCancelled } from '../dependencies/closeGuard';
+import { emptyTree } from '../filterTree';
 import { KanbanSkeleton } from '@/components/ui/view-skeleton';
 import { storeAccessFor, useStoreRules } from '../storeRules';
 import { lazyDialog } from '@/lib/lazyDialog';
 
 const EditKanbanViewDialog = lazyDialog(() => import('./EditKanbanViewDialog').then((m) => ({ default: m.EditKanbanViewDialog })));
+import { treeForBuckets } from './bucketFilter';
 import { createHScrollGroup } from './hscrollGroup';
 import { KanbanCard, type MoveTarget } from './kanban/KanbanCard';
 import { KanbanColumnSettingsDialog } from './kanban/KanbanColumnSettingsDialog';
@@ -114,6 +118,8 @@ interface KanbanViewProps {
     search?: string;
     /** Crear una tarjeta dentro de una columna (y carril): valores pre-cargados. */
     onAddRecord?: (prefill: Record<string, unknown>) => void;
+    /** Abrir en la tabla los registros de una columna (con los filtros de la vista). */
+    onOpenInTable?: (tree: FilterTree) => void;
     /** Total de lo que coincide, si está cargando y el orden de las tarjetas (anterior/siguiente). */
     onStatusChange?: (s: { total: number | null; fetching: boolean; ids: number[] }) => void;
     /** Si los cambios del tablero se guardan en la vista (permiso + vista no protegida). */
@@ -136,6 +142,7 @@ export function KanbanView({
     filterTree,
     search,
     onAddRecord,
+    onOpenInTable,
     onStatusChange,
     canEditView,
     settingsOpen: settingsOpenProp,
@@ -451,6 +458,12 @@ export function KanbanView({
         const from = location.get(record.id);
         if (from) tryMove(record, from.column, key, 'menu');
     });
+    /** Los registros de una columna (y carril): los filtros de la vista más su valor. */
+    const treeForCell = (cell: BoardCell): FilterTree =>
+        treeForBuckets(filterTree ?? emptyTree(), [
+            { field: groupByField, value: kanbanRawKey(cell.columnKey) },
+            ...(laneField && cell.laneKey !== null ? [{ field: laneField, value: kanbanRawKey(cell.laneKey) }] : []),
+        ]);
     const dropOn = (cell: BoardCell): void => {
         setDropTarget(null);
         const id = dragRef.current ?? undefined;
@@ -558,14 +571,27 @@ export function KanbanView({
                 );
             })}
             {cell.hasMore && (cell.records?.length ?? 0) >= KANBAN_MAX_PER_CELL ? (
-                <p className="imcrm-m-0 imcrm-px-1 imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-kanban-cap">
-                    {sprintf(
-                        /* translators: 1: shown cards, 2: total */
-                        __('Se ven %1$s de %2$s. Usa un filtro o la vista de tabla para llegar a las demás.'),
-                        formatNumber(KANBAN_MAX_PER_CELL, { maxFrac: 0 }),
-                        formatNumber(cell.count, { maxFrac: 0 }),
+                <div className="imcrm-flex imcrm-flex-col imcrm-items-start imcrm-gap-1 imcrm-px-1" data-testid="imcrm-kanban-cap">
+                    <p className="imcrm-m-0 imcrm-text-xs imcrm-text-muted-foreground">
+                        {sprintf(
+                            /* translators: 1: shown cards, 2: total */
+                            __('Se ven %1$s de %2$s, lo máximo por columna en el tablero. Para llegar a las demás, filtra o ábrelas en la tabla.'),
+                            formatNumber(KANBAN_MAX_PER_CELL, { maxFrac: 0 }),
+                            formatNumber(cell.count, { maxFrac: 0 }),
+                        )}
+                    </p>
+                    {onOpenInTable && (
+                        <button
+                            type="button"
+                            onClick={() => onOpenInTable(treeForCell(cell))}
+                            className="imcrm-inline-flex imcrm-items-center imcrm-gap-1.5 imcrm-rounded imcrm-py-1 imcrm-text-xs imcrm-font-medium imcrm-text-primary hover:imcrm-underline"
+                            data-testid="imcrm-kanban-open-table"
+                        >
+                            <Table2 className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
+                            {__('Abrir en la tabla')}
+                        </button>
                     )}
-                </p>
+                </div>
             ) : cell.hasMore && (
                 <button
                     type="button"

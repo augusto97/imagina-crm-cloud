@@ -47,6 +47,48 @@ export const IMPORT_SOURCES = ['csv', 'xlsx'] as const;
 export const importSourceSchema = z.enum(IMPORT_SOURCES).optional();
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
 
+/**
+ * v0.1.526 — Dónde está cada fila en la PLANILLA. Al pasar una hoja a texto se
+ * pierden las filas de arriba (un título) y las vacías del medio: la fila 2 del
+ * texto puede ser la 5 de Excel. Son los puntos donde cambia la diferencia,
+ * `[fila del texto, fila de la planilla]` en orden; sin esto, coinciden.
+ */
+export const IMPORT_ROW_MAP_MAX = 2_000;
+export const importRowMapSchema = z.array(z.tuple([z.number().int().min(1), z.number().int().min(1)])).max(IMPORT_ROW_MAP_MAX).optional();
+export type ImportRowMap = z.infer<typeof importRowMapSchema>;
+
+/** La fila como se ve en la planilla (0 = el archivo entero, no una fila). */
+export function sheetRowOf(map: ImportRowMap, row: number): number {
+    if (!map || map.length === 0 || row <= 0) return row;
+    let lo = 0;
+    let hi = map.length - 1;
+    let found: [number, number] | null = null;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const at = map[mid]!;
+        if (at[0] <= row) {
+            found = at;
+            lo = mid + 1;
+        } else hi = mid - 1;
+    }
+    return found ? row - found[0] + found[1] : row;
+}
+
+/** Arma el mapa con la fila de la planilla de cada fila de datos; `undefined` si coinciden (o son demasiados saltos). */
+export function buildImportRowMap(sheetRows: readonly number[]): ImportRowMap {
+    const out: Array<[number, number]> = [];
+    let diff = 0;
+    for (let i = 0; i < sheetRows.length; i++) {
+        const row = i + 2;
+        const at = sheetRows[i]!;
+        if (at - row === diff) continue;
+        diff = at - row;
+        out.push([row, at]);
+        if (out.length > IMPORT_ROW_MAP_MAX) return undefined;
+    }
+    return out.length > 0 ? out : undefined;
+}
+
 export const importCsvPreviewSchema = z.object({
     csv: z.string().min(1),
     /**
@@ -87,14 +129,85 @@ export const importCsvNewFieldSchema = z.object({
 });
 export type ImportCsvNewField = z.infer<typeof importCsvNewFieldSchema>;
 
+/** Filas de un archivo importado de una vez (sin segundo plano). */
+export const IMPORT_MAX_ROWS = 5_000;
+/** Filas de un archivo importado en segundo plano. */
+export const IMPORT_BACKGROUND_MAX_ROWS = 50_000;
+
+/**
+ * v0.1.526 — Qué hacer con una celda que no se puede leer (una fecha escrita
+ * «por definir», un monto «N/A»): `empty` importa la fila sin ese dato, `skip`
+ * deja la fila afuera. Sin elegir, lo de siempre: lo que no se entiende queda
+ * vacío y lo que no cumple el tipo deja la fila afuera.
+ */
+export const IMPORT_ON_INVALID = ['empty', 'skip'] as const;
+export type ImportOnInvalid = (typeof IMPORT_ON_INVALID)[number];
+
 export const importCsvRunSchema = z.object({
     csv: z.string().min(1),
     /** Mapa índice de columna (como string JSON) → slug del campo destino. */
     mapping: z.record(z.string(), z.string().min(1)),
     new_fields: z.array(importCsvNewFieldSchema).max(100).default([]),
     source: importSourceSchema,
+    row_map: importRowMapSchema,
+    on_invalid: z.enum(IMPORT_ON_INVALID).optional(),
 });
 export type ImportCsvRunInput = z.infer<typeof importCsvRunSchema>;
+
+/** Una celda del archivo que no se puede guardar en su campo. */
+export interface ImportCellProblem {
+    /** La fila como se ve en la planilla (la 1 es el encabezado). */
+    row: number;
+    column_index: number;
+    header: string;
+    field_label: string;
+    field_type: string;
+    raw: string;
+    message: string;
+}
+
+/** Una fila que no puede entrar aunque se vacíen sus celdas con problema. */
+export interface ImportRowProblem {
+    row: number;
+    message: string;
+}
+
+/** Los problemas de una columna, contados por valor («N/A» en 8 filas). */
+export interface ImportColumnProblems {
+    column_index: number;
+    header: string;
+    field_label: string;
+    field_type: string;
+    message: string;
+    count: number;
+    values: Array<{ raw: string; count: number }>;
+}
+
+/** Revisión de un archivo ANTES de importarlo: no escribe nada. */
+export interface ImportCheckResult {
+    total_rows: number;
+    /** Filas que entran tal cual. */
+    ready: number;
+    /** Filas con alguna celda que no se puede guardar (la persona elige qué hacer). */
+    with_problems: number;
+    /** Filas que no entran de ninguna manera (falta un obligatorio, valor repetido…). */
+    blocked: number;
+    /** Filas sin ningún dato en las columnas elegidas. */
+    empty: number;
+    columns: ImportColumnProblems[];
+    /** Las primeras (`IMPORT_CHECK_LIST`). */
+    cells: ImportCellProblem[];
+    rows: ImportRowProblem[];
+    /** Opciones que se van a crear, por campo (a veces son errores de tipeo). */
+    new_options: Array<{ field_label: string; options: string[] }>;
+    /** Avisos del archivo entero (columnas que se ignoran y por qué). */
+    notes: string[];
+    truncated: boolean;
+    /** Por qué no entra en el plan (`null` = entra). */
+    plan_error: string | null;
+}
+/** Cuántos problemas se listan uno por uno en la revisión. */
+export const IMPORT_CHECK_LIST = 100;
 
 export interface ImportCsvPreviewResult {
     headers: string[];
@@ -115,7 +228,9 @@ export interface ImportCsvCellWarning {
     field_label: string;
     field_type: string;
     raw: string;
-    reason: 'coerce_empty';
+    reason: 'coerce_empty' | 'invalid';
+    /** v0.1.526 — qué se esperaba, en palabras simples. */
+    message?: string;
 }
 
 export interface ImportCsvUnmappedColumn {
@@ -155,6 +270,11 @@ export interface ImportCsvRunResult {
     expanded_options: Record<string, Array<{ value: string; label: string }>>;
     cell_warnings: ImportCsvCellWarning[];
     unmapped_columns_with_data: ImportCsvUnmappedColumn[];
+    /** v0.1.526 — la importación queda en el historial de cambios masivos: se puede deshacer. */
+    edit_id?: number | null;
+    /** Cuántas hubo en total (las listas se cortan en un trabajo en segundo plano). */
+    error_count?: number;
+    warning_count?: number;
 }
 
 
@@ -167,8 +287,8 @@ export interface ImportCsvRunResult {
 export const IMPORT_MATCH_BY_ID = '__id';
 /** Filas por pedido al aplicar (el cliente muestra el avance). */
 export const IMPORT_UPDATE_CHUNK = 200;
-/** Filas por archivo. */
-export const IMPORT_UPDATE_MAX_ROWS = 5000;
+/** Filas por archivo. v0.1.526 — con más de `BACKGROUND_FROM`, en segundo plano. */
+export const IMPORT_UPDATE_MAX_ROWS = 20_000;
 /** Tipos que sirven de columna clave. */
 // v0.1.300 — también el ID automático («TCK-0042»): la clave natural de un ticket.
 export const IMPORT_MATCH_TYPES = ['text', 'email', 'phone', 'url', 'number', 'autonumber'] as const;
@@ -192,6 +312,7 @@ export const importUpdateSchema = z.object({
     /** La edición del historial (v0.1.218): la primera tanda la abre, las siguientes la repiten. */
     edit_id: idSchema.optional(),
     source: importSourceSchema,
+    row_map: importRowMapSchema,
 });
 export type ImportUpdateInput = z.infer<typeof importUpdateSchema>;
 
@@ -226,4 +347,6 @@ export interface ImportUpdateResult {
     unmatched: number;
     failed: Array<{ row: number; message: string }>;
     edit_id: number | null;
+    /** v0.1.526 — las filas que no encontraron su registro. */
+    unmatched_rows?: number[];
 }

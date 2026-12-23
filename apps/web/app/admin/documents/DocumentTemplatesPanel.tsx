@@ -96,11 +96,11 @@ export function DocumentTemplatesPanel({ listId }: { listId: number }): JSX.Elem
                 ) : (
                     <ul className="imcrm-flex imcrm-flex-col imcrm-divide-y imcrm-divide-border imcrm-rounded-lg imcrm-border imcrm-border-border">
                         {(templates.data ?? []).map((t) => (
-                            <li key={t.id} className="imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-px-3 imcrm-py-2.5" data-doc-template={t.id}>
+                            <li key={t.id} className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-3 imcrm-px-3 imcrm-py-2.5" data-doc-template={t.id}>
                                 <span className="imcrm-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-primary/10 imcrm-text-primary">
                                     <FileText className="imcrm-h-4 imcrm-w-4" />
                                 </span>
-                                <div className="imcrm-min-w-0 imcrm-flex-1">
+                                <div className="imcrm-min-w-[10rem] imcrm-flex-1">
                                     <p className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-sm imcrm-font-medium">
                                         <span className="imcrm-truncate">{t.name}</span>
                                         {t.next_label && (
@@ -136,34 +136,36 @@ export function DocumentTemplatesPanel({ listId }: { listId: number }): JSX.Elem
                                         {__(DOC_PAGE_SIZE_LABELS[t.page_size])} · {t.blocks} {__('bloques')} · {__('Editada')} {formatDateTimeStr(t.updated_at)}
                                     </p>
                                 </div>
-                                <Button variant="outline" size="sm" className="imcrm-gap-1.5" onClick={() => setEditing({ id: t.id })}>
-                                    <Pencil className="imcrm-h-3.5 imcrm-w-3.5" />
-                                    {__('Editar')}
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    aria-label={__('Eliminar')}
-                                    onClick={() =>
-                                        void confirm({
-                                            title: __('¿Eliminar la plantilla?'),
-                                            description:
-                                                t.frozen_count > 0
-                                                    ? `«${t.name}». ${sprintf(__('También se borran los %d PDF congelados de los documentos que emitió (los que se guardaron en registros no se borran).'), t.frozen_count)}`
-                                                    : `«${t.name}». ${__('Los PDF ya generados no se borran.')}`,
-                                            confirmLabel: __('Eliminar'),
-                                            destructive: true,
-                                        }).then((ok) => {
-                                            if (!ok) return;
-                                            remove.mutate(t.id, {
-                                                onSuccess: () => toast.success(__('Plantilla eliminada')),
-                                                onError: (err) => toast.error(__('No se pudo eliminar'), err instanceof Error ? err.message : String(err)),
-                                            });
-                                        })
-                                    }
-                                >
-                                    <Trash2 className="imcrm-h-3.5 imcrm-w-3.5" />
-                                </Button>
+                                <div className="imcrm-flex imcrm-items-center imcrm-gap-1">
+                                    <Button variant="outline" size="sm" className="imcrm-gap-1.5" onClick={() => setEditing({ id: t.id })}>
+                                        <Pencil className="imcrm-h-3.5 imcrm-w-3.5" />
+                                        {__('Editar')}
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        aria-label={__('Eliminar')}
+                                        onClick={() =>
+                                            void confirm({
+                                                title: __('¿Eliminar la plantilla?'),
+                                                description:
+                                                    t.frozen_count > 0
+                                                        ? `«${t.name}». ${sprintf(__('También se borran los %d PDF congelados de los documentos que emitió (los que se guardaron en registros no se borran).'), t.frozen_count)}`
+                                                        : `«${t.name}». ${__('Los PDF ya generados no se borran.')}`,
+                                                confirmLabel: __('Eliminar'),
+                                                destructive: true,
+                                            }).then((ok) => {
+                                                if (!ok) return;
+                                                remove.mutate(t.id, {
+                                                    onSuccess: () => toast.success(__('Plantilla eliminada')),
+                                                    onError: (err) => toast.error(__('No se pudo eliminar'), err instanceof Error ? err.message : String(err)),
+                                                });
+                                            })
+                                        }
+                                    >
+                                        <Trash2 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                    </Button>
+                                </div>
                             </li>
                         ))}
                     </ul>

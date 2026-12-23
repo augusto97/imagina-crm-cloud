@@ -4,6 +4,9 @@ import { useFieldError } from '@/lib/fieldError';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
+import { PresenceMark } from './presence/PresenceMark';
+import { useEditPresence } from './presence/RecordPresence';
+
 interface RecordTitleInputProps {
     /**
      * Campo que hace de título (primario, o el primer texto de la lista).
@@ -48,6 +51,7 @@ export function RecordTitleInput({
     const [draft, setDraft] = useState(text);
     const focused = useRef(false);
     const { ref, errorId } = useFieldError<HTMLDivElement>(error);
+    const presence = useEditPresence(field?.id);
 
     useEffect(() => {
         // Sólo se adopta el valor externo si no lo está tipeando el usuario
@@ -59,39 +63,60 @@ export function RecordTitleInput({
 
     if (field === undefined || !editable) {
         return (
-            <h2 className={base}>{text !== '' ? text : fallback}</h2>
+            <h2 className={cn(base, 'imcrm-min-w-0 imcrm-break-words')}>{text !== '' ? text : fallback}</h2>
         );
     }
 
+    const box = cn(
+        base,
+        'imcrm-m-0 imcrm-block imcrm-w-full imcrm-min-w-0 imcrm-whitespace-pre-wrap imcrm-break-words imcrm-rounded-md imcrm-border imcrm-border-solid imcrm-border-transparent imcrm-px-1.5 imcrm-py-0.5 [grid-area:1/1]',
+    );
     return (
-        <div ref={ref} className="imcrm-min-w-0 imcrm-flex-1">
-            <input
-                type="text"
-                value={draft}
-                autoFocus={autoFocus}
-                data-imcrm-title-input=""
-                aria-label={field.label}
-                placeholder={field.label}
-                onFocus={() => {
-                    focused.current = true;
-                }}
-                onBlur={() => {
-                    focused.current = false;
-                }}
-                onChange={(e) => {
-                    setDraft(e.target.value);
-                    onChange(e.target.value);
-                }}
-                className={cn(
-                    base,
-                    // Se ve como un título, no como un input: sin borde ni fondo
-                    // hasta que se lo toca.
-                    'imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-transparent imcrm-bg-transparent',
-                    'imcrm-px-1.5 imcrm-py-0.5 imcrm-outline-none imcrm-transition-colors',
-                    'hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-background',
-                    'placeholder:imcrm-font-normal placeholder:imcrm-text-muted-foreground',
-                )}
-            />
+        <div ref={ref} {...presence.bind} className="imcrm-relative imcrm-min-w-0 imcrm-flex-1">
+            <PresenceMark people={presence.others} className="imcrm-absolute imcrm-right-2 imcrm-top-0 imcrm--translate-y-1/2" />
+            {/* ADR-S128 — crece con el texto (en el celular un título largo se
+                cortaba en la primera línea): la copia invisible le da el alto. */}
+            {/* El margen negativo compensa el relleno del cuadro: el texto queda
+                alineado con lo de abajo. */}
+            <div className="imcrm--mx-1.5 imcrm-grid imcrm-min-w-0">
+                <span aria-hidden className={cn(box, 'imcrm-invisible')}>
+                    {draft !== '' ? draft : field.label}
+                </span>
+                <textarea
+                    rows={1}
+                    value={draft}
+                    autoFocus={autoFocus}
+                    spellCheck={false}
+                    data-imcrm-title-input=""
+                    aria-label={field.label}
+                    placeholder={field.label}
+                    onFocus={() => {
+                        focused.current = true;
+                    }}
+                    onBlur={() => {
+                        focused.current = false;
+                    }}
+                    onKeyDown={(e) => {
+                        // Un título es una sola línea: Enter guarda el formulario, como antes.
+                        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                        e.preventDefault();
+                        e.currentTarget.form?.requestSubmit();
+                    }}
+                    onChange={(e) => {
+                        const next = e.target.value.replace(/\s*[\r\n]+\s*/g, ' ');
+                        setDraft(next);
+                        onChange(next);
+                    }}
+                    className={cn(
+                        box,
+                        // Se ve como un título, no como un cuadro: sin borde ni
+                        // fondo hasta que se lo toca.
+                        'imcrm-resize-none imcrm-overflow-hidden imcrm-bg-transparent imcrm-outline-none imcrm-transition-colors',
+                        'hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-background',
+                        'placeholder:imcrm-font-normal placeholder:imcrm-text-muted-foreground',
+                    )}
+                />
+            </div>
             {error !== undefined && (
                 <p id={errorId} role="alert" className="imcrm-mt-1 imcrm-text-xs imcrm-text-destructive">{error}</p>
             )}

@@ -86,8 +86,11 @@ async function bootstrap(): Promise<void> {
     // y pueden pasar del tope general: un tipo de contenido propio con su
     // propio tope, que SÓLO aceptan esas rutas. Cualquier otra ruta lo
     // rechaza antes de leer el cuerpo.
+    // v0.1.526 — también importar a una lista y dejar una importación en segundo plano:
+    // el archivo viaja como texto y puede pesar más que el tope del resto del API.
+    const BIG_BODY_ROUTES = /^\/api\/v1\/(file-import\/|jobs$|lists\/[^/]+\/import(\/|$))/;
     const isFileImportUrl = (req: { url: string; routeOptions?: { url?: string } }): boolean =>
-        routePath(req).startsWith('/api/v1/file-import/');
+        BIG_BODY_ROUTES.test(routePath(req));
     fastify.addHook('onRequest', (req, reply, done) => {
         const ct = String(req.headers['content-type'] ?? '');
         if (ct.startsWith(FILE_IMPORT_CONTENT_TYPE) && !isFileImportUrl(req)) {

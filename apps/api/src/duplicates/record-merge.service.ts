@@ -190,7 +190,7 @@ export class RecordMergeService {
         if (dupIds.length === 0) throw new HttpException({ code: 'merge_nothing', message: 'Elige al menos otro registro para fusionar.', data: { status: 400 } }, 400);
         const ids = [primaryId, ...dupIds];
         return this.records.readScoped(tenantId, actor, listIdOrSlug, async (tx, scope) => {
-            const scopeW = scope.where({});
+            const scopeW = await scope.where({});
             const found = await tx
                 .select({
                     id: records.id,

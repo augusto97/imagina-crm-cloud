@@ -17,7 +17,7 @@ import {
     type PlanModule,
     type TenantAccess,
 } from '@imagina-base/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type Redis from 'ioredis';
 import { AuditService } from '../audit/audit.service';
@@ -68,6 +68,13 @@ export interface TenantContext {
 
 /** v0.1.449 — Cada cuánto se anota en la bitácora del cliente que alguien de la agencia entró. */
 const AGENCY_ACCESS_LOG_SECONDS = 60 * 60;
+
+/** Cada cuánto se vuelve a anotar que alguien entró a la empresa. */
+const SEEN_EVERY_MS = 60 * 60 * 1000;
+
+function isStale(seen: Date | null | undefined): boolean {
+    return !seen || Date.now() - seen.getTime() > SEEN_EVERY_MS;
+}
 
 /** Los magic-link / consumo del portal no pasan por aquí; sí las mutaciones. */
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
@@ -145,6 +152,7 @@ export class TenantGuard implements CanActivate {
                     // C2 — rol propio: `custom_roles_self` deja leerlo sin empresa activa.
                     customRoleId: memberships.customRoleId,
                     joinedAt: memberships.joinedAt,
+                    lastSeenAt: memberships.lastSeenAt,
                     customCaps: sql<string[] | null>`(SELECT cr.capabilities FROM custom_roles cr WHERE cr.id = ${memberships.customRoleId} AND cr.tenant_id = ${memberships.tenantId})`,
                 })
                 .from(memberships)
@@ -273,6 +281,9 @@ export class TenantGuard implements CanActivate {
                 )
                 .catch(() => undefined);
         }
+        if (req.impersonatedBy === undefined && !req.apiToken && isStale(membership.lastSeenAt)) {
+            void this.noteSeen(membership.tenantId, userId);
+        }
         if (membership.viaAgency && req.impersonatedBy === undefined) {
             void this.noteAgencyAccess(membership.tenantId, userId, membership.agencyId, req);
         }
@@ -293,6 +304,25 @@ export class TenantGuard implements CanActivate {
             ...(membership.role === 'guest' ? { shares: await this.guestShares(membership.tenantId, userId) } : {}),
         };
         return true;
+    }
+
+    /**
+     * Revisión de accesos — cuándo entró por última vez a ESTA empresa. Una
+     * escritura por persona y hora (la condición va en el UPDATE: una ráfaga de
+     * pedidos escribe una vez), sin frenar el pedido.
+     */
+    private async noteSeen(tenantId: number, userId: number): Promise<void> {
+        const due = or(isNull(memberships.lastSeenAt), lt(memberships.lastSeenAt, new Date(Date.now() - SEEN_EVERY_MS)));
+        try {
+            await this.tenantDb.withTenant(tenantId, (tx) =>
+                tx
+                    .update(memberships)
+                    .set({ lastSeenAt: new Date() })
+                    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId), due)),
+            );
+        } catch {
+            // Es sólo un dato para la revisión de accesos: nunca frena un pedido.
+        }
     }
 
     /**

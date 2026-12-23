@@ -33,7 +33,7 @@ import {
     DEFAULT_AGENCY_SETTINGS,
     type AgencyAccessInput,
 } from '@imagina-base/shared';
-import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { AuthService } from '../auth/auth.service';
 import { readLapsedFrom } from '../billing/billing.service';
@@ -126,6 +126,7 @@ import {
     whatsappTemplates,
     syncLinks,
     bulkEditItems,
+    backgroundJobs,
     bulkEdits,
     documentNumbers,
     signatureRequests,
@@ -614,6 +615,11 @@ export class PlatformService {
             // v0.1.268 (ADR-S36) — sólo lo del servidor de la plataforma: lo
             // que está en el bucket PROPIO de la empresa es suyo, no se toca.
             .where(and(eq(attachments.tenantId, id), isNull(attachments.storageConnectionId), isNull(attachments.pendingFormId)));
+        // v0.1.526 — y los archivos que dejaron los trabajos en segundo plano.
+        const jobFiles = await this.db
+            .select({ key: backgroundJobs.fileKey })
+            .from(backgroundJobs)
+            .where(and(eq(backgroundJobs.tenantId, id), isNotNull(backgroundJobs.fileKey)));
 
         await this.db.transaction(async (tx: Tx) => {
             // Borrar una empresa grande tarda: sin los topes de tiempo de la conexión.
@@ -651,6 +657,7 @@ export class PlatformService {
             await tx.delete(smsMessages).where(eq(smsMessages.tenantId, id));
             await tx.delete(smsHooks).where(eq(smsHooks.tenantId, id));
             await tx.delete(bulkEditItems).where(eq(bulkEditItems.tenantId, id));
+            await tx.delete(backgroundJobs).where(eq(backgroundJobs.tenantId, id));
             await tx.delete(bulkEdits).where(eq(bulkEdits.tenantId, id));
             await tx.delete(syncLinks).where(eq(syncLinks.tenantId, id));
             await tx.delete(connectionSyncs).where(eq(connectionSyncs.tenantId, id));
@@ -770,8 +777,8 @@ export class PlatformService {
 
         // Best-effort: la empresa ya no existe en la base; un byte que no se
         // pueda borrar no tiene que revertir el borrado.
-        for (const f of files) {
-            await this.storage?.delete(f.key).catch(() => undefined);
+        for (const f of [...files, ...jobFiles]) {
+            if (f.key) await this.storage?.delete(f.key).catch(() => undefined);
         }
     }
 

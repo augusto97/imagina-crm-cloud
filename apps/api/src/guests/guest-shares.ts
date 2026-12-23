@@ -1,14 +1,9 @@
-import {
-    MAX_RECORD_SHARES_PER_GUEST,
-    effectiveCapabilities,
-    readDisabledModules,
-    type GuestLevel,
-    type Role,
-} from '@imagina-base/shared';
+import { MAX_RECORD_SHARES_PER_GUEST, type GuestLevel, type GuestShareIssue } from '@imagina-base/shared';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { loadAclSubjects } from '../authz/acl-subjects';
 import { canAny } from '../authz/can';
 import type { Tx } from '../db/client';
-import { customRoles, lists, memberships, plans, recordShares, records, teamMembers, tenants, users } from '../db/schema';
+import { lists, recordShares, records } from '../db/schema';
 import { assignmentKeys, effectivePermissions, listRowInScope, type AclSubject, type GuestShare, type GuestShares } from '../lists/list-acl';
 
 /**
@@ -33,8 +28,23 @@ export interface ShareRow {
 
 /** id del acceso → lo que vale hoy (`null` = nada). */
 export async function resolveShares(tx: Tx, tenantId: number, rows: readonly ShareRow[]): Promise<Map<number, GuestShare | null>> {
-    const out = new Map<number, GuestShare | null>(rows.map((r) => [r.id, null]));
+    return new Map([...(await explainShares(tx, tenantId, rows))].map(([id, w]) => [id, w.share]));
+}
+
+/** Lo que vale un acceso hoy y, si vale menos de lo que dice, por qué. */
+export interface ShareWorth {
+    share: GuestShare | null;
+    issue: GuestShareIssue | null;
+}
+
+/** Lo mismo que `resolveShares`, con el motivo de los que ya no valen (o valen menos). */
+export async function explainShares(tx: Tx, tenantId: number, rows: readonly ShareRow[]): Promise<Map<number, ShareWorth>> {
+    const out = new Map<number, ShareWorth>(rows.map((r) => [r.id, { share: null, issue: 'sharer_gone' }]));
     if (rows.length === 0) return out;
+    const worth = (row: ShareRow, by: AclSubject, edit: boolean): ShareWorth => ({
+        share: { listId: row.listId, level: cappedLevel(row.level, edit), by },
+        issue: row.level === 'edit' && !edit ? 'sharer_cannot_edit' : null,
+    });
     const sharers = await loadSharers(tx, tenantId, rows.map((r) => r.createdBy));
     const listIds = [...new Set(rows.map((r) => r.listId))];
     const listRows = await tx
@@ -51,11 +61,12 @@ export async function resolveShares(tx: Tx, tenantId: number, rows: readonly Sha
         const by = row.createdBy !== null ? sharers.get(row.createdBy) : undefined;
         const settings = settingsOf.get(row.listId);
         if (!by || !settings) continue;
+        out.set(row.id, { share: null, issue: 'sharer_cannot_see' });
         const perms = effectivePermissions(settings, by);
         if (perms.view === 'none' || !canAny(by, ['view_records', 'view_own_records'])) continue;
         const edit = row.level === 'edit' && perms.edit !== 'none' && canAny(by, ['edit_records', 'edit_own_records']);
         if (perms.view === 'all' && (!edit || perms.edit === 'all')) {
-            out.set(row.id, { listId: row.listId, level: cappedLevel(row.level, edit), by });
+            out.set(row.id, worth(row, by, edit));
         } else {
             pending.set(row.listId, [...(pending.get(row.listId) ?? []), { row, by, edit }]);
         }
@@ -72,7 +83,7 @@ export async function resolveShares(tx: Tx, tenantId: number, rows: readonly Sha
         for (const { row, by, edit } of items) {
             const rec = rowOf.get(row.recordId);
             if (!rec || !listRowInScope(settings, by, 'view', rec)) continue;
-            out.set(row.id, { listId, level: cappedLevel(row.level, edit && listRowInScope(settings, by, 'edit', rec)), by });
+            out.set(row.id, worth(row, by, edit && listRowInScope(settings, by, 'edit', rec)));
         }
     }
     return out;
@@ -126,39 +137,13 @@ function cappedLevel(level: string, canEdit: boolean): GuestLevel {
     return level === 'comment' ? 'comment' : 'view';
 }
 
-/** Quienes compartieron, como sujetos del ACL con su acceso de HOY (los que ya no están no vienen). */
+/** Quienes compartieron, con su acceso de HOY (los que ya no están no vienen). */
 async function loadSharers(tx: Tx, tenantId: number, userIds: ReadonlyArray<number | null>): Promise<Map<number, AclSubject>> {
-    const ids = [...new Set(userIds)].filter((n): n is number => n !== null && n > 0);
-    if (ids.length === 0) return new Map();
-    const people = await tx
-        .select({
-            userId: memberships.userId,
-            role: memberships.role,
-            customRoleId: memberships.customRoleId,
-            customCaps: customRoles.capabilities,
-            disabledAt: users.disabledAt,
-            disabledModules: plans.disabledModules,
-            teamIds: sql<string[] | null>`(SELECT array_agg(tm.team_id) FROM ${teamMembers} tm WHERE tm.user_id = ${memberships.userId} AND tm.tenant_id = ${memberships.tenantId})`,
-        })
-        .from(memberships)
-        .innerJoin(users, eq(users.id, memberships.userId))
-        .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
-        .leftJoin(plans, eq(plans.slug, tenants.plan))
-        .leftJoin(customRoles, and(eq(customRoles.id, memberships.customRoleId), eq(customRoles.tenantId, memberships.tenantId)))
-        .where(and(eq(memberships.tenantId, tenantId), inArray(memberships.userId, ids)));
     const out = new Map<number, AclSubject>();
-    for (const p of people) {
+    for (const [id, { disabled, ...who }] of await loadAclSubjects(tx, tenantId, userIds)) {
         // Un cliente del portal o alguien que hoy es invitado no comparte nada.
-        if (p.disabledAt !== null || p.role === 'client' || p.role === 'guest') continue;
-        // Igual que el TenantGuard: el rol propio vale si el plan lo incluye.
-        const caps = p.customRoleId && Array.isArray(p.customCaps) && !readDisabledModules(p.disabledModules).includes('custom_roles') ? p.customCaps : null;
-        out.set(p.userId, {
-            userId: p.userId,
-            role: p.role as Role,
-            teamIds: (p.teamIds ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0),
-            customRoleId: caps ? p.customRoleId : null,
-            capabilities: effectiveCapabilities(p.role, caps),
-        });
+        if (disabled || who.role === 'client' || who.role === 'guest') continue;
+        out.set(id, who);
     }
     return out;
 }

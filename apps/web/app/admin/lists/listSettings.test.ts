@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ACCESS_LEVELS, blankRolePermissions, levelOf } from './listAccessLevels';
+import { ACCESS_LEVELS, blankRolePermissions, levelOf, permsForLevel } from './listAccessLevels';
 import {
     LIST_SETTINGS_GROUPS,
     LIST_SETTINGS_SECTIONS,
@@ -60,6 +60,14 @@ describe('niveles de acceso por rol', () => {
     it('ocultar campos no cambia el nivel (son ejes independientes)', () => {
         const collab = ACCESS_LEVELS.find((l) => l.id === 'collab')!;
         expect(levelOf({ ...collab.perms, fields_hidden: ['telefono', 'monto'] })).toBe('collab');
+    });
+
+    it('cambiar el nivel no destapa los campos ocultos ni los de sólo lectura', () => {
+        const before = { ...permsForLevel('read'), fields_hidden: ['7'], readonly_field_ids: [9] };
+        const after = permsForLevel('full', before);
+        expect(levelOf(after)).toBe('full');
+        expect(after.fields_hidden).toEqual(['7']);
+        expect(after.readonly_field_ids).toEqual([9]);
     });
 
     it('una combinación fuera del catálogo queda como personalizada', () => {

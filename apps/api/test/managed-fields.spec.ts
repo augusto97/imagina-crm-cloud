@@ -221,6 +221,11 @@ describe('Columnas protegidas de los cobros (v0.1.383)', () => {
         await expect(recs.remove(tenantId, admin, 'socios', rec.id)).rejects.toMatchObject({
             response: { code: 'subscription_live', message: expect.stringMatching(/Cancélala primero/) },
         });
+        // En bloque, igual: el otro se borra y este queda con su motivo.
+        const other = await recs.create(tenantId, admin, 'socios', { data: {} });
+        const many = await recs.removeMany(tenantId, admin, 'socios', [rec.id, other.id]);
+        expect([...many.removed]).toEqual([other.id]);
+        expect(many.failed.get(rec.id)).toMatchObject({ response: { code: 'subscription_live' } });
         await expect(listsSvc.remove(tenantId, 'socios')).rejects.toMatchObject({ response: { code: 'subscription_live' } });
 
         await withTenant(pg.db, tenantId, (tx) => tx.update(subscriptions).set({ status: 'cancelled' }).where(eq(subscriptions.id, sub!.id)));

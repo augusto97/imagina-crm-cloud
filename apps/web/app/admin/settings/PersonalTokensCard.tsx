@@ -71,7 +71,7 @@ export function PersonalTokensCard(): JSX.Element {
             <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-3">
                 <div>
                     <h2 className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-base imcrm-font-semibold">
-                        <Plug className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
+                        <Plug className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
                         {__('Conexión MCP (Claude, Cursor y otros)')}
                     </h2>
                     <p className="imcrm-mt-1 imcrm-text-sm imcrm-text-muted-foreground">
@@ -80,7 +80,7 @@ export function PersonalTokensCard(): JSX.Element {
                 </div>
                 {!creating && !created && (
                     <Button variant="outline" size="sm" className="imcrm-shrink-0" onClick={() => setCreating(true)} data-testid="imcrm-token-new">
-                        <KeyRound className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5" /> {__('Nuevo token')}
+                        <KeyRound className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden /> {__('Nuevo token')}
                     </Button>
                 )}
             </div>

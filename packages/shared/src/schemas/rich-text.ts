@@ -368,6 +368,16 @@ export function richDocToPlainText(doc: RichDoc | null | undefined, limit = 5000
             length += node.text.length;
             return;
         }
+        // Una mención es un nodo sin texto: sin su nombre, el resumen de la
+        // actividad y de los avisos quedaba «Coordinar con y con».
+        if (node.type === 'mentionUser' || node.type === 'mentionTeam' || node.type === 'mentionRecord') {
+            const name = String((node.attrs as { label?: unknown } | undefined)?.label ?? '').replace(/^@/, '').trim();
+            if (name === '') return;
+            const shown = node.type === 'mentionRecord' ? name : `@${name}`;
+            parts.push(shown);
+            length += shown.length;
+            return;
+        }
         for (const child of node.content ?? []) walk(child);
         if (BLOCKS.has(node.type)) parts.push('\n');
     };

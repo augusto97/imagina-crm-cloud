@@ -124,6 +124,9 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'guest.unshare': { text: 'le quitó el acceso al invitado' },
     'guest.remove': { text: 'quitó al invitado', danger: true },
     'guest.promote': { text: 'pasó a miembro al invitado' },
+    // Revisión de accesos.
+    'access.person_change': { text: 'cambió el acceso de una persona a la lista' },
+    'access.export': { text: 'descargó la revisión de accesos' },
     'member.invite_resend': { text: 'reenvió la invitación a' },
     // SEC-46 — el operador de la plataforma (soporte) quitó el segundo factor.
     'user.two_factor_reset': { text: 'quitó la verificación en dos pasos de', danger: true },
@@ -248,7 +251,7 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'trash.restore': { text: 'recuperó de la papelera' },
     'trash.purge': { text: 'borró para siempre', danger: true },
     'trash.empty': { text: 'vació la papelera', danger: true, noLabel: true },
-    'bulk_edit.revert': { text: 'deshizo un cambio masivo' },
+    'bulk_edit.revert': { text: 'deshizo un cambio masivo en' },
     'list.dependencies_settings': { text: 'cambió cómo funcionan las dependencias en' },
     'gantt.baseline_save': { text: 'guardó la línea base de la vista' },
     'gantt.baseline_delete': { text: 'borró la línea base de la vista', danger: true },

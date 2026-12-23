@@ -24,6 +24,8 @@ export interface XlsxImportTable {
     sheetName: string;
     headers: string[];
     rows: string[][];
+    /** v0.1.526 — en qué fila de la hoja está cada una (1 = la primera), para nombrarlas como se ven en Excel. */
+    sheetRows: number[];
     /** Filas de datos de la hoja (sin la cabecera), aunque pasen del tope. */
     totalRows: number;
     /** Hay más filas de las que se importan de una vez. */
@@ -78,6 +80,7 @@ export function xlsxSheetToImportTable(sheet: XlsxSheet, opts: XlsxTableOptions)
             sheetName: sheet.name,
             headers: [],
             rows: [],
+            sheetRows: [],
             totalRows: 0,
             truncated: false,
             typeHints: {},
@@ -107,6 +110,7 @@ export function xlsxSheetToImportTable(sheet: XlsxSheet, opts: XlsxTableOptions)
         sheetName: sheet.name,
         headers,
         rows,
+        sheetRows: dataRows.map((r) => r.r),
         totalRows,
         truncated: totalRows > dataRows.length,
         typeHints,

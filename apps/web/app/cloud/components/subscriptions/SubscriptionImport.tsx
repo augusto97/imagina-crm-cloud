@@ -278,7 +278,7 @@ function SubscriptionImportDialog({ connectionId, onClose }: { connectionId: num
                                       : __('Importando: puedes cerrar esta ventana, sigue sola.')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

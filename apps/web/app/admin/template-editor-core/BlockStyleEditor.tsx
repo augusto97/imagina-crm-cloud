@@ -429,6 +429,7 @@ function Segmented<T extends string>({
                     <button
                         key={o.v}
                         type="button"
+                        aria-label={`${label}: ${o.l}`}
                         aria-pressed={value === o.v}
                         onClick={() => onChange(value === o.v ? undefined : o.v)}
                         className={cn(

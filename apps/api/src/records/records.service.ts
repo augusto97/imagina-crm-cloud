@@ -69,6 +69,7 @@ import {
 } from '@imagina-base/shared';
 import { and, eq, inArray, isNotNull, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { ActivityService, computeDiff } from '../activity/activity.service';
+import { canAny } from '../authz/can';
 import type { Tx } from '../db/client';
 import { disableJitForTx, groupKeyHasSubquery } from '../db/no-jit';
 import { attachments, memberships, mentions, records, subscriptions, teams } from '../db/schema';
@@ -78,7 +79,9 @@ import {
     assignmentKeys,
     effectivePermissions,
     guestExtraHidden,
+    readonlyFieldIdsFor,
     sharesInList,
+    hiddenFieldIds,
     hiddenFieldsFor,
     listRowInScope,
     scopeWhere,
@@ -105,7 +108,7 @@ import type { ThroughPlan } from './through-fields';
 import { RelationsRepository } from './relations.repository';
 import { DependenciesRepository } from './dependencies.repository';
 import { ChecklistsRepository } from '../checklists/checklists.repository';
-import { compileSearch } from './search-sql';
+import { searchWhere, searchWhereFor, type SearchWhere } from './search-sql';
 import { relatedScopeSql, type RelatedScope } from './related-scope';
 import { BillingService } from '../billing/billing.service';
 import { calendarPicksSql, readPicks, type CalendarPick, type CalendarSqlSource } from './calendar-sql';
@@ -175,6 +178,8 @@ interface ReadContext {
     fieldsById: Map<number, FilterableField>;
     scopeW: SQL | undefined;
     clock: QueryClock;
+    /** «Buscar…» sobre los campos visibles, con los nombres y el formato que hagan falta. */
+    search: SearchWhere;
     /** Fórmulas (A1): formato, zona y nombres para calcularlas (sólo si hay). */
     formula?: FormulaRuntime;
     /**
@@ -194,7 +199,7 @@ export interface ReadScope {
     fieldsById: Map<number, FilterableField>;
     clock: QueryClock;
     /** Filtros + búsqueda (sobre campos visibles) + alcance de lectura del ACL. */
-    where: (q: Pick<ListRecordsQuery, 'filter_tree' | 'search'>) => SQL | undefined;
+    where: (q: Pick<ListRecordsQuery, 'filter_tree' | 'search'>) => Promise<SQL | undefined>;
 }
 
 @Injectable()
@@ -578,6 +583,28 @@ export class RecordsService {
     }
 
     /**
+     * ADR-S128 — Lo que `actor` alcanza de un registro para la PRESENCIA: qué
+     * campos ve y cuáles puede cambiar (ids). `null` = no lo ve (o no existe).
+     * El mismo criterio que `get`, sin leer los valores.
+     */
+    async reachOf(tenantId: number, actor: Actor, listId: number, recordId: number): Promise<{ sees: Set<number>; edits: Set<number>; canEdit: boolean } | null> {
+        if (!canAny(actor, ['view_records', 'view_own_records'])) return null;
+        const who = sharesInList(actor, listId);
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const list = await this.lists.getWithinTx(tx, tenantId, String(listId)).catch(() => null);
+            if (!list) return null;
+            const row = await this.repo.findById(tx, tenantId, list.id, recordId);
+            if (!row || !this.aclCanReach(list, who, 'view', row)) return null;
+            const fields = await this.fields.listByListIdWithinTx(tx, tenantId, list.id);
+            const hidden = await this.hiddenKeysFor(tx, tenantId, list, fields, who);
+            const sees = new Set(fields.map((f) => f.id).filter((id) => !hidden.has(jsonbKeyForField(id))));
+            const canEdit = canAny(who, ['edit_records', 'edit_own_records']) && this.aclCanReach(list, who, 'edit', row);
+            const locked = readonlyFieldIdsFor(list.settings, who);
+            return { sees, canEdit, edits: canEdit ? new Set([...sees].filter((id) => !locked.has(id))) : new Set<number>() };
+        });
+    }
+
+    /**
      * v0.1.455 — «Asignar por turno»: de estas personas, ¿quiénes podrían
      * VER y EDITAR el registro si quedaran asignadas? `patchFor` arma los valores con
      * cada una puesta (con «los asignados», la persona asignada lo alcanza).
@@ -636,7 +663,7 @@ export class RecordsService {
                 pickWhere(tenantId, ctx.fields, query),
                 opts.related ? relatedScopeSql(tenantId, opts.related) : undefined,
             );
-            const where = andWhere(this.readWhere(ctx, query), pickW);
+            const where = andWhere(await this.readWhere(ctx, query), pickW);
 
             // Orden por CAMPO (`sort=field_{id}:{dir},...`): expresiones
             // tipadas whitelisted (regla de oro nº 4) con NULLS LAST. Los
@@ -725,7 +752,7 @@ export class RecordsService {
             const full: ListRecordsQuery = { ...query, limit: 1, sort_dir: 'asc' };
             return this.repo.idsInOrder(tx, tenantId, ctx.list.id, {
                 parent: query.include_subtasks === true ? 'any' : 'roots',
-                where: this.readWhere(ctx, full),
+                where: await this.readWhere(ctx, full),
                 orderBy: parseFieldSort(query.sort, ctx.fieldsById, ctx.fields),
             });
         });
@@ -768,7 +795,7 @@ export class RecordsService {
             if (!groupField || ctx.hiddenIds.has(groupField.id)) return out;
             if (groupKeyHasSubquery(groupField.type)) await disableJitForTx(tx);
             const picked = await this.repo.listPerGroup(tx, tenantId, ctx.list.id, {
-                where: this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
+                where: await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
                 groupExpr: opts.groupKeyExpr(groupField, ctx.fieldsById),
                 keys: opts.keys,
                 orderBy: parseFieldSort(opts.sort, ctx.fieldsById, ctx.fields),
@@ -818,7 +845,7 @@ export class RecordsService {
             if (!groupField || !subField || ctx.hiddenIds.has(groupField.id) || ctx.hiddenIds.has(subField.id)) return out;
             if (groupKeyHasSubquery(groupField.type) || groupKeyHasSubquery(subField.type)) await disableJitForTx(tx);
             const picked = await this.repo.listPerGroupPair(tx, tenantId, ctx.list.id, {
-                where: this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
+                where: await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
                 groupExpr: opts.groupKeyExpr(groupField, ctx.fieldsById),
                 subExpr: opts.groupKeyExpr(subField, ctx.fieldsById),
                 pairs: opts.pairs,
@@ -924,7 +951,7 @@ export class RecordsService {
                 calendarPicksSql({
                     tenantId,
                     listId: ctx.list.id,
-                    where: this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
+                    where: await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
                     sources: sqlSources,
                     from: opts.from,
                     to: opts.to,
@@ -1020,7 +1047,7 @@ export class RecordsService {
                 e === null ? group('and', [cond(s, 'is_null')]) : group('and', [cond(s, 'is_null'), cond(e, 'is_null')]);
             // El rango se compila APARTE del filtro de la vista (y se une por
             // AND en SQL): así no le suma profundidad al árbol de la persona.
-            const base = this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search });
+            const base = await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search });
             const where = andWhere(base, compileFilterTree(ctx.fieldsById, inRange, ctx.clock));
             const orderBy = parseFieldSort(opts.sort ?? `field_${s}:asc`, ctx.fieldsById, ctx.fields);
             const parent = opts.subtasks ? ('any' as const) : ('roots' as const);
@@ -1218,17 +1245,16 @@ export class RecordsService {
             fieldsById,
             scopeW: scopeWhere(perms.view, actor, assignmentKeys(list.settings)),
             clock,
+            search: searchWhereFor(tx, tenantId, fields.filter((f) => !hiddenIds.has(f.id)), actor),
             formula: await this.formulaRuntime(tx, tenantId, list.id, fields, plans),
             guest: actor.role === 'guest',
         };
     }
 
     /** Filtro + búsqueda (sólo sobre campos visibles) + scope de lectura. */
-    private readWhere(ctx: ReadContext, query: Pick<ListRecordsQuery, 'filter_tree' | 'search'>): SQL | undefined {
+    private async readWhere(ctx: ReadContext, query: Pick<ListRecordsQuery, 'filter_tree' | 'search'>): Promise<SQL | undefined> {
         const filterWhere = compileFilterTree(ctx.fieldsById, query.filter_tree, ctx.clock);
-        // Búsqueda de texto: palabras en AND, sin acentos (ver search-sql.ts).
-        const searchWhere = compileSearch(ctx.fields.filter((f) => !ctx.hiddenIds.has(f.id)), query.search);
-        return andWhere(andWhere(filterWhere, searchWhere), ctx.scopeW);
+        return andWhere(andWhere(filterWhere, await ctx.search(query.search)), ctx.scopeW);
     }
 
     /**
@@ -1782,16 +1808,18 @@ export class RecordsService {
                 );
                 where = andWhere(
                     compileFilterTree(fieldsById, target.filter_tree, bulkClock),
-                    compileSearch(fields.filter((f) => !hiddenIds.has(f.id)), target.search),
+                    await searchWhere(tx, tenantId, target.search, fields.filter((f) => !hiddenIds.has(f.id)), actor),
                 );
                 parent = target.include_subtasks ? 'any' : 'roots';
             }
             where = andWhere(where, scopeW);
             const total = await this.repo.count(tx, tenantId, list.id, { parent, where });
-            if (total > cap) {
+            // Editar sólo una parte no se puede: con «+10 %» nadie sabría cuáles ya
+            // cambiaron. Eliminar sí: van los primeros y se repite con los que quedan.
+            if (total > cap && !(scope === 'delete' && !('ids' in target))) {
                 throw new BadRequestException({
                     code: 'bulk_too_many',
-                    message: `Son ${total} registros y una edición masiva abarca hasta ${cap}. Acota con filtros y hazlo en partes.`,
+                    message: `Son ${total.toLocaleString('es-CO')} registros y se cambian hasta ${cap.toLocaleString('es-CO')} de una vez. Acota con filtros y hazlo por partes.`,
                     data: { status: 400, total, cap },
                 });
             }
@@ -2177,6 +2205,66 @@ export class RecordsService {
         // (alcance «sólo los suyos» / «asignados») con lo que tenía al borrarse.
         const snap = snapshot as { createdBy: number; data: Record<string, unknown> } | null;
         this.eventHub?.emit({ tenantId, event: 'record.deleted', listId, recordId: id, ...(snap ? { row: snap } : {}) });
+    }
+
+    /**
+     * v0.1.526 — Mandar MUCHOS a la papelera en una sola transacción (deshacer
+     * una importación, eliminar en bloque): las mismas reglas que `remove`,
+     * fila por fila, sin una ida y vuelta por cada una. Lo que no se puede
+     * borrar vuelve con su motivo y no frena al resto. El aviso en vivo es de
+     * quien llama (uno por tanda).
+     */
+    async removeMany(tenantId: number, actor: Actor, listIdOrSlug: string, ids: readonly number[]): Promise<{ removed: Set<number>; failed: Map<number, unknown> }> {
+        const removed = new Set<number>();
+        const failed = new Map<number, unknown>();
+        const unique = [...new Set(ids)];
+        const list = await this.lists.get(tenantId, listIdOrSlug);
+        // Una lista espejo mira la fuente (y al registro padre) de cada fila.
+        if (unique.length <= 1 || readMirrorListMarker(list.settings)) {
+            for (const id of unique) {
+                try {
+                    await this.remove(tenantId, actor, listIdOrSlug, id, { silent: true });
+                    removed.add(id);
+                } catch (err) {
+                    failed.set(id, err);
+                }
+            }
+            return { removed, failed };
+        }
+        const gone = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const rows = await tx
+                .select()
+                .from(records)
+                .where(and(eq(records.tenantId, tenantId), eq(records.listId, list.id), inArray(records.id, unique), isNull(records.deletedAt)))
+                .orderBy(records.id)
+                .for('update');
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            const subscribed = await recordsWithLiveSubscription(tx, tenantId, unique);
+            const go: typeof rows = [];
+            for (const id of unique) {
+                const row = byId.get(id);
+                try {
+                    if (!row || !this.aclCanReach(list, actor, 'delete', row)) throw this.outOfReach(list, actor, 'delete', row ?? null, id);
+                    if (subscribed.has(id)) await assertNoLiveSubscription(tx, tenantId, id);
+                    go.push(row);
+                } catch (err) {
+                    failed.set(id, err);
+                }
+            }
+            if (go.length === 0) return go;
+            const goIds = go.map((r) => r.id);
+            await tx
+                .update(records)
+                .set({ deletedAt: sql`now()`, deletedBy: actor.userId })
+                .where(and(eq(records.tenantId, tenantId), or(inArray(records.id, goIds), inArray(records.parentId, goIds)), isNull(records.deletedAt)));
+            await this.activity.logManyInTx(tx, { tenantId, listId: list.id, recordIds: goIds, userId: actor.userId, action: 'record_deleted' });
+            return go;
+        });
+        for (const row of gone) {
+            removed.add(row.id);
+            this.eventHub?.emit({ tenantId, event: 'record.deleted', listId: list.id, recordId: row.id, row: { createdBy: row.createdBy, data: (row.data ?? {}) as Record<string, unknown> } });
+        }
+        return { removed, failed };
     }
 
     /**
@@ -3156,6 +3244,22 @@ function withoutManaged(locks: ReadonlyMap<number, ManagedFieldLock>, data: Reco
  * suscripción que todavía cobra o puede empezar a cobrar no se borra: hay que
  * cancelarla primero en la sección «Suscripción». Cancelada o terminada, sí.
  */
+/** De estos registros, los que tienen (ellos o una subtarea) una suscripción con débito viva. */
+async function recordsWithLiveSubscription(tx: Tx, tenantId: number, ids: readonly number[]): Promise<Set<number>> {
+    const live = await tx
+        .select({ recordId: subscriptions.recordId, parentId: records.parentId })
+        .from(subscriptions)
+        .innerJoin(records, and(eq(records.id, subscriptions.recordId), eq(records.tenantId, tenantId)))
+        .where(
+            and(
+                eq(subscriptions.tenantId, tenantId),
+                notInArray(subscriptions.status, ['cancelled', 'finished']),
+                or(inArray(subscriptions.recordId, [...ids]), inArray(records.parentId, [...ids])),
+            ),
+        );
+    return new Set(live.flatMap((r) => [r.recordId, r.parentId].filter((id): id is number => id !== null)));
+}
+
 async function assertNoLiveSubscription(tx: Tx, tenantId: number, recordId: number): Promise<void> {
     const [live] = await tx
         .select({ status: subscriptions.status, provider: subscriptions.provider, recordId: subscriptions.recordId })
@@ -3338,14 +3442,7 @@ function hiddenKeysWithDerived(
     actor: Actor,
     restricted: ReadonlySet<number>,
 ): Set<string> {
-    const slugs = hiddenFieldsFor(settings, actor);
-    const ids = new Set([
-        ...fields.filter((f) => slugs.has(f.slug)).map((f) => f.id),
-        ...restricted,
-        // C3 — un invitado no ve las relaciones.
-        ...guestExtraHidden(fields, actor),
-    ]);
-    return new Set([...withDependentComputed(fields, ids)].map((id) => jsonbKeyForField(id)));
+    return new Set([...hiddenFieldIds(fields, effectivePermissions(settings, actor), actor, restricted)].map((id) => jsonbKeyForField(id)));
 }
 
 /** Devuelve el record sin las claves de datos ocultas para el rol. */

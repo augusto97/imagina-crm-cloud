@@ -196,7 +196,7 @@ export default function RecordLabelsDialog({
                                 {__('Pégalas en tus productos, equipos o carpetas y escanéalas con la app para abrir su ficha.')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

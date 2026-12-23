@@ -42,6 +42,8 @@ import { idSchema } from './common';
  * automatización (título y texto los arma quien la configuró).
  * v0.1.525 — `form`: llegó una respuesta de un formulario (a quienes eligió el
  * formulario en «Avisar de cada respuesta a»).
+ * v0.1.526 — `job`: terminó (o no se pudo terminar) un trabajo en segundo plano
+ * que la persona dejó andando.
  */
 export const NOTIFICATION_KINDS = [
     'mention',
@@ -62,6 +64,7 @@ export const NOTIFICATION_KINDS = [
     'automation',
     'plan',
     'form',
+    'job',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -84,6 +87,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
     automation: 'Automatizaciones: avisos que manda una automatización («Avisar en la app»)',
     plan: 'Plan: alguien del equipo pide mejorar el plan (sólo admins)',
     form: 'Formularios: llega una respuesta nueva',
+    job: 'Tareas en segundo plano: termina una importación, un cambio masivo o una exportación',
 };
 
 export interface NotificationDto {
@@ -137,7 +141,7 @@ export type MarkNotificationsInput = z.infer<typeof markNotificationsSchema>;
  */
 // E5 — `sla` también: un ticket que vence (o venció) y te toca tiene apuro.
 // v0.1.455 — `automation` también: quien armó la automatización eligió avisarte.
-export const PUSH_DEFAULT_KINDS: readonly NotificationKind[] = ['mention', 'assigned', 'approval', 'reminder', 'sla', 'shop', 'signature', 'automation', 'form'];
+export const PUSH_DEFAULT_KINDS: readonly NotificationKind[] = ['mention', 'assigned', 'approval', 'reminder', 'sla', 'shop', 'signature', 'automation', 'form', 'job'];
 
 /** `{ mention: z.boolean().prefault(…), … }` para TODOS los tipos (también los que se agreguen). */
 function kindFlagsSchema(defaults: readonly NotificationKind[]) {
@@ -204,6 +208,8 @@ export const notificationPrefsSchema = z.object({
             plan: z.boolean().default(true),
             /** v0.1.525 — una respuesta nueva de un formulario que eligió avisarte: encendido. */
             form: z.boolean().default(true),
+            /** v0.1.526 — terminó un trabajo en segundo plano: APAGADO (la campana y el push alcanzan). */
+            job: z.boolean().default(false),
         })
         .prefault({}),
     /**

@@ -4,6 +4,7 @@ import {
     IMPORT_MATCH_TYPES,
     IMPORT_UPDATE_CHUNK,
     IMPORT_UPDATE_MAX_ROWS,
+    cellProblemMessage,
     managedFieldIds,
     readMirrorListMarker,
     resolveTitleFieldId,
@@ -15,6 +16,7 @@ import {
     type ImportUpdatePreview,
     type ImportUpdateResult,
     type List,
+    sheetRowOf,
 } from '@imagina-base/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { BillingService } from '../billing/billing.service';
@@ -77,6 +79,7 @@ export class ImportUpdateService {
     async preview(tenantId: number, actor: Actor, listIdOrSlug: string, input: ImportUpdateInput): Promise<ImportUpdatePreview> {
         const ctx = await this.context(tenantId, actor, listIdOrSlug, input);
         const plans = await this.plan(tenantId, actor, ctx, input, 0, ctx.rows.length);
+        const at = (row: number): number => sheetRowOf(input.row_map, row);
         const out: ImportUpdatePreview = {
             total_rows: ctx.rows.length,
             matched: 0,
@@ -94,13 +97,13 @@ export class ImportUpdateService {
         for (const p of plans) {
             if (p.error) {
                 out.error_count++;
-                if (out.errors.length < ERROR_LIST) out.errors.push({ row: p.row, message: p.error });
+                if (out.errors.length < ERROR_LIST) out.errors.push({ row: at(p.row), message: p.error });
                 continue;
             }
             if (p.recordId === null) {
                 out.unmatched++;
                 if (p.create) out.to_create++;
-                else if (out.unmatched_sample.length < SAMPLE_SIZE) out.unmatched_sample.push({ row: p.row, key: p.key });
+                else if (out.unmatched_sample.length < SAMPLE_SIZE) out.unmatched_sample.push({ row: at(p.row), key: p.key });
                 continue;
             }
             out.matched++;
@@ -109,13 +112,26 @@ export class ImportUpdateService {
                 continue;
             }
             out.changed++;
-            if (out.sample.length < SAMPLE_SIZE) out.sample.push({ row: p.row, title: p.title, changes: p.changes });
+            if (out.sample.length < SAMPLE_SIZE) out.sample.push({ row: at(p.row), title: p.title, changes: p.changes });
         }
         return out;
     }
 
     async apply(tenantId: number, actor: Actor, listIdOrSlug: string, input: ImportUpdateInput): Promise<ImportUpdateResult> {
-        const ctx = await this.context(tenantId, actor, listIdOrSlug, input);
+        const res = await this.applyWith(tenantId, actor, await this.context(tenantId, actor, listIdOrSlug, input), input);
+        const at = (row: number): number => sheetRowOf(input.row_map, row);
+        return { ...res, failed: res.failed.map((f) => ({ ...f, row: at(f.row) })), unmatched_rows: res.unmatched_rows?.map(at) };
+    }
+
+    /**
+     * v0.1.526 — el archivo ya leído: un trabajo en segundo plano lo abre una vez
+     * y aplica sus tramos (`row_offset`, `row_limit`) sin volver a leerlo.
+     */
+    open(tenantId: number, actor: Actor, listIdOrSlug: string, input: ImportUpdateInput) {
+        return this.context(tenantId, actor, listIdOrSlug, input);
+    }
+
+    async applyWith(tenantId: number, actor: Actor, ctx: ImportUpdateContext, input: ImportUpdateInput): Promise<ImportUpdateResult> {
         const from = Math.min(input.row_offset, ctx.rows.length);
         const to = Math.min(ctx.rows.length, from + (input.row_limit ?? IMPORT_UPDATE_CHUNK));
         // Opciones de select que el archivo trae y la lista no tiene: se agregan
@@ -129,7 +145,7 @@ export class ImportUpdateService {
             if (Object.keys(expanded).length > 0) ctx.fields = await this.writableFields(tenantId, ctx.list, actor);
         }
         const plans = await this.plan(tenantId, actor, ctx, input, from, to);
-        const result: ImportUpdateResult = { updated: 0, created: 0, unchanged: 0, unmatched: 0, failed: [], edit_id: input.edit_id ?? null };
+        const result: ImportUpdateResult = { updated: 0, created: 0, unchanged: 0, unmatched: 0, failed: [], edit_id: input.edit_id ?? null, unmatched_rows: [] };
         const labels = ctx.fields
             .filter((f) => [...ctx.mapping.values()].includes(f.slug))
             .map((f) => f.label)
@@ -166,6 +182,7 @@ export class ImportUpdateService {
             if (p.recordId === null) {
                 if (!p.create) {
                     result.unmatched++;
+                    result.unmatched_rows?.push(p.row);
                     continue;
                 }
                 try {
@@ -264,7 +281,7 @@ export class ImportUpdateService {
         if (mapping.size === 0 && input.mode === 'update') {
             throw bad(ignored.length > 0 ? `${ignored.join(' ')} Elige al menos una columna que puedas cambiar.` : 'Elige al menos una columna para actualizar.');
         }
-        return { list, store, rows, truncated, fields, bySlug, mapping, keyField, matchCol, ignored };
+        return { list, store, headers: parsed.headers, rows, truncated, fields, bySlug, mapping, keyField, matchCol, ignored, firstRowOf: null as Map<string, number> | null };
     }
 
     /**
@@ -275,14 +292,15 @@ export class ImportUpdateService {
     private async plan(
         tenantId: number,
         actor: Actor,
-        ctx: Awaited<ReturnType<ImportUpdateService['context']>>,
+        ctx: ImportUpdateContext,
         input: ImportUpdateInput,
         from: number,
         to: number,
     ): Promise<RowPlan[]> {
         const keyOf = (row: string[]): string => normalizeKey(ctx.keyField, row[ctx.matchCol] ?? '');
-        const firstRowOf = new Map<string, number>();
-        ctx.rows.forEach((r, i) => {
+        // Una vez por archivo (un trabajo en segundo plano lo aplica por tramos).
+        const firstRowOf = ctx.firstRowOf ?? new Map<string, number>();
+        if (ctx.firstRowOf === null) ctx.rows.forEach((r, i) => {
             const k = keyOf(r);
             if (k !== '' && !firstRowOf.has(k)) firstRowOf.set(k, i);
         });
@@ -304,7 +322,7 @@ export class ImportUpdateService {
             const base: RowPlan = { row: rowNumber, key: (row[ctx.matchCol] ?? '').trim(), recordId: null, title: '', patch: {}, changes: [], before: {}, create: null, error: null };
             if (key === '') return { ...base, error: 'La columna para emparejar está vacía.' };
             if (firstRowOf.get(key) !== index) {
-                return { ...base, error: `El mismo valor ya aparece en la fila ${(firstRowOf.get(key) ?? 0) + 2}: cada registro se actualiza una sola vez.` };
+                return { ...base, error: `El mismo valor ya aparece en la fila ${sheetRowOf(input.row_map, (firstRowOf.get(key) ?? 0) + 2)}: cada registro se actualiza una sola vez.` };
             }
             const matches = found.get(key) ?? [];
             if (matches.length > 1) {
@@ -321,7 +339,7 @@ export class ImportUpdateService {
                 }
                 const coerced = coerceCellValue(raw, field, members, readOpts);
                 const res = validateFieldValue({ type: field.type, config: field.config, is_required: false }, coerced);
-                if (!res.ok) return { ...base, error: `${field.label}: ${res.error}` };
+                if (!res.ok) return { ...base, error: `${field.label}: ${cellProblemMessage(field.type, res.error)}` };
                 values[`f${field.id}`] = res.value;
             }
             const rec = matches[0];
@@ -408,6 +426,9 @@ export class ImportUpdateService {
         return out;
     }
 }
+
+/** El archivo ya leído y sus columnas resueltas. */
+export type ImportUpdateContext = Awaited<ReturnType<ImportUpdateService['open']>>;
 
 // v0.1.399 — la normalización de la clave vive en `records/record-key.ts`
 // (la usa también el webhook entrante para buscar el registro).

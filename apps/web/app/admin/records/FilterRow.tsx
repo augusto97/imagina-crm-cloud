@@ -113,7 +113,7 @@ export function FilterRow({
                     value={condition.op}
                     onChange={(e) => setOp(e.target.value as FilterOperator)}
                     aria-label={__('Condición')}
-                    className="imcrm-h-8 imcrm-min-w-[110px]"
+                    className="imcrm-h-8 imcrm-min-w-[110px] sm:imcrm-w-auto sm:imcrm-max-w-full"
                 >
                     {operators.map((o) => (
                         <option key={o.op} value={o.op}>

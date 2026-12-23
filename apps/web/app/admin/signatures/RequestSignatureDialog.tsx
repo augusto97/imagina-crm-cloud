@@ -182,7 +182,7 @@ export default function RequestSignatureDialog({
                                 {__('Cada persona recibe un enlace para leer el documento y firmarlo desde el celular o el computador, sin crear una cuenta.')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

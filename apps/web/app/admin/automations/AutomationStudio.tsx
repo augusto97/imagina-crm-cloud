@@ -34,6 +34,8 @@ import {
 
 import { BuilderMobileTopBar, BuilderModeSwitch, BuilderTopBar, InlineName, MoreMenu, type BuilderMode, type MenuAction } from '@/admin/builder/BuilderShell';
 import { help, useHelpAvailability } from '@/admin/help/helpBus';
+import { PresenceAvatars } from '@/admin/presence/PresenceAvatars';
+import { namesText } from '@/admin/presence/presenceText';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useAutomationAiDraftStatus } from '@/hooks/useAutomationAiDraft';
@@ -45,6 +47,7 @@ import { useRelationPaths } from '@/hooks/useRelationPaths';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { api, ApiError } from '@/lib/api';
 import { versionOf } from '@/lib/mergeEdits';
+import { EDITING_CONTENT, usePresence } from '@/lib/presence/usePresence';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { lazyDialog } from '@/lib/lazyDialog';
 import { formatDateTime, getTenantTimeZone } from '@/lib/tenantFormat';
@@ -144,6 +147,9 @@ export function AutomationStudio({
     const [savedJson, setSavedJson] = useState(() => JSON.stringify(editing ? fromAutomation(editing) : EMPTY_AUTOMATION_STATE));
     const dirty = useMemo(() => JSON.stringify(state) !== savedJson, [state, savedJson]);
     const { confirmLeave } = useUnsavedChangesGuard(dirty, __('Tienes cambios sin guardar en esta automatización. Si sales ahora, se pierden.'));
+    // ADR-S128 — quién más tiene abierta esta automatización, y si tiene cambios.
+    const others = usePresence(editing ? { type: 'automation', list_id: list.id, automation_id: editing.id } : null, dirty ? EDITING_CONTENT : undefined);
+    const alsoEditing = others.filter((p) => p.editing.length > 0);
 
     // ── La pantalla ─────────────────────────────────────────────────
     const phone = useMediaQuery('(max-width: 767px)');
@@ -724,7 +730,7 @@ export function AutomationStudio({
     const panelNode = showPanel ? panel() : null;
 
     // ── Avisos bajo la barra ────────────────────────────────────────
-    const notices = (error || aiNote || restored || (editing?.is_active && !state.isActive && waitingRuns > 0)) && (
+    const notices = (error || (alsoEditing.length > 0 && !readOnly) || aiNote || restored || (editing?.is_active && !state.isActive && waitingRuns > 0)) && (
         <div className="imcrm-flex imcrm-max-h-[38vh] imcrm-shrink-0 imcrm-flex-col imcrm-gap-2 imcrm-overflow-y-auto imcrm-border-0 imcrm-border-b imcrm-border-solid imcrm-border-border imcrm-bg-card imcrm-px-3 imcrm-py-2">
             {error && (
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-bg-destructive/10 imcrm-px-3 imcrm-py-2 imcrm-text-[13px] imcrm-leading-5 imcrm-text-destructive" role="alert" data-testid="imcrm-automation-error">
@@ -747,6 +753,16 @@ export function AutomationStudio({
                         <X className="imcrm-h-4 imcrm-w-4" aria-hidden />
                     </Button>
                 </div>
+            )}
+            {alsoEditing.length > 0 && !readOnly && (
+                <p className="imcrm-m-0 imcrm-rounded-lg imcrm-bg-warning/10 imcrm-px-3 imcrm-py-2 imcrm-text-[12.5px] imcrm-leading-5" data-testid="presence-automation-note">
+                    {sprintf(
+                        alsoEditing.length === 1
+                            ? /* translators: %s: nombre */ __('%s también tiene cambios sin guardar aquí. Pónganse de acuerdo antes de guardar: sólo queda una de las dos versiones.')
+                            : /* translators: %s: nombres */ __('%s también tienen cambios sin guardar aquí. Pónganse de acuerdo antes de guardar: sólo queda una de las versiones.'),
+                        namesText(alsoEditing),
+                    )}
+                </p>
             )}
             {aiNote && <AutomationAiDraftNote result={aiNote.result} changes={aiNote.changes} onUndo={undoAiDraft} onAskChange={askAi} onClose={() => setAiNote(null)} />}
             {restored && (
@@ -795,6 +811,7 @@ export function AutomationStudio({
                                 published={state.isActive}
                                 more={
                                     <>
+                                        <PresenceAvatars people={others} compact />
                                         <ActiveSwitch active={state.isActive} onChange={setActive} compact />
                                         <MoreMenu actions={more} testId="imcrm-automation-more" />
                                     </>
@@ -817,6 +834,7 @@ export function AutomationStudio({
                                 modes={<BuilderModeSwitch modes={modes} value={mode} onChange={openMode} compact={!roomy} />}
                                 actions={
                                     <>
+                                        <PresenceAvatars people={others} compact={!wide} />
                                         <Button variant="ghost" size="icon" aria-label={__('Deshacer')} title={__('Deshacer (Ctrl + Z)')} disabled={!canUndo(hist)} onClick={() => goBack('undo')} data-testid="imcrm-automation-undo">
                                             <Undo2 className="imcrm-h-4 imcrm-w-4" aria-hidden />
                                         </Button>

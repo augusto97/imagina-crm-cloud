@@ -37,9 +37,7 @@ export function DashboardsIndexPage(): JSX.Element {
     }, [searchParams, setSearchParams, canManage]);
 
     // v0.1.98 — duplicar dashboard completo (widgets con ids nuevos + settings).
-    const handleDuplicate = async (e: React.MouseEvent, id: number): Promise<void> => {
-        e.preventDefault();
-        e.stopPropagation();
+    const handleDuplicate = async (id: number): Promise<void> => {
         const src = dashboards.data?.find((d) => d.id === id);
         if (!src) return;
         try {
@@ -77,11 +75,12 @@ export function DashboardsIndexPage(): JSX.Element {
                 // v0.1.491 — más tableros por fila en pantallas anchas (antes siempre 3: tarjetas enormes).
                 <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-4 sm:imcrm-grid-cols-2 lg:imcrm-grid-cols-3 xl:imcrm-grid-cols-4 2xl:imcrm-grid-cols-5">
                     {dashboards.data.map((d) => (
-                        <Link
+                        // El enlace es el título y cubre la tarjeta: un botón DENTRO de un
+                        // enlace no se puede usar con el teclado ni con un lector.
+                        <article
                             key={d.id}
-                            to={`/dashboards/${d.id}`}
                             data-tour="dashboard-card"
-                            className="imcrm-group imcrm-flex imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-2xl imcrm-border imcrm-border-border/70 imcrm-bg-card imcrm-shadow-[0_1px_2px_rgba(16,24,40,0.04)] imcrm-transition-shadow hover:imcrm-shadow-imcrm-md"
+                            className="imcrm-group imcrm-relative imcrm-flex imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-2xl imcrm-border imcrm-border-border/70 imcrm-bg-card imcrm-shadow-[0_1px_2px_rgba(16,24,40,0.04)] imcrm-transition-shadow hover:imcrm-shadow-imcrm-md"
                         >
                             {/* v0.1.481 (ADR-S116, fase 4) — una miniatura del tablero
                                 (sus widgets en su lugar) para reconocerlo de un vistazo. */}
@@ -91,13 +90,20 @@ export function DashboardsIndexPage(): JSX.Element {
                             </div>
                             <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1 imcrm-px-3.5 imcrm-pb-3 imcrm-pt-2.5">
                                 <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-2">
-                                    <h2 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[14px] imcrm-font-semibold group-hover:imcrm-text-primary">{d.name}</h2>
+                                    <h2 className="imcrm-min-w-0 imcrm-truncate imcrm-text-[14px] imcrm-font-semibold group-hover:imcrm-text-primary">
+                                        <Link
+                                            to={`/dashboards/${d.id}`}
+                                            className="after:imcrm-absolute after:imcrm-inset-0 after:imcrm-rounded-2xl after:imcrm-content-[''] focus-visible:imcrm-outline-none focus-visible:after:imcrm-ring-2 focus-visible:after:imcrm-ring-ring"
+                                        >
+                                            {d.name}
+                                        </Link>
+                                    </h2>
                                     <span className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                                         {canManage && (
                                             <button
                                                 type="button"
-                                                onClick={(e) => void handleDuplicate(e, d.id)}
-                                                className="imcrm-rounded imcrm-p-[5px] imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                                                onClick={() => void handleDuplicate(d.id)}
+                                                className="imcrm-relative imcrm-z-10 imcrm-rounded imcrm-p-[5px] imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
                                                 aria-label={__('Duplicar tablero')}
                                                 title={__('Duplicar tablero')}
                                             >
@@ -135,7 +141,7 @@ export function DashboardsIndexPage(): JSX.Element {
                                     </span>
                                 </div>
                             </div>
-                        </Link>
+                        </article>
                     ))}
                 </div>
             ) : (

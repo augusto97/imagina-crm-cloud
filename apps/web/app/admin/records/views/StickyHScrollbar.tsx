@@ -72,7 +72,7 @@ export function StickyHScrollbar({
             aria-hidden
             // v0.1.525 — Chrome enfoca con Tab lo que se desplaza: esta barra es sólo un espejo.
             tabIndex={-1}
-            className="imcrm-sticky imcrm-bottom-0 imcrm-z-30 imcrm-overflow-x-auto imcrm-overflow-y-hidden imcrm-bg-background"
+            className="imcrm-no-print imcrm-sticky imcrm-bottom-0 imcrm-z-30 imcrm-overflow-x-auto imcrm-overflow-y-hidden imcrm-bg-background"
         >
             <div style={{ width: dims.scrollWidth, height: 1 }} />
         </div>

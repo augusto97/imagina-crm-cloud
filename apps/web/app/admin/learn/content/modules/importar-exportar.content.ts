@@ -207,10 +207,11 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'Toca **Importar registros** y elige el archivo (o arrástralo). Si es un Excel con varias hojas, eliges cuál con **Usar esta hoja**.',
-                    'La app muestra cuántas filas y columnas detectó. Por cada **Columna del archivo** eliges el **Campo destino**: las que se llaman igual que un campo ya vienen emparejadas.',
+                    'La app muestra cuántas filas y columnas detectó. Por cada columna eliges a qué campo va: las que se llaman igual que un campo ya vienen emparejadas.',
                     'Para una columna que la lista no tiene, elige **+ Crear campo nuevo**: escribe su nombre y revisa el tipo, que se sugiere a partir de los datos (fecha, número, selección…).',
-                    'Las columnas que no te interesan quedan en **— Ignorar —**. Si alguna tiene datos y no la emparejaste, un aviso te lo dice para que no pierdas información.',
-                    'Toca **Importar**. Al terminar ves cuántos registros entraron, cuántos se omitieron y por qué.',
+                    'Las columnas que no te interesan quedan en **No importar**. Si alguna tiene datos y no la emparejaste, un aviso te lo dice para que no pierdas información.',
+                    'Toca **Importar**. Si todo está bien, entra. Si hay datos que no se pueden leer, aparece **Revisa antes de importar**: cuáles son, en qué fila de tu Excel están y qué hacer con ellos.',
+                    'Al terminar ves cuántos registros entraron y puedes tocar **Deshacer esta importación**: lo que creó va a la papelera.',
                 ],
             },
             { t: 'demo', key: 'ie-importar', caption: 'El importador: elegir el archivo, emparejar columnas y crear un campo nuevo.', fallback: 'ie-importar' },
@@ -232,10 +233,15 @@ export const articles: LearnArticle[] = [
                 t: 'p',
                 md: 'Si tu archivo tiene tareas y subtareas, usa dos columnas: una con un identificador de cada fila (emparéjala con **ID de la fila (para referenciarla)**) y otra que diga de qué fila es subtarea (emparéjala con **Subtarea de…**). Es el mismo formato que trae la exportación de una lista con subtareas, así que puedes exportar, editar y volver a importar.',
             },
+            { t: 'h', text: 'Archivos grandes: sigue trabajando mientras entran' },
+            {
+                t: 'p',
+                md: 'Con más de 300 filas, la importación corre en **segundo plano**: ves el avance, puedes tocar **Seguir trabajando**, cerrar la ventana o incluso la app, y la campana te avisa al terminar. El ícono de tareas de la barra de arriba muestra lo que está en curso; desde ahí puedes **Detener** y ver el resultado. Lo mismo pasa con las ediciones masivas y las exportaciones grandes.',
+            },
             { t: 'h', text: 'Si algo sale mal' },
             {
                 t: 'p',
-                md: 'Las filas con errores (un NIT que no pasa la validación, un campo obligatorio vacío, un valor repetido en un campo **Sin repetidos**) no se importan; el resultado te dice qué fila y por qué. Las demás entran igual. Corrige esas filas en el archivo y súbelas de nuevo: sólo esas, para no duplicar las que ya entraron.',
+                md: 'Antes de escribir nada, la revisión junta los datos que no se pueden leer («por definir» en una fecha, un correo sin @) y tú eliges: **Importar esas filas sin ese dato** (la celda queda vacía y la completas después) o **No importar esas filas**. Las que no entran de ninguna manera, como un valor repetido en un campo **Sin repetidos**, se listan con su motivo.\n\nToca **Descargar las filas que quedan afuera**: es un archivo sólo con esas filas y una columna que dice **qué corregir** en cada una. Lo corriges y lo importas, sin duplicar las que ya entraron.',
             },
             {
                 t: 'callout',
@@ -247,7 +253,7 @@ export const articles: LearnArticle[] = [
                 t: 'settings',
                 title: 'Límites',
                 rows: [
-                    { name: 'Filas por importación', what: 'Hasta 5.000. Para más, parte el archivo en varios.' },
+                    { name: 'Filas por importación', what: 'Hasta 50.000. Para más, divide el archivo en varios.' },
                     { name: 'Tamaño de un Excel', what: 'Hasta 15 MB.' },
                     { name: 'Registros del plan', what: 'Si el archivo supera los registros que quedan disponibles en tu plan, la importación no se hace y te dice el motivo, antes de cargar nada.' },
                     { name: 'Formatos', what: 'Excel moderno (.xlsx) y CSV. Un Excel antiguo (.xls) o protegido con contraseña: ábrelo y guárdalo como .xlsx.' },
@@ -294,7 +300,7 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'Abre la lista, toca **Personalizar** y elige **Actualizar desde un archivo** (también hay un enlace dentro del importador).',
-                    'Elige el archivo Excel o CSV. Hasta 5.000 filas.',
+                    'Elige el archivo Excel o CSV. Hasta 20.000 filas.',
                     'En **¿Cómo se reconoce cada registro?** eliges qué **Columna del archivo** identifica cada fila y con qué campo **Coincide con**: **El ID del registro** o un campo único como el SKU, el NIT o el email. Se sugiere solo.',
                     'En **Qué columnas actualizar**, por cada columna eliges el campo que **Actualiza**. Las que no tocas quedan en **— No tocar —**.',
                     'Decide las dos opciones: **Una celda vacía vacía el campo** (si no la marcas, una celda vacía deja el valor como está) y **Crear los que no existen** (las filas sin registro se agregan como registros nuevos).',

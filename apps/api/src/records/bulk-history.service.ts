@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
     BULK_HISTORY_DAYS,
     BULK_REVERT_CHUNK,
@@ -11,7 +11,8 @@ import {
 } from '@imagina-base/shared';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
-import { bulkEditItems, bulkEdits, users } from '../db/schema';
+import type { Tx } from '../db/client';
+import { auditLog, bulkEditItems, bulkEdits, lists, users } from '../db/schema';
 import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
@@ -23,6 +24,8 @@ const HISTORY_LIMIT = 30;
 /** Cuántas filas se muestran de ejemplo en la vista previa de deshacer. */
 const SAMPLE_SIZE = 15;
 const CONFLICT_LIST = 50;
+/** Los bloques de un mismo «deshacer» que llegan seguidos son una sola línea de la auditoría. */
+const AUDIT_MERGE_MS = 15 * 60_000;
 
 export interface BulkItemInput {
     recordId?: number | null;
@@ -72,6 +75,7 @@ export interface BulkReverter {
  */
 @Injectable()
 export class BulkHistoryService {
+    private readonly logger = new Logger(BulkHistoryService.name);
     private readonly reverters = new Map<BulkEditKind, BulkReverter>();
 
     constructor(
@@ -132,24 +136,55 @@ export class BulkHistoryService {
 
     async addItems(tenantId: number, editId: number, items: BulkItemInput[]): Promise<void> {
         if (items.length === 0) return;
-        await this.tenantDb.withTenant(tenantId, async (tx) => {
-            await tx.insert(bulkEditItems).values(
-                items.map((i) => ({
-                    tenantId,
-                    bulkEditId: editId,
-                    recordId: i.recordId ?? null,
-                    externalId: i.externalId ?? null,
-                    parentExternalId: i.parentExternalId ?? null,
-                    title: i.title.slice(0, 300),
-                    before: i.before,
-                    after: i.after,
-                })),
-            );
-            await tx
-                .update(bulkEdits)
-                .set({ itemCount: sql`${bulkEdits.itemCount} + ${items.length}` })
-                .where(and(eq(bulkEdits.tenantId, tenantId), eq(bulkEdits.id, editId)));
-        });
+        await this.tenantDb.withTenant(tenantId, (tx) => this.addItemsWithinTx(tx, tenantId, editId, items));
+    }
+
+    /** v0.1.526 — en la MISMA transacción que escribe las filas (el import): o queda todo, o nada. */
+    async addItemsWithinTx(tx: Tx, tenantId: number, editId: number, items: BulkItemInput[]): Promise<void> {
+        if (items.length === 0) return;
+        await tx.insert(bulkEditItems).values(
+            items.map((i) => ({
+                tenantId,
+                bulkEditId: editId,
+                recordId: i.recordId ?? null,
+                externalId: i.externalId ?? null,
+                parentExternalId: i.parentExternalId ?? null,
+                title: i.title.slice(0, 300),
+                before: i.before,
+                after: i.after,
+            })),
+        );
+        await tx
+            .update(bulkEdits)
+            .set({ itemCount: sql`${bulkEdits.itemCount} + ${items.length}` })
+            .where(and(eq(bulkEdits.tenantId, tenantId), eq(bulkEdits.id, editId)));
+    }
+
+    /** Fila del archivo → id del registro que creó (una importación retomada en otro proceso). */
+    async importedRows(tenantId: number, editId: number): Promise<Map<number, number>> {
+        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .select({ recordId: bulkEditItems.recordId, after: bulkEditItems.after })
+                .from(bulkEditItems)
+                .where(and(eq(bulkEditItems.tenantId, tenantId), eq(bulkEditItems.bulkEditId, editId))),
+        );
+        const out = new Map<number, number>();
+        for (const r of rows) {
+            const row = Number(r.after.row);
+            if (r.recordId !== null && Number.isInteger(row)) out.set(row, r.recordId);
+        }
+        return out;
+    }
+
+    /** La fecha de cada registro importado, después de colgarlos de su padre. */
+    async refreshImported(tenantId: number, editId: number): Promise<void> {
+        await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx.execute(sql`
+                UPDATE bulk_edit_items i
+                SET after = i.after || jsonb_build_object('updated_at', to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+                FROM records r
+                WHERE i.tenant_id = ${tenantId} AND i.bulk_edit_id = ${editId} AND r.id = i.record_id AND r.tenant_id = i.tenant_id`),
+        );
     }
 
     // ── Consulta ────────────────────────────────────────────────────────────
@@ -212,18 +247,48 @@ export class BulkHistoryService {
         const edit = await this.loadEdit(tenantId, actor, listIdOrSlug, editId);
         const items = await this.pendingItems(tenantId, edit.id, itemIds.slice(0, BULK_REVERT_CHUNK));
         const result = await this.reverterFor(edit.kind).apply(tenantId, actor, edit, items, force);
-        if (result.reverted > 0) {
-            await this.audit.log({
-                tenantId,
-                userId: actor.userId,
-                action: 'bulk_edit.revert',
-                targetType: 'list',
-                targetId: edit.listId,
-                targetLabel: '',
-                meta: { edit_id: edit.id, kind: edit.kind, reverted: result.reverted, forced: force },
-            });
-        }
+        if (result.reverted > 0) await this.auditRevert(tenantId, actor, edit, result.reverted, force);
         return result;
+    }
+
+    /**
+     * Deshacer se pide por bloques: la auditoría lo cuenta como UNA acción y va
+     * sumando (con uno por bloque, deshacer una importación grande la llenaba
+     * de cientos de líneas iguales).
+     */
+    private async auditRevert(tenantId: number, actor: Actor, edit: BulkEditHeader, reverted: number, force: boolean): Promise<void> {
+        try {
+            await this.tenantDb.withTenant(tenantId, async (tx) => {
+                const recent = await tx
+                    .select({ id: auditLog.id, action: auditLog.action, userId: auditLog.userId, meta: auditLog.meta, createdAt: auditLog.createdAt })
+                    .from(auditLog)
+                    .where(eq(auditLog.tenantId, tenantId))
+                    .orderBy(desc(auditLog.id))
+                    .limit(20);
+                const same = recent.find(
+                    (r) => r.action === 'bulk_edit.revert' && r.userId === actor.userId && r.meta.edit_id === edit.id && Date.now() - r.createdAt.getTime() < AUDIT_MERGE_MS,
+                );
+                if (same) {
+                    await tx
+                        .update(auditLog)
+                        .set({ meta: { ...same.meta, reverted: (Number(same.meta.reverted) || 0) + reverted, forced: same.meta.forced === true || force } })
+                        .where(and(eq(auditLog.tenantId, tenantId), eq(auditLog.id, same.id)));
+                    return;
+                }
+                const [list] = await tx.select({ name: lists.name }).from(lists).where(and(eq(lists.tenantId, tenantId), eq(lists.id, edit.listId))).limit(1);
+                await this.audit.logInTx(tx, {
+                    tenantId,
+                    userId: actor.userId,
+                    action: 'bulk_edit.revert',
+                    targetType: 'list',
+                    targetId: edit.listId,
+                    targetLabel: list?.name ?? '',
+                    meta: { edit_id: edit.id, kind: edit.kind, reverted, forced: force },
+                });
+            });
+        } catch (err) {
+            this.logger.warn(`No se pudo registrar en la auditoría: ${err instanceof Error ? err.message : String(err)}`);
+        }
     }
 
     /** Marca filas como revertidas y actualiza el contador de la edición. */

@@ -1180,7 +1180,7 @@ export class AutomationEngine {
         if (!parsed.success) return null;
         try {
             return await svc.readScoped(auto.tenantId, SYSTEM_ACTOR, String(auto.listId), async (tx, scope) => {
-                const where = scope.where({ filter_tree: parsed.data });
+                const where = await scope.where({ filter_tree: parsed.data });
                 return where ? fn(tx, where) : null;
             });
         } catch (err) {

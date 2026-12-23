@@ -8,6 +8,7 @@ import {
 } from '@imagina-base/shared';
 import { io, type Socket } from 'socket.io-client';
 import { useSession } from '@/cloud/session';
+import { presence } from '@/lib/presence/presenceClient';
 import { SESSION_RENEWED } from '@/lib/safety/store';
 import { createRealtimeInvalidator, mergeRtEvents } from '@/cloud/realtimeInvalidate';
 
@@ -42,7 +43,12 @@ export function useRealtime(): void {
         // Mismo origen que el HTTP (el dev server proxya /socket.io al backend).
         const socket: Socket = io({ withCredentials: true, path: '/socket.io' });
 
-        const join = () => socket.emit(RT_EVENT_JOIN, { tenantId });
+        // ADR-S128 — la presencia empieza cuando el servidor nos dejó entrar.
+        let mounted = true;
+        const join = () =>
+            socket.emit(RT_EVENT_JOIN, { tenantId }, (res?: { ok?: boolean }) => {
+                if (mounted && res?.ok === true) presence.connect(socket);
+            });
 
         // Qué se vuelve a pedir con cada aviso (y cuándo NO): `realtimeInvalidate`.
         const invalidator = createRealtimeInvalidator(qc);
@@ -79,6 +85,7 @@ export function useRealtime(): void {
         };
         const onDisconnect = (reason: string): void => {
             window.clearTimeout(catchUpTimer);
+            presence.disconnect();
             if (reason === 'io server disconnect') {
                 kickedTimer = window.setTimeout(() => socket.connect(), KICKED_RETRY_MS * (1 + Math.random()));
             }
@@ -93,6 +100,7 @@ export function useRealtime(): void {
         window.addEventListener(SESSION_RENEWED, onRenewed);
 
         const onVisibility = (): void => {
+            presence.setHidden(document.hidden);
             if (document.hidden) return;
             invalidator.onVisible();
             catchUp();
@@ -124,6 +132,8 @@ export function useRealtime(): void {
         });
 
         return () => {
+            mounted = false;
+            presence.disconnect();
             if (flushTimer !== null) window.clearTimeout(flushTimer);
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener(SESSION_RENEWED, onRenewed);

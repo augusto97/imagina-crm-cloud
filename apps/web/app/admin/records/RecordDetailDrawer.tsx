@@ -64,6 +64,7 @@ import { useDescriptionDraft } from './description/descriptionDraft';
 import { RecordFieldsForm } from './RecordFieldsForm';
 import { RecordGoneNotice } from './RecordGone';
 import { RecordSubtasks } from './RecordSubtasks';
+import { PendingPresence, RecordPresence, RecordPresenceAvatars, pendingEdits } from './presence/RecordPresence';
 import { isCloseCancelled } from './dependencies/closeGuard';
 import { RecordDependencies } from './dependencies/RecordDependencies';
 import { RecordApprovals } from '@/admin/approvals/RecordApprovals';
@@ -84,13 +85,11 @@ import { lockedReasonsFor, mirrorSourceOf, recordGoneInSource, useStoreRules } f
 import { titleFieldOf } from '@/lib/recordTitle';
 import { RecordDuplicateBanner } from './duplicates/DuplicateHints';
 import { RecordMetaGrid } from './RecordMetaGrid';
-import { parseUtcDate } from '@/lib/utcDate';
 import { useRecordDraft } from './recordDraft';
 import { PendingUploadsProvider, usePendingUploads } from './pendingUploads';
 import { describeSaveError, focusFirstFieldError, SaveErrorNotice } from './saveErrors';
 import type { SaveState } from './saveQueue';
 
-import { formatLongDate } from '@/lib/tenantFormat';
 import { managedLockedReasons, useManagedFields } from '@/admin/records/managedFields';
 import { readonlyLockedReasons, useReadonlyFieldIds } from '@/admin/records/fieldAccess';
 import { useRecordReach } from '@/admin/records/listAccess';
@@ -155,15 +154,6 @@ function readAsidePref(): boolean {
     } catch {
         return true;
     }
-}
-
-/** Timestamps del API vienen naive-UTC (`YYYY-MM-DD HH:MM:SS`). */
-function formatCreatedDate(value: string | null | undefined): string {
-    if (!value) return '—';
-    const d = parseUtcDate(value);
-    return Number.isNaN(d.getTime())
-        ? value
-        : formatLongDate(d);
 }
 
 /**
@@ -740,6 +730,8 @@ export function RecordDetailDrawer({
     return (
         <RecordFinishedContext.Provider value={recordFinished}>
         <PendingUploadsProvider tracker={uploads.tracker}>
+        <RecordPresence listId={listId} recordId={open ? record.id : undefined} fields={fields}>
+        <PendingPresence edits={designed ? [] : pendingEdits(fields, draft.patch(), descDraft.dirty)} />
         <Sheet
             open={open}
             onOpenChange={(next) => {
@@ -759,6 +751,12 @@ export function RecordDetailDrawer({
                     <DialogPrimitive.Content
                         ref={contentRef}
                         data-testid="imcrm-record-modal"
+                        // El foco, en la ventana y no en su primer botón: era el
+                        // del estado, y ↓ (siguiente registro) abría su menú.
+                        onOpenAutoFocus={(e) => {
+                            e.preventDefault();
+                            contentRef.current?.focus({ preventScroll: true });
+                        }}
                         // Esc cierra la capa MÁS CERCANA: un menú propio
                         // abierto, después el campo donde se escribe y recién
                         // ahí la ficha (preguntando si hay cambios).
@@ -781,7 +779,7 @@ export function RecordDetailDrawer({
                             'imcrm-flex imcrm-h-[100dvh] imcrm-w-screen imcrm-flex-col imcrm-overflow-hidden',
                             'sm:imcrm-h-[88vh] sm:imcrm-w-[min(1150px,94vw)] sm:imcrm-rounded-lg sm:imcrm-border',
                             'imcrm-border-border imcrm-bg-card imcrm-text-card-foreground imcrm-shadow-imcrm-xl',
-                            'imcrm-animate-imcrm-scale-in',
+                            'imcrm-animate-imcrm-scale-in imcrm-outline-none',
                         )}
                     >
                         {/* ——— Barra superior full-width (patrón ClickUp) ——— */}
@@ -809,15 +807,18 @@ export function RecordDetailDrawer({
                                 </div>
                             )}
                             <SheetDescription className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate imcrm-text-[13px] imcrm-text-muted-foreground">
-                                {(listName ?? listSlug) !== undefined && (
-                                    <>
-                                        {listName ?? listSlug}
-                                        <span className="imcrm-mx-1.5 imcrm-text-muted-foreground">/</span>
-                                    </>
-                                )}
-                                {/* El NOMBRE del registro, no su id (el id va aparte). */}
-                                <span className="imcrm-text-foreground/80">{title}</span>
-                                <span className="imcrm-ml-1.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">#{record.id}</span>
+                                {/* En el teléfono no cabe («T…»): el título va justo debajo. */}
+                                <span className="max-sm:imcrm-sr-only">
+                                    {(listName ?? listSlug) !== undefined && (
+                                        <>
+                                            {listName ?? listSlug}
+                                            <span className="imcrm-mx-1.5 imcrm-text-muted-foreground">/</span>
+                                        </>
+                                    )}
+                                    {/* El NOMBRE del registro, no su id (el id va aparte). */}
+                                    <span className="imcrm-text-foreground/80">{title}</span>
+                                    <span className="imcrm-ml-1.5 imcrm-font-mono imcrm-text-[11px] imcrm-text-muted-foreground">#{record.id}</span>
+                                </span>
                             </SheetDescription>
                             {statusField && (
                                 <RecordStatusControl
@@ -829,13 +830,7 @@ export function RecordDetailDrawer({
                                     statusTime={view.data?.status_time ?? null}
                                 />
                             )}
-                            <span className="imcrm-hidden imcrm-shrink-0 imcrm-text-xs imcrm-text-muted-foreground xl:imcrm-inline">
-                                {sprintf(
-                                    /* translators: %s: fecha de creación del registro */
-                                    __('Se creó el %s'),
-                                    formatCreatedDate(record.created_at),
-                                )}
-                            </span>
+                            <RecordPresenceAvatars compact={phoneBar} />
                             {designed && <SaveStatus state={designedState} onRetry={() => saveRef.current?.retry()} idleText={__('Guardado')} />}
                             {view.ready && actionsBar}
                             {designed && canDesign && !phoneBar && (
@@ -1003,7 +998,6 @@ export function RecordDetailDrawer({
                                                 }
                                                 fallback={title}
                                                 editable={canEditRecords && !(titleField && lockedReasons[titleField.slug])}
-                                                className="imcrm--ml-1.5"
                                             />
                                         </div>
                                     </SheetTitle>
@@ -1347,6 +1341,7 @@ export function RecordDetailDrawer({
                 </div>
             </DialogPrimitive.Portal>
         </Sheet>
+        </RecordPresence>
         </PendingUploadsProvider>
         </RecordFinishedContext.Provider>
     );

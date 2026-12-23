@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState, type RefObject } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 
+import { rowSpacers } from '../grid/windowing';
 import type { RowDensity } from '../recordsState';
 import { MAIN_SCROLLER_ID } from './stickyTop';
 
@@ -17,19 +18,21 @@ export function estimatedRowHeight(density: RowDensity | null | undefined): numb
 const FIRST_PAINT_ROWS = 30;
 
 export interface MainVirtualRows {
-    /** Si la ventana está activa (si no, se dibujan todas las filas). */
-    active: boolean;
-    /** Índices a dibujar, en orden. */
-    items: Array<{ index: number; key: string | number | bigint }>;
-    paddingTop: number;
-    paddingBottom: number;
-    /** Ref para cada `<tr>` (sólo mide de verdad cuando `measure` está activo). */
-    measureElement: (el: Element | null) => void;
+    /** Filas a dibujar, en orden; `before` = alto (px) del relleno que va antes. */
+    items: Array<{ index: number; before: number }>;
+    /** Alto (px) del relleno después de la última. */
+    after: number;
+    /** Alto que lleva cada `<tr>`; `undefined` = el de su contenido. */
+    rowHeight: number | undefined;
+    /** Ref para cada `<tr>` (sólo con filas de alto variable). */
+    measureElement: ((el: Element | null) => void) | undefined;
     /** v0.1.286 — lleva una fila a la vista (navegación con teclado). */
     scrollToIndex: (index: number) => void;
 }
 
 const noop = (): void => undefined;
+const NO_ROWS: readonly number[] = [];
+const allRows = (count: number): MainVirtualRows['items'] => Array.from({ length: count }, (_, index) => ({ index, before: 0 }));
 
 /**
  * Ventana de filas contra el scroll del `<main>` (el único scroll vertical de
@@ -55,6 +58,15 @@ export function useMainVirtualRows(
         overscan?: number;
         /** Filas de alto variable ("Ajustar texto"): medir cada una. */
         measure?: boolean;
+        /** Filas que se dibujan aunque no se vean (la celda elegida, la que se edita). */
+        pinned?: readonly number[];
+        /**
+         * Cambia cuando la fila pasa a mostrar OTRAS columnas (tabla ancha, ver
+         * `useColumnWindow`); `null` = las muestra todas. Una columna con
+         * contenido más alto agrandaría las filas al entrar y la página daría
+         * saltos: el alto queda fijo en el mayor que se haya visto.
+         */
+        columnsKey?: string | null;
     } = {},
 ): MainVirtualRows {
     const threshold = opts.threshold ?? 30;
@@ -84,9 +96,22 @@ export function useMainVirtualRows(
         return () => ro.disconnect();
     }, [bodyRef, wanted]);
 
+    const pinnedKey = (opts.pinned ?? NO_ROWS).filter((i) => i >= 0 && i < count).join(',');
+    const rangeExtractor = useCallback(
+        (range: Range): number[] => {
+            const visible = defaultRangeExtractor(range);
+            if (pinnedKey === '') return visible;
+            return [...new Set([...visible, ...pinnedKey.split(',').map(Number)])].sort((a, b) => a - b);
+        },
+        [pinnedKey],
+    );
     const virtualizer = useVirtualizer({
         count,
+        rangeExtractor,
         getScrollElement: () => scrollEl ?? null,
+        // Al engancharse, el virtualizador ESCRIBE esta posición en el <main>: con
+        // el 0 de siempre, abrir un grupo con la página desplazada saltaba arriba.
+        initialOffset: () => scrollEl?.scrollTop ?? 0,
         estimateSize: () => rowHeight,
         scrollMargin,
         overscan: opts.overscan ?? 10,
@@ -102,35 +127,35 @@ export function useMainVirtualRows(
         if (h > 0 && Math.abs(h - rowHeight) > 0.5) setRowHeight(h);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [measureEach, wanted, scrollEl, estimate]);
+    const columnsKey = opts.columnsKey ?? null;
+    useEffect(() => {
+        if (measureEach || columnsKey === null) return;
+        // Al parar: medir en cada tramo obligaba a calcular la página en el acto.
+        const t = window.setTimeout(() => {
+            let max = 0;
+            for (const tr of bodyRef.current?.querySelectorAll('tr[data-index]') ?? []) max = Math.max(max, tr.getBoundingClientRect().height);
+            setRowHeight((h) => (max > h + 0.5 ? max : h));
+        }, 120);
+        return () => window.clearTimeout(t);
+    }, [bodyRef, columnsKey, measureEach]);
     useLayoutEffect(() => {
         virtualizer.measure();
     }, [rowHeight, measureEach, virtualizer]);
 
-    if (!wanted || scrollEl === null) {
-        return { active: false, items: [], paddingTop: 0, paddingBottom: 0, measureElement: noop, scrollToIndex: noop };
-    }
+    const fixed = { rowHeight: measureEach || columnsKey === null ? undefined : rowHeight, measureElement: undefined };
+    if (!wanted || scrollEl === null) return { ...fixed, items: allRows(count), after: 0, scrollToIndex: noop };
     if (scrollEl === undefined) {
         // Primer render: una ventana fija desde arriba, sin medir nada.
         const n = Math.min(count, FIRST_PAINT_ROWS);
-        return {
-            active: true,
-            items: Array.from({ length: n }, (_, index) => ({ index, key: index })),
-            paddingTop: 0,
-            paddingBottom: (count - n) * rowHeight,
-            measureElement: noop,
-            scrollToIndex: noop,
-        };
+        return { ...fixed, items: allRows(n), after: (count - n) * rowHeight, scrollToIndex: noop };
     }
     const items = virtualizer.getVirtualItems();
-    const total = virtualizer.getTotalSize();
-    const first = items[0];
-    const last = items[items.length - 1];
+    const { before, after } = rowSpacers(items, virtualizer.getTotalSize(), scrollMargin);
     return {
-        active: true,
-        items: items.map((v) => ({ index: v.index, key: v.key })),
-        paddingTop: first ? Math.max(0, first.start - scrollMargin) : 0,
-        paddingBottom: last ? Math.max(0, total - (last.end - scrollMargin)) : 0,
-        measureElement: measureEach ? virtualizer.measureElement : noop,
+        ...fixed,
+        items: items.map((v, i) => ({ index: v.index, before: before[i]! })),
+        after,
+        measureElement: measureEach ? virtualizer.measureElement : undefined,
         scrollToIndex: (index) => virtualizer.scrollToIndex(index, { align: 'auto' }),
     };
 }

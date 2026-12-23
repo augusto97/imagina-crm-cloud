@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { XlsxSheetInfo } from '@imagina-base/shared';
+import type { ImportRowMap, XlsxSheetInfo } from '@imagina-base/shared';
 
 import { __ } from '@/lib/i18n';
 import { readTextFile } from '@/lib/readTextFile';
@@ -18,6 +18,8 @@ export interface PreparedSpreadsheet {
     csv: string;
     source: 'csv' | 'xlsx';
     fileName: string;
+    /** v0.1.526 — en qué fila de la hoja está cada una (sólo si no coinciden con las del texto). */
+    rowMap?: ImportRowMap;
     /** Sólo Excel. */
     xlsx?: XlsxImportNotes;
 }
@@ -70,7 +72,7 @@ function loadReader(): Promise<typeof import('./readSpreadsheet')> {
  * Abre el archivo: un CSV va directo a `onReady`; una planilla con UNA hoja
  * también; con varias, queda en `pending` hasta que se elige la hoja.
  */
-export function useSpreadsheetFile(onReady: (prepared: PreparedSpreadsheet) => void | Promise<void>) {
+export function useSpreadsheetFile(onReady: (prepared: PreparedSpreadsheet) => void | Promise<void>, maxRows: number) {
     const [pending, setPending] = useState<PendingBook | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [reading, setReading] = useState(false);
@@ -93,6 +95,7 @@ export function useSpreadsheetFile(onReady: (prepared: PreparedSpreadsheet) => v
                     csv: table.csv,
                     source: 'xlsx',
                     fileName,
+                    rowMap: table.rowMap,
                     xlsx: {
                         sheetName: table.sheetName,
                         sheetCount: book.sheets.length,
@@ -136,7 +139,7 @@ export function useSpreadsheetFile(onReady: (prepared: PreparedSpreadsheet) => v
             setReading(true);
             try {
                 const { openBook } = await loadReader();
-                const book = await openBook(file);
+                const book = await openBook(file, maxRows);
                 bookRef.current = book;
                 // Una sola hoja: directo. Con varias (aunque haya ocultas) se elige.
                 if (book.sheets.length === 1) {
@@ -151,7 +154,7 @@ export function useSpreadsheetFile(onReady: (prepared: PreparedSpreadsheet) => v
                 setReading(false);
             }
         },
-        [convert, onReady],
+        [convert, onReady, maxRows],
     );
 
     const chooseSheet = useCallback(

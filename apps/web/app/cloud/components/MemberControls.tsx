@@ -35,7 +35,7 @@ export interface CustomRoleOption {
 
 const ROLE_HINTS: Record<StaffRole, string> = {
     admin: 'Todo, incluidos miembros, plan y ajustes de la empresa',
-    manager: 'Listas, campos, vistas y automatizaciones',
+    manager: 'Trabaja con todos los registros y arma vistas y tableros',
     agent: 'Trabaja con los registros según los permisos de cada lista',
     viewer: 'Sólo mira',
 };
@@ -90,8 +90,8 @@ export function RoleSelect({
             data-testid="member-role-select"
             className={
                 compact
-                    ? 'imcrm-h-8 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-2 imcrm-text-sm'
-                    : 'imcrm-h-9 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-2 imcrm-text-sm'
+                    ? 'imcrm-h-8 imcrm-max-w-[11rem] imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-pl-2 imcrm-pr-7 imcrm-text-sm max-sm:imcrm-h-10'
+                    : 'imcrm-h-9 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-pl-2 imcrm-pr-7 imcrm-text-sm max-sm:imcrm-h-10'
             }
         >
             {customRoles.length > 0 ? (
@@ -220,7 +220,11 @@ export function MemberInviteForm({
                     {__('Invitar')}
                 </Button>
             </form>
-            {error && <p className="imcrm-text-sm imcrm-text-destructive">{error}</p>}
+            {error && (
+                <p role="alert" className="imcrm-text-sm imcrm-text-destructive">
+                    {error}
+                </p>
+            )}
             {notice && (
                 <p role="status" className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-sm imcrm-text-success">
                     <MailPlus className="imcrm-mt-0.5 imcrm-h-4 imcrm-w-4 imcrm-shrink-0" aria-hidden />
@@ -294,7 +298,7 @@ export function MemberRow({
     const remove = async (): Promise<void> => {
         const ok = await confirm({
             title: `${__('¿Quitar a')} ${member.name}?`,
-            description: __('Deja de tener acceso a esta empresa al instante. Su cuenta y lo que escribió quedan; puedes volver a sumarla cuando quieras.'),
+            description: __('Deja de entrar a esta empresa al instante, y se borran los accesos que tenía sólo para sí en alguna lista. Su cuenta y lo que escribió quedan; puedes volver a sumarla cuando quieras.'),
             confirmLabel: __('Quitar'),
             destructive: true,
         });
@@ -307,7 +311,7 @@ export function MemberRow({
             data-email={member.email}
             className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-rounded-lg imcrm-px-2 imcrm-py-2 imcrm-transition-colors hover:imcrm-bg-muted/40"
         >
-            <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-2.5">
+            <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-basis-48 imcrm-items-center imcrm-gap-2.5">
                 <Avatar name={member.name} />
                 <div className="imcrm-min-w-0">
                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5 imcrm-text-sm imcrm-font-medium">
@@ -330,10 +334,14 @@ export function MemberRow({
                         )}
                     </div>
                     <div className="imcrm-truncate imcrm-text-xs imcrm-text-muted-foreground">{member.email}</div>
-                    {error && <div className="imcrm-text-xs imcrm-text-destructive">{error}</div>}
+                    {error && (
+                        <div role="alert" className="imcrm-text-xs imcrm-text-destructive">
+                            {error}
+                        </div>
+                    )}
                 </div>
             </div>
-            <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
+            <div className="imcrm-ml-auto imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                 {member.pending && staff && (
                     <Button
                         variant="ghost"
@@ -374,7 +382,8 @@ export function MemberRow({
                         onClick={() => void remove()}
                         disabled={busy !== null}
                         aria-label={`${__('Quitar a')} ${member.name}`}
-                        className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-destructive/10 hover:imcrm-text-destructive disabled:imcrm-opacity-50"
+                        title={__('Quitar de la empresa')}
+                        className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-destructive/10 hover:imcrm-text-destructive disabled:imcrm-opacity-50 max-sm:imcrm-h-10 max-sm:imcrm-w-10"
                     >
                         {busy === 'remove' ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <X className="imcrm-h-4 imcrm-w-4" />}
                     </button>

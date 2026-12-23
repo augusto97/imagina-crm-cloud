@@ -181,6 +181,31 @@ describe('estructura en lote: mover, duplicar y borrar (v0.1.220)', () => {
         expect((await history.revertPreview(tenantId, admin, 'tareas', res.edit_id!)).total).toBe(0);
     });
 
+    it('borrar varios de una vez: cada uno con su motivo si no se puede, y su actividad', async () => {
+        const uno = await task(admin, 'Tanda uno');
+        const hija = await task(admin, 'Hija de uno', {}, uno.id);
+        const dos = await task(admin, 'Tanda dos');
+        const { removed, failed } = await recs.removeMany(tenantId, admin, 'tareas', [uno.id, dos.id, 999_999]);
+        expect([...removed].sort()).toEqual([uno.id, dos.id].sort());
+        expect([...failed.keys()]).toEqual([999_999]);
+        await expect(recs.get(tenantId, admin, 'tareas', hija.id)).rejects.toThrow();
+        const logged = await withTenant(pg.db, tenantId, (tx) => tx.select({ id: activity.recordId }).from(activity).where(eq(activity.action, 'record_deleted')));
+        expect(logged.map((l) => l.id)).toEqual(expect.arrayContaining([uno.id, dos.id]));
+    });
+
+    it('si hay más del tope: eliminar toma los primeros; editar, no (nadie sabría cuáles cambiaron)', async () => {
+        const ids = [];
+        for (const n of [1, 2, 3]) ids.push((await task(admin, `Tope ${n}`)).id);
+        const filter = {
+            filter_tree: { type: 'group' as const, logic: 'and' as const, children: [{ type: 'condition' as const, field_id: f.titulo!.id, op: 'contains' as const, value: 'Tope' }] },
+            search: '',
+            include_subtasks: false,
+        };
+        const some = await recs.bulkRows(tenantId, admin, 'tareas', filter, 2, 'delete');
+        expect({ total: some.total, ids: some.rows.map((r) => r.id) }).toEqual({ total: 3, ids: ids.slice(0, 2) });
+        await expect(recs.bulkRows(tenantId, admin, 'tareas', filter, 2)).rejects.toThrow('Son 3 registros');
+    });
+
     it('duplicar con subtareas copia lo escribible y deshacer borra las copias no tocadas', async () => {
         const p = await task(admin, 'Original', { [key('horas')]: 5 });
         await task(admin, 'Sub 1', {}, p.id);

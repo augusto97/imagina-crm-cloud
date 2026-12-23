@@ -100,6 +100,14 @@ export class ActivityService {
     }
 
     /** Escribe una entrada DENTRO del tx de la mutación (atómico). */
+    /** v0.1.526 — la misma acción sobre muchos registros de una lista (una sola escritura). */
+    logManyInTx(tx: Tx, params: { tenantId: number; listId: number; recordIds: readonly number[]; userId: number | null; action: ActivityAction }): Promise<void> {
+        return this.repo.logMany(
+            tx,
+            params.recordIds.map((recordId) => ({ tenantId: params.tenantId, listId: params.listId, recordId, userId: params.userId, action: params.action, diff: {} })),
+        );
+    }
+
     logInTx(
         tx: Tx,
         params: {

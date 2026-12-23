@@ -292,7 +292,7 @@ function ClientRow({ client: c, onRename, onBilling }: { client: AgencyClient; o
             >
                 {initials(c.name)}
             </span>
-            <div className="imcrm-min-w-0 imcrm-flex-1">
+            <div className="imcrm-min-w-[10rem] imcrm-flex-1">
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
                     <span className="imcrm-truncate imcrm-font-medium" data-testid="agency-client-name">{c.name}</span>
                     <Badge

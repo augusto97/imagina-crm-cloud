@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, CheckCircle2, FileSpreadsheet, FileUp, KeyRound, Loader2, Undo2, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, FileSpreadsheet, KeyRound, Loader2, Undo2, X } from 'lucide-react';
 import {
+    BACKGROUND_FROM,
+    FILE_IMPORT_CONTENT_TYPE,
     IMPORT_ID_COLUMN,
     IMPORT_MATCH_BY_ID,
     IMPORT_MATCH_TYPES,
     IMPORT_PARENT_COLUMN,
     IMPORT_UPDATE_CHUNK,
+    IMPORT_UPDATE_MAX_ROWS,
     type ImportCsvPreviewResult,
     type ImportUpdatePreview,
     type ImportUpdateResult,
 } from '@imagina-base/shared';
 
+import { JobRunActions, JobRunPanel } from '@/admin/jobs/JobParts';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
+import { useJobRun } from '@/hooks/useBackgroundJobs';
 import type { BulkApplyProgress } from '@/hooks/useBulkEdit';
 import { bulkHistoryKeys } from '@/hooks/useBulkHistory';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
@@ -23,9 +28,9 @@ import { __, _n, sprintf } from '@/lib/i18n';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
+import { FileDrop } from '../import/FileDrop';
 import { SheetChooser, XlsxNotesBanner } from '../import/SheetChooser';
 import {
-    SPREADSHEET_ACCEPT,
     tooLargeMessage,
     useSpreadsheetFile,
     type PreparedSpreadsheet,
@@ -44,7 +49,10 @@ interface CsvUpdateDialogProps {
     isLocked?: (fieldId: number) => boolean;
 }
 
-type Phase = 'upload' | 'setup' | 'preview' | 'applying' | 'done';
+type Phase = 'upload' | 'setup' | 'preview' | 'applying' | 'job' | 'done';
+
+/** Un archivo grande pasa del tope general de un pedido: viaja con el tipo propio de los archivos. */
+const FILE_BODY = { contentType: FILE_IMPORT_CONTENT_TYPE };
 
 /**
  * Actualizar registros desde un archivo (v0.1.219): «la lista de precios del
@@ -71,9 +79,14 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [undoOpen, setUndoOpen] = useState(false);
+    // v0.1.526 — con muchas filas lo hace el servidor: la ventana se puede cerrar.
+    const jobRun = useJobRun();
+    const undoEditId = result?.edit_id ?? jobRun.job?.edit_id ?? null;
+    const resetJob = jobRun.reset;
     // v0.1.299 — una planilla de Excel: la hoja elegida, convertida.
     const [source, setSource] = useState<'csv' | 'xlsx'>('csv');
     const [xlsxNotes, setXlsxNotes] = useState<XlsxImportNotes | undefined>(undefined);
+    const [rowMap, setRowMap] = useState<PreparedSpreadsheet['rowMap']>(undefined);
 
     useEffect(() => {
         if (!open) return;
@@ -91,7 +104,8 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
         setUndoOpen(false);
         setSource('csv');
         setXlsxNotes(undefined);
-    }, [open]);
+        resetJob();
+    }, [open, resetJob]);
 
     const writable = useMemo(
         () => (info?.fields ?? []).filter((f) => !(isLocked?.(f.id) ?? false)),
@@ -109,9 +123,10 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
         setCsv(text);
         setSource(prepared.source);
         setXlsxNotes(prepared.xlsx);
+        setRowMap(prepared.rowMap);
         setBusy(true);
         try {
-            const res = await api.post<ImportCsvPreviewResult>(`/lists/${listId}/import/preview`, { csv: text, mode: 'update', source: prepared.source });
+            const res = await api.post<ImportCsvPreviewResult>(`/lists/${listId}/import/preview`, { csv: text, mode: 'update', source: prepared.source }, FILE_BODY);
             const p = res.data;
             setInfo(p);
             // La columna clave: «ID» si el archivo salió del export; si no,
@@ -154,7 +169,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
         }
     }, [listId, isLocked]);
 
-    const sheet = useSpreadsheetFile(onReady);
+    const sheet = useSpreadsheetFile(onReady, IMPORT_UPDATE_MAX_ROWS);
 
     const body = (extra: Record<string, unknown> = {}) => {
         const clean: Record<string, string> = {};
@@ -166,6 +181,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
             mode: upsert ? 'upsert' : 'update',
             clear_empty: clearEmpty,
             source,
+            row_map: rowMap,
             ...extra,
         };
     };
@@ -174,7 +190,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
         setError(null);
         setBusy(true);
         try {
-            const res = await api.post<ImportUpdatePreview>(`/lists/${listId}/import/update/preview`, body());
+            const res = await api.post<ImportUpdatePreview>(`/lists/${listId}/import/update/preview`, body(), FILE_BODY);
             setPreview(res.data);
             setPhase('preview');
         } catch (err) {
@@ -186,6 +202,17 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
 
     const runApply = async (): Promise<void> => {
         if (!preview) return;
+        if (preview.total_rows > BACKGROUND_FROM) {
+            setError(null);
+            setPhase('job');
+            try {
+                await jobRun.start({ kind: 'import_update', list: String(listId), file_name: fileName || undefined, input: body() as never });
+            } catch (err) {
+                setError(err instanceof ApiError && err.status === 413 ? tooLargeMessage() : err instanceof Error ? err.message : __('Error desconocido'));
+                setPhase('preview');
+            }
+            return;
+        }
         setPhase('applying');
         const total = preview.total_rows;
         const out: ImportUpdateResult = { updated: 0, created: 0, unchanged: 0, unmatched: 0, failed: [], edit_id: null };
@@ -196,6 +223,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                     await api.post<ImportUpdateResult>(
                         `/lists/${listId}/import/update`,
                         body({ row_offset: offset, row_limit: IMPORT_UPDATE_CHUNK, ...(out.edit_id ? { edit_id: out.edit_id } : {}) }),
+                        FILE_BODY,
                     )
                 ).data;
                 out.edit_id = res.edit_id ?? out.edit_id;
@@ -245,7 +273,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                         </div>
                         {phase !== 'applying' && (
                             <Dialog.Close asChild>
-                                <button type="button" aria-label={__('Cerrar')} className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent">
+                                <button type="button" aria-label={__('Cerrar')} className="imcrm-tap imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent">
                                     <X className="imcrm-h-4 imcrm-w-4" />
                                 </button>
                             </Dialog.Close>
@@ -269,36 +297,20 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                         )}
 
                         {phase === 'upload' && sheet.pending === null && (
-                            <label
-                                className={cn(
-                                    'imcrm-flex imcrm-cursor-pointer imcrm-flex-col imcrm-items-center imcrm-justify-center imcrm-gap-3 imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-bg-muted/20 imcrm-p-10 imcrm-text-center hover:imcrm-bg-muted/40',
-                                    (busy || sheet.reading) && 'imcrm-pointer-events-none imcrm-opacity-60',
+                            <FileDrop
+                                busy={busy || sheet.reading}
+                                title={__('Elige un archivo o suéltalo aquí')}
+                                hint={sprintf(
+                                    __('Tiene que tener una columna que identifique cada registro: el ID (la que trae la exportación de esta lista) o un campo único como el SKU o el email. Hasta %s filas.'),
+                                    formatNumber(IMPORT_UPDATE_MAX_ROWS),
                                 )}
-                            >
-                                <FileUp className="imcrm-h-8 imcrm-w-8 imcrm-text-muted-foreground" />
-                                <span className="imcrm-text-sm imcrm-font-medium">{__('Elige un archivo Excel (.xlsx) o CSV')}</span>
-                                <span className="imcrm-max-w-md imcrm-text-xs imcrm-text-muted-foreground">
-                                    {__('Tiene que tener una columna que identifique cada registro: el ID (la que trae la exportación de esta lista) o un campo único como el SKU o el email. Hasta 5.000 filas.')}
-                                </span>
-                                {(busy || sheet.reading) && <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />}
-                                <input
-                                    type="file"
-                                    aria-label={__('Elegir el archivo')}
-                                    accept={SPREADSHEET_ACCEPT}
-                                    className="imcrm-sr-only"
-                                    disabled={busy || sheet.reading}
-                                    onChange={(e) => {
-                                        const f = e.target.files?.[0];
-                                        e.target.value = '';
-                                        if (f) {
-                                            setError(null);
-                                            setFileName(f.name);
-                                            void sheet.openFile(f);
-                                        }
-                                    }}
-                                    data-testid="imcrm-csv-update-file"
-                                />
-                            </label>
+                                onFile={(f) => {
+                                    setError(null);
+                                    setFileName(f.name);
+                                    void sheet.openFile(f);
+                                }}
+                                testId="imcrm-csv-update-file"
+                            />
                         )}
 
                         {phase === 'setup' && info && (
@@ -438,7 +450,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                                 </div>
                                 <p className="imcrm-text-xs imcrm-text-muted-foreground">
                                     {sprintf(__('Emparejado por %s.'), matchLabel)}
-                                    {preview.truncated && ` ${__('El archivo pasa de 5.000 filas: se procesan las primeras 5.000.')}`}
+                                    {preview.truncated && ` ${sprintf(__('El archivo pasa de %1$s filas: se procesan las primeras %1$s.'), formatNumber(IMPORT_UPDATE_MAX_ROWS))}`}
                                 </p>
                                 {!upsert && preview.unmatched_sample.length > 0 && (
                                     <div className="imcrm-rounded-md imcrm-border imcrm-border-amber-500/40 imcrm-bg-amber-500/5 imcrm-p-3 imcrm-text-xs">
@@ -494,6 +506,8 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                                 )}
                             </div>
                         )}
+
+                        {phase === 'job' && <JobRunPanel run={jobRun} />}
 
                         {phase === 'applying' && (
                             <div className="imcrm-py-8 imcrm-text-center" aria-live="polite">
@@ -586,6 +600,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                                 </Button>
                             </>
                         )}
+                        {phase === 'job' && <JobRunActions run={jobRun} onClose={() => onOpenChange(false)} onUndo={() => setUndoOpen(true)} />}
                         {phase === 'done' && result?.edit_id && result.updated > 0 && (
                             <Button variant="outline" onClick={() => setUndoOpen(true)} data-testid="imcrm-csv-update-undo-btn">
                                 <Undo2 className="imcrm-h-4 imcrm-w-4" />
@@ -600,7 +615,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                     </div>
                 </Dialog.Content>
             </Dialog.Portal>
-            {undoOpen && result?.edit_id && (
+            {undoOpen && undoEditId !== null && (
                 <BulkRevertDialog
                     open
                     onOpenChange={(o) => {
@@ -610,7 +625,7 @@ export function CsvUpdateDialog({ open, onOpenChange, listId, storeManaged, isLo
                         }
                     }}
                     listId={listId}
-                    editId={result.edit_id}
+                    editId={undoEditId}
                     summary={sprintf(__('La actualización desde «%s»'), fileName)}
                 />
             )}

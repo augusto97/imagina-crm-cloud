@@ -14,6 +14,10 @@ export type ActivityRow = typeof activity.$inferSelect & { userName: string | nu
 @Injectable()
 export class ActivityRepository {
     /** Append de una entrada de actividad (dentro del tx de la mutación). */
+    async logMany(tx: Tx, values: Array<typeof activity.$inferInsert>): Promise<void> {
+        if (values.length > 0) await tx.insert(activity).values(values);
+    }
+
     async log(tx: Tx, values: typeof activity.$inferInsert): Promise<void> {
         await tx.insert(activity).values(values);
     }

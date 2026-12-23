@@ -21,6 +21,7 @@ import {
     type RecordDto,
     type ViewType,
     type XlsxOutCell,
+    formatEmailFieldValue,
 } from '@imagina-base/shared';
 import { attachments, memberships, records, teams, users } from '../db/schema';
 import { FieldsService } from '../fields/fields.service';
@@ -47,6 +48,8 @@ export interface ViewExportOptions {
      * las columnas de jerarquía.
      */
     includeSubtasks?: boolean;
+    /** v0.1.526 — avance (registros escritos, total). Si lanza, la exportación se corta. */
+    onRows?: (done: number, total: number) => void | Promise<void>;
 }
 
 export interface CsvExportOptions extends ViewExportOptions {
@@ -151,6 +154,45 @@ export class ExportService {
     }
 
     /**
+     * Revisión de accesos, «Ver como…»: una página de la lista TAL COMO LA VE
+     * `actor` (puede no ser quien hace el pedido), en texto y con el formato de la
+     * empresa. Pasa por el mismo listado, las mismas columnas visibles y los
+     * mismos títulos de registros vinculados que la exportación de esa persona:
+     * lo que ella no ve no viaja ni se nombra.
+     */
+    async textPage(
+        tenantId: number,
+        actor: Actor,
+        listIdOrSlug: string,
+        opts: { page: number; limit: number; search?: string; maxColumns: number },
+    ): Promise<{ columns: Field[]; rows: Array<{ id: number; cells: string[] }>; total: number }> {
+        const list = await this.lists.get(tenantId, listIdOrSlug);
+        const columns = (await this.exportColumns(tenantId, list, actor, [])).slice(0, opts.maxColumns);
+        const labeler = await this.relationLabeler(tenantId, columns.filter((c) => c.type === 'relation'), actor);
+        const readable = await this.readableFormatter(tenantId, columns);
+        const format = await readTenantFormat(this.tenantDb, tenantId);
+        const page = await this.records_.list(tenantId, actor, String(list.id), { page: opts.page, limit: opts.limit, search: opts.search, sort_dir: 'desc' });
+        await labeler.prime(page.data);
+        await readable.prime(page.data);
+        const text = (f: Field, r: RecordDto): string => {
+            const key = jsonbKeyForField(f.id);
+            if (f.type === 'relation') return labeler.labels(f.id, r.relations?.[key]);
+            if (r.formula_errors?.[key]) return '#ERROR';
+            const v = r.data[key];
+            const own = readable.cell(f, v);
+            if (own !== null) return own;
+            return SHOWN_AS_IN_APP.has(f.type)
+                ? formatEmailFieldValue({ type: f.type, config: f.config }, v, { ...format, timezone: format.timezone ?? FALLBACK_TIME_ZONE })
+                : stringifyCell(v, f.type, targetTypeOf(f));
+        };
+        return {
+            columns,
+            rows: page.data.map((r) => ({ id: r.id, cells: columns.map((c) => clip(text(c, r))) })),
+            total: page.meta.total ?? page.data.length,
+        };
+    }
+
+    /**
      * Las filas de la vista, de a 200, de punta a punta. Sin orden por campo
      * se avanza por id (nada se corre aunque la lista cambie). Con orden, se
      * leen primero los ids ya ordenados y después las filas por tandas
@@ -161,9 +203,22 @@ export class ExportService {
         tenantId: number,
         actor: Actor,
         listId: number,
-        opts: { filterTree?: FilterGroup; search?: string; sort?: string; includeSubtasks: boolean },
+        opts: { filterTree?: FilterGroup; search?: string; sort?: string; includeSubtasks: boolean; onRows?: ViewExportOptions['onRows'] },
         limit = 200,
     ): AsyncGenerator<{ data: RecordDto[]; total?: number }> {
+        if (opts.onRows) {
+            // El avance se cuenta al ENTREGAR cada página: cuando se pide la siguiente, la anterior ya se escribió.
+            const { onRows, ...rest } = opts;
+            let done = 0;
+            let total = 0;
+            for await (const page of this.viewPages(tenantId, actor, listId, rest, limit)) {
+                total = page.total ?? total;
+                yield page;
+                done += page.data.length;
+                await onRows(done, Math.max(total, done));
+            }
+            return;
+        }
         const base = { filter_tree: opts.filterTree, search: opts.search, include_subtasks: opts.includeSubtasks };
         if (opts.sort === undefined || opts.sort === '') {
             let cursor: number | undefined;
@@ -669,6 +724,14 @@ function isExportableDerived(type: string): boolean {
     );
 }
 
+/** Los tipos que `textPage` muestra con el formato de la empresa (no el del CSV). */
+const SHOWN_AS_IN_APP: ReadonlySet<string> = new Set(['number', 'currency', 'percent', 'rating', 'date', 'datetime', 'phone', 'created_at', 'updated_at']);
+
+/** Una celda de la vista previa no necesita un texto de páginas. */
+function clip(text: string): string {
+    return text.length > 200 ? `${text.slice(0, 199)}…` : text;
+}
+
 /** Tipo del campo del OTRO lado, para formatear un lookup/rollup como la celda. */
 function targetTypeOf(field: Field): string | undefined {
     return field.through?.target_field?.type;
@@ -695,7 +758,7 @@ export function neutralizeFormula(cell: string): string {
 }
 
 /** Una línea CSV con quoting RFC-4180 (comillas dobladas, quote si hace falta). */
-function csvLine(cells: string[], delimiter: string): string {
+export function csvLine(cells: string[], delimiter: string): string {
     return (
         cells
             .map(neutralizeFormula)

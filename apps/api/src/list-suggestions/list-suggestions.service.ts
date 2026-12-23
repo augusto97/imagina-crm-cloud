@@ -159,7 +159,7 @@ export class ListSuggestionsService {
                 if (cached) return cached;
             }
             const visible = scope.fields.filter((f) => !scope.hiddenIds.has(f.id));
-            const base = and(eq(records.tenantId, ctx.tenantId), eq(records.listId, listId), isNull(records.deletedAt), isNull(records.parentId), scope.where({}));
+            const base = and(eq(records.tenantId, ctx.tenantId), eq(records.listId, listId), isNull(records.deletedAt), isNull(records.parentId), await scope.where({}));
             const [totalRow] = await tx.select({ n: count() }).from(records).where(base);
             const rows = await tx
                 .select({ data: records.data, created_at: records.createdAt, updated_at: records.updatedAt })

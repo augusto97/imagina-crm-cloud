@@ -18,7 +18,6 @@ import { TicketMailPanel } from '@/admin/helpdesk/TicketMailPanel';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { useRecordActivity } from '@/hooks/useActivity';
 import { isAutomationComment, useCommentAuthors, useComments, useCreateComment, useDeleteComment, useUpdateComment } from '@/hooks/useComments';
@@ -33,7 +32,7 @@ import type { ActivityEntity } from '@/types/activity';
 import type { CommentEntity, CommentKind, CommentMetadata } from '@/types/comment';
 import type { FieldEntity } from '@/types/field';
 
-import { buildFeed, groupByDay, type FeedFilter, type FeedItem } from './activityFeedModel';
+import { buildFeed, groupByDay, netChanges, type FeedFilter, type FeedItem } from './activityFeedModel';
 
 /**
  * v0.1.234 — Actividad y comentarios de la ficha, rediseñados (reemplaza al
@@ -218,6 +217,7 @@ function Composer({ listId, recordId }: { listId: number; recordId: number }): J
     const [mode, setMode] = useState<CommentKind>('note');
     const [meta, setMeta] = useState<CommentMetadata>({});
     const me = getBootData().user.displayName;
+    const isGuest = useIsGuest();
 
     const reset = (): void => {
         clear();
@@ -264,9 +264,10 @@ function Composer({ listId, recordId }: { listId: number; recordId: number }): J
             <ModeFields mode={mode} meta={meta} onChange={setMeta} />
             <MentionTextarea
                 autoFocus={!restored}
+                audience={audience}
                 rows={3}
                 value={draft}
-                placeholder={`${__(active.placeholder)} ${__('Usa @ para mencionar.')}`}
+                placeholder={isGuest ? __(active.placeholder) : `${__(active.placeholder)} ${__('Usa @ para mencionar.')}`}
                 aria-label={__('Comentario')}
                 onChange={setDraft}
                 onSubmit={() => void submit()}
@@ -442,7 +443,11 @@ function ChangeRow({
               : Pencil;
     // Lo que cambió de un registro recién creado son TODOS sus valores: el
     // alta se lee mejor como una frase sola.
-    const shown = created ? [] : dedupeChanges(changes);
+    const net = created ? { kept: [], undone: [] } : netChanges(changes);
+    // Cambiar un valor y devolverlo no es «20h → 20h»: se cuenta con palabras, o
+    // se calla si en el mismo rato hubo cambios que sí quedaron (v0.1.526).
+    const undone = net.kept.length === 0 && net.undone.length > 0 ? net.undone : null;
+    const shown = net.kept;
     return (
         <li className="imcrm-relative imcrm-flex imcrm-gap-2.5 imcrm-py-1.5">
             <span
@@ -460,7 +465,11 @@ function ChangeRow({
                         <span className="imcrm-font-medium imcrm-text-foreground">{actor}</span>{' '}
                         {created
                             ? verb
-                            : shown.length === 0
+                            : undone
+                              ? undone.length === 1
+                                  ? sprintf(__('cambió «%s» y lo dejó como estaba'), undone[0]!.label)
+                                  : sprintf(__('cambió %d campos y los dejó como estaban'), undone.length)
+                              : shown.length === 0
                               ? verb
                               : shown.length === 1 && shown[0]!.description
                                 ? descriptionSentence(shown[0]!)
@@ -486,19 +495,6 @@ function ChangeRow({
             </div>
         </li>
     );
-}
-
-/** Si un mismo campo cambió varias veces en el grupo, se ve del primer valor al último. */
-function dedupeChanges(changes: FieldChange[]): FieldChange[] {
-    // `changes` viene de lo más nuevo a lo más viejo.
-    const byLabel = new Map<string, FieldChange>();
-    for (const c of changes) {
-        // La descripción no se confunde con un campo que se llame igual.
-        const key = c.description ? '\u0000description' : c.label;
-        const prev = byLabel.get(key);
-        byLabel.set(key, prev ? { ...prev, from: c.from } : c);
-    }
-    return [...byLabel.values()];
 }
 
 function ChangeLine({
@@ -603,6 +599,10 @@ function CommentRow({
         });
         if (ok) remove.mutate(comment.id);
     };
+    // Con alguien a cargo, su estado va en su propia línea; si no, «Asignar a…»
+    // acompaña a «Responder».
+    const assigned = (comment.assigned_to ?? null) !== null;
+    const assignBar = <CommentAssignBar listId={listId} recordId={recordId} comment={comment} canAssign={canAssign} className="imcrm-mt-0" />;
 
     return (
         <li
@@ -628,7 +628,7 @@ function CommentRow({
                 </div>
                 {editing ? (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                        <Textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                        <MentionTextarea rows={3} value={draft} onChange={setDraft} onSubmit={() => void save()} audience={comment.visibility} aria-label={__('Editar comentario')} autoFocus />
                         <div className="imcrm-flex imcrm-gap-2">
                             <Button size="sm" className="imcrm-h-7" onClick={() => void save()} disabled={draft.trim() === ''}>{__('Guardar')}</Button>
                             <Button size="sm" variant="ghost" className="imcrm-h-7" onClick={() => { clearDraft(); setEditing(false); }}>{__('Cancelar')}</Button>
@@ -639,17 +639,10 @@ function CommentRow({
                 ) : (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-1 imcrm-rounded-lg imcrm-rounded-tl-sm imcrm-bg-muted/60 imcrm-px-3 imcrm-py-2 imcrm-text-sm imcrm-text-foreground">
                         <EmailCommentMeta comment={comment} />
-                        <CommentContent content={comment.content} />
+                        <CommentContent content={comment.content} className="imcrm-m-0" />
                     </div>
                 )}
-                {canEdit && !editing && !comment.deleted && (
-                    <div className="imcrm-flex imcrm-gap-3 imcrm-text-xs imcrm-text-muted-foreground imcrm-opacity-0 imcrm-transition-opacity focus-within:imcrm-opacity-100 group-hover:imcrm-opacity-100">
-                        {/* D2 — un correo no se edita: es lo que se mandó o recibió. */}
-                        {!emailOf(comment) && !fromAutomation && <button type="button" onClick={() => setEditing(true)} className="hover:imcrm-text-foreground">{__('Editar')}</button>}
-                        <button type="button" onClick={() => void del()} className="hover:imcrm-text-destructive">{__('Eliminar')}</button>
-                    </div>
-                )}
-                {!editing && <CommentAssignBar listId={listId} recordId={recordId} comment={comment} canAssign={canAssign} />}
+                {!editing && assigned && assignBar}
                 {!editing && (
                     <CommentThreadFooter
                         listId={listId}
@@ -659,6 +652,18 @@ function CommentRow({
                         replies={replies}
                         authorOf={authorOf}
                         canEdit={canEditComment}
+                        actions={
+                            <>
+                                {canEdit && !comment.deleted && (
+                                    <span className="imcrm-ml-1.5 imcrm-flex imcrm-gap-3 imcrm-text-xs imcrm-text-muted-foreground imcrm-transition-opacity [@media(hover:hover)]:imcrm-opacity-0 [@media(hover:hover)]:focus-within:imcrm-opacity-100 [@media(hover:hover)]:group-hover:imcrm-opacity-100">
+                                        {/* D2 — un correo no se edita: es lo que se mandó o recibió. */}
+                                        {!emailOf(comment) && !fromAutomation && <button type="button" onClick={() => setEditing(true)} className="hover:imcrm-text-foreground">{__('Editar')}</button>}
+                                        <button type="button" onClick={() => void del()} className="hover:imcrm-text-destructive">{__('Eliminar')}</button>
+                                    </span>
+                                )}
+                                {!assigned && assignBar}
+                            </>
+                        }
                     />
                 )}
             </div>

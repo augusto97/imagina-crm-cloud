@@ -35,7 +35,8 @@ export function sprintf(format: string, ...args: Array<string | number>): string
         const index = pos !== undefined ? Number(pos.slice(0, -1)) - 1 : auto++;
         const value = args[index];
         if (value === undefined) return '';
-        if (kind === 'd') return String(Math.trunc(Number(value)));
+        // Un número ya formateado («41.920») va tal cual: leído como número decía «41» (v0.1.526).
+        if (kind === 'd') return typeof value === 'string' && !/^-?\d+$/.test(value) ? value : String(Math.trunc(Number(value)));
         if (kind === 'f') return String(Number(value));
         return String(value);
     });

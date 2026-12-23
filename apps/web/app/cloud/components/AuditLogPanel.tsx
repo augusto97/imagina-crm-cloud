@@ -25,11 +25,14 @@ import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 function describe(entry: AuditEntry): { text: string; danger: boolean; outward: boolean; label: string } {
     const meta = AUDIT_ACTIONS[entry.action];
+    const label = meta?.noLabel ? '' : entry.target_label;
+    const text = meta?.text ?? entry.action;
     return {
-        text: meta?.text ?? entry.action,
+        // Sin nombre (lo de antes de que se guardara), la frase no puede quedar en «…en».
+        text: label === '' ? text.replace(/( (en|de|a|con)|:)$/, '') : text,
         danger: meta?.danger ?? false,
         outward: meta?.outward ?? false,
-        label: meta?.noLabel ? '' : entry.target_label,
+        label,
     };
 }
 
@@ -41,6 +44,7 @@ function roleName(value: string): string {
 /** Detalle corto del `meta` cuando aporta (rol nuevo, tipos, dominios…). */
 function metaHint(entry: AuditEntry): string {
     const m = entry.meta ?? {};
+    if (typeof m.person === 'string' && typeof m.access_label === 'string') return `${m.person} → ${m.access_label}`;
     if (typeof m.role === 'string') return `${__('rol')}: ${roleName(m.role)}`;
     if (typeof m.from === 'string' && typeof m.to === 'string') return `${roleName(m.from)} → ${roleName(m.to)}`;
     if (Array.isArray(m.roles) && m.roles.length > 0) return `${__('roles')}: ${m.roles.map((r) => roleName(String(r))).join(', ')}`;

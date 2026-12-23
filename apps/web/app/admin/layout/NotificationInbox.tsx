@@ -39,12 +39,16 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
     plan: Rocket,
     // v0.1.525 — llegó una respuesta de un formulario.
     form: ClipboardList,
+    // v0.1.526 — terminó un trabajo en segundo plano.
+    job: ListChecks,
 };
 
 /** A dónde lleva cada aviso al abrirlo. */
 export function notificationTarget(n: NotificationDto): string {
     // v0.1.285 — una falla lleva a la página de Problemas (ahí está a dónde ir a arreglarla).
     if (n.kind === 'failure') return '/settings?s=problemas';
+    // v0.1.526 — un trabajo en segundo plano que terminó lleva a la bandeja de tareas.
+    if (n.kind === 'job') return '/jobs';
     // v0.1.505 (I13) — un pedido de mejorar el plan lleva a Suscripción.
     if (n.kind === 'plan') return '/settings?s=suscripcion';
     // v0.1.508 (I11) — una hoja de horas (enviada o decidida) no cuelga de un registro.
@@ -195,7 +199,7 @@ export function NotificationInbox({
                                             </span>
                                             {n.body && (
                                                 <span className={cn('imcrm-mt-0.5 imcrm-line-clamp-2 imcrm-block imcrm-text-muted-foreground', isPage ? 'imcrm-text-[13px]' : 'imcrm-text-xs')}>
-                                                    {n.body}
+                                                    {n.body.replace(/\s*\n+\s*/g, ' · ')}
                                                 </span>
                                             )}
                                             <span

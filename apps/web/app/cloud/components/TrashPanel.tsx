@@ -36,7 +36,7 @@ import { useEmptyTrash, usePurgeFromTrash, useRestoreFromTrash, useTrashPage } f
 import { FIELD_TYPE_CATALOG } from '@/lib/fieldTypeCatalog';
 import { __, sprintf } from '@/lib/i18n';
 import { loadFailed } from '@/lib/queryState';
-import { formatDateTimeStr } from '@/lib/tenantFormat';
+import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
 
@@ -305,7 +305,7 @@ function TypeChip({
             )}
         >
             {label}
-            <span className="imcrm-tabular-nums">{count}</span>
+            <span className="imcrm-tabular-nums">{formatNumber(count)}</span>
         </button>
     );
 }

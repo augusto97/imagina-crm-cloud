@@ -12,7 +12,7 @@
 >   estado actual, hilos abiertos y bitácora. Al empezar una sesión se leen
 >   sus §0–§9 y el comienzo de §10; el resto se busca. **Se actualiza en cada
 >   release.**
-> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S127). Fuente de
+> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S132). Fuente de
 >   verdad de las decisiones técnicas: buscar el ADR del módulo que se toca
 >   (§7 de este archivo dice cuál). No contradecirlo sin proponer un ADR nuevo.
 > - **`docs/historial.md`** — qué se hizo en cada versión hasta v0.1.475, con
@@ -47,7 +47,7 @@ dashboards, Kanban, tabla, portal) se conserva y evoluciona aquí.
 - **Cache/colas**: Redis 7 + BullMQ.
 - **Validación**: Zod en `packages/shared/` — LOS MISMOS schemas para front
   y back. Nunca definir un shape dos veces.
-- **Frontend**: React 18 + TanStack Query/Table + Zustand + shadcn/Tailwind.
+- **Frontend**: React 18 + TanStack Query/Virtual + Zustand + shadcn/Tailwind.
 - **Monorepo**: pnpm workspaces + Turborepo. Packages con scope
   `@imagina-base/*` (`@imagina-base/api`, `@imagina-base/web`,
   `@imagina-base/shared`).
@@ -203,14 +203,14 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 `lib/cloud/client.ts`), shapes y lógica pura compartida en
 `packages/shared/src/` (`schemas/`, `field-types/`, `templates/`, `help/`,
 `whats-new/`…). Migraciones: `apps/api/src/db/migrations/NNNN_*.sql` +
-`meta/_journal.json` (última: **0152**).
+`meta/_journal.json` (última: **0154**).
 
 | Área | Módulos API | Front | ADR |
 |---|---|---|---|
-| Listas, campos, registros | `lists` `fields` `records` `views` `slugs` `saved-filters` `record-view` `record-templates` `trash` `duplicates` | `admin/lists` `admin/records` | S02 S19 S25 S46 S51 S52 S55 S59 S106 S110 S115 S122 |
+| Listas, campos, registros | `lists` `fields` `records` `views` `slugs` `saved-filters` `record-view` `record-templates` `trash` `duplicates` | `admin/lists` `admin/records` | S02 S19 S25 S46 S51 S52 S55 S59 S106 S110 S115 S122 S132 |
 | Dentro del registro | `comments` `activity` `checklists` `time-tracking` `approvals` `recurrences` `buttons` | `admin/records` `admin/comments` `admin/approvals` | S49 S58 S63 S64 |
 | Vistas especiales | `workload` `gantt` (calendario y kanban en `records`) | `admin/records` | S53 S56 S57 S62 |
-| Consultas y agregados | `aggregate` (QueryBuilder en `records`) | — | S32 S33 |
+| Consultas, búsqueda y agregados | `aggregate` (QueryBuilder y `search-sql.ts` en `records`) | `admin/layout` (paleta) | S32 S33 S129 |
 | Tableros e informes | `dashboards` `dashboard-sharing` (los informes se retiraron: ADR-S118) | `admin/dashboards` `public-dashboard/` | S50 S113 S116 S117 S118 |
 | Automatizaciones | `automations` `company-hours` | `admin/automations` | S47 S98 S126 |
 | IA y MCP | `ai` (asistente, MCP, OAuth) `ai-agents` `ai-assist` `ai-fields` `list-suggestions` `onboarding` | `admin/assistant` `admin/agents` `admin/onboarding` | S21 S41 S60 S61 S71 S72 S89 S109 |
@@ -218,11 +218,11 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 | Portal del cliente | `portal` | `portal/` `cloud-portal/` | S28 S48 |
 | Documentos, firma, QR | `documents` `signatures` `qr` | `admin/documents` `admin/signatures` `admin/qr` | S35 S37 S92 S107 |
 | Correo, avisos, mensajes | `mail` `notifications` `helpdesk` `sms` `whatsapp` | `admin/helpdesk` `admin/mywork` | S11 S18 S29 S34 S40 S69 S70 S82 |
-| Integraciones y sincronización | `connectors` `sync` (WooCommerce) `site-sync` (WordPress) `sql-sync` `sheet-sync` `airtable-import` `file-import` `import` `export` `event-webhooks` `public-api` | `cloud/` (Ajustes → Integraciones) `admin/airtable-import` `admin/file-import` | S22 S24 S27 S83 S84 S85 S88 S105 S111 S112 |
+| Integraciones y sincronización | `connectors` `sync` (WooCommerce) `site-sync` (WordPress) `sql-sync` `sheet-sync` `airtable-import` `file-import` `import` `export` `background-jobs` `event-webhooks` `public-api` | `cloud/` (Ajustes → Integraciones) `admin/airtable-import` `admin/file-import` `admin/jobs` | S22 S24 S27 S83 S84 S85 S88 S105 S111 S112 S128 |
 | Cobros | `collections` `subscriptions` `payments` `billing` | `cloud/` (Ajustes, Cobros) | S12 S30 S31 S96 |
-| Empresa, personas, accesos | `auth` `authz` `tenancy` `members` `roles` `teams` `guests` `workspaces` `me` `domains` `brand` `data-consent` `agency` | `admin/settings` `admin/guests` `admin/agency` | S04 S15 S17 S54 S65 S66 S80 S108 |
+| Empresa, personas, accesos | `auth` `authz` `tenancy` `members` `roles` `teams` `guests` `workspaces` `me` `domains` `brand` `data-consent` `agency` `access-review` | `admin/settings` `admin/guests` `admin/agency` `admin/access-review` | S04 S15 S17 S54 S65 S66 S80 S108 S130 |
 | Plataforma y operación | `platform` `update` `recovery` `health` `observability` `incidents` `retention` `audit` `network` `help` `whats-new` `legal` `pwa` + `deploy/guardian/` | `admin/platform` `admin/help` `admin/learn` `admin/whats-new` | S13 S20 S23 S43 S44 S73-S78 S86 S87 S104 |
-| Archivos y tiempo real | `files` `realtime` | — | S06 S16 S36 |
+| Archivos, tiempo real y presencia | `files` `realtime` | `admin/presence` | S06 S16 S36 S131 |
 
 ## 8. Trampas conocidas (lecciones que costaron caro)
 
@@ -262,8 +262,12 @@ futuro, se agrega aquí en UNA línea.
 - queryKeys: el id en el índice 1 e invalidar con `invalidateForList` (id y slug): la clase de bug más repetida (v0.1.68, 81, 83, 85, 105, 149).
 - Interruptores y casillas: optimistas, con el valor fijado en el evento; atados sólo a la respuesta del servidor «no se mueven» (v0.1.207 y otras 8 veces).
 - Un objeto de mutación en las deps de un `useEffect` → bucle infinito (v0.1.68).
+- Un `setState` en un efecto que no cambia nada queda en la cola de React y puede pisar uno hecho al dibujar: no sincronizar con efectos lo que se pone al abrir (v0.1.526).
 - `lib/api.ts` desenvuelve cualquier `{data}` de primer nivel y traduce `f{id}`↔slug: un endpoint nuevo puede necesitar su caso (v0.1.135, 301, 310).
 - Radix: un Popover dentro de otro se auto-descarta → div sin portal (v0.1.85); los portales mueven el DOM pero los eventos burbujean por el árbol de React (v0.1.92); un menú que abre un diálogo lo abre en el tick siguiente y no devuelve el foco (v0.1.461); la ventana bloquea la rueda fuera de su contenido → `PopoverContent` corta la propagación (v0.1.473).
+- Radix avisa del click afuera DESPUÉS del click: un aviso que se quita al tocarlo lleva la marca `data-imcrm-popup` en sí mismo, no en su contenedor (v0.1.526).
+- react-virtual escribe `initialOffset` (0) en el scroller al montarse: con la página desplazada la manda arriba → pasarle el `scrollTop` actual (v0.1.526).
+- `Select` mide `w-full`: en una fila flex sin `w-auto` ocupa el renglón entero (los filtros salían en tres renglones, v0.1.526).
 - Editores con estado inicial fijo (`useState` + `key`): montarlos cuando sus datos llegaron (v0.1.161), y al reabrir conservar TODO lo guardado (v0.1.88, 460).
 - Editor de texto (TipTap): un cambio cuenta sólo si el editor tiene el foco o viene de la UI (`applyUiEdit`); si no, abrir una ficha borraba descripciones (v0.1.133, 135).
 - CSS: `text-overflow` no aplica a contenedores flex (v0.1.144); `position: sticky` se pega al scroll container más cercano (v0.1.192-193); un `transform` crea contexto de apilado → flotantes por portal (v0.1.146); `scrollbar-width` apaga `::-webkit-scrollbar` (v0.1.147); el `preflight` de Tailwind está apagado: los márgenes del navegador (`fieldset`, `legend`…) se limpian en la base de `globals.css` (v0.1.519); clases repetidas en el CSS de las páginas públicas chocan (v0.1.424, lo vigila `shop-page-css.spec`).

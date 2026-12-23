@@ -100,7 +100,7 @@ export function buildOpenApiDocument(input: OpenApiInput): Json {
         queryParam('cursor', 'El `meta.next_cursor` de la página anterior, para recorrer todo.', { type: 'string' }),
         queryParam('sort_dir', 'Orden por id: `asc` (más viejo primero) o `desc`.', { type: 'string', enum: ['asc', 'desc'] }),
         queryParam('sort', 'Orden por campos: `field_{id}:asc` (varios separados por coma).', { type: 'string' }),
-        queryParam('search', 'Texto a buscar en los campos de texto, correo, enlace y teléfono.', { type: 'string' }),
+        queryParam('search', 'Lo que se busca, como se lee en la lista: textos, correos, teléfonos, IDs automáticos, opciones por su etiqueta, personas y equipos por su nombre, y números y fechas con el formato de la empresa («1.500.000», «15/03/2026», «marzo 2026»). Con varias palabras, cada una tiene que aparecer en algún campo. «#28» busca el registro 28.', { type: 'string' }),
         queryParam('filter_tree', 'Filtros como JSON (el mismo árbol que guarda una vista). Ver la guía.', { type: 'string' }),
         queryParam('parent', 'Sólo las subtareas de este registro.', { type: 'integer' }),
         queryParam('include_subtasks', 'Incluir las subtareas en el listado (por defecto sólo el primer nivel).', { type: 'boolean' }),

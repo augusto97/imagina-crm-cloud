@@ -11,7 +11,8 @@ import { idSchema } from './common';
 // v0.1.291 — `timer` también: su cronómetro cambió (en otra pestaña o equipo).
 // C1 — `teams`: se creó, cambió o borró un equipo (chips, selectores, ACL).
 // C2 — `roles`: se creó, cambió o borró un rol propio (Ajustes → Roles, Miembros).
-export const RT_TOPICS = ['lists', 'fields', 'records', 'views', 'notifications', 'timer', 'teams', 'roles'] as const;
+// v0.1.526 — `jobs`: avanzó o terminó un trabajo en segundo plano de la persona.
+export const RT_TOPICS = ['lists', 'fields', 'records', 'views', 'notifications', 'timer', 'teams', 'roles', 'jobs'] as const;
 export const rtTopicSchema = z.enum(RT_TOPICS);
 export type RtTopic = z.infer<typeof rtTopicSchema>;
 

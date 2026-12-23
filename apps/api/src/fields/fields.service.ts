@@ -58,7 +58,7 @@ import {
 } from '@imagina-base/shared';
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { approvalFlows, lists, records } from '../db/schema';
-import { assignmentKeys, type AclSubject, effectivePermissions, guestExtraHidden, listRowInScope, renameHiddenFieldSlug, scopeWhere, withDependentComputed } from '../lists/list-acl';
+import { assignmentKeys, type AclSubject, effectivePermissions, hiddenFieldIds, listRowInScope, renameHiddenFieldSlug, scopeWhere } from '../lists/list-acl';
 import type { Tx } from '../db/client';
 import { pgErrorCode } from '../common/http-exception.filter';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -152,17 +152,10 @@ export class FieldsService {
         actor: AclSubject,
     ): Promise<Set<string>> {
         if (actor.role === 'admin') return new Set();
-        const slugs = effectivePermissions(list.settings, actor).fields_hidden;
-        const ids = new Set<number>([
-            ...fields.filter((f) => slugs.includes(f.slug)).map((f) => f.id),
-            ...guestExtraHidden(fields, actor),
-        ]);
         const plans = await this.throughPlansFor(tenantId, list.id, fields);
-        if (plans.length > 0) {
-            const restricted = await this.tenantDb.withTenant(tenantId, (tx) => this.through.restrictedFor(tx, tenantId, plans, actor));
-            for (const id of restricted) ids.add(id);
-        }
-        const all = withDependentComputed(fields, ids);
+        const restricted =
+            plans.length > 0 ? await this.tenantDb.withTenant(tenantId, (tx) => this.through.restrictedFor(tx, tenantId, plans, actor)) : new Set<number>();
+        const all = hiddenFieldIds(fields, effectivePermissions(list.settings, actor), actor, restricted);
         return new Set(fields.filter((f) => all.has(f.id)).map((f) => f.slug));
     }
 

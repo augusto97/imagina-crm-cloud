@@ -4,6 +4,7 @@ import { Building2, ChevronsUpDown, Menu, Search, Sparkles } from 'lucide-react'
 import { assistantPanel, useAssistantPanelOpen } from '@/admin/assistant/assistantPanelStore';
 import { HelpTopbarButton } from '@/admin/help/HelpTopbarButton';
 import { IncidentsPill } from '@/admin/layout/IncidentsPill';
+import { JobsTray } from '@/admin/jobs/JobsTray';
 import { NotificationBell } from '@/admin/layout/NotificationBell';
 import { UserMenu } from '@/admin/layout/UserMenu';
 import { WhatsNewButton } from '@/admin/whats-new/WhatsNewButton';
@@ -115,6 +116,9 @@ export function Topbar({
 
                 {/* v0.1.285 — algo que corre solo dejó de funcionar. */}
                 {!isGuest && <IncidentsPill />}
+
+                {/* v0.1.526 — importaciones, cambios y exportaciones que siguen solos. */}
+                {!isGuest && <JobsTray />}
 
                 {/* Buscador (mobile/tablet): sólo la lupa — con pestañas abajo vive allá. */}
                 {onSearchClick && !hasTabBar && (

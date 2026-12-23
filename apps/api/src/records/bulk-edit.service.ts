@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import {
     BULK_EDIT_APPLY_CHUNK,
+    BULK_EDIT_AUTOMATION_MAX,
     BULK_EDIT_MAX_TARGET,
     applyBulkOperations,
     bulkOpsFor,
@@ -67,6 +68,8 @@ export class BulkEditService {
         listIdOrSlug: string,
         target: BulkEditTarget,
         operations: BulkOperation[],
+        /** Cuántos registros como mucho (una automatización lleva su propio tope). */
+        max = BULK_EDIT_MAX_TARGET,
     ): Promise<BulkEditPreview> {
         // Editar TODO lo que coincide con un filtro es la acción masiva de
         // verdad: exige `bulk_actions` (un agente edita su selección, no la lista).
@@ -77,7 +80,7 @@ export class BulkEditService {
                 data: { status: 403 },
             });
         }
-        const loaded = await this.records.bulkRows(tenantId, actor, listIdOrSlug, target, BULK_EDIT_MAX_TARGET);
+        const loaded = await this.records.bulkRows(tenantId, actor, listIdOrSlug, target, max);
         const ctx = this.context(loaded.list, loaded.fields, loaded.hiddenIds, operations, readonlyFieldIdsFor(loaded.list.settings, actor));
         const out: BulkEditPreview = { total: loaded.total, ids: [], unchanged: 0, error_count: 0, errors: [], sample: [] };
         for (const row of loaded.rows) {
@@ -186,7 +189,7 @@ export class BulkEditService {
         operations: BulkOperation[],
     ): Promise<AutomationBulkOutcome> {
         const system: Actor = { userId: 0, role: 'admin' };
-        const preview = await this.preview(tenantId, system, String(listId), target, operations);
+        const preview = await this.preview(tenantId, system, String(listId), target, operations, BULK_EDIT_AUTOMATION_MAX);
         const outcome: AutomationBulkOutcome = {
             total: preview.total,
             changed: 0,

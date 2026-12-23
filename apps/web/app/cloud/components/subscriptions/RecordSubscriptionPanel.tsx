@@ -416,7 +416,7 @@ function SubscriptionChangeDialog({
                                     : sprintf(__('El valor nuevo se cobra desde el próximo período. %s le avisa al cliente del cambio.'), providerLabel(sub.provider))}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>
@@ -524,7 +524,7 @@ function SubscribeDialog({
                                     : __('Se crea un link de Mercado Pago. Cuando el cliente autoriza su tarjeta, se le cobra solo cada período y el registro se actualiza con cada cobro.')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>
@@ -612,7 +612,7 @@ function SubscriptionColumnsDialog({ listId, onClose, onSaved }: { listId: numbe
                                 {__('Cada cambio de la suscripción (un cobro, un rechazo, la mora) se escribe en estas columnas. Así filtras quién está al día y agrupas por estado.')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

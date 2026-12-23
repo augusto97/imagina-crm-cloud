@@ -110,7 +110,7 @@ export function ShopsPanel({ listId, listName, listSettings }: { listId: number;
                                         <span className="imcrm-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-bg-primary/10 imcrm-text-primary">
                                             <ShoppingBag className="imcrm-h-4 imcrm-w-4" />
                                         </span>
-                                        <div className="imcrm-min-w-0 imcrm-flex-1">
+                                        <div className="imcrm-min-w-[10rem] imcrm-flex-1">
                                             <p className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-sm imcrm-font-medium">
                                                 <span className="imcrm-truncate">{s.name}</span>
                                                 <span

@@ -18,6 +18,7 @@ import { lazyWithReload } from '@/lib/lazyWithReload';
 // v0.1.347 — el editor de la barra del celular (chunk propio: sólo en Apariencia).
 const MobileNavEditor = lazyWithReload(() => import('@/admin/menu/MobileNavEditor').then((m) => ({ default: m.MobileNavEditor })));
 // v0.1.467 (E8) — el horario laboral (chunk propio: trae el editor de la semana).
+const AccessReviewPanel = lazyWithReload(() => import('@/admin/access-review/AccessReviewPanel').then((m) => ({ default: m.AccessReviewPanel })));
 const CompanyHoursPanel = lazyWithReload(() => import('@/cloud/components/CompanyHoursPanel').then((m) => ({ default: m.CompanyHoursPanel })));
 import { NotificationPrefsCard } from '@/admin/settings/NotificationPrefsCard';
 import { AuditLogPanel } from '@/cloud/components/AuditLogPanel';
@@ -188,6 +189,11 @@ export function SettingsPage(): JSX.Element {
                     </PlanModuleGate>
                 )}
                 {active === 'equipos' && (isAdmin || canManageTeams) && <TeamsPanel />}
+                {active === 'accesos' && isAdmin && (
+                    <Suspense fallback={<Card className="imcrm-h-40 imcrm-animate-pulse" />}>
+                        <AccessReviewPanel />
+                    </Suspense>
+                )}
                 {/* Branding white-label del workspace (nombre, color, logo) +
                     dominio personalizado (ADR-S17) + dominio del portal de
                     clientes (v0.1.245). */}

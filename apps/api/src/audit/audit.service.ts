@@ -27,6 +27,9 @@ export type AuditAction =
     | 'user.two_factor_reset'
     | 'list.delete'
     | 'list.permissions'
+    // Revisión de accesos — el acceso de UNA persona a una lista, y la descarga de la revisión.
+    | 'access.person_change'
+    | 'access.export'
     | 'list.features'
     | 'list.public_enable'
     | 'list.public_disable'

@@ -18,7 +18,6 @@ import {
     Lock,
     MoreHorizontal,
     Plus,
-    Search,
     Settings,
     Share2,
     ScanLine,
@@ -38,14 +37,15 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useFields } from '@/hooks/useFields';
 import { useList } from '@/hooks/useLists';
+import { useLocalSearchNames } from '@/hooks/useLocalSearchNames';
 import { useRecord, useRecords } from '@/hooks/useRecords';
 import { useSavedViews, useUpdateSavedView } from '@/hooks/useSavedViews';
 import { useRecordTemplates } from '@/hooks/useRecordTemplates';
 import { canSearchClientSide, clientSideSearch } from '@/lib/clientSearch';
+import { useIsGuest } from '@/lib/guest';
 import { isImageUrlField } from '@/lib/imageProxy';
 import { parseMultiBucket } from '@/lib/multiBucket';
 import { __, sprintf } from '@/lib/i18n';
@@ -57,7 +57,7 @@ import { useListAgents } from '@/hooks/useRecordAi';
 import { CAP, useCan, useCanAny } from '@/lib/permissions';
 import { useGuestAccess } from '@/hooks/useGuests';
 import type { FieldEntity } from '@/types/field';
-import type { RecordEntity } from '@/types/record';
+import type { FilterTree, RecordEntity } from '@/types/record';
 import type { SavedViewEntity } from '@/types/view';
 
 import { BulkActionsToolbar } from './BulkActionsToolbar';
@@ -72,7 +72,6 @@ import { useListSuggestionsSummary } from '@/hooks/useListSuggestions';
 import { StoreListBanner } from './StoreListBanner';
 import { SampleDataBanner } from '@/admin/onboarding/SampleDataBanner';
 import { StoreRulesContext, storeColumnKind, type StoreRules } from './storeRules';
-import { ExportButton } from './ExportButton';
 import { visibleExportFieldIds } from './exportFields';
 import { activeFilterTree } from './activeFilters';
 import { emptyTree } from './filterTree';
@@ -119,7 +118,8 @@ import { GroupedTableView } from './views/GroupedTableView';
 import { useEventCallback } from '@/hooks/useEventCallback';
 
 import { RecordsEmptyContext, type RecordsEmptyInfo } from './views/RecordsEmpty';
-import { searchScopeHint } from './views/recordsEmptyReason';
+import { RecordsSearchBox } from './RecordsSearchBox';
+import { searchHintFor, searchMissHint } from './views/recordsEmptyReason';
 import { TableView } from './views/TableView';
 import { ViewSettingsSheet } from './views/ViewSettingsSheet';
 import { GridHistoryProvider } from './grid/history';
@@ -167,12 +167,16 @@ const MergeDialog = lazyWithReload(() => import('./duplicates/MergeDialog').then
 // H3 — escáner de códigos de la lista (cámara + lector): sólo se baja al abrirlo.
 // Se abren de vez en cuando y traen los editores de configuración de campos
 // (botón, reglas, IA, fórmula…): a pedido, la primera vez que se abren.
+const ExportDialog = lazyDialog(() => import('./ExportButton').then((m) => ({ default: m.ExportButton })));
 const FieldCreateDialog = lazyDialog(() => import('./FieldCreateDialog').then((m) => ({ default: m.FieldCreateDialog })));
 const FieldsPanel = lazyDialog(() => import('./FieldsPanel').then((m) => ({ default: m.FieldsPanel })));
 const SaveViewDialog = lazyDialog(() => import('./views/SaveViewDialog').then((m) => ({ default: m.SaveViewDialog })));
 const ListScanDialog = lazyWithReload(() => import('@/admin/scan/ListScanDialog'));
 
 
+
+/** Mientras no llegan: siempre el mismo, para no volver a dibujar la tabla. */
+const NO_RECORDS: RecordEntity[] = [];
 
 /** Tipos que no aportan en el cuerpo de una tarjeta (texto largo, archivos, vínculos). */
 const CARD_SKIP_TYPES = new Set<string>(['long_text', 'file', 'relation', 'lookup', 'computed']);
@@ -364,9 +368,15 @@ function RecordsPageBody(): JSX.Element {
     // v0.1.188 — la búsqueda in-memory no ve la DESCRIPCIÓN del registro (el
     // documento no viaja en el listado): si alguna fila la tiene, se busca en
     // el servidor aunque la lista sea chica.
-    const clientSearchable = isSmallList && canSearchClientSide(baseRecords.data?.data ?? []);
-
     const hasSearch = state.search.trim() !== '';
+    // Buscar por una persona o un equipo necesita sus nombres: se traen al entrar
+    // al buscador y, hasta que llegan, busca el servidor (que da lo mismo).
+    const [searchUsed, setSearchUsed] = useState(false);
+    const isGuest = useIsGuest();
+    const inMemory = isSmallList && canSearchClientSide(baseRecords.data?.data ?? []);
+    const localNames = useLocalSearchNames(state.search, baseRecords.data?.data, fields.data, inMemory && (searchUsed || hasSearch), !isGuest);
+    const clientSearchable = inMemory && localNames !== null;
+
     const useServerSearch = hasSearch && ! clientSearchable;
 
     const serverSearchQuery = useMemo(() => {
@@ -389,7 +399,7 @@ function RecordsPageBody(): JSX.Element {
     const records = useMemo(() => {
         if (! hasSearch) return baseRecords;
         if (clientSearchable && baseRecords.data && fields.data) {
-            const filtered = clientSideSearch(baseRecords.data.data, state.search, fields.data);
+            const filtered = clientSideSearch(baseRecords.data.data, state.search, fields.data, localNames ?? {});
             return {
                 ...baseRecords,
                 data: {
@@ -400,7 +410,7 @@ function RecordsPageBody(): JSX.Element {
             };
         }
         return serverSearch;
-    }, [hasSearch, clientSearchable, baseRecords, serverSearch, state.search, fields.data]);
+    }, [hasSearch, clientSearchable, baseRecords, serverSearch, state.search, fields.data, localNames]);
     // Lo que abarca "todos los que coinciden" (acciones masivas) y el spinner
     // del buscador: en modo agrupado lo informa el bundle.
     const matchingCount = groupedMode
@@ -632,9 +642,9 @@ function RecordsPageBody(): JSX.Element {
         setFieldDialogOpen(true);
     };
 
-    // v0.1.224 — callbacks de IDENTIDAD ESTABLE para la tabla agrupada (que va
-    // memoizada): con funciones inline cada letra del buscador re-dibujaba
-    // todas las filas de todos los grupos.
+    // v0.1.224 — callbacks de IDENTIDAD ESTABLE para la tabla (que va memoizada,
+    // agrupada o no): con funciones inline cada letra del buscador re-dibujaba
+    // todas las filas.
     type GroupedProps = ComponentProps<typeof GroupedTableView>;
     const onGroupedRowClick = useEventCallback((record: RecordEntity) => setDrawerRecordId(record.id));
     const onGroupedColumnVisibility = useEventCallback((next: GroupedProps['columnVisibility']) =>
@@ -643,6 +653,7 @@ function RecordsPageBody(): JSX.Element {
     const onGroupedColumnSizing = useEventCallback((next: NonNullable<GroupedProps['columnSizing']>) =>
         setState((s) => ({ ...s, columnSizing: next })),
     );
+    const onTableColumnOrder = useEventCallback((next: string[]) => setState((s) => ({ ...s, columnOrder: next })));
     const onGroupedCollapsed = useEventCallback((next: string[]) =>
         setState((s) => ({ ...s, collapsedGroups: next })),
     );
@@ -659,11 +670,20 @@ function RecordsPageBody(): JSX.Element {
         setCreateDefaults(first || second ? { ...(first ?? {}), ...(second ?? {}) } : undefined);
         setCreateOpen(true);
     });
+    const onTableAddRecord = useEventCallback(() => {
+        setCreateDefaults(undefined);
+        setCreateOpen(true);
+    });
     // v0.1.297 — kanban: crear una tarjeta dentro de una columna (y carril).
     const onKanbanAddRecord = useEventCallback((prefill: Record<string, unknown>) => {
         setCreateDefaults(Object.keys(prefill).length > 0 ? prefill : undefined);
         setCreateParentId(null);
         setCreateOpen(true);
+    });
+    // Una columna del kanban con más tarjetas de las que muestra: todas, en la tabla de «Todos».
+    const onOpenInTable = useEventCallback((filterTree: FilterTree) => {
+        setActiveViewId(null);
+        setState({ ...INITIAL_STATE, filterTree });
     });
     const [kanbanSettingsOpen, setKanbanSettingsOpen] = useState(false);
     // H3 — escáner de códigos de la lista (barra).
@@ -716,6 +736,8 @@ function RecordsPageBody(): JSX.Element {
     }, [list.data?.id]);
 
 const applyView = (view: SavedViewEntity | null): void => {
+        // Otra vista empieza arriba: abrirla a la altura en que se dejó la anterior confunde.
+        document.getElementById(MAIN_SCROLLER_ID)?.scrollTo({ top: 0 });
         if (view === null) {
             setActiveViewId(null);
             setState(INITIAL_STATE);
@@ -1034,8 +1056,12 @@ const applyView = (view: SavedViewEntity | null): void => {
     // v0.1.525 — qué dice la vista cuando queda vacía y cómo salir de ahí. Con
     // el guardado automático, «quitar los filtros» se los borraría a la vista
     // de todos: ahí se pasa a «Todos».
+    const searchHint = useMemo(() => searchHintFor(fields.data ?? []), [fields.data]);
+    // En memoria el resultado ya está: nada que esperar.
+    const searchPending = state.search !== debouncedSearch && !clientSearchable;
     const emptyInfo: RecordsEmptyInfo = {
         search: state.search,
+        searchHint: searchMissHint(fields.data ?? []),
         filtered: activeTree.children.length > 0,
         ownOnly: guest.isGuest || list.data?.my_access?.view === 'own' || list.data?.my_access?.view === 'assigned',
         onClearSearch: () => setSearch(''),
@@ -1170,7 +1196,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                     </h1>
                 </nav>
 
-                <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5">
+                <div className="imcrm-no-print imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5">
                     {/* v0.1.341 — aviso discreto de sugerencias nuevas (se oculta por persona). */}
                     {suggestionsNew > 0 && (
                         <Button
@@ -1324,8 +1350,8 @@ const applyView = (view: SavedViewEntity | null): void => {
                       (sm, h-8); a la derecha la búsqueda angosta y la
                       acción primaria "+ Nuevo registro" (sm).
                     */}
-                    <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1">
-                        <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
+                    <div className="imcrm-no-print imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1 sm:imcrm-flex-wrap">
+                        <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                             <FiltersPanel
                                 listId={list.data?.id}
                                 fields={fields.data}
@@ -1334,39 +1360,17 @@ const applyView = (view: SavedViewEntity | null): void => {
                                 skipsIncomplete
                             />
                         </div>
-                        {/* v0.1.252 — en el celular ocupa la fila entera: el buscador
-                            se estira y «Nuevo registro» queda en ícono (antes se
-                            salía de la pantalla). */}
-                        <div className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-items-center imcrm-gap-2 sm:imcrm-w-auto">
-                            {listFetching && !records.isLoading && (
-                                <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin imcrm-text-muted-foreground" />
-                            )}
-                            {/* Búsqueda angosta (200px) que crece al enfocar. */}
-                            <div
-                                className="imcrm-relative imcrm-min-w-0 imcrm-flex-1 imcrm-transition-[width] imcrm-duration-150 sm:imcrm-w-[200px] sm:imcrm-flex-none sm:focus-within:imcrm-w-[240px]"
-                                data-tour="records-search"
-                            >
-                                <Search className="imcrm-pointer-events-none imcrm-absolute imcrm-left-2.5 imcrm-top-2 imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
-                                <Input
-                                    value={state.search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder={__('Buscar…')}
-                                    aria-label={__('Buscar en la lista')}
-                                    title={searchScopeHint()}
-                                    className="imcrm-h-8 imcrm-rounded-md imcrm-pl-8 imcrm-pr-8 imcrm-text-[13px]"
-                                />
-                                {/*
-                                  Spinner in-input mientras la query
-                                  está en vuelo (tras el debounce).
-                                  isFetching también es true en otros
-                                  fetches (paginación, sort), pero
-                                  visualmente todos se ven igual de
-                                  reactivos — no es problema.
-                                */}
-                                {(listFetching || state.search !== debouncedSearch) && (
-                                    <Loader2 className="imcrm-pointer-events-none imcrm-absolute imcrm-right-2.5 imcrm-top-2 imcrm-h-4 imcrm-w-4 imcrm-animate-spin imcrm-text-muted-foreground" />
-                                )}
-                            </div>
+                        {/* v0.1.252 — en el celular el buscador se estira y «Nuevo
+                            registro» queda en ícono (antes se salía de la pantalla).
+                            v0.1.526 — y comparte la fila con el filtro, también en ícono. */}
+                        <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-justify-end imcrm-gap-2 sm:imcrm-flex-none">
+                            <RecordsSearchBox
+                                value={state.search}
+                                onChange={setSearch}
+                                onFocus={() => setSearchUsed(true)}
+                                busy={listFetching || searchPending}
+                                hint={searchHint}
+                            />
                             {/*
                               Engranaje "Personalizar vista" (v0.1.127,
                               patrón ClickUp): columnas, agrupación, ajustar
@@ -1503,7 +1507,7 @@ const applyView = (view: SavedViewEntity | null): void => {
               del breadcrumb / menú "···" via `exportOpen`.
             */}
             {canExportRecords && (
-                <ExportButton
+                <ExportDialog
                     listId={list.data.id}
                     listSlug={list.data.slug}
                     filterTree={activeTree}
@@ -1512,6 +1516,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                     fieldIds={exportFieldIds}
                     viewName={activeView?.name ?? list.data.name}
                     frozenColumns={state.frozenColumns}
+                    total={matchingCount}
                     open={exportOpen}
                     onOpenChange={setExportOpen}
                     hideTrigger
@@ -1963,6 +1968,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     filterTree={activeTree}
                                     search={debouncedSearch}
                                     onAddRecord={canCreateRecords ? onKanbanAddRecord : undefined}
+                                    onOpenInTable={onOpenInTable}
                                     onStatusChange={setKanbanStatus}
                                     canEditView={canManageViews && canWriteView(activeView)}
                                     settingsOpen={kanbanSettingsOpen}
@@ -2017,6 +2023,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     columnSizing={state.columnSizing}
                                     onColumnSizingChange={onGroupedColumnSizing}
                                     columnOrder={state.columnOrder}
+                                    onColumnOrderChange={onTableColumnOrder}
                                     collapsedGroups={state.collapsedGroups}
                                     onCollapsedGroupsChange={onGroupedCollapsed}
                                     onAddColumn={canAddColumn ? onGroupedAddColumn : undefined}
@@ -2048,48 +2055,33 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     listId={list.data.id}
                                     listSlug={list.data.slug}
                                     fields={fields.data}
-                                    records={records.data?.data ?? []}
+                                    records={records.data?.data ?? NO_RECORDS}
                                     sort={state.sort}
-                                    onSortChange={handleSortChange}
-                                    onSortSet={handleSortSet}
+                                    onSortChange={onGroupedSortChange}
+                                    onSortSet={onGroupedSortSet}
                                     selectedIds={selectedIds}
                                     onSelectionChange={setSelectedIds}
-                                    onRowClick={(record) => setDrawerRecordId(record.id)}
+                                    onRowClick={onGroupedRowClick}
                                     columnVisibility={state.columnVisibility}
-                                    onColumnVisibilityChange={(next) =>
-                                        setState((s) => ({ ...s, columnVisibility: next }))
-                                    }
+                                    onColumnVisibilityChange={onGroupedColumnVisibility}
                                     columnSizing={state.columnSizing}
-                                    onColumnSizingChange={(next) =>
-                                        setState((s) => ({ ...s, columnSizing: next }))
-                                    }
+                                    onColumnSizingChange={onGroupedColumnSizing}
                                     columnOrder={state.columnOrder}
-                                    onColumnOrderChange={(next) =>
-                                        setState((s) => ({ ...s, columnOrder: next }))
-                                    }
+                                    onColumnOrderChange={onTableColumnOrder}
                                     filterTree={activeTree}
                                     search={debouncedSearch}
-                                    onAddRecord={!canCreateRecords ? undefined : () => {
-                                        setCreateDefaults(undefined);
-                                        setCreateOpen(true);
-                                    }}
-                                    onAddColumn={canAddColumn ? openFieldCreate : undefined}
-                                    onEditField={canManageList ? openFieldEdit : undefined}
+                                    onAddRecord={canCreateRecords ? onTableAddRecord : undefined}
+                                    onAddColumn={canAddColumn ? onGroupedAddColumn : undefined}
+                                    onEditField={canManageList ? onGroupedEditField : undefined}
                                     wrapText={state.wrapText}
                                     spreadsheet={state.spreadsheet}
                                     density={state.density}
                                     fontSize={state.fontSize}
                                     singleClickEdit={state.singleClickEdit}
                                     rowNumberOffset={(state.page - 1) * state.perPage}
-                                    onCreateSubtask={!canCreateRecords || !listFeatures.subtasks ? undefined : (record) => {
-                                        setCreateDefaults(undefined);
-                                        setCreateParentId(record.id);
-                                        setCreateOpen(true);
-                                    }}
+                                    onCreateSubtask={canCreateRecords && listFeatures.subtasks ? onGroupedCreateSubtask : undefined}
                                     footerAggregates={state.footerAggregates}
-                                    onFooterAggregatesChange={(next) =>
-                                        setState((s) => ({ ...s, footerAggregates: next }))
-                                    }
+                                    onFooterAggregatesChange={onGroupedFooterAggregates}
                                     totalCount={records.data?.meta.total ?? 0}
                                     frozenColumns={state.frozenColumns}
                                     onFrozenColumnsChange={onFrozenColumnsChange}

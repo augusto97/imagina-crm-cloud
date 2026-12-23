@@ -111,6 +111,7 @@ describe('H1 — manifiesto (puro)', () => {
             // v0.1.412 — un pedido nuevo de la tienda: hay que despacharlo.
             shop: true,
             form: true,
+            job: true,
             // v0.1.446 — alguien firmó (o no quiso firmar) lo que pediste.
             signature: true,
             // v0.1.455 — «Avisar en la app» de una automatización: a quien se eligió.

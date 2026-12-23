@@ -17,7 +17,9 @@ import { filterTreeSchema } from './filter';
  */
 
 /** Cuántos registros puede abarcar una edición (por selección o por filtro). */
-export const BULK_EDIT_MAX_TARGET = 5000;
+export const BULK_EDIT_MAX_TARGET = 20_000;
+/** El tope de una automatización («Editar en bloque»): corre dentro de un paso. */
+export const BULK_EDIT_AUTOMATION_MAX = 5_000;
 /** Cuántos registros escribe cada pedido de «aplicar» (el cliente parte en tandas). */
 export const BULK_EDIT_APPLY_CHUNK = 200;
 /** Cuántas operaciones entran en una sola edición. */

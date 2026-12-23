@@ -75,6 +75,10 @@ export function RecordAiSummaryCard({
     // Sin IA disponible, una sola línea con el porqué: la tarjeta entera con un
     // botón apagado se repetía en cada registro sin servir de nada.
     if (summary === null && gate.reason !== null) {
+        // Y sólo a quien puede arreglarlo: a los demás les decía algo que no
+        // pueden cambiar, en cada registro. (Un bloque puesto a propósito en la
+        // ficha diseñada sí lo explica: si no, quedaría vacío.)
+        if (!bare && !gate.canConfigure) return null;
         return (
             <p className={cn('imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-muted-foreground', className)} data-testid="imcrm-ai-summary" data-state="off">
                 <Sparkles className="imcrm-mt-px imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />

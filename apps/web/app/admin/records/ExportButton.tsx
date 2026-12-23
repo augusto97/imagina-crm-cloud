@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { BACKGROUND_EXPORT_FROM } from '@imagina-base/shared';
 import { Download, FileSpreadsheet, FileText, Loader2, X } from 'lucide-react';
 
+import { JobRunActions, JobRunPanel } from '@/admin/jobs/JobParts';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { jobFileUrl, useJobRun } from '@/hooks/useBackgroundJobs';
 import { useFields } from '@/hooks/useFields';
 import { getBootData } from '@/lib/boot';
 import { appFetch, failureOf } from '@/lib/http';
 import { __, sprintf } from '@/lib/i18n';
+import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FilterTree } from '@/types/record';
 
@@ -31,6 +35,8 @@ interface ExportButtonProps {
     viewName?: string;
     /** Columnas fijas de la vista → también fijas en la planilla. */
     frozenColumns?: number | null;
+    /** v0.1.526 — cuántos registros coinciden con la vista (si se sabe): una exportación grande se arma en segundo plano. */
+    total?: number | null;
     disabled?: boolean;
     /**
      * Modo controlado opcional: el dialog se abre/cierra desde afuera
@@ -76,6 +82,7 @@ export function ExportButton({
     fieldIds: initialFieldIds,
     viewName,
     frozenColumns,
+    total,
     disabled,
     open: controlledOpen,
     onOpenChange,
@@ -92,6 +99,18 @@ export function ExportButton({
     const [withBom, setWithBom] = useState(true);
     const [withSubtasks, setWithSubtasks] = useState(true);
     const [withId, setWithId] = useState(false);
+
+    // Con la ventana todavía abierta al terminar, el archivo se baja solo.
+    const jobRun = useJobRun((job) => {
+        if (job.file) window.location.assign(jobFileUrl(job));
+    });
+    const [inJob, setInJob] = useState(false);
+    const resetJob = jobRun.reset;
+    useEffect(() => {
+        if (open) return;
+        setInJob(false);
+        resetJob();
+    }, [open, resetJob]);
 
     const fields = useFields(listId);
 
@@ -143,6 +162,28 @@ export function ExportButton({
             // El orden de las columnas es el de la vista (no el del clic).
             const orderedIds = exportableFields.filter((f) => selectedIds.has(f.id)).map((f) => f.id);
             if (orderedIds.length > 0) params.set('fields', orderedIds.join(','));
+            // Fijas sólo las que siguen siendo las primeras del archivo.
+            const frozen = frozenColumns ?? 0;
+            const keepsFrozen = frozen > 0 && (initialFieldIds ?? []).slice(0, frozen).every((id, i) => orderedIds[i] === id);
+            if (typeof total === 'number' && total > BACKGROUND_EXPORT_FROM) {
+                await jobRun.start({
+                    kind: 'export',
+                    list: listSlug,
+                    format,
+                    fields: orderedIds,
+                    delimiter,
+                    with_bom: withBom,
+                    ...(filterTree && filterTree.children.length > 0 ? { filter_tree: filterTree as never } : {}),
+                    ...(search !== undefined && search.trim() !== '' ? { search: search.trim() } : {}),
+                    ...(sort !== undefined && sort !== '' ? { sort } : {}),
+                    subtasks: withSubtasks,
+                    ...(viewName ? { sheet: viewName.slice(0, 200) } : {}),
+                    with_id: format === 'xlsx' && withId,
+                    freeze: keepsFrozen ? Math.min(20, frozen) : 0,
+                });
+                setInJob(true);
+                return;
+            }
             if (!withSubtasks) params.set('subtasks', '0');
             params.set('format', format);
             if (format === 'csv') {
@@ -151,10 +192,7 @@ export function ExportButton({
             } else {
                 if (viewName) params.set('sheet', viewName);
                 if (withId) params.set('with_id', '1');
-                // Fijas sólo las que siguen siendo las primeras del archivo.
-                const frozen = frozenColumns ?? 0;
-                const firstOrdered = (initialFieldIds ?? []).slice(0, frozen);
-                if (frozen > 0 && firstOrdered.every((id, i) => orderedIds[i] === id)) params.set('freeze', String(frozen));
+                if (keepsFrozen) params.set('freeze', String(frozen));
             }
 
             const base = boot.restRoot.replace(/\/$/, '');
@@ -232,7 +270,15 @@ export function ExportButton({
                         </Dialog.Close>
                     </div>
 
-                    <div className="imcrm-mt-4 imcrm-flex imcrm-flex-col imcrm-gap-4">
+                    {inJob && (
+                        <div className="imcrm-mt-4">
+                            <JobRunPanel run={jobRun} />
+                            <div className="imcrm-mt-4 imcrm-flex imcrm-flex-wrap imcrm-justify-end imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-pt-4">
+                                <JobRunActions run={jobRun} onClose={() => setOpen(false)} />
+                            </div>
+                        </div>
+                    )}
+                    <div className={cn('imcrm-mt-4 imcrm-flex imcrm-flex-col imcrm-gap-4', inJob && 'imcrm-hidden')}>
                         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                             <Label className="imcrm-text-xs imcrm-font-medium">{__('Formato')}</Label>
                             <div className="imcrm-flex imcrm-gap-1 imcrm-rounded-md imcrm-bg-muted imcrm-p-0.5" role="radiogroup" aria-label={__('Formato')}>
@@ -370,6 +416,12 @@ export function ExportButton({
                                     </p>
                                 </div>
                             </div>
+                        )}
+
+                        {typeof total === 'number' && total > BACKGROUND_EXPORT_FROM && (
+                            <p className="imcrm-rounded-md imcrm-bg-muted/60 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-muted-foreground">
+                                {sprintf(__('Son %s registros: el archivo se arma en segundo plano y puedes seguir trabajando mientras tanto.'), formatNumber(total))}
+                            </p>
                         )}
 
                         {error !== null && (

@@ -1,9 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Users } from 'lucide-react';
+import { ScanEye, Search, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { accessReviewHref } from '@/admin/access-review/accessView';
 import { api, useSession } from '@/cloud/session';
+import { LoadError } from '@/components/LoadError';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { useCustomRoles } from '@/hooks/useCustomRoles';
-import { MemberInviteForm, MemberRow } from './MemberControls';
+import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
+import { MemberInviteForm, MemberRow, ROLE_LABELS } from './MemberControls';
+
+/** Con pocas personas, buscar estorba. */
+const SEARCH_FROM = 8;
+
+const fold = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /**
  * Panel admin de miembros del workspace. Sólo se monta para el rol `admin`
@@ -29,6 +42,9 @@ export function MembersPanel(): JSX.Element {
     // v0.1.449 (ADR-S108) — el equipo de la agencia va al final y aparte en la cuenta.
     const viaAgency = membersQ.data?.filter((m) => m.via_agency).length ?? 0;
     const sorted = membersQ.data ? [...membersQ.data.filter((m) => !m.via_agency), ...membersQ.data.filter((m) => m.via_agency)] : undefined;
+    const [q, setQ] = useState('');
+    const needle = fold(q.trim());
+    const shown = sorted?.filter((m) => needle === '' || fold(`${m.name} ${m.email} ${m.custom_role_name ?? ROLE_LABELS[m.role] ?? ''}`).includes(needle));
     // C2 — el selector de rol ofrece también los roles propios.
     const customRoles = useCustomRoles().data?.custom ?? [];
 
@@ -63,18 +79,35 @@ export function MembersPanel(): JSX.Element {
                 </div>
 
                 <div className="imcrm-border-t imcrm-border-border imcrm-pt-3" data-tour="members-list">
+                    {loadFailed(membersQ) && <LoadError query={membersQ} title={__('No se pudo cargar tu equipo')} variant="bare" />}
+                    {membersQ.isLoading && <div className="imcrm-h-32 imcrm-animate-pulse imcrm-rounded-lg imcrm-bg-muted/40" />}
+                    {(sorted?.length ?? 0) > SEARCH_FROM && (
+                        <div className="imcrm-relative imcrm-mb-2">
+                            <Search className="imcrm-pointer-events-none imcrm-absolute imcrm-left-2.5 imcrm-top-1/2 imcrm-h-4 imcrm-w-4 -imcrm-translate-y-1/2 imcrm-text-muted-foreground" aria-hidden />
+                            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={__('Buscar por nombre, correo o rol')} aria-label={__('Buscar en tu equipo')} className="imcrm-pl-8" />
+                        </div>
+                    )}
                     <p className="imcrm-mb-1 imcrm-text-xs imcrm-text-muted-foreground">
                         {membersQ.data
                             ? `${membersQ.data.length - viaAgency} ${membersQ.data.length - viaAgency === 1 ? 'persona' : 'personas'}${pending > 0 ? ` · ${pending} con invitación pendiente` : ''}${viaAgency > 0 ? ` · ${viaAgency} de la agencia` : ''}`
-                            : 'Cargando…'}
+                            : null}
                     </p>
                     <ul className="imcrm-space-y-1">
-                        {sorted?.map((m) => (
+                        {shown?.map((m) => (
                             <MemberRow
                                 key={m.user_id}
                                 member={m}
                                 isSelf={m.user_id === meId}
                                 customRoles={customRoles}
+                                extra={
+                                    m.role !== 'client' && m.role !== 'guest' ? (
+                                        <Button asChild variant="ghost" size="icon" className="imcrm-h-8 imcrm-w-8 imcrm-text-muted-foreground max-sm:imcrm-h-10 max-sm:imcrm-w-10">
+                                            <Link to={accessReviewHref({ subject: { kind: 'person', id: String(m.user_id) } })} aria-label={sprintf(__('Ver qué puede ver y hacer %s'), m.name)} title={__('Ver sus accesos')} data-testid="member-access">
+                                                <ScanEye className="imcrm-h-4 imcrm-w-4" aria-hidden />
+                                            </Link>
+                                        </Button>
+                                    ) : undefined
+                                }
                                 onRole={async (role, customRoleId) => {
                                     await api.updateMemberRole(m.user_id, { role, custom_role_id: customRoleId });
                                     await invalidate();
@@ -87,6 +120,7 @@ export function MembersPanel(): JSX.Element {
                             />
                         ))}
                     </ul>
+                    {shown?.length === 0 && <p className="imcrm-py-3 imcrm-text-sm imcrm-text-muted-foreground">{__('Nadie coincide con esa búsqueda.')}</p>}
                 </div>
             </CardContent>
         </Card>

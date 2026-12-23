@@ -58,6 +58,7 @@ const IdeasPage = lazyWithReload(() => import('@/admin/ideas/IdeasPage').then(m 
 const WhatsNewPage = lazyWithReload(() => import('@/admin/whats-new/WhatsNewPage').then(m => ({ default: m.WhatsNewPage })));
 const FavoritesPage = lazyWithReload(() => import('@/admin/favorites/FavoritesPage').then(m => ({ default: m.FavoritesPage })));
 // v0.1.342 — las pestañas «Avisos» y «Más» de la barra de abajo del celular.
+const JobsPage = lazyWithReload(() => import('@/admin/jobs/JobsPage').then(m => ({ default: m.JobsPage })));
 const InboxPage = lazyWithReload(() => import('@/admin/layout/NotificationInbox').then(m => ({ default: m.InboxPage })));
 const MenuPage = lazyWithReload(() => import('@/admin/menu/MenuPage').then(m => ({ default: m.MenuPage })));
 // v0.1.347 — el editor de la barra de abajo del celular.
@@ -224,6 +225,9 @@ export function App(): JSX.Element {
                 } />
                 <Route path="favorites" element={
                     <Suspense fallback={<RouteFallback />}><FavoritesPage /></Suspense>
+                } />
+                <Route path="jobs" element={
+                    <Suspense fallback={<RouteFallback />}><JobsPage /></Suspense>
                 } />
                 <Route path="avisos" element={
                     <Suspense fallback={<RouteFallback />}><InboxPage /></Suspense>

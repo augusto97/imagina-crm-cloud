@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AtSign } from 'lucide-react';
 import { teamHandle } from '@imagina-base/shared';
 
+import { mentionReach } from '@/admin/comments/mentionReach';
+import { MentionReachNote } from '@/admin/comments/MentionReachNote';
 import { TeamGlyph } from '@/components/fields/TeamChip';
+import { useMentionAccess } from '@/hooks/useMentionAccess';
 import { useTeams } from '@/hooks/useTeams';
 
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -43,6 +46,7 @@ export function UserMentionMenu({
     onPick,
     onClose,
 }: UserMentionMenuProps): JSX.Element | null {
+    const access = useMentionAccess(true);
     const debounced = useDebouncedValue(query, 150);
     const [index, setIndex] = useState(0);
 
@@ -87,6 +91,10 @@ export function UserMentionMenu({
     // El teclado se maneja aquí (el editor no sabe de esta lista).
     useEffect(() => {
         const onKey = (e: KeyboardEvent): void => {
+            if (e.key === 'Escape') {
+                onClose();
+                return;
+            }
             if (hits.length === 0) return;
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
@@ -98,18 +106,24 @@ export function UserMentionMenu({
                     e.preventDefault();
                     onPick(user);
                 }
-            } else if (e.key === 'Escape') {
-                onClose();
             }
         };
         document.addEventListener('keydown', onKey, true);
         return () => document.removeEventListener('keydown', onKey, true);
     }, [hits, index, onPick, onClose]);
 
-    if (hits.length === 0) return null;
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        box.current?.scrollIntoView?.({ block: 'nearest' });
+    }, [hits.length]);
+
+    // Con el «@» solo todavía no hay a quién mostrar: sin decir qué hacer,
+    // «Mencionar persona» del menú «/» parecía no funcionar.
+    if (hits.length === 0 && query !== '') return null;
 
     return (
         <div
+            ref={box}
             role="listbox"
             aria-label={__('Mencionar persona o equipo')}
             // Menú propio abierto: Esc lo cierra a él, no a la ficha.
@@ -117,6 +131,9 @@ export function UserMentionMenu({
             className="imcrm-absolute imcrm-z-50 imcrm-max-h-64 imcrm-w-64 imcrm-overflow-y-auto imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-popover imcrm-p-1 imcrm-shadow-imcrm-lg"
             style={{ top, left }}
         >
+            {hits.length === 0 && (
+                <p className="imcrm-m-0 imcrm-px-2 imcrm-py-1.5 imcrm-text-xs imcrm-text-muted-foreground">{__('Escribe para buscar personas o equipos.')}</p>
+            )}
             {hits.map((user, i) => (
                 <button
                     key={`${user.kind ?? 'user'}-${user.id}`}
@@ -149,6 +166,7 @@ export function UserMentionMenu({
                         <span className="imcrm-block imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground">
                             {user.kind === 'team' ? sprintf(__('Equipo · %d personas'), user.team?.member_count ?? 0) : user.login}
                         </span>
+                        <MentionReachNote note={mentionReach(access, user, 'description')} />
                     </span>
                 </button>
             ))}

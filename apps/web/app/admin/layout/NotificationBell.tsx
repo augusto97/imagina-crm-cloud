@@ -49,7 +49,7 @@ export function NotificationBell(): JSX.Element {
                 aria-label={unread > 0 ? sprintf(__('Avisos: %d sin leer'), unread) : __('Avisos')}
                 aria-haspopup="true"
                 aria-expanded={open}
-                className="imcrm-relative imcrm-flex imcrm-h-8 imcrm-w-8 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-border imcrm-border-border imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                className="imcrm-relative imcrm-flex imcrm-h-8 imcrm-w-8 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
             >
                 <Bell className="imcrm-h-4 imcrm-w-4" />
                 {unread > 0 && (

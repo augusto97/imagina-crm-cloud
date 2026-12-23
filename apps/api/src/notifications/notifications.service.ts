@@ -263,33 +263,7 @@ export class NotificationsService implements OnModuleInit {
             const followers = await this.followerIds(e.tenantId, e.recordId);
             const participants = e.parentId !== undefined ? await this.threadParticipants(e.tenantId, e.parentId) : [];
             const guests = await this.guestsWhoSee(e.tenantId, e.commentId, [...e.mentioned, ...participants, ...followers]);
-            await this.deliver(e.tenantId, 'mention', e.mentioned, {
-                listId: e.listId,
-                recordId: e.recordId,
-                actorId: commentActor,
-                title: (recordTitle: string) => notificationTitle('mention', { actorName, recordTitle, source: 'comment' }),
-                ctx,
-                body: snippet,
-                commentId: e.commentId,
-                guests,
-            });
-            // C1 — @equipo: sus personas (que pueden ver el registro; nunca
-            // quien escribió ni quien ya recibió la mención directa).
-            const teamReached: number[] = [];
-            for (const t of e.mentionedTeams ?? []) {
-                const to = t.userIds.filter((u) => !e.mentioned.includes(u) && !teamReached.includes(u));
-                teamReached.push(...to);
-                await this.deliver(e.tenantId, 'mention', to, {
-                    listId: e.listId,
-                    recordId: e.recordId,
-                    actorId: commentActor,
-                    title: (recordTitle: string) => teamMentionTitle(actorName, recordTitle, t.name, 'comment'),
-                    ctx,
-                    body: snippet,
-                    commentId: e.commentId,
-                    guests,
-                });
-            }
+            const teamReached = await this.deliverCommentMentions(e, { ctx, actorName, actorId: commentActor, guests });
             // v0.1.291 — una RESPUESTA: quienes escribieron en ese hilo (el
             // raíz y las otras respuestas) reciben «respondió», que es más
             // directo que el aviso genérico a los seguidores.
@@ -322,6 +296,11 @@ export class NotificationsService implements OnModuleInit {
                     guests,
                 },
             );
+            return;
+        }
+        if (e.type === 'comment_mention') {
+            const guests = await this.guestsWhoSee(e.tenantId, e.commentId, e.mentioned);
+            await this.deliverCommentMentions(e, { ctx, actorName, actorId: e.actorId > 0 ? e.actorId : null, guests });
             return;
         }
         if (e.type === 'comment_assigned') {
@@ -476,6 +455,42 @@ export class NotificationsService implements OnModuleInit {
             ctx,
             coalesce: true,
         });
+    }
+
+    /**
+     * La mención de un comentario (al publicarlo o al editarlo): a las personas
+     * nombradas y a las de los equipos `@ventas` (C1: las que pueden ver el
+     * registro; nunca quien escribió ni quien ya la recibió directa). Devuelve
+     * a quiénes les tocó por un equipo.
+     */
+    private async deliverCommentMentions(
+        e: Extract<NotifyEvent, { type: 'comment' | 'comment_mention' }>,
+        by: { ctx: RecordCtx; actorName: string | null; actorId: number | null; guests: ReadonlySet<number> | undefined },
+    ): Promise<number[]> {
+        const { ctx, actorName, actorId, guests } = by;
+        const common = {
+            listId: e.listId,
+            recordId: e.recordId,
+            actorId,
+            ctx,
+            body: e.body.replace(/\s+/g, ' ').trim().slice(0, 240),
+            commentId: e.commentId,
+            guests,
+        };
+        await this.deliver(e.tenantId, 'mention', e.mentioned, {
+            ...common,
+            title: (recordTitle: string) => notificationTitle('mention', { actorName, recordTitle, source: 'comment' }),
+        });
+        const teamReached: number[] = [];
+        for (const t of e.mentionedTeams ?? []) {
+            const to = t.userIds.filter((u) => !e.mentioned.includes(u) && !teamReached.includes(u));
+            teamReached.push(...to);
+            await this.deliver(e.tenantId, 'mention', to, {
+                ...common,
+                title: (recordTitle: string) => teamMentionTitle(actorName, recordTitle, t.name, 'comment'),
+            });
+        }
+        return teamReached;
     }
 
     /** Quiénes escribieron en un hilo: el raíz (aunque se haya borrado) y las respuestas vivas. */
@@ -668,6 +683,8 @@ export class NotificationsService implements OnModuleInit {
                     link:
                         kind === 'failure'
                             ? `${links.base}/#/settings?s=problemas`
+                            : kind === 'job'
+                              ? `${links.base}/#/jobs`
                             : n.recordId !== null && links.listSlug
                               ? `${links.base}/#/lists/${links.listSlug}/records/${n.recordId}${n.commentId ? `?comment=${n.commentId}` : ''}`
                               : `${links.base}/#/my-work`,

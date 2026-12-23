@@ -9,6 +9,8 @@ import { dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, type 
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
 import { isReadyCompare, widgetCompareOf } from '@/admin/dashboards/widgets/compareView';
+import { PresenceAvatars } from '@/admin/presence/PresenceAvatars';
+import { namesText } from '@/admin/presence/presenceText';
 import { DATE_RANGE_PRESETS } from '@/admin/records/dateRangePresets';
 import { PortalPageSettingsButton } from '@/admin/lists/portal-template-editor/PortalPageSettings';
 
@@ -52,6 +54,7 @@ import {
     readPageSettings,
     type PortalPageSettings,
 } from '@/lib/blockStyle';
+import { EDITING_CONTENT, usePresence } from '@/lib/presence/usePresence';
 import { useTheme } from '@/lib/theme';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -239,6 +242,9 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     // tiene (manda sobre el tema), y si no el tema activo.
     const themeDark = useTheme().resolved === 'dark';
     const [tvMode, setTvMode] = useState(false);
+    // ADR-S128 — entre quienes pueden cambiarlo: quién más lo tiene abierto y quién lo está editando.
+    const others = usePresence(canEdit && !tvMode ? { type: 'dashboard', dashboard_id: id } : null, editMode ? EDITING_CONTENT : undefined);
+    const alsoEditing = others.filter((p) => p.editing.length > 0);
     useEffect(() => {
         const onChange = (): void => setTvMode(document.fullscreenElement === rootRef.current);
         document.addEventListener('fullscreenchange', onChange);
@@ -576,6 +582,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                         </Button>
                     ) : (
                         <>
+                            <PresenceAvatars people={others} />
                             {!editing && canManage && (
                                 <Button
                                     variant="outline"
@@ -583,11 +590,12 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     className="imcrm-h-9 imcrm-gap-1.5"
                                     onClick={() => setShareTab('team')}
                                     title={__('Con tu equipo, por enlace público o por correo')}
+                                    aria-label={__('Compartir')}
                                     data-testid="imcrm-dashboard-share"
                                     data-tour="dashboard-share"
                                 >
                                     <Share2 className="imcrm-h-4 imcrm-w-4" />
-                                    {__('Compartir')}
+                                    <span className="imcrm-hidden sm:imcrm-inline">{__('Compartir')}</span>
                                 </Button>
                             )}
                             {editing && (
@@ -615,11 +623,12 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     className="imcrm-h-9 imcrm-gap-1.5"
                                     onClick={() => setEditMode(true)}
                                     title={__('Mover, agrandar, añadir o quitar widgets')}
+                                    aria-label={__('Editar')}
                                     data-testid="imcrm-dashboard-edit"
                                     data-tour="dashboard-edit"
                                 >
                                     <Pencil className="imcrm-h-4 imcrm-w-4" />
-                                    {__('Editar')}
+                                    <span className="imcrm-hidden sm:imcrm-inline">{__('Editar')}</span>
                                 </Button>
                             )}
                             {/* v0.1.252 — las acciones ocasionales van a un menú. */}
@@ -732,6 +741,16 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                     <Move className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-primary" />
                     <span className="imcrm-min-w-0 imcrm-flex-1">
                         {__('Estás editando: arrastra un widget por su título para moverlo, agrándalo desde la esquina y pasa el mouse para editarlo o quitarlo. Los cambios se guardan solos.')}
+                        {alsoEditing.length > 0 && (
+                            <span className="imcrm-block imcrm-font-medium imcrm-text-foreground" data-testid="presence-dashboard-note">
+                                {sprintf(
+                                    alsoEditing.length === 1
+                                        ? /* translators: %s: nombre */ __('%s también lo está editando ahora: sus cambios se juntan con los tuyos.')
+                                        : /* translators: %s: nombres */ __('%s también lo están editando ahora: sus cambios se juntan con los tuyos.'),
+                                    namesText(alsoEditing),
+                                )}
+                            </span>
+                        )}
                     </span>
                 </div>
             )}
@@ -867,8 +886,8 @@ function PeriodBadge({ dashboardId, widget, globalPeriod, periodScope }: { dashb
     // «Este mes vs. mes anterior»: la etiqueta del período la taparía.
     // v0.1.479 — también en el indicador: su leyenda («vs. 2025») ya lo dice.
     if ((HEADER_COMPARE_TYPES.has(widget.type) || widget.type === 'kpi') && isReadyCompare(widgetCompareOf(data.data))) return null;
-    // Con ícono arriba a la derecha (indicador, medidor), la etiqueta va a su izquierda.
-    const withIcon = (widget.type === 'kpi' || widget.type === 'gauge') && typeof widget.config.icon === 'string' && widget.config.icon !== '';
+    // En un indicador o un medidor va abajo: son tarjetas angostas y arriba tapaba el título (v0.1.526).
+    const below = widget.type === 'kpi' || widget.type === 'gauge';
     const period = widget.config.period;
     const by = globalPeriod !== '' ? periodScope.fieldFor(widget) : null;
     const overridden = by !== null;
@@ -885,8 +904,8 @@ function PeriodBadge({ dashboardId, widget, globalPeriod, periodScope }: { dashb
                 // v0.1.292 — en pantallas táctiles (sin hover) los botones del
                 // widget quedan siempre visibles arriba: el período baja a la
                 // esquina inferior para no taparlos.
-                withIcon ? 'imcrm-right-12' : 'imcrm-right-2',
-                'imcrm-pointer-events-none imcrm-absolute imcrm-top-2 imcrm-z-10 imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-medium imcrm-transition-opacity group-hover:imcrm-opacity-0 [@media(hover:none)]:imcrm-top-auto [@media(hover:none)]:imcrm-bottom-2 [@media(hover:none)]:group-hover:imcrm-opacity-100',
+                below ? 'imcrm-bottom-2' : 'imcrm-top-2 group-hover:imcrm-opacity-0',
+                'imcrm-pointer-events-none imcrm-absolute imcrm-right-2 imcrm-z-10 imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-medium imcrm-transition-opacity [@media(hover:none)]:imcrm-top-auto [@media(hover:none)]:imcrm-bottom-2 [@media(hover:none)]:group-hover:imcrm-opacity-100',
                 overridden ? 'imcrm-bg-primary/10 imcrm-text-primary' : 'imcrm-bg-muted/60 imcrm-text-muted-foreground',
             )}
             title={overridden

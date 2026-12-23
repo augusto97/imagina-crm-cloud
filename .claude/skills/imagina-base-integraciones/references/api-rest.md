@@ -146,7 +146,9 @@ Valores por tipo (lo que acepta `validateFieldValue`, `packages/shared/src/field
 - **Cursor** (para recorrer todo): `limit` (hasta 200, por defecto 50) y
   `cursor=<meta.next_cursor>` hasta que venga `null`.
 - **Página** (para mostrar): `page`, y `with_total=1` para `meta.total`.
-- `sort=field_{id}:asc,field_{id2}:desc` · `search=` (texto libre) ·
+- `sort=field_{id}:asc,field_{id2}:desc` · `search=` (lo que se ve en la lista:
+  texto, etiqueta de una opción, nombre de una persona, y números y fechas con el
+  formato de la empresa — «1.500.000», «15/03/2026»; `#28` es el registro 28) ·
   `ids=1,2,3` · `parent={id}` (subtareas) · `include_subtasks=1` ·
   `related_to={campo relation}:{registro}` (los vinculados).
 - **`filter_tree`** (JSON en el query string, url-encoded):

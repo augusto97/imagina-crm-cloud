@@ -26,6 +26,7 @@ import { BillingModule } from './billing/billing.module';
 import { ExportModule } from './export/export.module';
 import { QrModule } from './qr/qr.module';
 import { ImportModule } from './import/import.module';
+import { BackgroundJobsModule } from './background-jobs/background-jobs.module';
 import { AuthzModule } from './authz/authz.module';
 import { BootstrapModule } from './bootstrap/bootstrap.module';
 import { CommentsModule } from './comments/comments.module';
@@ -73,6 +74,7 @@ import { RetentionModule } from './retention/retention.module';
 import { DocumentsModule } from './documents/documents.module';
 import { SignaturesModule } from './signatures/signatures.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { PresenceModule } from './realtime/presence/presence.module';
 import { RecordChangeHubModule } from './records/record-change-hub';
 import { EventWebhookHubModule } from './event-webhooks/event-hub';
 import { EventWebhooksModule } from './event-webhooks/event-webhooks.module';
@@ -90,6 +92,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
 import { TeamsModule } from './teams/teams.module';
 import { RolesModule } from './roles/roles.module';
 import { GuestsModule } from './guests/guests.module';
+import { AccessReviewModule } from './access-review/access-review.module';
 import { ViewsModule } from './views/views.module';
 import { GanttModule } from './gantt/gantt.module';
 import { WorkloadModule } from './workload/workload.module';
@@ -118,6 +121,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         MailModule,
         ObservabilityModule,
         RealtimeModule,
+        PresenceModule,
         AuditModule,
         // C1 — equipos (global: ACL, avisos, «Mi trabajo», import/export).
         TeamsModule,
@@ -159,6 +163,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         MembersModule,
         // C3 — invitados externos (compartir listas y registros con gente de afuera).
         GuestsModule,
+        AccessReviewModule,
         ListsModule,
         FieldsModule,
         RecordsModule,
@@ -197,6 +202,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         ExportModule,
         QrModule,
         ImportModule,
+        BackgroundJobsModule,
         BootstrapModule,
         SlugsModule,
         TemplatesModule,

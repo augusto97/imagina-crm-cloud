@@ -64,3 +64,5 @@ export * from './ai-agents';
 // Fase 7 — novedades de la plataforma (0092).
 export * from './whats-new';
 export * from './agency-payments';
+// v0.1.526 — trabajos en segundo plano (0153).
+export * from './background-jobs';

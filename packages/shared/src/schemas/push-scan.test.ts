@@ -8,7 +8,7 @@ describe('H1 — preferencias de push', () => {
     it('por defecto: lo directo y con apuro (mención, asignación, aprobación, recordatorio, SLA, pedido nuevo, firma, aviso de una automatización)', () => {
         const prefs = readNotificationPrefs({});
         const on = NOTIFICATION_KINDS.filter((k) => prefs.push[k]);
-        expect(on.sort()).toEqual(['approval', 'assigned', 'automation', 'form', 'mention', 'reminder', 'shop', 'signature', 'sla']);
+        expect(on.sort()).toEqual(['approval', 'assigned', 'automation', 'form', 'job', 'mention', 'reminder', 'shop', 'signature', 'sla']);
         // Preferencias guardadas ANTES de existir el push: se completan con los defaults.
         expect(readNotificationPrefs({ email: { mention: false } }).push.mention).toBe(true);
         // Lo guardado manda.

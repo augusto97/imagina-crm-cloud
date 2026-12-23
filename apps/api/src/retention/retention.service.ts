@@ -135,6 +135,7 @@ const TABLE_LABELS: Record<string, string> = {
     automation_runs: 'Historial de corridas de automatizaciones',
     attachments: 'Archivos (datos de cada archivo)',
     notifications: 'Avisos',
+    background_jobs: 'Tareas en segundo plano',
     audit_log: 'Bitácora de las empresas',
     comments: 'Comentarios',
     relations: 'Vínculos entre registros',

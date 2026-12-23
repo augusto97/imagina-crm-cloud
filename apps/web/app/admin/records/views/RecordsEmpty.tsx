@@ -10,6 +10,8 @@ import { recordsEmptyReason, recordsEmptyText } from './recordsEmptyReason';
 /** Por qué puede estar vacía la vista y cómo salir de ahí (lo sabe la página). */
 export interface RecordsEmptyInfo {
     search: string;
+    /** Qué se puede escribir en el buscador de esta lista (y qué no mira). */
+    searchHint: string;
     filtered: boolean;
     /** Quien mira sólo ve los registros que le tocan (`my_access.view`). */
     ownOnly: boolean;
@@ -20,6 +22,7 @@ export interface RecordsEmptyInfo {
 
 const NOTHING: RecordsEmptyInfo = {
     search: '',
+    searchHint: '',
     filtered: false,
     ownOnly: false,
     onClearSearch: () => undefined,
@@ -47,7 +50,7 @@ export function RecordsEmpty({
     const info = useContext(RecordsEmptyContext);
     const search = info.search.trim();
     const reason = recordsEmptyReason({ search, filtered: info.filtered, ownOnly: info.ownOnly });
-    const text = recordsEmptyText(reason, search);
+    const text = recordsEmptyText(reason, search, info.searchHint);
     const searching = reason === 'search' || reason === 'search_filters';
     const filtering = reason === 'filters' || reason === 'search_filters';
 

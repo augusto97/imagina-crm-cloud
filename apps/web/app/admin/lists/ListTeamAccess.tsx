@@ -11,14 +11,9 @@ import { useTeams } from '@/hooks/useTeams';
 import { ApiError } from '@/lib/api';
 import { __, _n, sprintf } from '@/lib/i18n';
 
-import { ACCESS_LEVELS, levelOf } from './listAccessLevels';
+import { ACCESS_LEVELS, levelOf, permsForLevel } from './listAccessLevels';
 
 const DEFAULT_LEVEL = 'collab';
-
-function permsForLevel(id: string): RolePermissions {
-    const lvl = ACCESS_LEVELS.find((l) => l.id === id) ?? ACCESS_LEVELS[0]!;
-    return { ...lvl.perms, fields_hidden: [] };
-}
 
 /**
  * C1 — Compartir la lista con un EQUIPO entero. El acceso del equipo pisa el
@@ -129,7 +124,7 @@ export function ListTeamAccess({ listId, compact = false }: { listId: number; co
                             <Select
                                 value={levelOf(t.permissions) ?? 'custom'}
                                 onChange={(e) =>
-                                    save({ ...asMap(), [String(t.team_id)]: permsForLevel(e.target.value) }, __('Acceso actualizado'))
+                                    save({ ...asMap(), [String(t.team_id)]: permsForLevel(e.target.value, t.permissions) }, __('Acceso actualizado'))
                                 }
                                 aria-label={sprintf(__('Acceso del equipo %s'), t.name)}
                                 className="imcrm-h-8 imcrm-w-[150px]"

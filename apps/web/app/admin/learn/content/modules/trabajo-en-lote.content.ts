@@ -191,7 +191,7 @@ export const articles: LearnArticle[] = [
         blocks: [
             {
                 t: 'p',
-                md: '**Editar en lote** cambia muchos registros de una vez con operaciones que **parten del valor de cada uno**: «subir 10 %» sube cada precio un 10 %, no pone el mismo número en todos. Puedes encadenar varios cambios (subir, después redondear), ver una **vista previa** con el antes y el después, y aplicarlo a los registros elegidos o a **todos los que coinciden con la vista** (hasta 5.000).\n\nTodo queda en el historial y se puede deshacer.',
+                md: '**Editar en lote** cambia muchos registros de una vez con operaciones que **parten del valor de cada uno**: «subir 10 %» sube cada precio un 10 %, no pone el mismo número en todos. Puedes encadenar varios cambios (subir, después redondear), ver una **vista previa** con el antes y el después, y aplicarlo a los registros elegidos o a **todos los que coinciden con la vista** (hasta 20.000). Con más de 300, el cambio corre en segundo plano: puedes cerrar la ventana y la campana te avisa al terminar.\n\nTodo queda en el historial y se puede deshacer.',
             },
             { t: 'anim', key: 'lote-editar', caption: 'Subir 10 % y redondear a «terminar en 900»: la vista previa muestra cada precio antes y después.' },
             { t: 'h', text: 'Cómo se hace' },
@@ -257,7 +257,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'faq',
                 items: [
-                    { q: '¿Puedo editar en lote todos los registros de la lista?', a: 'Sí: quita los filtros de la vista y usa **Edición masiva** desde **Personalizar vista**, con «Todos los que coinciden con la vista». Hasta 5.000 por vez.' },
+                    { q: '¿Puedo editar en lote todos los registros de la lista?', a: 'Sí: quita los filtros de la vista y usa **Edición masiva** desde **Personalizar vista**, con «Todos los que coinciden con la vista». Hasta 20.000 por vez; si son más, filtra la vista y hazlo por partes.' },
                     { q: '¿Quién puede editar en lote?', a: 'Para lo que elegiste, quien puede editar esos registros. Para «todos los que coinciden con la vista» hace falta el permiso de acciones masivas.' },
                     { q: '¿Y si me equivoqué?', a: 'Toca **Deshacer** al terminar, o búscalo después en **Historial de ediciones masivas** (30 días).' },
                 ],

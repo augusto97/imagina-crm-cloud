@@ -55,7 +55,7 @@ qué quedó pendiente y si el último PR quedó fusionado. No cambies nada todav
   Todo lo WP-only ya se eliminó del fork (v0.1.47–48).
 - **Stack**: Node 22 + TypeScript estricto · NestJS (Fastify) · Drizzle ·
   PostgreSQL 16 con RLS · Redis 7 + BullMQ · Zod compartido en
-  `packages/shared` · React 18 + TanStack Query/Table + Zustand + Tailwind
+  `packages/shared` · React 18 + TanStack Query/Virtual + Zustand + Tailwind
   (prefijo `imcrm-`) · pnpm workspaces + Turborepo.
 - **Versión actual**: ver `VERSION`.
 - **Documentos** (todos en la raíz salvo runbooks):
@@ -458,10 +458,18 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
-**Auditoría a fondo (2026-12-23) — v0.1.525** — hecho en §11. Salieron cosas más
-grandes que se le propusieron al usuario y esperan respuesta: están en
-`docs/ideas.md` §2 («De la auditoría del 2026-12-23»). Sin probar: iPhone real y
-segundo factor en la ventana de «vuelve a entrar».
+**Lo que propuso la auditoría (2026-12-23) — v0.1.526** — el usuario lo aprobó
+entero: «sí, has todo e implementa todo lo que veas conveniente de la mejor manera
+posible y corrije problemas de interfaz y usabilidad que encuentres». Hecho en §11:
+trabajos en segundo plano, errores de importación por celda, buscar por lo que se ve,
+revisión de accesos, presencia, alcance de las menciones, tablas anchas más rápidas y
+una pasada de interfaz. Sin probar: lector de pantalla real, Firefox y Safari, e
+imprimir con una celda en edición. Con «Ajustar texto» una lista de 60 columnas sigue
+pesada (la altura de la fila depende de todas).
+
+**Auditoría a fondo (2026-12-23) — v0.1.525** — hecho en §11; lo grande que quedó
+propuesto salió en v0.1.526. Sin probar: iPhone real y segundo factor en la ventana de
+«vuelve a entrar».
 
 **Panel del paso y editor de correos (2026-12-22) — v0.1.524** — pedido: «Esa
 barra lateral derecha creo que también se podría mejorar. Y el editor de correos
@@ -1916,6 +1924,53 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-23 · v0.1.526 (segundo plano, búsqueda, accesos, presencia y tablas)**
+  — Pedido: «sí, has todo e implementa todo lo que veas conveniente de la mejor manera
+  posible y corrije problemas de interfaz y usabilidad que encuentres» (las ideas L1 a
+  L7 de la auditoría). Migraciones **0153** (`background_jobs`, con RLS) y **0154**
+  (última entrada por empresa). ADR-S128 a S132.
+  **Segundo plano** (`background-jobs/`, front `admin/jobs/`): importar (hasta 50.000
+  filas), editar en bloque, deshacer y exportar siguen aunque se cierre la ventana;
+  bandeja de tareas arriba, aviso en la campana, detener y descargar. Se probó con
+  45.000 filas, cortando el servidor a mitad y quitándole el acceso a quien lo pidió:
+  no repite ni pierde filas. Deshacer 38.249 registros tarda ~27 s (antes, 3.304
+  tardaban ~50 s).
+  **Errores por celda**: antes de importar se ve qué valor no entra y en qué fila; se
+  elige entrar sin el dato o dejar la fila afuera, y las de afuera se bajan con el
+  motivo.
+  **Búsqueda** (`search-query.ts`, `search-sql.ts`): entiende opciones, personas,
+  números, fechas e IDs con el formato de la empresa, y dice en qué campo coincidió; X,
+  Esc, ayuda y error con reintento en el buscador de la lista. `scope.where()` es
+  asíncrono. La API pública y el asistente buscan igual (skill de integraciones al día).
+  **Revisión de accesos** (`access-review/`, Ajustes → Revisión de accesos): personas,
+  equipos, roles, invitados y lo abierto hacia afuera, con el porqué, «Ver como» y
+  recorte ahí mismo. De paso: quitar a un miembro borra sus excepciones por lista, y
+  cambiar un nivel ya no destapa los campos que estaban ocultos.
+  **Presencia y menciones** (`realtime/presence/`): quién tiene abierto el registro, el
+  tablero o la automatización y qué campo edita; una mención que no llega se avisa
+  antes de enviar y se puede «Dar acceso». El título de la ficha es un `textarea`: en
+  el celular ya no se corta.
+  **Tablas**: una sola tabla (`grid/RecordsGrid`) que dibuja sólo las columnas y filas
+  que se ven; 60 columnas agrupadas pasan de 25.451 a 2.503 nodos. Reordenar columnas
+  en la agrupada, «Ver más» suma filas al grupo, imprimir saca todo lo cargado, Ctrl con
+  Inicio, Fin o flechas. Corregido: con un filtro «O», «ver más» mezclaba grupos, y las
+  recurrencias pasadas de 500 ids se ignoraban. Se retiró `@tanstack/react-table`.
+  **Interfaz** (recorrido de unas 100 pantallas y ventanas en escritorio, celular y
+  oscuro): los filtros caben en un renglón (el selector de condición pedía el ancho
+  entero); en el celular, filtro y buscador comparten fila, los botones de un tablero
+  no ocupan dos renglones y en «Compartir», agendas, tiendas, formularios y portal los
+  botones ya no tapan el nombre; la etiqueta del período no tapa el título del
+  indicador; botones de cerrar cómodos para el dedo; el rojo de las opciones llega al
+  contraste mínimo; el botón «Duplicar» de un tablero se usa con el teclado; las
+  cantidades de la papelera llevan separador de miles; deshacer un cambio masivo es una
+  sola línea en la auditoría, con el nombre de la lista.
+  Corregido además un fallo viejo de la tabla: la PRIMERA vez que se abría una celda
+  con Enter o doble click, una duración mostraba «1200» en vez de «20h» y un número
+  con decimales salía con punto (`editableCellDraft.test.tsx`).
+  El historial ya no dice «20h → 20h» cuando alguien cambia un valor y lo devuelve.
+  **Desarrollo**: `slot.sh stop` espera y cierra de verdad Vite (seguía sirviendo la
+  copia vieja).
 
 - **2026-12-23 · v0.1.525 (auditoría a fondo: lo escrito no se pierde, permisos y uso diario)**
   — Pedido: «audita profundamente la app y revisa… qué más le podemos mejorar o que
