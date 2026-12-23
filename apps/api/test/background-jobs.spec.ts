@@ -78,7 +78,6 @@ describe('trabajos en segundo plano (v0.1.526)', () => {
             },
         } as unknown as BillingService;
         const structure = new BulkStructureService(db, recs, history, billing, rt);
-        structure.onModuleInit?.();
         importer = new ImportService(db, listsSvc, fieldsSvc, new RecordsRepository(), billing, rt, undefined, history);
         const updater = new ImportUpdateService(db, listsSvc, recs, importer, history, rt, billing);
         const exporter = new ExportService(db, listsSvc, fieldsSvc, {} as ViewsService, recs);

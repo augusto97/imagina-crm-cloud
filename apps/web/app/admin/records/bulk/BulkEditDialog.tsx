@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Plus, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import {
+    BACKGROUND_FROM,
     BULK_EDIT_MAX_TARGET,
     bulkOpsFor,
     type BulkEditPreview,
@@ -11,12 +12,14 @@ import {
     type BulkOpKind,
 } from '@imagina-base/shared';
 
+import { JobRunActions, JobRunPanel } from '@/admin/jobs/JobParts';
 import { RelationPicker } from '@/components/fields/RelationPicker';
 import { TeamPicker } from '@/components/fields/TeamPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
+import { useJobRun } from '@/hooks/useBackgroundJobs';
 import { useBulkEditApply, useBulkEditPreview, type BulkApplyProgress } from '@/hooks/useBulkEdit';
 import { ApiError } from '@/lib/api';
 import { __, _n, sprintf } from '@/lib/i18n';
@@ -65,7 +68,7 @@ interface BulkEditDialogProps {
     onDone?: () => void;
 }
 
-type Phase = 'edit' | 'preview' | 'applying' | 'done';
+type Phase = 'edit' | 'preview' | 'applying' | 'job' | 'done';
 
 /**
  * Edición masiva (v0.1.216) — el cambio en lote de verdad: una lista de
@@ -101,6 +104,8 @@ export function BulkEditDialog({
     const [undoOpen, setUndoOpen] = useState(false);
     const previewM = useBulkEditPreview(listId);
     const applyM = useBulkEditApply(listId);
+    // v0.1.526 — con muchos registros lo hace el servidor: la ventana se puede cerrar.
+    const jobRun = useJobRun();
 
     // Cada vez que se abre arranca limpio (y con la selección de ese momento).
     useEffect(() => {
@@ -113,6 +118,7 @@ export function BulkEditDialog({
         setResult(null);
         setProgress(null);
         setUndoOpen(false);
+        jobRun.reset();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open]);
 
@@ -152,6 +158,17 @@ export function BulkEditDialog({
 
     const runApply = async (): Promise<void> => {
         if (!preview) return;
+        if (preview.ids.length > BACKGROUND_FROM) {
+            setPhase('job');
+            try {
+                await jobRun.start({ kind: 'bulk_edit', list: String(listId), ids: preview.ids, operations });
+                onDone?.();
+            } catch (err) {
+                setFormError(err instanceof Error ? err.message : __('Error desconocido'));
+                setPhase('preview');
+            }
+            return;
+        }
         setPhase('applying');
         const res = await applyM.mutateAsync({ ids: preview.ids, operations, onProgress: setProgress });
         setResult(res);
@@ -159,11 +176,13 @@ export function BulkEditDialog({
         onDone?.();
     };
 
+    const undoEditId = result?.edit_id ?? jobRun.job?.edit_id ?? null;
+    const tooMany = scope === 'matching' && matchingCount !== null && matchingCount > BULK_EDIT_MAX_TARGET;
     const targetLabel =
         scope === 'selection'
             ? sprintf(_n('%d registro seleccionado', '%d registros seleccionados', selectedIds.length), selectedIds.length)
             : matchingCount !== null
-              ? sprintf(_n('%d registro de la vista', '%d registros de la vista', matchingCount), formatNumber(matchingCount))
+              ? sprintf(_n('%s registro de la vista', '%s registros de la vista', matchingCount), formatNumber(matchingCount))
               : __('Todos los registros de la vista');
 
     return (
@@ -227,10 +246,11 @@ export function BulkEditDialog({
                                 )}
 
                                 {/* El tope se dice al elegir, no después de aplicar. */}
-                                {scope === 'matching' && matchingCount !== null && matchingCount > BULK_EDIT_MAX_TARGET && (
+                                {tooMany && (
                                     <p className="imcrm-m-0 imcrm-rounded-md imcrm-border imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-foreground" data-testid="imcrm-bulk-cap">
                                         {sprintf(
-                                            __('Se cambian como máximo %s a la vez: los primeros de la vista. Para el resto, filtra la vista y hazlo por partes.'),
+                                            __('Son %1$s registros y se cambian hasta %2$s de una vez. Filtra la vista (por ejemplo, por fecha o por estado) y hazlo por partes.'),
+                                            formatNumber(matchingCount ?? 0),
                                             formatNumber(BULK_EDIT_MAX_TARGET),
                                         )}
                                     </p>
@@ -274,7 +294,14 @@ export function BulkEditDialog({
                             </div>
                         )}
 
+                        {phase === 'preview' && formError && (
+                            <p className="imcrm-mb-3 imcrm-rounded-md imcrm-bg-destructive/10 imcrm-px-3 imcrm-py-2 imcrm-text-sm imcrm-text-destructive" role="alert">
+                                {formError}
+                            </p>
+                        )}
                         {phase === 'preview' && preview && <PreviewPanel preview={preview} byId={byId} />}
+
+                        {phase === 'job' && <JobRunPanel run={jobRun} />}
 
                         {phase === 'applying' && (
                             <div className="imcrm-py-8 imcrm-text-center" aria-live="polite">
@@ -304,7 +331,7 @@ export function BulkEditDialog({
                                 <Button variant="ghost" onClick={() => onOpenChange(false)}>
                                     {__('Cancelar')}
                                 </Button>
-                                <Button onClick={() => void runPreview()} disabled={previewM.isPending} data-testid="imcrm-bulk-preview-btn">
+                                <Button onClick={() => void runPreview()} disabled={previewM.isPending || tooMany} data-testid="imcrm-bulk-preview-btn">
                                     {previewM.isPending ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : null}
                                     {__('Ver vista previa')}
                                 </Button>
@@ -322,6 +349,7 @@ export function BulkEditDialog({
                                 </Button>
                             </>
                         )}
+                        {phase === 'job' && <JobRunActions run={jobRun} onClose={() => onOpenChange(false)} onUndo={() => setUndoOpen(true)} />}
                         {phase === 'done' && result?.edit_id && result.succeeded.length > 0 && (
                             <Button variant="outline" onClick={() => setUndoOpen(true)} data-testid="imcrm-bulk-undo-btn">
                                 <Undo2 className="imcrm-h-4 imcrm-w-4" />
@@ -336,7 +364,7 @@ export function BulkEditDialog({
                     </div>
                 </Dialog.Content>
             </Dialog.Portal>
-            {undoOpen && result?.edit_id && (
+            {undoOpen && undoEditId !== null && (
                 <BulkRevertDialog
                     open
                     onOpenChange={(o) => {
@@ -346,7 +374,7 @@ export function BulkEditDialog({
                         }
                     }}
                     listId={listId}
-                    editId={result.edit_id}
+                    editId={undoEditId}
                     summary={__('La edición que acabas de aplicar')}
                 />
             )}

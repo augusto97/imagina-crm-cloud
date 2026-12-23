@@ -1,4 +1,4 @@
-import { XlsxStreamWriter, type ImportSource } from '@imagina-base/shared';
+import { XlsxStreamWriter, sheetRowOf, type ImportRowMap, type ImportSource } from '@imagina-base/shared';
 import { csvLine } from '../export/export.service';
 
 export interface BuiltFile {
@@ -24,13 +24,15 @@ export async function buildProblemFile(input: {
     data: string[][];
     rows: ReadonlyArray<{ row: number; message: string }>;
     name: string;
+    /** Dónde está cada fila en la planilla de la que salió. */
+    rowMap?: ImportRowMap;
 }): Promise<BuiltFile> {
     const width = input.headers.length;
     const lines = [...input.rows]
         .sort((a, b) => a.row - b.row)
         .flatMap((r) => {
             const cells = input.data[r.row - 2];
-            return cells ? [[...Array.from({ length: width }, (_, i) => cells[i] ?? ''), String(r.row), r.message]] : [];
+            return cells ? [[...Array.from({ length: width }, (_, i) => cells[i] ?? ''), String(sheetRowOf(input.rowMap, r.row)), r.message]] : [];
         });
     const headers = [...input.headers, PROBLEM_ROW_HEADER, PROBLEM_REASON_HEADER];
     const base = `${input.name} - filas por corregir`;

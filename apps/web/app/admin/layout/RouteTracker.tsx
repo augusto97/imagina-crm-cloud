@@ -108,6 +108,7 @@ export function RouteTracker(): null {
         if (pathname.startsWith('/my-work')) return __('Mi trabajo');
         if (pathname.startsWith('/favorites')) return __('Favoritos');
         if (pathname.startsWith('/avisos')) return __('Avisos');
+        if (pathname === '/jobs') return __('Tareas en segundo plano');
         if (pathname.startsWith('/menu')) return __('Más');
         if (pathname.startsWith('/novedades')) return __('Novedades');
         if (pathname.startsWith('/aprende')) return __('Centro de aprendizaje');

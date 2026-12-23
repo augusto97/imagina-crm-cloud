@@ -72,7 +72,6 @@ import { useListSuggestionsSummary } from '@/hooks/useListSuggestions';
 import { StoreListBanner } from './StoreListBanner';
 import { SampleDataBanner } from '@/admin/onboarding/SampleDataBanner';
 import { StoreRulesContext, storeColumnKind, type StoreRules } from './storeRules';
-import { ExportButton } from './ExportButton';
 import { visibleExportFieldIds } from './exportFields';
 import { activeFilterTree } from './activeFilters';
 import { emptyTree } from './filterTree';
@@ -167,6 +166,7 @@ const MergeDialog = lazyWithReload(() => import('./duplicates/MergeDialog').then
 // H3 — escáner de códigos de la lista (cámara + lector): sólo se baja al abrirlo.
 // Se abren de vez en cuando y traen los editores de configuración de campos
 // (botón, reglas, IA, fórmula…): a pedido, la primera vez que se abren.
+const ExportDialog = lazyDialog(() => import('./ExportButton').then((m) => ({ default: m.ExportButton })));
 const FieldCreateDialog = lazyDialog(() => import('./FieldCreateDialog').then((m) => ({ default: m.FieldCreateDialog })));
 const FieldsPanel = lazyDialog(() => import('./FieldsPanel').then((m) => ({ default: m.FieldsPanel })));
 const SaveViewDialog = lazyDialog(() => import('./views/SaveViewDialog').then((m) => ({ default: m.SaveViewDialog })));
@@ -1503,7 +1503,7 @@ const applyView = (view: SavedViewEntity | null): void => {
               del breadcrumb / menú "···" via `exportOpen`.
             */}
             {canExportRecords && (
-                <ExportButton
+                <ExportDialog
                     listId={list.data.id}
                     listSlug={list.data.slug}
                     filterTree={activeTree}
@@ -1512,6 +1512,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                     fieldIds={exportFieldIds}
                     viewName={activeView?.name ?? list.data.name}
                     frozenColumns={state.frozenColumns}
+                    total={matchingCount}
                     open={exportOpen}
                     onOpenChange={setExportOpen}
                     hideTrigger

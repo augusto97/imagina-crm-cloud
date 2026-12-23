@@ -16,6 +16,7 @@ import {
     type ImportUpdatePreview,
     type ImportUpdateResult,
     type List,
+    sheetRowOf,
 } from '@imagina-base/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { BillingService } from '../billing/billing.service';
@@ -78,6 +79,7 @@ export class ImportUpdateService {
     async preview(tenantId: number, actor: Actor, listIdOrSlug: string, input: ImportUpdateInput): Promise<ImportUpdatePreview> {
         const ctx = await this.context(tenantId, actor, listIdOrSlug, input);
         const plans = await this.plan(tenantId, actor, ctx, input, 0, ctx.rows.length);
+        const at = (row: number): number => sheetRowOf(input.row_map, row);
         const out: ImportUpdatePreview = {
             total_rows: ctx.rows.length,
             matched: 0,
@@ -95,13 +97,13 @@ export class ImportUpdateService {
         for (const p of plans) {
             if (p.error) {
                 out.error_count++;
-                if (out.errors.length < ERROR_LIST) out.errors.push({ row: p.row, message: p.error });
+                if (out.errors.length < ERROR_LIST) out.errors.push({ row: at(p.row), message: p.error });
                 continue;
             }
             if (p.recordId === null) {
                 out.unmatched++;
                 if (p.create) out.to_create++;
-                else if (out.unmatched_sample.length < SAMPLE_SIZE) out.unmatched_sample.push({ row: p.row, key: p.key });
+                else if (out.unmatched_sample.length < SAMPLE_SIZE) out.unmatched_sample.push({ row: at(p.row), key: p.key });
                 continue;
             }
             out.matched++;
@@ -110,13 +112,15 @@ export class ImportUpdateService {
                 continue;
             }
             out.changed++;
-            if (out.sample.length < SAMPLE_SIZE) out.sample.push({ row: p.row, title: p.title, changes: p.changes });
+            if (out.sample.length < SAMPLE_SIZE) out.sample.push({ row: at(p.row), title: p.title, changes: p.changes });
         }
         return out;
     }
 
     async apply(tenantId: number, actor: Actor, listIdOrSlug: string, input: ImportUpdateInput): Promise<ImportUpdateResult> {
-        return this.applyWith(tenantId, actor, await this.context(tenantId, actor, listIdOrSlug, input), input);
+        const res = await this.applyWith(tenantId, actor, await this.context(tenantId, actor, listIdOrSlug, input), input);
+        const at = (row: number): number => sheetRowOf(input.row_map, row);
+        return { ...res, failed: res.failed.map((f) => ({ ...f, row: at(f.row) })), unmatched_rows: res.unmatched_rows?.map(at) };
     }
 
     /**
@@ -318,7 +322,7 @@ export class ImportUpdateService {
             const base: RowPlan = { row: rowNumber, key: (row[ctx.matchCol] ?? '').trim(), recordId: null, title: '', patch: {}, changes: [], before: {}, create: null, error: null };
             if (key === '') return { ...base, error: 'La columna para emparejar está vacía.' };
             if (firstRowOf.get(key) !== index) {
-                return { ...base, error: `El mismo valor ya aparece en la fila ${(firstRowOf.get(key) ?? 0) + 2}: cada registro se actualiza una sola vez.` };
+                return { ...base, error: `El mismo valor ya aparece en la fila ${sheetRowOf(input.row_map, (firstRowOf.get(key) ?? 0) + 2)}: cada registro se actualiza una sola vez.` };
             }
             const matches = found.get(key) ?? [];
             if (matches.length > 1) {

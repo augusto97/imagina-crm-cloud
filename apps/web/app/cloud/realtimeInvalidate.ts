@@ -3,6 +3,7 @@ import type { RtInvalidate } from '@imagina-base/shared';
 
 import { layoutDataKeys } from '@/admin/records/layout/useLayoutData';
 import { fieldHistoryKeys } from '@/hooks/fieldHistoryKeys';
+import { jobsKeys } from '@/hooks/useBackgroundJobs';
 import { activityKeys } from '@/hooks/useActivity';
 import { commentsKeys } from '@/hooks/useComments';
 import { customRolesKeys } from '@/hooks/useCustomRoles';
@@ -98,6 +99,7 @@ export interface RealtimeInvalidator {
 /** Todo lo que el realtime puede avisar (y algo que no: la sesión, por los roles). */
 const REALTIME_ROOTS: ReadonlySet<unknown> = new Set([
     listsKeys.all[0],
+    jobsKeys.all[0],
     fieldsKeys.all[0],
     recordsKeys.all[0],
     AGGREGATES_NS,
@@ -271,6 +273,10 @@ export function createRealtimeInvalidator(qc: QueryClient, options: RealtimeInva
             case 'notifications':
                 // v0.1.276 — llega sólo a la sala de esta persona.
                 void qc.invalidateQueries({ queryKey: notificationKeys.all });
+                break;
+            case 'jobs':
+                // v0.1.526 — avanzó o terminó una tarea en segundo plano (sólo a su dueño).
+                void qc.invalidateQueries({ queryKey: jobsKeys.list });
                 break;
             case 'teams':
                 // C1 — alguien creó, cambió o borró un equipo.

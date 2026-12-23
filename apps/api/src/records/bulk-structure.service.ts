@@ -248,21 +248,21 @@ export class BulkStructureService {
             }
         } else {
             const children = await this.aliveChildIds(tenantId, loaded.rows.map((r) => r.id));
+            const { removed, failed } = await this.records.removeMany(tenantId, actor, String(list.id), loaded.rows.map((r) => r.id));
             for (const row of loaded.rows) {
+                if (!removed.has(row.id)) {
+                    result.failed.push({ id: row.id, message: explain(failed.get(row.id)) });
+                    continue;
+                }
                 const relations: Record<string, number[]> = {};
                 for (const [fid, targets] of Object.entries(row.relations)) if (targets.length > 0) relations[`f${fid}`] = targets;
-                try {
-                    await this.records.remove(tenantId, actor, String(list.id), row.id, { silent: true });
-                    result.succeeded.push(row.id);
-                    items.push({
-                        recordId: row.id,
-                        title: title(row.data, row.id),
-                        before: { __deleted: { children: children.get(row.id) ?? [], relations } },
-                        after: { __deleted: true },
-                    });
-                } catch (err) {
-                    result.failed.push({ id: row.id, message: explain(err) });
-                }
+                result.succeeded.push(row.id);
+                items.push({
+                    recordId: row.id,
+                    title: title(row.data, row.id),
+                    before: { __deleted: { children: children.get(row.id) ?? [], relations } },
+                    after: { __deleted: true },
+                });
             }
         }
         await this.history.addItems(tenantId, result.edit_id, items);
@@ -401,6 +401,7 @@ export class BulkStructureService {
         const rows = await this.rowsById(tenantId, actor, edit.listId, items, 'delete');
         const result: BulkRevertResult = { reverted: 0, conflicts: 0, failed: [] };
         const done: number[] = [];
+        const going: Array<{ item: BulkItemRow; recordId: number }> = [];
         for (const item of items) {
             const row = item.recordId ? rows.get(item.recordId) : undefined;
             if (!row) {
@@ -411,14 +412,14 @@ export class BulkStructureService {
                 result.conflicts++;
                 continue;
             }
-            try {
-                await this.records.remove(tenantId, actor, String(edit.listId), row.id, { silent: true });
-                done.push(item.id);
-            } catch (err) {
-                // Se fue a la papelera con su registro padre, en esta misma tanda.
-                if (err instanceof NotFoundException) done.push(item.id);
-                else result.failed.push({ item_id: item.id, title: item.title, message: explain(err) });
-            }
+            going.push({ item, recordId: row.id });
+        }
+        const { removed, failed } = await this.records.removeMany(tenantId, actor, String(edit.listId), going.map((g) => g.recordId));
+        for (const { item, recordId } of going) {
+            const err = failed.get(recordId);
+            // Se fue a la papelera con su registro padre, en esta misma tanda.
+            if (removed.has(recordId) || err instanceof NotFoundException) done.push(item.id);
+            else result.failed.push({ item_id: item.id, title: item.title, message: explain(err) });
         }
         return this.finish(tenantId, actor, edit, done, result);
     }

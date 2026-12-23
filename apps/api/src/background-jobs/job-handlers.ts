@@ -8,6 +8,7 @@ import {
     IMPORT_UPDATE_CHUNK,
     type BackgroundJobCounts,
     type BackgroundJobKind,
+    sheetRowOf,
 } from '@imagina-base/shared';
 import { and, eq, gte, inArray } from 'drizzle-orm';
 import { records } from '../db/schema';
@@ -224,7 +225,7 @@ export class JobHandlers {
         if (stopped) for (let i = run.state.next; i < run.plan.rows.length; i++) rows.push({ row: i + 2, message: 'No se importó: detuviste la importación antes de esta fila.' });
         const file =
             rows.length > 0
-                ? await buildProblemFile({ source: input.input.source, headers: run.plan.headers, data: run.plan.rows, rows, name: baseName(input.file_name) ?? run.plan.list.name })
+                ? await buildProblemFile({ source: input.input.source, headers: run.plan.headers, data: run.plan.rows, rows, name: baseName(input.file_name) ?? run.plan.list.name, rowMap: input.input.row_map })
                 : null;
         const parts = [plural(result.imported, 'registro importado', 'registros importados')];
         if (rows.length > 0) parts.push(`${plural(rows.length, 'fila no entró', 'filas no entraron')}`);
@@ -255,7 +256,7 @@ export class JobHandlers {
             st.counts.created += res.created;
             st.counts.unchanged += res.unchanged;
             st.counts.unmatched += res.unmatched;
-            addFailures(st.counts, res.failed.map((f) => ({ ref: f.row, message: f.message })));
+            addFailures(st.counts, res.failed.map((f) => ({ ref: sheetRowOf(input.input.row_map, f.row), message: f.message })));
             for (const f of res.failed) st.left.push([f.row, f.message]);
             for (const row of res.unmatched_rows ?? []) st.left.push([row, 'Ningún registro de la lista tiene ese valor.']);
         }
@@ -287,7 +288,7 @@ export class JobHandlers {
             result: st.counts as unknown as Record<string, unknown>,
             file:
                 rows.length > 0
-                    ? await buildProblemFile({ source: input.input.source, headers: file.headers, data: file.rows, rows, name: baseName(input.file_name) ?? file.list.name })
+                    ? await buildProblemFile({ source: input.input.source, headers: file.headers, data: file.rows, rows, name: baseName(input.file_name) ?? file.list.name, rowMap: input.input.row_map })
                     : null,
         };
     }
@@ -388,6 +389,7 @@ function structureVerb(input: JobInput<'bulk_structure'>): { one: string; many: 
 
 /** «clientes.xlsx» → «clientes». */
 function baseName(fileName: string | undefined): string | null {
+    // eslint-disable-next-line no-control-regex -- los caracteres de control no van en un nombre de archivo
     const base = (fileName ?? '').replace(/\.[a-z0-9]{1,5}$/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim();
     return base === '' ? null : base.slice(0, 120);
 }

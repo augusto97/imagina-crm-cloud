@@ -47,6 +47,48 @@ export const IMPORT_SOURCES = ['csv', 'xlsx'] as const;
 export const importSourceSchema = z.enum(IMPORT_SOURCES).optional();
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
 
+/**
+ * v0.1.526 — Dónde está cada fila en la PLANILLA. Al pasar una hoja a texto se
+ * pierden las filas de arriba (un título) y las vacías del medio: la fila 2 del
+ * texto puede ser la 5 de Excel. Son los puntos donde cambia la diferencia,
+ * `[fila del texto, fila de la planilla]` en orden; sin esto, coinciden.
+ */
+export const IMPORT_ROW_MAP_MAX = 2_000;
+export const importRowMapSchema = z.array(z.tuple([z.number().int().min(1), z.number().int().min(1)])).max(IMPORT_ROW_MAP_MAX).optional();
+export type ImportRowMap = z.infer<typeof importRowMapSchema>;
+
+/** La fila como se ve en la planilla (0 = el archivo entero, no una fila). */
+export function sheetRowOf(map: ImportRowMap, row: number): number {
+    if (!map || map.length === 0 || row <= 0) return row;
+    let lo = 0;
+    let hi = map.length - 1;
+    let found: [number, number] | null = null;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const at = map[mid]!;
+        if (at[0] <= row) {
+            found = at;
+            lo = mid + 1;
+        } else hi = mid - 1;
+    }
+    return found ? row - found[0] + found[1] : row;
+}
+
+/** Arma el mapa con la fila de la planilla de cada fila de datos; `undefined` si coinciden (o son demasiados saltos). */
+export function buildImportRowMap(sheetRows: readonly number[]): ImportRowMap {
+    const out: Array<[number, number]> = [];
+    let diff = 0;
+    for (let i = 0; i < sheetRows.length; i++) {
+        const row = i + 2;
+        const at = sheetRows[i]!;
+        if (at - row === diff) continue;
+        diff = at - row;
+        out.push([row, at]);
+        if (out.length > IMPORT_ROW_MAP_MAX) return undefined;
+    }
+    return out.length > 0 ? out : undefined;
+}
+
 export const importCsvPreviewSchema = z.object({
     csv: z.string().min(1),
     /**
@@ -107,6 +149,7 @@ export const importCsvRunSchema = z.object({
     mapping: z.record(z.string(), z.string().min(1)),
     new_fields: z.array(importCsvNewFieldSchema).max(100).default([]),
     source: importSourceSchema,
+    row_map: importRowMapSchema,
     on_invalid: z.enum(IMPORT_ON_INVALID).optional(),
 });
 export type ImportCsvRunInput = z.infer<typeof importCsvRunSchema>;
@@ -269,6 +312,7 @@ export const importUpdateSchema = z.object({
     /** La edición del historial (v0.1.218): la primera tanda la abre, las siguientes la repiten. */
     edit_id: idSchema.optional(),
     source: importSourceSchema,
+    row_map: importRowMapSchema,
 });
 export type ImportUpdateInput = z.infer<typeof importUpdateSchema>;
 

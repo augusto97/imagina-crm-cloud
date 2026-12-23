@@ -12,9 +12,11 @@
 import {
     XLSX_READ_LIMITS,
     XlsxError,
+    buildImportRowMap,
     openXlsx,
     tableToCsv,
     xlsxSheetToImportTable,
+    type ImportRowMap,
     type XlsxImportTable,
     type XlsxSheetInfo,
     type XlsxWorkbook,
@@ -24,10 +26,11 @@ export interface OpenedBook {
     sheets: XlsxSheetInfo[];
     defaultSheet: number;
     /** Convierte una hoja a la tabla de texto del import (+ su CSV). */
-    readTable(index: number, decimalSeparator: '.' | ','): XlsxImportTable & { csv: string };
+    readTable(index: number, decimalSeparator: '.' | ','): XlsxImportTable & { csv: string; rowMap: ImportRowMap };
 }
 
-export async function openBook(file: File): Promise<OpenedBook> {
+/** `maxRows`: cuántas filas de datos se leen de cada hoja (importar a una lista admite más que crear listas nuevas). */
+export async function openBook(file: File, maxRows = XLSX_READ_LIMITS.maxRows): Promise<OpenedBook> {
     if (file.size > XLSX_READ_LIMITS.maxFileBytes) {
         throw new XlsxError(
             'too_large',
@@ -35,16 +38,16 @@ export async function openBook(file: File): Promise<OpenedBook> {
         );
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const book: XlsxWorkbook = openXlsx(bytes);
+    const book: XlsxWorkbook = openXlsx(bytes, { maxRows });
     return {
         sheets: book.sheets,
         defaultSheet: book.defaultSheet,
         readTable(index, decimalSeparator) {
             const table = xlsxSheetToImportTable(book.readSheet(index), {
                 decimalSeparator,
-                maxRows: XLSX_READ_LIMITS.maxRows,
+                maxRows,
             });
-            return { ...table, csv: tableToCsv(table.headers, table.rows) };
+            return { ...table, csv: tableToCsv(table.headers, table.rows), rowMap: buildImportRowMap(table.sheetRows) };
         },
     };
 }

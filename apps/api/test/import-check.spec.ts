@@ -147,4 +147,25 @@ describe('revisar el archivo antes de importar (v0.1.526)', () => {
         expect(xlsx.name).toBe('Clientes - filas por corregir.xlsx');
         expect(xlsx.bytes.subarray(0, 2).toString()).toBe('PK');
     });
+
+    it('nombra las filas como se ven en la planilla (título arriba, filas en blanco en el medio)', async () => {
+        // La cabecera está en la fila 3 de la hoja y la 6 quedó en blanco.
+        const row_map: Array<[number, number]> = [
+            [2, 4],
+            [4, 7],
+        ];
+        const out = await importer.check(tenantId, admin, 'clientes', input(ROWS, { row_map }));
+        expect([...new Set(out.cells.map((c) => c.row))]).toEqual([5, 7, 9]);
+        const found = await importer.problemRows(tenantId, admin, 'clientes', input(ROWS, { row_map }));
+        const csv = await buildProblemFile({ source: undefined, headers: found.headers, data: found.data, rows: found.rows, name: 'Clientes', rowMap: row_map });
+        expect(csv.bytes.toString('utf8')).toMatch(/cien.*[;,]5[;,]/);
+        const run = await importer.runCsv(tenantId, admin, 'clientes', input(ROWS, { row_map, on_invalid: 'skip' }));
+        expect(run.errors.map((e) => e.row)).toEqual([5, 7, 9]);
+    });
+
+    it('si se importa «sin ese dato», el archivo sólo trae las que no entran de ninguna manera', async () => {
+        const rows = [...ROWS, ';;31/31/2026;;'];
+        const found = await importer.problemRows(tenantId, admin, 'clientes', input(rows, { on_invalid: 'empty' }));
+        expect(found.rows.map((r) => r.row)).toEqual([7]);
+    });
 });

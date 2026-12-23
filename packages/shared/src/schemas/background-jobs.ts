@@ -3,7 +3,7 @@ import { idSchema } from './common';
 import { filterTreeSchema } from './filter';
 import { BULK_EDIT_MAX_OPERATIONS, BULK_EDIT_MAX_TARGET, bulkOperationSchema } from './bulk-edit';
 import { BULK_STRUCTURE_ACTIONS } from './bulk-structure';
-import { importCsvRunSchema, importUpdateSchema } from './import';
+import { IMPORT_BACKGROUND_MAX_ROWS, importCsvRunSchema, importUpdateSchema } from './import';
 
 /**
  * v0.1.526 (ADR-S128) — Trabajos en SEGUNDO PLANO: lo que antes obligaba a
@@ -74,7 +74,8 @@ export const createBackgroundJobSchema = z.discriminatedUnion('kind', [
             kind: z.literal('bulk_revert'),
             list: listRef,
             edit_id: idSchema,
-            item_ids: jobIds,
+            // Se deshace entero lo que se pudo hacer: una importación abarca más que una edición.
+            item_ids: z.array(idSchema).min(1).max(IMPORT_BACKGROUND_MAX_ROWS),
             /** También lo que cambió después (lo eligió la persona en la vista previa). */
             force: z.boolean().default(false),
         })
@@ -98,6 +99,8 @@ export const createBackgroundJobSchema = z.discriminatedUnion('kind', [
         .strict(),
 ]);
 export type CreateBackgroundJobInput = z.infer<typeof createBackgroundJobSchema>;
+/** Lo que se escribe al pedirlo (los valores por defecto se pueden omitir). */
+export type CreateBackgroundJobRequest = z.input<typeof createBackgroundJobSchema>;
 
 /** Un registro (o una fila del archivo) que no se pudo hacer, y por qué. */
 export interface BackgroundJobFailure {

@@ -116,7 +116,7 @@ export class ImportController {
             list,
             input,
         );
-        const file = await buildProblemFile({ source: input.source, headers: found.headers, data: found.data, rows: found.rows, name: found.listName });
+        const file = await buildProblemFile({ source: input.source, headers: found.headers, data: found.data, rows: found.rows, name: found.listName, rowMap: input.row_map });
         void reply
             .header('content-type', file.mime)
             .header('content-disposition', contentDispositionHeader('attachment', file.name))

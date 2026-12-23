@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, CheckCircle2, Copy, CornerDownRight, Loader2, Trash2, Undo2, X } from 'lucide-react';
-import { BULK_EDIT_MAX_TARGET, type BulkEditTarget, type BulkStructureAction, type BulkStructurePreview, type BulkStructureResult } from '@imagina-base/shared';
+import { BACKGROUND_FROM, BULK_EDIT_MAX_TARGET, type BulkEditTarget, type BulkStructureAction, type BulkStructurePreview, type BulkStructureResult } from '@imagina-base/shared';
 
+import { JobRunActions, JobRunPanel } from '@/admin/jobs/JobParts';
 import { RelationChip, RelationSearch } from '@/components/fields/RelationPicker';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useJobRun } from '@/hooks/useBackgroundJobs';
 import type { BulkApplyProgress } from '@/hooks/useBulkEdit';
 import { useBulkStructureApply, useBulkStructurePreview } from '@/hooks/useBulkStructure';
 import { useRelationTitles } from '@/hooks/useRelationTitles';
@@ -47,7 +49,7 @@ interface BulkStructureDialogProps {
     onDone?: () => void;
 }
 
-type Phase = 'edit' | 'preview' | 'applying' | 'done';
+type Phase = 'edit' | 'preview' | 'applying' | 'job' | 'done';
 
 const META: Record<BulkStructureAction, { title: string; icon: typeof Copy }> = {
     move: { title: __('Mover como subtareas'), icon: CornerDownRight },
@@ -88,6 +90,9 @@ export function BulkStructureDialog({
     const [undoOpen, setUndoOpen] = useState(false);
     const previewM = useBulkStructurePreview(listId);
     const applyM = useBulkStructureApply(listId);
+    // v0.1.526 — con muchos registros lo hace el servidor: la ventana se puede cerrar.
+    const jobRun = useJobRun();
+    const undoEditId = result?.edit_id ?? jobRun.job?.edit_id ?? null;
 
     useEffect(() => {
         if (!open) return;
@@ -100,6 +105,7 @@ export function BulkStructureDialog({
         setProgress(null);
         setResult(null);
         setUndoOpen(false);
+        jobRun.reset();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, action]);
 
@@ -137,6 +143,17 @@ export function BulkStructureDialog({
 
     const runApply = async (): Promise<void> => {
         if (!preview) return;
+        if (preview.ids.length > BACKGROUND_FROM) {
+            setPhase('job');
+            try {
+                await jobRun.start({ kind: 'bulk_structure', list: String(listId), ids: preview.ids, action, ...body });
+                onDone?.();
+            } catch (err) {
+                setError(err instanceof ApiError || err instanceof Error ? err.message : __('Error desconocido'));
+                setPhase('preview');
+            }
+            return;
+        }
         setPhase('applying');
         const res = await applyM.mutateAsync({ action, ids: preview.ids, ...body, onProgress: setProgress });
         setResult(res);
@@ -144,6 +161,7 @@ export function BulkStructureDialog({
         onDone?.();
     };
 
+    const overCap = !goneFrom && scope === 'matching' && matchingCount !== null && matchingCount > BULK_EDIT_MAX_TARGET;
     const scopeCount = goneFrom ? goneFrom.count : scope === 'selection' ? selectedIds.length : matchingCount;
     const removing = action === 'delete' && (!!goneFrom || !!mirrorSource);
     const applyLabel = (n: number): string =>
@@ -222,12 +240,12 @@ export function BulkStructureDialog({
                                 )}
 
                                 {/* El tope se dice al elegir, no después de aplicar. */}
-                                {scope === 'matching' && matchingCount !== null && matchingCount > BULK_EDIT_MAX_TARGET && (
+                                {overCap && (
                                     <p className="imcrm-m-0 imcrm-rounded-md imcrm-border imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-foreground" data-testid="imcrm-structure-cap">
                                         {sprintf(
                                             action === 'delete'
                                                 ? __('Se eliminan como máximo %s a la vez: al terminar, repítelo para seguir con los que queden.')
-                                                : __('Se toman como máximo %s a la vez: los primeros de la vista. Para el resto, filtra la vista y hazlo por partes.'),
+                                                : __('Se toman hasta %s de una vez. Filtra la vista (por ejemplo, por fecha o por estado) y hazlo por partes.'),
                                             formatNumber(BULK_EDIT_MAX_TARGET),
                                         )}
                                     </p>
@@ -285,6 +303,11 @@ export function BulkStructureDialog({
                             </div>
                         )}
 
+                        {phase === 'preview' && error && (
+                            <p className="imcrm-mb-3 imcrm-rounded-md imcrm-bg-destructive/10 imcrm-px-3 imcrm-py-2 imcrm-text-sm imcrm-text-destructive" role="alert">
+                                {error}
+                            </p>
+                        )}
                         {phase === 'preview' && preview && <PreviewPanel action={action} preview={preview} removing={removing} />}
 
                         {phase === 'applying' && (
@@ -304,6 +327,8 @@ export function BulkStructureDialog({
                             </div>
                         )}
 
+                        {phase === 'job' && <JobRunPanel run={jobRun} />}
+
                         {phase === 'done' && result && <ResultPanel action={action} result={result} />}
                     </div>
 
@@ -315,7 +340,7 @@ export function BulkStructureDialog({
                                 </Button>
                                 <Button
                                     onClick={() => void runPreview()}
-                                    disabled={previewM.isPending || (!goneFrom && scope === 'selection' && selectedIds.length === 0)}
+                                    disabled={previewM.isPending || (overCap && action !== 'delete') || (!goneFrom && scope === 'selection' && selectedIds.length === 0)}
                                     data-testid="imcrm-structure-preview-btn"
                                 >
                                     {previewM.isPending ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : null}
@@ -338,6 +363,7 @@ export function BulkStructureDialog({
                                 </Button>
                             </>
                         )}
+                        {phase === 'job' && <JobRunActions run={jobRun} onClose={onClose} onUndo={() => setUndoOpen(true)} />}
                         {phase === 'done' && result?.edit_id && result.succeeded.length > 0 && (
                             <Button variant="outline" onClick={() => setUndoOpen(true)} data-testid="imcrm-structure-undo-btn">
                                 <Undo2 className="imcrm-h-4 imcrm-w-4" />
@@ -352,7 +378,7 @@ export function BulkStructureDialog({
                     </div>
                 </Dialog.Content>
             </Dialog.Portal>
-            {undoOpen && result?.edit_id && (
+            {undoOpen && undoEditId !== null && (
                 <BulkRevertDialog
                     open
                     onOpenChange={(o) => {
@@ -362,7 +388,7 @@ export function BulkStructureDialog({
                         }
                     }}
                     listId={listId}
-                    editId={result.edit_id}
+                    editId={undoEditId}
                     summary={meta.title}
                 />
             )}

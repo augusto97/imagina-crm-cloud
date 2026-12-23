@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Undo2, X } from 'lucide-react';
-import type { BulkRevertPreview, BulkRevertResult } from '@imagina-base/shared';
+import { BACKGROUND_FROM, type BulkRevertPreview, type BulkRevertResult } from '@imagina-base/shared';
 
+import { JobRunActions, JobRunPanel } from '@/admin/jobs/JobParts';
 import { Button } from '@/components/ui/button';
+import { useJobRun } from '@/hooks/useBackgroundJobs';
 import type { BulkApplyProgress } from '@/hooks/useBulkEdit';
 import { useBulkRevertApply, useBulkRevertPreview } from '@/hooks/useBulkHistory';
 import { __, _n, sprintf } from '@/lib/i18n';
@@ -17,10 +19,12 @@ interface BulkRevertDialogProps {
     editId: number;
     /** El resumen de la edición («Precio: subir 10 %»), para que se sepa qué se deshace. */
     summary: string;
+    /** v0.1.526 — deshacer una IMPORTACIÓN manda a la papelera lo que creó: se dice con esas palabras. */
+    kind?: 'import';
     onDone?: () => void;
 }
 
-type Phase = 'loading' | 'preview' | 'applying' | 'done' | 'error';
+type Phase = 'loading' | 'preview' | 'applying' | 'job' | 'done' | 'error';
 
 /**
  * Deshacer una edición masiva (v0.1.218). Primero la vista previa: cuántas
@@ -28,7 +32,7 @@ type Phase = 'loading' | 'preview' | 'applying' | 'done' | 'error';
  * pisan si la persona lo marca) y un ejemplo de lo que vuelve. Después se
  * aplica en tandas con avance, igual que la edición.
  */
-export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, onDone }: BulkRevertDialogProps): JSX.Element {
+export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, kind, onDone }: BulkRevertDialogProps): JSX.Element {
     const [phase, setPhase] = useState<Phase>('loading');
     const [preview, setPreview] = useState<BulkRevertPreview | null>(null);
     const [force, setForce] = useState(false);
@@ -37,6 +41,8 @@ export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, 
     const [error, setError] = useState<string | null>(null);
     const previewM = useBulkRevertPreview(listId);
     const applyM = useBulkRevertApply(listId);
+    // v0.1.526 — con muchos registros lo hace el servidor: la ventana se puede cerrar.
+    const jobRun = useJobRun();
 
     useEffect(() => {
         if (!open) return;
@@ -46,6 +52,7 @@ export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, 
         setProgress(null);
         setResult(null);
         setError(null);
+        jobRun.reset();
         previewM
             .mutateAsync({ editId })
             .then((p) => {
@@ -63,6 +70,17 @@ export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, 
 
     const runApply = async (): Promise<void> => {
         if (!preview || ids.length === 0) return;
+        if (ids.length > BACKGROUND_FROM) {
+            setPhase('job');
+            try {
+                await jobRun.start({ kind: 'bulk_revert', list: String(listId), edit_id: editId, item_ids: ids, force });
+                onDone?.();
+            } catch (err) {
+                setError(err instanceof Error ? err.message : __('Error desconocido'));
+                setPhase('error');
+            }
+            return;
+        }
         setPhase('applying');
         const res = await applyM.mutateAsync({ editId, itemIds: ids, force, onProgress: setProgress });
         // Sin «volverlos atrás igual», los que cambiaron después ni se mandan:
@@ -89,7 +107,7 @@ export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, 
                         <div className="imcrm-min-w-0">
                             <Dialog.Title className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-base imcrm-font-semibold">
                                 <Undo2 className="imcrm-h-4 imcrm-w-4 imcrm-text-primary" aria-hidden />
-                                {__('Deshacer edición masiva')}
+                                {kind === 'import' ? __('Deshacer la importación') : __('Deshacer edición masiva')}
                             </Dialog.Title>
                             <Dialog.Description className="imcrm-mt-0.5 imcrm-line-clamp-2 imcrm-text-xs imcrm-text-muted-foreground">
                                 {summary}
@@ -116,7 +134,8 @@ export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, 
                                 {error}
                             </p>
                         )}
-                        {phase === 'preview' && preview && <RevertPreviewPanel preview={preview} force={force} onForce={setForce} />}
+                        {phase === 'preview' && preview && <RevertPreviewPanel preview={preview} force={force} onForce={setForce} kind={kind} />}
+                        {phase === 'job' && <JobRunPanel run={jobRun} />}
                         {phase === 'applying' && (
                             <div className="imcrm-py-8 imcrm-text-center" aria-live="polite">
                                 <Loader2 className="imcrm-mx-auto imcrm-h-6 imcrm-w-6 imcrm-animate-spin imcrm-text-primary" />
@@ -179,9 +198,12 @@ export function BulkRevertDialog({ open, onOpenChange, listId, editId, summary, 
                             <Button onClick={() => void runApply()} disabled={ids.length === 0} data-testid="imcrm-bulk-revert-apply">
                                 {ids.length === 0
                                     ? __('No hay nada que volver atrás')
-                                    : sprintf(_n('Volver atrás %s registro', 'Volver atrás %s registros', ids.length), formatNumber(ids.length))}
+                                    : kind === 'import'
+                                      ? sprintf(_n('Mandar %s registro a la papelera', 'Mandar %s registros a la papelera', ids.length), formatNumber(ids.length))
+                                      : sprintf(_n('Volver atrás %s registro', 'Volver atrás %s registros', ids.length), formatNumber(ids.length))}
                             </Button>
                         )}
+                        {phase === 'job' && <JobRunActions run={jobRun} onClose={() => onOpenChange(false)} />}
                         {phase === 'done' && (
                             <Button onClick={() => onOpenChange(false)} data-testid="imcrm-bulk-revert-close">
                                 {__('Listo')}
@@ -198,18 +220,25 @@ function RevertPreviewPanel({
     preview,
     force,
     onForce,
+    kind,
 }: {
     preview: BulkRevertPreview;
     force: boolean;
     onForce: (v: boolean) => void;
+    kind?: 'import';
 }): JSX.Element {
     if (preview.total === 0) {
         return <p className="imcrm-py-6 imcrm-text-center imcrm-text-sm imcrm-text-muted-foreground">{__('Esta edición ya se deshizo por completo.')}</p>;
     }
     return (
         <div className="imcrm-space-y-4" data-testid="imcrm-bulk-revert-preview">
+            {kind === 'import' && (
+                <p className="imcrm-text-sm imcrm-text-muted-foreground">
+                    {__('Los registros que creó esta importación van a la papelera (desde ahí se pueden recuperar). Los campos y las opciones que agregó quedan en la lista.')}
+                </p>
+            )}
             <div className="imcrm-grid imcrm-grid-cols-3 imcrm-gap-2">
-                <Stat label={__('Vuelven atrás')} value={preview.item_ids.length} tone="ok" />
+                <Stat label={kind === 'import' ? __('A la papelera') : __('Vuelven atrás')} value={preview.item_ids.length} tone="ok" />
                 <Stat label={__('Cambiaron después')} value={preview.conflict_ids.length} tone={preview.conflict_ids.length > 0 ? 'warn' : 'muted'} />
                 <Stat label={__('Ya no existen')} value={preview.missing} tone="muted" />
             </div>

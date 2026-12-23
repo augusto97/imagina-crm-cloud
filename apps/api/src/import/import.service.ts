@@ -39,6 +39,8 @@ import {
     coerceTextToFieldValue,
     buildTeamLookup,
     normalizeDateString as sharedNormalizeDateString,
+    sheetRowOf,
+    type ImportRowMap,
 } from '@imagina-base/shared';
 import { parseCsv } from './csv-parser';
 import { detectFieldType } from './field-type-detector';
@@ -274,6 +276,7 @@ export class ImportService {
      */
     async check(tenantId: number, actor: ImportActor, listIdOrSlug: string, input: ImportCsvRunInput): Promise<ImportCheckResult> {
         const plan = await this.openPlan(tenantId, actor, listIdOrSlug, input, { dry: true, maxRows: IMPORT_BACKGROUND_MAX_ROWS });
+        const at = (row: number): number => sheetRowOf(input.row_map, row);
         const out: ImportCheckResult = {
             total_rows: plan.rows.length,
             ready: 0,
@@ -296,7 +299,7 @@ export class ImportService {
                 return;
             }
             for (const c of res.cells) {
-                if (out.cells.length < IMPORT_CHECK_LIST) out.cells.push(cellProblem(c, rowNumber));
+                if (out.cells.length < IMPORT_CHECK_LIST) out.cells.push(cellProblem(c, at(rowNumber)));
                 const key = `${c.column}·${c.field.id}·${c.message}`;
                 let col = byColumn.get(key);
                 if (!col) {
@@ -317,7 +320,7 @@ export class ImportService {
             }
             if (res.kind === 'out') {
                 out.blocked++;
-                if (out.rows.length < IMPORT_CHECK_LIST) out.rows.push({ row: rowNumber, message: res.message });
+                if (out.rows.length < IMPORT_CHECK_LIST) out.rows.push({ row: at(rowNumber), message: res.message });
                 return;
             }
             if (res.cells.length > 0) out.with_problems++;
@@ -353,12 +356,15 @@ export class ImportService {
         return out;
     }
 
-    /** Todas las filas con problema del archivo y qué tiene cada una (para bajarlas y corregirlas). */
+    /** Las filas que quedarían afuera con lo elegido y qué tiene cada una (para bajarlas y corregirlas). */
     async problemRows(tenantId: number, actor: ImportActor, listIdOrSlug: string, input: ImportCsvRunInput): Promise<ProblemRows> {
         const plan = await this.openPlan(tenantId, actor, listIdOrSlug, input, { dry: true, maxRows: IMPORT_BACKGROUND_MAX_ROWS });
         const rows: ProblemRows['rows'] = [];
         await this.eachRow(plan, 'empty', (res, rowNumber) => {
             if (res.kind === 'empty') return;
+            // Con «importar sin ese dato» sólo quedan afuera las que no entran de ninguna
+            // manera: bajar las otras invitaría a importarlas dos veces.
+            if (input.on_invalid === 'empty' && res.kind !== 'out') return;
             const parts = res.cells.map((c) => `${c.field.label}: ${c.message}`);
             if (res.kind === 'out') parts.push(res.message);
             if (parts.length > 0) rows.push({ row: rowNumber, message: parts.join(' · ') });
@@ -569,11 +575,11 @@ export class ImportService {
             imported: state.imported,
             skipped: state.skipped,
             linked_subtasks: linked,
-            errors: state.errors,
+            errors: state.errors.map((e) => ({ ...e, row: sheetRowOf(plan.rowMap, e.row) })),
             truncated: plan.truncated,
             created_fields: state.created_fields,
             expanded_options: state.expanded_options,
-            cell_warnings: state.warnings,
+            cell_warnings: state.warnings.map((w) => ({ ...w, row: sheetRowOf(plan.rowMap, w.row) })),
             unmapped_columns_with_data: this.unmappedColumns(plan),
             edit_id: state.imported > 0 ? state.edit_id : null,
             error_count: state.error_count,
@@ -783,6 +789,7 @@ export class ImportService {
             headers,
             rows,
             truncated,
+            rowMap: input.row_map,
             mapping,
             idColumn,
             parentColumn,
@@ -1127,6 +1134,8 @@ interface ImportPlan {
     headers: string[];
     rows: string[][];
     truncated: boolean;
+    /** Dónde está cada fila en la planilla (sólo para nombrarlas). */
+    rowMap: ImportRowMap;
     mapping: Map<number, string>;
     idColumn: number | null;
     parentColumn: number | null;

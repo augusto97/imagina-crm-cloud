@@ -1788,10 +1788,12 @@ export class RecordsService {
             }
             where = andWhere(where, scopeW);
             const total = await this.repo.count(tx, tenantId, list.id, { parent, where });
-            if (total > cap) {
+            // Editar sólo una parte no se puede: con «+10 %» nadie sabría cuáles ya
+            // cambiaron. Eliminar sí: van los primeros y se repite con los que quedan.
+            if (total > cap && !(scope === 'delete' && !('ids' in target))) {
                 throw new BadRequestException({
                     code: 'bulk_too_many',
-                    message: `Son ${total} registros y una edición masiva abarca hasta ${cap}. Acota con filtros y hazlo en partes.`,
+                    message: `Son ${total.toLocaleString('es-CO')} registros y se cambian hasta ${cap.toLocaleString('es-CO')} de una vez. Acota con filtros y hazlo por partes.`,
                     data: { status: 400, total, cap },
                 });
             }
@@ -2177,6 +2179,66 @@ export class RecordsService {
         // (alcance «sólo los suyos» / «asignados») con lo que tenía al borrarse.
         const snap = snapshot as { createdBy: number; data: Record<string, unknown> } | null;
         this.eventHub?.emit({ tenantId, event: 'record.deleted', listId, recordId: id, ...(snap ? { row: snap } : {}) });
+    }
+
+    /**
+     * v0.1.526 — Mandar MUCHOS a la papelera en una sola transacción (deshacer
+     * una importación, eliminar en bloque): las mismas reglas que `remove`,
+     * fila por fila, sin una ida y vuelta por cada una. Lo que no se puede
+     * borrar vuelve con su motivo y no frena al resto. El aviso en vivo es de
+     * quien llama (uno por tanda).
+     */
+    async removeMany(tenantId: number, actor: Actor, listIdOrSlug: string, ids: readonly number[]): Promise<{ removed: Set<number>; failed: Map<number, unknown> }> {
+        const removed = new Set<number>();
+        const failed = new Map<number, unknown>();
+        const unique = [...new Set(ids)];
+        const list = await this.lists.get(tenantId, listIdOrSlug);
+        // Una lista espejo mira la fuente (y al registro padre) de cada fila.
+        if (unique.length <= 1 || readMirrorListMarker(list.settings)) {
+            for (const id of unique) {
+                try {
+                    await this.remove(tenantId, actor, listIdOrSlug, id, { silent: true });
+                    removed.add(id);
+                } catch (err) {
+                    failed.set(id, err);
+                }
+            }
+            return { removed, failed };
+        }
+        const gone = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const rows = await tx
+                .select()
+                .from(records)
+                .where(and(eq(records.tenantId, tenantId), eq(records.listId, list.id), inArray(records.id, unique), isNull(records.deletedAt)))
+                .orderBy(records.id)
+                .for('update');
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            const subscribed = await recordsWithLiveSubscription(tx, tenantId, unique);
+            const go: typeof rows = [];
+            for (const id of unique) {
+                const row = byId.get(id);
+                try {
+                    if (!row || !this.aclCanReach(list, actor, 'delete', row)) throw this.outOfReach(list, actor, 'delete', row ?? null, id);
+                    if (subscribed.has(id)) await assertNoLiveSubscription(tx, tenantId, id);
+                    go.push(row);
+                } catch (err) {
+                    failed.set(id, err);
+                }
+            }
+            if (go.length === 0) return go;
+            const goIds = go.map((r) => r.id);
+            await tx
+                .update(records)
+                .set({ deletedAt: sql`now()`, deletedBy: actor.userId })
+                .where(and(eq(records.tenantId, tenantId), or(inArray(records.id, goIds), inArray(records.parentId, goIds)), isNull(records.deletedAt)));
+            await this.activity.logManyInTx(tx, { tenantId, listId: list.id, recordIds: goIds, userId: actor.userId, action: 'record_deleted' });
+            return go;
+        });
+        for (const row of gone) {
+            removed.add(row.id);
+            this.eventHub?.emit({ tenantId, event: 'record.deleted', listId: list.id, recordId: row.id, row: { createdBy: row.createdBy, data: (row.data ?? {}) as Record<string, unknown> } });
+        }
+        return { removed, failed };
     }
 
     /**
@@ -3156,6 +3218,22 @@ function withoutManaged(locks: ReadonlyMap<number, ManagedFieldLock>, data: Reco
  * suscripción que todavía cobra o puede empezar a cobrar no se borra: hay que
  * cancelarla primero en la sección «Suscripción». Cancelada o terminada, sí.
  */
+/** De estos registros, los que tienen (ellos o una subtarea) una suscripción con débito viva. */
+async function recordsWithLiveSubscription(tx: Tx, tenantId: number, ids: readonly number[]): Promise<Set<number>> {
+    const live = await tx
+        .select({ recordId: subscriptions.recordId, parentId: records.parentId })
+        .from(subscriptions)
+        .innerJoin(records, and(eq(records.id, subscriptions.recordId), eq(records.tenantId, tenantId)))
+        .where(
+            and(
+                eq(subscriptions.tenantId, tenantId),
+                notInArray(subscriptions.status, ['cancelled', 'finished']),
+                or(inArray(subscriptions.recordId, [...ids]), inArray(records.parentId, [...ids])),
+            ),
+        );
+    return new Set(live.flatMap((r) => [r.recordId, r.parentId].filter((id): id is number => id !== null)));
+}
+
 async function assertNoLiveSubscription(tx: Tx, tenantId: number, recordId: number): Promise<void> {
     const [live] = await tx
         .select({ status: subscriptions.status, provider: subscriptions.provider, recordId: subscriptions.recordId })
