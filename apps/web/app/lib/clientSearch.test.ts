@@ -81,13 +81,22 @@ describe('clientSideSearch — lo que se ve, no lo guardado', () => {
 
 describe('canSearchClientSide — v0.1.188', () => {
     it('sin descripciones la tanda se busca en el navegador', () => {
-        expect(canSearchClientSide([rec(1, {}), rec(2, {})])).toBe(true);
-        expect(canSearchClientSide([])).toBe(true);
+        expect(canSearchClientSide([rec(1, {}), rec(2, {})], fields)).toBe(true);
+        expect(canSearchClientSide([], fields)).toBe(true);
     });
 
     it('con UNA fila con descripción hay que ir al servidor (el documento no viaja en el listado)', () => {
         // Regresión: "el buscador no busca en la descripción" — in-memory
         // sólo ve los campos, así que lo escrito en el cuerpo quedaba afuera.
-        expect(canSearchClientSide([rec(1, {}), rec(2, {}, true)])).toBe(false);
+        expect(canSearchClientSide([rec(1, {}), rec(2, {}, true)], fields)).toBe(false);
+    });
+
+    it('con registros vinculados también: sus títulos y sus campos no están en la tanda', () => {
+        const cols = [...fields, { id: 4, slug: 'cliente', type: 'relation' }, { id: 5, slug: 'correo', type: 'lookup' }] as unknown as FieldEntity[];
+        const linked = (ids: number[], correo: unknown): RecordEntity => ({ ...rec(2, { correo }), relations: { cliente: ids } });
+        expect(canSearchClientSide([rec(1, {}), linked([], [])], cols)).toBe(true);
+        expect(canSearchClientSide([rec(1, {}), linked([7], [])], cols)).toBe(false);
+        // Un campo traído por una relación que vive en la otra lista.
+        expect(canSearchClientSide([rec(1, {}), linked([], ['a@b.test'])], cols)).toBe(false);
     });
 });

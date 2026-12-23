@@ -28,14 +28,27 @@ export function tenantSearchFormat(): Required<SearchFormat> {
 }
 
 /**
- * v0.1.188 — ¿se puede buscar esta tanda en el navegador? Sólo si NINGÚN
- * registro tiene descripción: el documento no viaja en el listado (a
- * propósito, pesa), así que filtrar in-memory dejaría afuera lo escrito en
- * el cuerpo del registro. Con alguna descripción la búsqueda va al servidor,
- * que sí la incluye.
+ * ¿Se puede buscar esta tanda en el navegador? Sólo si está todo lo que la
+ * búsqueda mira. Va al servidor si:
+ *  - algún registro tiene descripción (v0.1.188): el documento no viaja en el
+ *    listado (a propósito, pesa);
+ *  - algún registro tiene vinculados: de ellos sólo viaja el número, y se busca
+ *    por su título y por los campos traídos de la otra lista.
  */
-export function canSearchClientSide(records: ReadonlyArray<Pick<RecordEntity, 'has_description'>>): boolean {
-    return records.every((r) => r.has_description !== true);
+export function canSearchClientSide(
+    records: ReadonlyArray<Pick<RecordEntity, 'has_description' | 'relations' | 'fields'>>,
+    fields: ReadonlyArray<Pick<FieldEntity, 'slug' | 'type'>>,
+): boolean {
+    const lookups = fields.filter((f) => f.type === 'lookup').map((f) => f.slug);
+    return records.every(
+        (r) =>
+            r.has_description !== true &&
+            Object.values(r.relations ?? {}).every((ids) => ids.length === 0) &&
+            lookups.every((slug) => {
+                const v = r.fields[slug];
+                return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+            }),
+    );
 }
 
 /** Personas que hay en los registros cargados (para saber sus nombres antes de buscar por ellos). */

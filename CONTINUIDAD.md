@@ -1925,6 +1925,18 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-23 · v0.1.527 (la búsqueda mira los registros vinculados)** — Pedido: «haz
+  que la búsqueda también mire los registros vinculados». Cambio menor, sin migración.
+  `records/search-linked.ts` (+ `search-sql.ts`, `record-search.service.ts`): cada palabra
+  puede estar en la fila o en un vinculado, por lo que la fila muestra de él (título de la
+  relación, campo que trae un lookup). Se respeta el acceso en la OTRA lista (SEC-25/36).
+  Vale para la lista, agrupado, pie, tablero, edición en bloque, exportar, la API, el
+  asistente y el buscador de arriba, que dice «Cliente: Acme» y deja lo vinculado al final.
+  En el navegador, una lista chica con vinculados busca en el servidor. Medido con 60.000
+  filas y 60.000 vínculos: 121 → 130 ms en la base; por la API 130-196 ms la lista y menos
+  de 100 ms arriba. Pruebas: `linked-search.spec.ts` (22). No cuenta lo que apunta a un
+  registro si su fila no lo muestra, ni las listas públicas (sólo buscan en lo publicado).
+
 - **2026-12-23 · v0.1.526 (segundo plano, búsqueda, accesos, presencia y tablas)**
   — Pedido: «sí, has todo e implementa todo lo que veas conveniente de la mejor manera
   posible y corrije problemas de interfaz y usabilidad que encuentres» (las ideas L1 a

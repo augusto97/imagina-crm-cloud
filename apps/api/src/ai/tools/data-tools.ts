@@ -64,7 +64,7 @@ const sortSpec = z.object({ field: fieldSlugSchema, dir: z.enum(['asc', 'desc'])
 const querySpec = z.object({
     list: z.string().max(63).describe('Slug de la lista'),
     filters: z.array(filterRuleSpec).max(20).optional().describe('Condiciones unidas por AND'),
-    search: z.string().max(200).optional().describe('Texto libre sobre los campos de texto/email/url/teléfono'),
+    search: z.string().max(200).optional().describe('Texto libre, como el buscador de la lista: textos, opciones por su etiqueta, personas por su nombre, números y fechas, y el título de los registros vinculados. Con varias palabras, todas'),
     ids: z.array(z.number().int().positive()).max(50).optional().describe('Sólo estos registros (ids exactos), p. ej. el que la persona tiene abierto'),
     sort: sortSpec.optional(),
     limit: z.number().int().min(1).max(MAX_QUERY_ROWS).default(20),
