@@ -2,53 +2,44 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import {
     SCAN_SEARCH_FIELD_TYPES,
     TITLE_FIELD_TYPES,
+    explainSearch,
+    formatEmailFieldValue,
+    isSystemField,
     jsonbKeyForField,
     normalizeScanCode,
     pickScanField,
+    planSearch,
     resolveTitleFieldId,
     scanCodeAsNumber,
-    searchTokenPattern,
-    searchTokens,
+    searchExactPattern,
+    searchWordPattern,
+    shownDecimals,
     type CodeSearchHit,
     type CodeSearchQuery,
     type CodeSearchResult,
     type FieldType,
     type GlobalSearchHit,
     type GlobalSearchQuery,
+    type SearchPlan,
 } from '@imagina-base/shared';
 import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
-import { fields, lists } from '../db/schema';
-import { effectivePermissions, resolvePermissions } from '../lists/list-acl';
+import type { Tx } from '../db/client';
+import { fields, lists, records } from '../db/schema';
+import {
+    andWhere,
+    assignmentKeys,
+    effectivePermissions,
+    guestExtraHidden,
+    resolvePermissions,
+    scopeWhere,
+    sharedRecordIds,
+    sharesInList,
+} from '../lists/list-acl';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import type { Actor } from './records.service';
+import { compileSearchPlan, resolveSearch, type ResolvedSearch } from './search-sql';
+import { systemFieldValue } from './through-fields';
 
-/** Una lista que entra en la búsqueda, con lo que su fila de VALUES necesita. */
-interface SearchTarget {
-    listId: number;
-    titleKey: string;
-    /** v0.1.525 — hasta tres correos o teléfonos de la lista (los que ve la persona). */
-    contactKeys: readonly string[];
-    scope: 'all' | 'own' | 'assigned';
-    assignmentKey: string | null;
-}
-
-/**
- * Búsqueda GLOBAL de registros por TÍTULO, correo o teléfono (paleta de comandos).
- *
- * Una sola consulta para todas las listas que la persona puede ver (regla de
- * oro nº 8): las listas entran como filas de un `VALUES (lista, clave del
- * título, scope, clave de asignación)` que se une por `list_id` (hash join).
- * Probado con 300 listas: un `OR` de 300 ramas tardaba ~900 ms sobre 100k
- * registros; el `VALUES` hace un solo recorrido.
- *
- * Los permisos son los mismos del listado (`list-acl`):
- *  - scope de lectura `none` → la lista no entra;
- *  - `own` / `assigned` → la misma condición de `scopeWhere` (lo que creó, o
- *    asignado por el campo de asignación);
- *  - el título oculto para la persona (`fields_hidden`) → la lista no entra:
- *    buscar por un campo oculto sería un oráculo (SEC-25).
- * Todo va bindeado: claves `f{id}` y el texto buscado (regla de oro nº 4).
- */
 /** Con menos letras casi todo coincide: es recorrer todos los registros de la empresa para nada. */
 export const GLOBAL_SEARCH_MIN_CHARS = 2;
 /**
@@ -59,152 +50,206 @@ export const GLOBAL_SEARCH_MIN_CHARS = 2;
  */
 export const GLOBAL_SEARCH_BUDGET_MS = 4000;
 
-/** El correo o teléfono por el que apareció, si el nombre no alcanza a explicarlo. */
-function contactMatch(title: string | null, contacts: ReadonlyArray<string | null>, tokens: readonly string[]): string | null {
-    const res = tokens.map((t) => new RegExp(searchTokenPattern(t)));
-    if (res.length === 0 || res.every((re) => re.test(title ?? ''))) return null;
-    return contacts.find((c) => c !== null && res.some((re) => re.test(c))) ?? null;
+/**
+ * Los textos que mira además del título: los CORTOS con los que se reconoce un
+ * registro. Las notas, los enlaces y las descripciones quedan para el buscador
+ * de cada lista: aquí llenarían los veinte resultados de menciones.
+ */
+const SHORT_TEXT_TYPES: ReadonlySet<string> = new Set(['autonumber', 'email', 'phone', 'text']);
+/** Tope de esos textos por lista (en el orden de la lista). */
+const SHORT_TEXTS_MAX = 8;
+/** Los que se comparan por su valor: opciones, personas, equipos, números y fechas. */
+const TYPED_TYPES: readonly FieldType[] = [
+    'select',
+    'multi_select',
+    'user',
+    'team',
+    'number',
+    'currency',
+    'percent',
+    'date',
+    'datetime',
+    'created_by',
+    'updated_by',
+    'created_at',
+    'updated_at',
+];
+/** Cuántos campos se nombran bajo un resultado («Estado: Pagada · Monto: $ 1.500.000»). */
+const MATCHES_MAX = 3;
+const MATCH_TEXT_MAX = 80;
+
+interface SearchableField {
+    id: number;
+    listId: number;
+    slug: string;
+    label: string;
+    type: string;
+    config: Record<string, unknown>;
 }
 
+/** Una lista que entra en la búsqueda, para quien busca. */
+interface SearchTarget {
+    list: { id: number; slug: string; name: string; icon: string | null; color: string | null };
+    fields: SearchableField[];
+    titleId: number | null;
+    /** El ID automático de la lista, si lo tiene y se ve: escribirlo entero va primero. */
+    codeId: number | null;
+    /** `undefined` = ve todos los registros. */
+    scope: SQL | undefined;
+}
+
+/**
+ * Búsqueda GLOBAL de registros (paleta de comandos).
+ *
+ * Lo escrito se entiende y se compila igual que en «Buscar…» de cada lista
+ * (`search-sql.ts`); aquí se mira el título y los datos cortos.
+ *
+ * Una sola consulta para todas las listas que la persona puede ver (regla de
+ * oro nº 8): cada lista tiene su condición —sus campos, sus opciones y su
+ * alcance— y van en un árbol de `CASE` por `list_id`, así cada registro evalúa
+ * sólo la de su lista. (Un `OR` de 300 ramas tardaba ~900 ms sobre 100k
+ * registros; el árbol llega a la suya en ocho comparaciones.)
+ *
+ * Los permisos son los mismos del listado (`list-acl`):
+ *  - sin lectura en la lista → no entra; «lo que creó» o «lo asignado» (a la
+ *    persona o a uno de sus equipos) → la misma condición de `scopeWhere`;
+ *  - un campo oculto para la persona no participa ni se nombra en el
+ *    resultado: buscar por él sería un oráculo (SEC-25).
+ */
 @Injectable()
 export class RecordSearchService {
     constructor(private readonly tenantDb: TenantDb) {}
 
     async search(tenantId: number, actor: Actor, query: GlobalSearchQuery): Promise<GlobalSearchHit[]> {
-        const needle = query.q.trim().toLowerCase().slice(0, 200);
-        const tokens = searchTokens(needle);
+        const needle = query.q.trim();
         // La app ya pide desde 2 letras; esto cubre a quien llama a la API directo.
         if (needle.length < GLOBAL_SEARCH_MIN_CHARS || actor.role === 'client') return [];
         return this.tenantDb.withTenant(tenantId, async (tx) => {
             // Sólo para esta transacción; si se pasa, la API responde 503 «tardó demasiado».
             await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${GLOBAL_SEARCH_BUDGET_MS}`));
-            const listRows = await tx
-                .select({
-                    id: lists.id,
-                    slug: lists.slug,
-                    name: lists.name,
-                    icon: lists.icon,
-                    color: lists.color,
-                    settings: lists.settings,
-                })
-                .from(lists)
-                .where(eq(lists.tenantId, tenantId));
-            if (listRows.length === 0) return [];
-            // Sólo los tipos que pueden ser título, en el orden en que los
-            // considera `resolveTitleFieldId` (position, id).
-            const fieldRows = await tx
-                .select({ id: fields.id, listId: fields.listId, slug: fields.slug, type: fields.type })
-                .from(fields)
-                .where(and(eq(fields.tenantId, tenantId), inArray(fields.type, [...TITLE_FIELD_TYPES, 'email', 'phone'])))
-                .orderBy(asc(fields.listId), asc(fields.position), asc(fields.id));
-            const byList = new Map<number, typeof fieldRows>();
-            for (const f of fieldRows) {
-                const arr = byList.get(f.listId);
-                if (arr) arr.push(f);
-                else byList.set(f.listId, [f]);
-            }
-
-            const targets: SearchTarget[] = [];
-            const meta = new Map<number, (typeof listRows)[number]>();
-            for (const list of listRows) {
-                const perms = effectivePermissions(list.settings, actor);
-                if (perms.view === 'none') continue;
-                const candidates = byList.get(list.id) ?? [];
-                const titleId = resolveTitleFieldId(
-                    candidates.filter((f) => TITLE_FIELD_TYPES.includes(f.type as FieldType)).map((f) => ({ id: f.id, type: f.type as (typeof TITLE_FIELD_TYPES)[number] })),
-                    list.settings,
-                );
-                if (titleId === null) continue;
-                const title = candidates.find((f) => f.id === titleId);
-                if (!title || perms.fields_hidden.includes(title.slug)) continue;
-                const assignmentId = resolvePermissions(list.settings).assignment_field_id;
-                targets.push({
-                    listId: list.id,
-                    titleKey: jsonbKeyForField(title.id),
-                    contactKeys: candidates
-                        .filter((f) => f.id !== titleId && (f.type === 'email' || f.type === 'phone') && !perms.fields_hidden.includes(f.slug))
-                        .slice(0, 3)
-                        .map((f) => jsonbKeyForField(f.id)),
-                    scope: perms.view,
-                    assignmentKey: assignmentId ? jsonbKeyForField(assignmentId) : null,
-                });
-                meta.set(list.id, list);
-            }
+            const targets = await this.targetsFor(tx, tenantId, actor);
             if (targets.length === 0) return [];
+            const search = await resolveSearch(tx, tenantId, needle, targets.flatMap((t) => t.fields), actor, { withFormat: true });
+            if (!search) return [];
+            const planned = targets.map((t) => ({
+                ...t,
+                plan: planSearch(search.parts, t.fields, {
+                    isText: (f) => f.id === t.titleId || SHORT_TEXT_TYPES.has(f.type),
+                    names: search.names,
+                    timeZone: search.timeZone,
+                }),
+            }));
+            const branches = planned
+                .map((t) => ({ listId: t.list.id, where: andWhere(t.scope, compileSearchPlan(t.plan, { description: false }))! }))
+                .sort((a, b) => a.listId - b.listId);
 
-            const values = sql.join(
-                targets.map(
-                    (t) =>
-                        sql`(${t.listId}::bigint, ${t.titleKey}::text, ${t.contactKeys[0] ?? null}::text, ${t.contactKeys[1] ?? null}::text, ${t.contactKeys[2] ?? null}::text, ${t.scope}::text, ${t.assignmentKey}::text)`,
-                ),
+            const keys = sql.join(
+                planned.map((t) => sql`(${t.list.id}::bigint, ${keyOf(t.titleId)}::text, ${keyOf(t.codeId)}::text)`),
                 sql`, `,
             );
-            const userIdText = String(actor.userId);
-            // v0.1.525 — la misma regla que el buscador de cada lista: sin
-            // distinguir tildes, con las palabras en cualquier orden, y también
-            // por correo o teléfono (es lo que se tiene a mano cuando alguien
-            // llama). Antes sólo el título y letra por letra: «campana» o el
-            // correo de un cliente daban «Sin resultados».
-            const blob = sql`concat_ws(' ', x.title, x.c1, x.c2, x.c3)`;
-            const matches =
-                tokens.length > 0
-                    ? sql`${blob} ~ ALL (ARRAY[${sql.join(tokens.map((t) => sql`${searchTokenPattern(t)}`), sql`, `)}]::text[])`
-                    : sql`strpos(lower(${blob}), ${needle}) > 0`;
-            const first = tokens[0] === undefined ? null : `^${searchTokenPattern(tokens[0])}`;
-            // Los textos se extraen UNA vez por fila (la capa con `OFFSET 0`
-            // impide que el planner la aplane y los vuelva a calcular).
+            const title = sql`(m.data ->> k.title)`;
+            const code = sql`(m.data ->> k.code)`;
+            const exact = searchExactPattern(needle);
+            const words = [...new Set(search.parts.flatMap((p) => p.words))].map(searchWordPattern);
+            const byId = search.parts.length === 1 ? search.parts[0]!.recordId : null;
+            const sharpId = needle.startsWith('#') ? byId : null;
+            // Primero lo que es EXACTAMENTE lo escrito (el título o el ID); después el
+            // registro con ese número, los títulos que empiezan así, los que lo
+            // contienen, y al final los que coinciden por otro campo.
+            const rank = sql`CASE
+                WHEN m.id = ${sharpId}::bigint OR ${title} ~ ${exact} OR ${code} ~ ${exact} THEN 0
+                WHEN m.id = ${byId}::bigint OR ${code} ~ ${byId === null ? null : `[^0-9]0*${byId}$`} THEN 1
+                WHEN ${title} ~ ${`^${words[0]!}`} THEN 2
+                WHEN ${title} ~ ALL (ARRAY[${sql.join(words.map((w) => sql`${w}`), sql`, `)}]::text[]) THEN 3
+                ELSE 4 END`;
+            // La fila entera se lee sólo de los que se muestran.
             const result = await tx.execute(sql`
-                SELECT s.id, s.parent_id, s.list_id, s.title, s.c1, s.c2, s.c3, to_json(s.updated_at) #>> '{}' AS updated_at
+                SELECT r.id, r.parent_id, r.list_id, r.data, r.created_by, r.updated_by,
+                       to_json(r.created_at) #>> '{}' AS created_at, to_json(r.updated_at) #>> '{}' AS updated_at
                 FROM (
-                    SELECT x.*, coalesce(x.title ~ ${first}, false) AS starts
+                    SELECT m.id, m.updated_at, ${rank} AS rank
                     FROM (
-                        SELECT r.id, r.parent_id, r.list_id, r.updated_at, r.data ->> t.k AS title,
-                               r.data ->> t.k1 AS c1, r.data ->> t.k2 AS c2, r.data ->> t.k3 AS c3
-                        FROM records r
-                        JOIN (VALUES ${values}) AS t(list_id, k, k1, k2, k3, scope, akey) ON r.list_id = t.list_id
-                        WHERE r.tenant_id = ${tenantId}
-                          AND r.deleted_at IS NULL
-                          AND (
-                              t.scope = 'all'
-                              OR r.created_by = ${actor.userId}
-                              OR (t.scope = 'assigned' AND t.akey IS NOT NULL AND (r.data ->> t.akey) = ${userIdText})
-                          )
+                        SELECT ${records.id}, ${records.listId}, ${records.updatedAt}, ${records.data}
+                        FROM ${records}
+                        WHERE ${records.tenantId} = ${tenantId} AND ${records.deletedAt} IS NULL AND ${byListTree(branches)}
                         OFFSET 0
-                    ) x
-                    WHERE ${matches}
-                    OFFSET 0
-                ) s
-                ORDER BY s.starts DESC, s.updated_at DESC, s.id DESC
-                LIMIT ${query.limit}
+                    ) m
+                    JOIN (VALUES ${keys}) AS k(list_id, title, code) ON k.list_id = m.list_id
+                    ORDER BY rank, m.updated_at DESC, m.id DESC
+                    LIMIT ${query.limit}
+                ) h
+                JOIN records r ON r.id = h.id AND r.tenant_id = ${tenantId}
+                ORDER BY h.rank, h.updated_at DESC, h.id DESC
             `);
-            return (result.rows as Array<{
-                id: number | string;
-                parent_id: number | string | null;
-                list_id: number | string;
-                title: string | null;
-                c1: string | null;
-                c2: string | null;
-                c3: string | null;
-                updated_at: Date | string;
-            }>).flatMap((r): GlobalSearchHit[] => {
-                const list = meta.get(Number(r.list_id));
-                if (!list) return [];
+            const byList = new Map(planned.map((t) => [t.list.id, t]));
+            return (result.rows as unknown as HitRow[]).flatMap((r): GlobalSearchHit[] => {
+                const t = byList.get(Number(r.list_id));
+                if (!t) return [];
+                const matches = matchesOf(t, r, search);
+                const rawTitle = t.titleId === null ? null : r.data[jsonbKeyForField(t.titleId)];
                 return [
                     {
                         record_id: Number(r.id),
                         parent_id: r.parent_id === null ? null : Number(r.parent_id),
-                        title: r.title ?? '',
-                        match: contactMatch(r.title, [r.c1, r.c2, r.c3], tokens),
-                        list_id: list.id,
-                        list_slug: list.slug,
-                        list_name: list.name,
-                        list_icon: list.icon ?? null,
-                        list_color: list.color ?? null,
-                        updated_at: r.updated_at instanceof Date ? r.updated_at.toISOString() : String(r.updated_at),
+                        title: typeof rawTitle === 'string' ? rawTitle : '',
+                        match: matches[0]?.value ?? null,
+                        matches,
+                        list_id: t.list.id,
+                        list_slug: t.list.slug,
+                        list_name: t.list.name,
+                        list_icon: t.list.icon ?? null,
+                        list_color: t.list.color ?? null,
+                        updated_at: r.updated_at,
                     },
                 ];
             });
         });
+    }
+
+    /** Las listas que quien busca puede leer, con los campos que ve. */
+    private async targetsFor(tx: Tx, tenantId: number, actor: Actor): Promise<SearchTarget[]> {
+        const listRows = await tx
+            .select({ id: lists.id, slug: lists.slug, name: lists.name, icon: lists.icon, color: lists.color, settings: lists.settings })
+            .from(lists)
+            .where(eq(lists.tenantId, tenantId));
+        if (listRows.length === 0) return [];
+        // En el orden en que los considera `resolveTitleFieldId` (position, id).
+        const fieldRows: SearchableField[] = await tx
+            .select({ id: fields.id, listId: fields.listId, slug: fields.slug, label: fields.label, type: fields.type, config: fields.config })
+            .from(fields)
+            .where(and(eq(fields.tenantId, tenantId), inArray(fields.type, [...new Set<string>([...TITLE_FIELD_TYPES, ...SHORT_TEXT_TYPES, ...TYPED_TYPES])])))
+            .orderBy(asc(fields.listId), asc(fields.position), asc(fields.id));
+        const byList = new Map<number, SearchableField[]>();
+        for (const f of fieldRows) {
+            const arr = byList.get(f.listId);
+            if (arr) arr.push(f);
+            else byList.set(f.listId, [f]);
+        }
+
+        const out: SearchTarget[] = [];
+        for (const { settings, ...list } of listRows) {
+            const who = sharesInList(actor, list.id);
+            const perms = effectivePermissions(settings, who);
+            if (perms.view === 'none' && sharedRecordIds(who, 'view').length === 0) continue;
+            const all = byList.get(list.id) ?? [];
+            const blocked = new Set(guestExtraHidden(all, who));
+            const visible = all.filter((f) => !perms.fields_hidden.includes(f.slug) && !blocked.has(f.id));
+            const titleId = resolveTitleFieldId(
+                all.filter((f) => TITLE_FIELD_TYPES.includes(f.type as FieldType)).map((f) => ({ id: f.id, type: f.type as FieldType })),
+                settings,
+            );
+            const shorts = visible.filter((f) => f.id !== titleId && SHORT_TEXT_TYPES.has(f.type)).slice(0, SHORT_TEXTS_MAX);
+            const used = visible.filter((f) => f.id === titleId || shorts.includes(f) || (TYPED_TYPES as readonly string[]).includes(f.type));
+            if (used.length === 0) continue;
+            out.push({
+                list,
+                fields: used,
+                titleId: used.some((f) => f.id === titleId) ? titleId : null,
+                codeId: shorts.find((f) => f.type === 'autonumber')?.id ?? null,
+                scope: scopeWhere(perms.view, who, assignmentKeys(settings)),
+            });
+        }
+        return out;
     }
 
     /**
@@ -390,4 +435,80 @@ interface CodeTarget {
     titleKey: string | null;
     scope: 'all' | 'own' | 'assigned';
     assignmentKey: string | null;
+}
+
+interface HitRow {
+    id: number | string;
+    parent_id: number | string | null;
+    list_id: number | string;
+    data: Record<string, unknown>;
+    created_by: number | string | null;
+    updated_by: number | string | null;
+    created_at: string;
+    updated_at: string;
+}
+
+function keyOf(fieldId: number | null): string | null {
+    return fieldId === null ? null : jsonbKeyForField(fieldId);
+}
+
+/** «La condición de mi lista», como árbol balanceado sobre `list_id`. */
+function byListTree(branches: ReadonlyArray<{ listId: number; where: SQL }>): SQL {
+    if (branches.length === 1) return sql`(CASE WHEN ${records.listId} = ${branches[0]!.listId} THEN ${branches[0]!.where} ELSE false END)`;
+    const half = Math.ceil(branches.length / 2);
+    return sql`(CASE WHEN ${records.listId} < ${branches[half]!.listId} THEN ${byListTree(branches.slice(0, half))} ELSE ${byListTree(branches.slice(half))} END)`;
+}
+
+/** Por qué campos apareció, ya escritos como los lee la empresa («Monto: $ 1.500.000,00»). */
+function matchesOf(target: SearchTarget & { plan: SearchPlan }, row: HitRow, search: ResolvedSearch): GlobalSearchHit['matches'] {
+    const system = {
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        createdBy: Number(row.created_by),
+        updatedBy: row.updated_by === null ? null : Number(row.updated_by),
+    };
+    const byId = new Map(target.fields.map((f) => [f.id, f]));
+    const value = (id: number): unknown => {
+        const type = byId.get(id)?.type ?? '';
+        return isSystemField(type) ? systemFieldValue(type, system) : row.data[jsonbKeyForField(id)];
+    };
+    const why = explainSearch(target.plan, { id: Number(row.id), value }, target.titleId);
+    const out = why.record ? [{ label: 'Registro', value: `#${Number(row.id)}` }] : [];
+    for (const id of why.fields) {
+        const f = byId.get(id);
+        if (!f) continue;
+        const text = formatMatch(f, value(id), search);
+        if (text !== '') out.push({ label: f.label, value: text.length > MATCH_TEXT_MAX ? `${text.slice(0, MATCH_TEXT_MAX - 1).trimEnd()}…` : text });
+    }
+    return out.slice(0, MATCHES_MAX);
+}
+
+const CURRENCY_LOCALE = { comma_dot: 'en-US', dot_comma: 'es-CO', space_comma: 'fr-FR' } as const;
+
+function formatMatch(field: SearchableField, value: unknown, search: ResolvedSearch): string {
+    const nameIn = (list: ReadonlyArray<{ id: number; name: string }> | undefined) => (id: number) => list?.find((x) => x.id === id)?.name ?? null;
+    if (field.type === 'currency' && typeof value === 'number') {
+        // Con el símbolo, como en la ficha.
+        const currency = typeof field.config.currency === 'string' && field.config.currency !== '' ? field.config.currency : 'COP';
+        const digits = shownDecimals(field);
+        try {
+            return new Intl.NumberFormat(CURRENCY_LOCALE[search.format.number_format], {
+                style: 'currency',
+                currency,
+                minimumFractionDigits: digits,
+                maximumFractionDigits: digits,
+            }).format(value);
+        } catch {
+            // Un código de moneda que no existe: el número con su código.
+        }
+    }
+    // De varios equipos, sólo los que se buscaron: de los demás no se trajo el nombre.
+    const shown = field.type === 'team' && Array.isArray(value) ? value.filter((id) => nameIn(search.names.teams)(Number(id)) !== null) : value;
+    return formatEmailFieldValue(
+        { type: field.type, config: field.config } as Parameters<typeof formatEmailFieldValue>[0],
+        shown,
+        search.format,
+        nameIn(search.names.users),
+        nameIn(search.names.teams),
+    );
 }

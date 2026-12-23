@@ -10,7 +10,6 @@ import {
     readMostUsed,
     readMobileNavConfig,
     parseGuideProgress,
-    type Capability,
     type FavoriteView,
     type Favorites,
     type GuideProgress,
@@ -27,7 +26,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/client';
 import { lists, memberships, savedViews, tenants } from '../db/schema';
 import { AuditService } from '../audit/audit.service';
-import { can } from '../authz/can';
+import { directoryVisible, type DirectoryViewer } from '../tenancy/member-directory';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { MeRepository, type MeUserRow } from './me.repository';
 
@@ -403,31 +402,8 @@ function parseFavorites(settings: Record<string, unknown> | undefined | null): F
     return parsed.success ? parsed.data : favoritesSchema.parse({});
 }
 
-/** Quién consulta el directorio de personas de la empresa. */
-export interface DirectoryViewer {
-    role?: string;
-    userId?: number;
-    capabilities?: readonly Capability[];
-}
-
 function directoryViewer(v: DirectoryViewer | string | undefined): DirectoryViewer {
     return typeof v === 'string' ? { role: v } : (v ?? {});
-}
-
-/**
- * ¿Esta fila del directorio es para quien pregunta? Los CLIENTES del portal
- * (rol `client`, cuyo nombre es su correo) no son del equipo: sólo los ve
- * quien administra las listas (y con eso los accesos al portal), que es donde
- * la interfaz muestra a quién pertenece un registro. Un invitado ve a las
- * personas del equipo (sin correo) y a sí mismo, nunca a otros invitados ni a
- * los clientes. Sin quién (llamada interna sin contexto): sólo el equipo.
- */
-function directoryVisible(row: MeUserRow, who: DirectoryViewer): boolean {
-    if (row.role === 'client') {
-        return who.role !== undefined && who.role !== 'guest' && can({ role: who.role, capabilities: who.capabilities }, 'manage_lists');
-    }
-    if (who.role === 'guest' && row.role === 'guest') return who.userId !== undefined && row.id === who.userId;
-    return true;
 }
 
 /** login = email y display_name = name (shape del picker heredado del plugin). */

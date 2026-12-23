@@ -121,6 +121,7 @@ export * from './field-types/spanish-words';
 export * from './field-types/date-ranges';
 export * from './field-types/conditions';
 export * from './field-types/text-coercion';
+export * from './field-types/search-query';
 export * from './field-types/conversion';
 export * from './schemas/templates';
 export * from './schemas/connector';

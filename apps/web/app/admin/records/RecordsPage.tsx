@@ -18,7 +18,6 @@ import {
     Lock,
     MoreHorizontal,
     Plus,
-    Search,
     Settings,
     Share2,
     ScanLine,
@@ -38,14 +37,15 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useFields } from '@/hooks/useFields';
 import { useList } from '@/hooks/useLists';
+import { useLocalSearchNames } from '@/hooks/useLocalSearchNames';
 import { useRecord, useRecords } from '@/hooks/useRecords';
 import { useSavedViews, useUpdateSavedView } from '@/hooks/useSavedViews';
 import { useRecordTemplates } from '@/hooks/useRecordTemplates';
 import { canSearchClientSide, clientSideSearch } from '@/lib/clientSearch';
+import { useIsGuest } from '@/lib/guest';
 import { isImageUrlField } from '@/lib/imageProxy';
 import { parseMultiBucket } from '@/lib/multiBucket';
 import { __, sprintf } from '@/lib/i18n';
@@ -119,7 +119,8 @@ import { GroupedTableView } from './views/GroupedTableView';
 import { useEventCallback } from '@/hooks/useEventCallback';
 
 import { RecordsEmptyContext, type RecordsEmptyInfo } from './views/RecordsEmpty';
-import { searchScopeHint } from './views/recordsEmptyReason';
+import { RecordsSearchBox } from './RecordsSearchBox';
+import { searchHintFor, searchMissHint } from './views/recordsEmptyReason';
 import { TableView } from './views/TableView';
 import { ViewSettingsSheet } from './views/ViewSettingsSheet';
 import { GridHistoryProvider } from './grid/history';
@@ -364,9 +365,15 @@ function RecordsPageBody(): JSX.Element {
     // v0.1.188 — la búsqueda in-memory no ve la DESCRIPCIÓN del registro (el
     // documento no viaja en el listado): si alguna fila la tiene, se busca en
     // el servidor aunque la lista sea chica.
-    const clientSearchable = isSmallList && canSearchClientSide(baseRecords.data?.data ?? []);
-
     const hasSearch = state.search.trim() !== '';
+    // Buscar por una persona o un equipo necesita sus nombres: se traen al entrar
+    // al buscador y, hasta que llegan, busca el servidor (que da lo mismo).
+    const [searchUsed, setSearchUsed] = useState(false);
+    const isGuest = useIsGuest();
+    const inMemory = isSmallList && canSearchClientSide(baseRecords.data?.data ?? []);
+    const localNames = useLocalSearchNames(state.search, baseRecords.data?.data, fields.data, inMemory && (searchUsed || hasSearch), !isGuest);
+    const clientSearchable = inMemory && localNames !== null;
+
     const useServerSearch = hasSearch && ! clientSearchable;
 
     const serverSearchQuery = useMemo(() => {
@@ -389,7 +396,7 @@ function RecordsPageBody(): JSX.Element {
     const records = useMemo(() => {
         if (! hasSearch) return baseRecords;
         if (clientSearchable && baseRecords.data && fields.data) {
-            const filtered = clientSideSearch(baseRecords.data.data, state.search, fields.data);
+            const filtered = clientSideSearch(baseRecords.data.data, state.search, fields.data, localNames ?? {});
             return {
                 ...baseRecords,
                 data: {
@@ -400,7 +407,7 @@ function RecordsPageBody(): JSX.Element {
             };
         }
         return serverSearch;
-    }, [hasSearch, clientSearchable, baseRecords, serverSearch, state.search, fields.data]);
+    }, [hasSearch, clientSearchable, baseRecords, serverSearch, state.search, fields.data, localNames]);
     // Lo que abarca "todos los que coinciden" (acciones masivas) y el spinner
     // del buscador: en modo agrupado lo informa el bundle.
     const matchingCount = groupedMode
@@ -1034,8 +1041,12 @@ const applyView = (view: SavedViewEntity | null): void => {
     // v0.1.525 — qué dice la vista cuando queda vacía y cómo salir de ahí. Con
     // el guardado automático, «quitar los filtros» se los borraría a la vista
     // de todos: ahí se pasa a «Todos».
+    const searchHint = useMemo(() => searchHintFor(fields.data ?? []), [fields.data]);
+    // En memoria el resultado ya está: nada que esperar.
+    const searchPending = state.search !== debouncedSearch && !clientSearchable;
     const emptyInfo: RecordsEmptyInfo = {
         search: state.search,
+        searchHint: searchMissHint(fields.data ?? []),
         filtered: activeTree.children.length > 0,
         ownOnly: guest.isGuest || list.data?.my_access?.view === 'own' || list.data?.my_access?.view === 'assigned',
         onClearSearch: () => setSearch(''),
@@ -1338,35 +1349,13 @@ const applyView = (view: SavedViewEntity | null): void => {
                             se estira y «Nuevo registro» queda en ícono (antes se
                             salía de la pantalla). */}
                         <div className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-items-center imcrm-gap-2 sm:imcrm-w-auto">
-                            {listFetching && !records.isLoading && (
-                                <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin imcrm-text-muted-foreground" />
-                            )}
-                            {/* Búsqueda angosta (200px) que crece al enfocar. */}
-                            <div
-                                className="imcrm-relative imcrm-min-w-0 imcrm-flex-1 imcrm-transition-[width] imcrm-duration-150 sm:imcrm-w-[200px] sm:imcrm-flex-none sm:focus-within:imcrm-w-[240px]"
-                                data-tour="records-search"
-                            >
-                                <Search className="imcrm-pointer-events-none imcrm-absolute imcrm-left-2.5 imcrm-top-2 imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
-                                <Input
-                                    value={state.search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    placeholder={__('Buscar…')}
-                                    aria-label={__('Buscar en la lista')}
-                                    title={searchScopeHint()}
-                                    className="imcrm-h-8 imcrm-rounded-md imcrm-pl-8 imcrm-pr-8 imcrm-text-[13px]"
-                                />
-                                {/*
-                                  Spinner in-input mientras la query
-                                  está en vuelo (tras el debounce).
-                                  isFetching también es true en otros
-                                  fetches (paginación, sort), pero
-                                  visualmente todos se ven igual de
-                                  reactivos — no es problema.
-                                */}
-                                {(listFetching || state.search !== debouncedSearch) && (
-                                    <Loader2 className="imcrm-pointer-events-none imcrm-absolute imcrm-right-2.5 imcrm-top-2 imcrm-h-4 imcrm-w-4 imcrm-animate-spin imcrm-text-muted-foreground" />
-                                )}
-                            </div>
+                            <RecordsSearchBox
+                                value={state.search}
+                                onChange={setSearch}
+                                onFocus={() => setSearchUsed(true)}
+                                busy={listFetching || searchPending}
+                                hint={searchHint}
+                            />
                             {/*
                               Engranaje "Personalizar vista" (v0.1.127,
                               patrón ClickUp): columnas, agrupación, ajustar

@@ -22,18 +22,21 @@ import {
     Settings,
     ShieldAlert,
     UserRound,
+    X,
     Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { GlobalSearchHit } from '@imagina-base/shared';
 
 import { usePaletteHelpCommands } from '@/admin/help/usePaletteHelpCommands';
 import { useSession } from '@/cloud/session';
 import { useDashboards } from '@/hooks/useDashboards';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useGlobalSearch } from '@/hooks/useGlobalSearch';
+import { GLOBAL_SEARCH_LIMIT, useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { useListGroups } from '@/hooks/useListGroups';
 import { useLists } from '@/hooks/useLists';
 import { useIsSuperadmin } from '@/hooks/usePlatform';
+import { ApiError } from '@/lib/api';
 import { copyText } from '@/lib/copyText';
 import { dashboardColor, dashboardIcon } from '@/lib/dashboardIcon';
 import { __, _n, sprintf } from '@/lib/i18n';
@@ -43,6 +46,8 @@ import { paletteMatches, paletteRank } from '@/lib/paletteSearch';
 import { moduleEnabled } from '@/lib/cloudFeatures';
 import { CAP, useCan } from '@/lib/permissions';
 import { pushRecent, useRecents, type RecentItem } from '@/lib/recents';
+import { quotedList } from '@/lib/searchExamples';
+import { formatDateStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import { setThemeMode, useTheme } from '@/lib/theme';
 
@@ -64,6 +69,8 @@ interface GlobalCommand {
     id: string;
     label: string;
     description?: string;
+    /** Un registro que apareció por otro campo: en cuáles y con qué valor («Estado: Pagada»). */
+    matches?: GlobalSearchHit['matches'];
     icon: CommandIcon;
     iconColor?: string;
     section: string;
@@ -88,8 +95,9 @@ const EMPTY_LISTS_PREVIEW = 6;
  *  - sin entradas muertas (`/lists/new`, `/me` no existen):
  *    "Crear lista" abre el diálogo de alta, "Mi cuenta" va a Ajustes →
  *    Seguridad;
- *  - REGISTROS de todas las listas por título (`GET /search`, con el ACL de
- *    cada lista) además de listas, dashboards y secciones;
+ *  - REGISTROS de todas las listas (`GET /search`, con el ACL de cada lista):
+ *    por su título, sus opciones, personas, números y fechas, diciendo en qué
+ *    campo coincidió; además de listas, dashboards y secciones;
  *  - coincidencia sin acentos y por palabras; iconos propios de cada lista y
  *    dashboard, con su carpeta como pista;
  *  - vacía, muestra lo abierto hace poco (Recientes);
@@ -125,12 +133,26 @@ export function GlobalCommandPalette({
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(0);
     const listRef = useRef<HTMLDivElement | null>(null);
+    const inputRef = useRef<HTMLInputElement | null>(null);
     const debounced = useDebouncedValue(query, 220);
-    const records = useGlobalSearch(debounced, open && (canViewRecords || canViewOwnRecords));
+    const canSearchRecords = canViewRecords || canViewOwnRecords;
+    const records = useGlobalSearch(debounced, open && canSearchRecords);
     // Fase 7 — las guías de Ayuda y sus dos accesos («Abrir la ayuda», recorrido).
     const helpCommands = usePaletteHelpCommands(query, open);
     const typing = query.trim() !== '';
+    /** Lo escrito alcanza para buscar registros. */
+    const searchable = query.trim().length >= 2;
     const pageCommands = usePageCommands();
+
+    // Qué se puede escribir, con el formato de la empresa.
+    const hint = useMemo(
+        () => sprintf(
+            __('Busca un registro por su nombre, %s.'),
+            quotedList([__('Pagada'), formatNumber(1_500_000), formatDateStr(`${new Date().getFullYear()}-03-15`), '#28']),
+        ),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- al abrir ya llegó el formato de la empresa
+        [open],
+    );
 
     const folderName = useMemo(() => {
         const map = new Map<number, string>();
@@ -173,13 +195,16 @@ export function GlobalCommandPalette({
             }
         }
 
-        // Registros de la búsqueda del servidor (sólo cuando se escribe).
-        if (typing && debounced.trim() === q && records.data) {
+        // Registros de la búsqueda del servidor (sólo cuando se escribe). Los de la
+        // búsqueda anterior se quedan hasta que llegan los nuevos: sin eso la
+        // lista entera saltaba con cada letra.
+        if (searchable && records.data) {
             for (const hit of records.data) {
                 out.push({
                     id: `record-${hit.record_id}`,
                     label: hit.title || sprintf(__('Registro #%d'), hit.record_id),
-                    description: hit.match ? `${sprintf(__('Registro · %s'), hit.list_name)} · ${hit.match}` : sprintf(__('Registro · %s'), hit.list_name),
+                    description: hit.list_name,
+                    matches: hit.matches,
                     icon: listIcon(hit.list_icon) ?? DEFAULT_LIST_ICON,
                     iconColor: listColor(hit.list_color),
                     section: __('Registros'),
@@ -312,7 +337,7 @@ export function GlobalCommandPalette({
     }, [
         query,
         typing,
-        debounced,
+        searchable,
         recents,
         pageCommands,
         records.data,
@@ -356,6 +381,10 @@ export function GlobalCommandPalette({
         el?.scrollIntoView({ block: 'nearest' });
     }, [activeIndex]);
 
+    const searchingRecords = searchable && canSearchRecords && (records.isFetching || debounced.trim() !== query.trim());
+    /** «Enter» antes de que llegue la respuesta: se abre el primero en cuanto llega. */
+    const [openWhenReady, setOpenWhenReady] = useState(false);
+
     const runCommand = (cmd: GlobalCommand): void => {
         onOpenChange(false);
         if (cmd.recent) pushRecent(tenantId, cmd.recent);
@@ -379,9 +408,20 @@ export function GlobalCommandPalette({
         } else if (e.key === 'Enter') {
             e.preventDefault();
             const cmd = commands[activeIndex];
-            if (cmd) runCommand(cmd);
+            // Un registro de la búsqueda anterior no es lo que acaba de escribir.
+            if (searchingRecords && (!cmd || cmd.rowActions)) setOpenWhenReady(true);
+            else if (cmd) runCommand(cmd);
         }
     };
+
+    useEffect(() => {
+        if (!openWhenReady || searchingRecords) return;
+        setOpenWhenReady(false);
+        const cmd = commands[activeIndex];
+        if (open && cmd) runCommand(cmd);
+        // `runCommand` es de este render: con él en las dependencias correría en cada uno.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openWhenReady, searchingRecords, commands]);
 
     // Agrupamos preservando orden.
     const grouped = useMemo(() => {
@@ -393,8 +433,14 @@ export function GlobalCommandPalette({
         return Array.from(map.entries());
     }, [commands]);
 
-    const searchingRecords = typing && query.trim().length >= 2 && (records.isFetching || debounced.trim() !== query.trim());
     const activeId = commands[activeIndex]?.id;
+    const hits = records.data?.length ?? 0;
+    const answered = searchable && canSearchRecords && !searchingRecords;
+    const changeQuery = (next: string): void => {
+        setQuery(next);
+        setActiveIndex(0);
+        setOpenWhenReady(false);
+    };
 
     return (
         <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -414,23 +460,39 @@ export function GlobalCommandPalette({
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-border-b imcrm-border-border imcrm-px-4">
                         <Search className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
                         <input
+                            ref={inputRef}
                             type="text"
                             autoFocus
+                            autoComplete="off"
+                            enterKeyHint="go"
+                            maxLength={100}
                             role="combobox"
                             aria-expanded
                             aria-controls="imcrm-palette-list"
                             aria-activedescendant={activeId ? `imcrm-cmd-${activeId}` : undefined}
                             aria-label={__('Buscar')}
                             value={query}
-                            onChange={(e) => {
-                                setQuery(e.target.value);
-                                setActiveIndex(0);
-                            }}
+                            onChange={(e) => changeQuery(e.target.value)}
                             placeholder={__('Buscar listas, registros, tableros…')}
                             className="imcrm-h-12 imcrm-w-full imcrm-bg-transparent imcrm-text-sm placeholder:imcrm-text-muted-foreground focus:imcrm-outline-none"
                         />
                         {searchingRecords && (
                             <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-animate-spin imcrm-text-muted-foreground" aria-label={__('Buscando registros…')} />
+                        )}
+                        {query !== '' && (
+                            <button
+                                type="button"
+                                aria-label={__('Limpiar búsqueda')}
+                                title={__('Limpiar búsqueda')}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                    changeQuery('');
+                                    inputRef.current?.focus();
+                                }}
+                                className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                            >
+                                <X className="imcrm-h-4 imcrm-w-4" aria-hidden />
+                            </button>
                         )}
                         {onScan && (canViewRecords || canViewOwnRecords) && (
                             <button
@@ -450,6 +512,12 @@ export function GlobalCommandPalette({
                         )}
                     </div>
 
+                    {!typing && canSearchRecords && (
+                        <p className="imcrm-border-b imcrm-border-border imcrm-px-4 imcrm-py-2 imcrm-text-xs imcrm-leading-relaxed imcrm-text-muted-foreground" data-testid="palette-hint">
+                            {hint}
+                        </p>
+                    )}
+
                     <div
                         ref={listRef}
                         id="imcrm-palette-list"
@@ -458,9 +526,16 @@ export function GlobalCommandPalette({
                         className="imcrm-max-h-[min(60vh,28rem)] imcrm-overflow-y-auto imcrm-py-2"
                     >
                         {commands.length === 0 ? (
-                            <p className="imcrm-px-4 imcrm-py-6 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
-                                {searchingRecords ? __('Buscando…') : __('Sin resultados.')}
-                            </p>
+                            searchingRecords ? (
+                                <p className="imcrm-px-4 imcrm-py-6 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">{__('Buscando…')}</p>
+                            ) : records.isError && searchable ? null : (
+                                <div className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-1 imcrm-px-6 imcrm-py-6 imcrm-text-center" data-testid="palette-empty">
+                                    <p className="imcrm-text-sm imcrm-font-medium">{sprintf(__('Nada coincide con «%s»'), query.trim())}</p>
+                                    <p className="imcrm-text-xs imcrm-leading-relaxed imcrm-text-muted-foreground">
+                                        {searchable ? __('Revisa cómo está escrito o prueba con menos palabras.') : __('Escribe 2 letras para buscar registros')}
+                                    </p>
+                                </div>
+                            )
                         ) : (
                             (() => {
                                 let globalIndex = -1;
@@ -491,6 +566,8 @@ export function GlobalCommandPalette({
                                                     className={cn(
                                                         'imcrm-flex imcrm-w-full imcrm-items-center imcrm-gap-3 imcrm-px-4 imcrm-py-2 imcrm-text-left imcrm-text-sm imcrm-transition-colors',
                                                         isActive && 'imcrm-bg-accent',
+                                                        // Los de la búsqueda anterior, hasta que llegan los nuevos.
+                                                        searchingRecords && cmd.rowActions && 'imcrm-opacity-60',
                                                     )}
                                                 >
                                                     <Icon
@@ -503,6 +580,12 @@ export function GlobalCommandPalette({
                                                         {cmd.description && (
                                                             <span className="imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground">
                                                                 {cmd.description}
+                                                                {cmd.matches?.map((m) => (
+                                                                    <span key={m.label}>
+                                                                        {' · '}
+                                                                        {m.label}: <span className="imcrm-font-medium imcrm-text-foreground">{m.value}</span>
+                                                                    </span>
+                                                                ))}
                                                             </span>
                                                         )}
                                                     </span>
@@ -515,6 +598,22 @@ export function GlobalCommandPalette({
                                     </div>
                                 ));
                             })()
+                        )}
+                        {/* Qué pasó con los registros, cuando la lista sola no lo dice. */}
+                        {searchable && records.isError && !searchingRecords && (
+                            <div role="alert" className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-center imcrm-gap-x-2 imcrm-px-4 imcrm-py-2 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
+                                <span>{records.error instanceof ApiError && records.error.status === 503 ? records.error.message : __('No se pudieron buscar los registros.')}</span>
+                                <button type="button" className="imcrm-font-medium imcrm-text-primary hover:imcrm-underline" onClick={() => void records.refetch()}>
+                                    {__('Reintentar')}
+                                </button>
+                            </div>
+                        )}
+                        {answered && !records.isError && commands.length > 0 && (hits === 0 || hits >= GLOBAL_SEARCH_LIMIT) && (
+                            <p className="imcrm-px-4 imcrm-py-2 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
+                                {hits === 0
+                                    ? sprintf(__('Ningún registro coincide con «%s».'), query.trim())
+                                    : sprintf(__('Se muestran los %d primeros registros. Escribe algo más para afinar.'), GLOBAL_SEARCH_LIMIT)}
+                            </p>
                         )}
                     </div>
 

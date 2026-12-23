@@ -380,7 +380,7 @@ export const TOURS: TourDef[] = [
                 advanceOn: 'input',
                 art: 'pp-buscar',
                 title: 'Busca',
-                body: 'Escribe y la lista se filtra al instante. Busca en todos los textos, también en la descripción de cada registro.',
+                body: 'Escribe lo que ves y la lista se filtra al instante: un nombre, una opción («Pagada»), una persona, un monto o una fecha. También busca en la descripción de cada registro.',
             },
             {
                 id: 'filter',

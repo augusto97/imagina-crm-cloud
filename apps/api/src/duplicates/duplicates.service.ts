@@ -192,7 +192,7 @@ export class DuplicatesService {
             const settings = readDuplicateSettings(scope.list.settings, scope.fields);
             const byId = new Map(scope.fields.map((f) => [f.id, f]));
             const usable = settings.rules.map((rule, index) => ({ rule, index })).filter(({ rule }) => rule.every((id) => !scope.hiddenIds.has(id)));
-            const scopeW = scope.where({});
+            const scopeW = await scope.where({});
             const dismissed = await this.dismissedPairs(tx, tenantId, scope.list.id);
             const uf = new Groups();
             const ruleHits: Array<{ ids: number[]; ruleIndex: number }> = [];
@@ -280,7 +280,7 @@ export class DuplicatesService {
         return this.records.readScoped(tenantId, actor, listIdOrSlug, async (tx, scope) => {
             const settings = readDuplicateSettings(scope.list.settings, scope.fields);
             if (!settings.enabled) return [];
-            const scopeW = scope.where({});
+            const scopeW = await scope.where({});
             const [row] = await tx
                 .select({ data: records.data })
                 .from(records)
@@ -296,7 +296,7 @@ export class DuplicatesService {
         const unique = [...new Set(ids)];
         if (unique.length < 2) throw invalid('duplicate_dismiss_ids', 'Elige al menos dos registros.');
         return this.records.readScoped(tenantId, actor, listIdOrSlug, async (tx, scope) => {
-            const scopeW = scope.where({});
+            const scopeW = await scope.where({});
             const found = await tx
                 .select({ id: records.id })
                 .from(records)
@@ -343,7 +343,7 @@ export class DuplicatesService {
             if (key !== '' && expr) wanted.push({ rule, key, expr });
         }
         if (wanted.length === 0) return [];
-        const scopeW = scope.where({});
+        const scopeW = await scope.where({});
         const rows = await tx
             .select({ id: records.id, data: records.data })
             .from(records)
