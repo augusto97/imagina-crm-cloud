@@ -207,7 +207,7 @@ export function RouteTracker(): null {
  * por id o por slug de la lista). Escucha el cache: cuando la ficha termina de
  * cargar, el título de la pestaña se completa solo. No dispara requests.
  */
-function useCachedRecordTitle(listKeys: string[], recordId: number | null): string | null {
+export function useCachedRecordTitle(listKeys: string[], recordId: number | null): string | null {
     const qc = useQueryClient();
     const [title, setTitle] = useState<string | null>(null);
     const keysSig = listKeys.join('|');

@@ -12,17 +12,6 @@ import { __ } from '@/lib/i18n';
  * llega por correo a `/verify?token=…` y se resuelve antes de montar el shell,
  * así funciona con o sin sesión abierta.
  */
-export function getVerifyToken(): string | null {
-    try {
-        const path = window.location.pathname.replace(/\/+$/, '');
-        if (!path.endsWith('/verify')) return null;
-        const token = new URLSearchParams(window.location.search).get('token');
-        return token && token.length >= 16 ? token : null;
-    } catch {
-        return null;
-    }
-}
-
 export function VerifyEmailPage({ token }: { token: string }): JSX.Element {
     const [state, setState] = useState<'working' | 'done' | 'error'>('working');
     const [message, setMessage] = useState('');

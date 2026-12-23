@@ -403,7 +403,7 @@ export class ListsService {
             if (new Set(listIds).size !== listIds.length || listIds.some((id) => !validIds.has(id))) {
                 throw new BadRequestException({
                     code: 'invalid_reorder',
-                    message: 'list_ids debe contener ids únicos que pertenezcan al workspace',
+                    message: 'list_ids debe contener listas de esta empresa, sin repetir',
                     data: { status: 400 },
                 });
             }
@@ -567,7 +567,7 @@ export class ListsService {
                 if (await this.repo.slugExists(tx, tenantId, patch.slug, current.id)) {
                     throw new ConflictException({
                         code: 'slug_taken',
-                        message: `El slug '${patch.slug}' ya existe en este workspace`,
+                        message: `Ya hay una lista con el nombre interno «${patch.slug}»`,
                         data: { status: 409, errors: { slug: 'Ya está en uso' } },
                     });
                 }
@@ -701,7 +701,7 @@ export class ListsService {
             if (await this.repo.slugExists(tx, tenantId, provided)) {
                 throw new ConflictException({
                     code: 'slug_taken',
-                    message: `El slug '${provided}' ya existe en este workspace`,
+                    message: `Ya hay una lista con el nombre interno «${provided}»`,
                     data: { status: 409, errors: { slug: 'Ya está en uso' } },
                 });
             }

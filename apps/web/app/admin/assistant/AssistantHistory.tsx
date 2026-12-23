@@ -7,6 +7,7 @@ import { api } from '@/cloud/session';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { relativeTime } from '@/admin/activity/activityText';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 export const AI_CONVERSATIONS_KEY = (tenantId: number | null): readonly unknown[] => ['ai-conversations', tenantId];
@@ -67,6 +68,7 @@ export function AssistantHistory({ tenantId, activeId, onOpen, onNew, onDeleted,
     });
 
     const rename = useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el nombre') },
         mutationFn: (v: { id: string; title: string }) => api.aiRenameConversation(v.id, v.title),
         onSuccess: (_d, v) => {
             onRenamed?.(v.id, v.title);
@@ -74,6 +76,7 @@ export function AssistantHistory({ tenantId, activeId, onOpen, onNew, onDeleted,
         },
     });
     const remove = useMutation({
+        meta: { errorNotice: __('No se pudo borrar la conversación') },
         mutationFn: (id: string) => api.aiDeleteConversation(id),
         onSuccess: (_d, id) => {
             onDeleted(id);
@@ -147,7 +150,7 @@ export function AssistantHistory({ tenantId, activeId, onOpen, onNew, onDeleted,
                         <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" /> {__('Cargando…')}
                     </div>
                 )}
-                {list.isError && <p className="imcrm-px-2 imcrm-py-3 imcrm-text-xs imcrm-text-destructive">{__('No se pudo cargar el historial.')}</p>}
+                {loadFailed(list) && <p className="imcrm-px-2 imcrm-py-3 imcrm-text-xs imcrm-text-destructive">{__('No se pudo cargar el historial.')}</p>}
                 {list.isSuccess && total === 0 && (
                     <div className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-px-4 imcrm-py-8 imcrm-text-center imcrm-text-xs imcrm-text-muted-foreground">
                         <MessagesSquare className="imcrm-h-6 imcrm-w-6 imcrm-opacity-60" />

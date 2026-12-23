@@ -15,7 +15,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL }
 import { ENV, type Env } from '../config/env';
 import { attachments, dashboards, documentNumbers, fields, lists, records, signatureRequests } from '../db/schema';
 import type { Tx } from '../db/client';
-import { assignmentKeys, effectivePermissions, scopeWhere, type AclExtras } from '../lists/list-acl';
+import { assignmentKeys, effectivePermissions, scopeWhere, sharesInList, type AclExtras } from '../lists/list-acl';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import {
     FILE_STORAGE,
@@ -167,10 +167,11 @@ function visibleRefs(tenantId: number, acl: FileAcl, actor: FileActor): SQL[] {
     const perList: SQL[] = [];
     const visibleLists: number[] = [];
     for (const l of acl.lists) {
-        const perms = effectivePermissions(l.settings, actor);
+        const who = sharesInList(actor, l.id);
+        const perms = effectivePermissions(l.settings, who);
         // C3 — un invitado con registros sueltos compartidos en esta lista
         // ve los archivos de ESOS registros (el alcance los suma por id).
-        const sharedHere = [...(actor.shares?.values() ?? [])].some((x) => x.listId === l.id);
+        const sharedHere = (who.shares?.size ?? 0) > 0;
         if (perms.view === 'none' && !sharedHere) continue;
         if (perms.view !== 'none') visibleLists.push(l.id);
         const hidden = new Set(perms.fields_hidden);
@@ -221,7 +222,8 @@ function visibleRefs(tenantId: number, acl: FileAcl, actor: FileActor): SQL[] {
 function deniedRefs(tenantId: number, acl: FileAcl, actor: FileActor, action: 'view' | 'edit'): SQL | undefined {
     const perList: SQL[] = [];
     for (const l of acl.lists) {
-        const perms = effectivePermissions(l.settings, actor);
+        const who = sharesInList(actor, l.id);
+        const perms = effectivePermissions(l.settings, who);
         const hidden = new Set(perms.fields_hidden);
         const mine = acl.fileFields.filter((f) => f.listId === l.id);
         const hiddenRefs = mine.filter((f) => hidden.has(f.slug)).map((f) => fieldRef(f.id));

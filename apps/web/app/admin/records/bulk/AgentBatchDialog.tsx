@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { aiErrorText, useAgentBatch, useAgentBatchPreview, useCancelAgentBatch, useListAgents, useStartAgentBatch } from '@/hooks/useRecordAi';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 /** Texto de cantidad: «1 registro» / «12 registros». */
@@ -93,7 +94,7 @@ export function AgentBatchDialog({
                         <p className="imcrm-mt-4 imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm imcrm-text-muted-foreground">
                             <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> {__('Buscando los agentes de esta lista…')}
                         </p>
-                    ) : agents.isError ? (
+                    ) : loadFailed(agents) ? (
                         <p className="imcrm-mt-4 imcrm-text-sm imcrm-text-destructive" role="alert">
                             {aiErrorText(agents.error)}
                         </p>

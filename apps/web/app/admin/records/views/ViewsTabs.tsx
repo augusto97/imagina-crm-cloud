@@ -471,12 +471,12 @@ export function ViewsTabs({
               el estado actual (filtros/orden/columnas) como una vista
               nombrada via el SaveViewDialog del padre.
             */}
-            {!isGuest && (
+            {canManage && !isGuest && (
             <button
                 type="button"
                 onClick={onAskCreateView}
                 title={__('Guardar filtros, ordenamiento y columnas como una vista nombrada')}
-                className="imcrm-flex imcrm-h-8 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-whitespace-nowrap imcrm-px-2.5 imcrm-text-[13px] imcrm-font-medium imcrm-text-muted-foreground imcrm-transition-colors hover:imcrm-text-foreground"
+                className="imcrm-flex imcrm-h-8 [@media(pointer:coarse)]:imcrm-h-10 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-whitespace-nowrap imcrm-px-2.5 imcrm-text-[13px] imcrm-font-medium imcrm-text-muted-foreground imcrm-transition-colors hover:imcrm-text-foreground"
                 aria-label={__('Crear vista nueva')}
                 data-tour="records-new-view"
             >
@@ -500,7 +500,7 @@ export function ViewsTabs({
                         <Undo2 className="imcrm-h-3 imcrm-w-3" />
                         {__('Descartar')}
                     </Button>
-                    {!isGuest && (
+                    {canManage && !isGuest && (
                         <Button
                             size="sm"
                             variant="outline"
@@ -539,7 +539,7 @@ export function ViewsTabs({
                 </div>
             )}
 
-            {isDirty && activeView === null && !isGuest && (
+            {isDirty && activeView === null && canManage && !isGuest && (
                 <div className="imcrm-sticky imcrm-right-0 imcrm-z-10 imcrm-ml-auto imcrm-shrink-0 imcrm-bg-background imcrm-pl-3">
                     <Button
                         size="sm"
@@ -718,7 +718,7 @@ function ViewTab({
                 // subrayado 2px que pisa (-mb-px) el border-b del
                 // contenedor. Sin wrap: la tab bar scrollea horizontal en
                 // mobile.
-                'imcrm-group/tab imcrm-relative imcrm--mb-px imcrm-flex imcrm-h-8 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-whitespace-nowrap imcrm-border-b-2 imcrm-px-2.5 imcrm-text-[13px] imcrm-font-medium imcrm-transition-colors',
+                'imcrm-group/tab imcrm-relative imcrm--mb-px imcrm-flex imcrm-h-8 [@media(pointer:coarse)]:imcrm-h-10 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-whitespace-nowrap imcrm-border-b-2 imcrm-px-2.5 imcrm-text-[13px] imcrm-font-medium imcrm-transition-colors',
                 active
                     ? 'imcrm-border-primary imcrm-text-foreground'
                     : 'imcrm-border-transparent imcrm-text-muted-foreground hover:imcrm-bg-muted/40 hover:imcrm-text-foreground',
@@ -758,6 +758,8 @@ function ViewTab({
                             aria-label={__('Acciones de la vista')}
                             data-testid="view-tab-menu"
                             className={cn(
+                                // v0.1.525 — en táctil mide 40×40 (medía 18×18); el dibujo no cambia.
+                                '[@media(pointer:coarse)]:imcrm--mr-2.5 [@media(pointer:coarse)]:imcrm-flex [@media(pointer:coarse)]:imcrm-h-10 [@media(pointer:coarse)]:imcrm-w-10 [@media(pointer:coarse)]:imcrm-items-center [@media(pointer:coarse)]:imcrm-justify-center',
                                 'imcrm-rounded imcrm-p-0.5 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground',
                                 // Visible en la activa o con el menú abierto.
                                 // En las demás no reserva lugar (dejaba un

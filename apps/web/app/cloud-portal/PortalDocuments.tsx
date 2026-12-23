@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, FileText, Loader2 } from 'lucide-react';
 import type { PortalDocument } from '@imagina-base/shared';
+import { appFetch, failureOf } from '@/lib/http';
 
 import { portalAccountHeaders } from '@/portal/portalAccount';
 
@@ -21,14 +22,11 @@ export function PortalDocuments({ documents }: { documents: PortalDocument[] }):
         setBusy(doc.id);
         setError(null);
         try {
-            const res = await fetch(`/api/v1/portal/me/documents/${doc.id}`, {
+            const res = await appFetch(`/api/v1/portal/me/documents/${doc.id}`, {
                 credentials: 'include',
                 headers: portalAccountHeaders(),
             });
-            if (!res.ok) {
-                const body = (await res.json().catch(() => null)) as { message?: string } | null;
-                throw new Error(body?.message || 'No se pudo generar el documento.');
-            }
+            if (!res.ok) throw await failureOf(res);
             const blob = await res.blob();
             const filename = filenameOf(res.headers.get('content-disposition')) ?? `${doc.name}.pdf`;
             const url = URL.createObjectURL(blob);

@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { sessionCookieOptions } from '../auth/session-cookie';
 import { PORTAL_SESSION_COOKIE } from '../auth/session.guard';
 import type { SessionService } from '../auth/session.service';
 import type { Env } from '../config/env';
@@ -21,12 +22,5 @@ export async function openPortalSession(
         const old = await deps.sessions.peek(previous);
         if (old?.portalTenantId !== undefined) await deps.sessions.destroy(previous);
     }
-    reply.setCookie(PORTAL_SESSION_COOKIE, sessionToken, {
-        httpOnly: true,
-        // SEC-14: en producción SIEMPRE Secure.
-        secure: deps.env.COOKIE_SECURE || deps.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        path: '/',
-        maxAge: deps.env.SESSION_TTL_SECONDS,
-    });
+    reply.setCookie(PORTAL_SESSION_COOKIE, sessionToken, sessionCookieOptions(deps.env));
 }

@@ -231,6 +231,12 @@ export const updateDashboardSchema = createDashboardSchema.partial().extend({
     // El tope real al editar lo pone el servidor: el mayor entre el tope y
     // lo que el tablero YA tenía (no puede crecer por encima del tope).
     widgets: z.array(widgetSpecSchema).max(DASHBOARD_MAX_WIDGETS_LEGACY).optional(),
+    /**
+     * v0.1.525 — la versión (`updated_at`) sobre la que se hizo el cambio: si
+     * otra persona guardó mientras tanto, 409 `stale_version` en vez de pisar
+     * sus widgets. Sin ella (asistente, API) se guarda como siempre.
+     */
+    expected_updated_at: isoDateTimeSchema.optional(),
 });
 export type UpdateDashboardInput = z.infer<typeof updateDashboardSchema>;
 

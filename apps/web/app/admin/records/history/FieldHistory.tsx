@@ -19,6 +19,7 @@ import { useFieldHistory, useRestoreFieldValue } from '@/hooks/useFieldHistory';
 import { useRecord } from '@/hooks/useRecords';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -124,7 +125,7 @@ export function FieldHistorySheet({
                         <p className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm imcrm-text-muted-foreground">
                             <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" aria-hidden /> {__('Cargando historial…')}
                         </p>
-                    ) : history.isError ? (
+                    ) : loadFailed(history) ? (
                         <p className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
                             {(history.error as Error).message}
                         </p>

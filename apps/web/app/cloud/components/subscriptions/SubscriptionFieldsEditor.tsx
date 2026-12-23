@@ -17,6 +17,7 @@ import { fieldsKeys } from '@/hooks/useFields';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 
 import { SUB_ROLE_HINTS, proposeSubscriptionChoices, type SubChoice, type SubFieldLike } from './subscriptionText';
 
@@ -65,7 +66,7 @@ export function SubscriptionFieldsEditor({
         onError: (err) => toast.error(__('No se pudieron guardar'), err instanceof Error ? err.message : String(err)),
     });
 
-    if (q.isError) {
+    if (loadFailed(q)) {
         return <p className="imcrm-text-xs imcrm-text-destructive">{__('No se pudo leer dónde guarda las suscripciones esta lista.')}</p>;
     }
     if (q.isLoading || !choices) return <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('Cargando…')}</p>;

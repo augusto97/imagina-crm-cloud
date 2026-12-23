@@ -105,7 +105,7 @@ export class FormsController {
     @Get('edit-links')
     @RequireCapability('edit_records', 'edit_own_records')
     async editLinkForms(@Req() req: FastifyRequest, @Param('list') list: string): Promise<{ data: Array<{ id: number; name: string; title: string; days: number }> }> {
-        return { data: await this.forms.editLinkForms(req.tenant!.tenantId, list) };
+        return { data: await this.forms.editLinkForms(req.tenant!.tenantId, list, { userId: req.authUserId!, role: req.tenant!.role, ...aclOf(req) }) };
     }
 
     /** v0.1.360 — El enlace para que alguien actualice ESTE registro con el formulario. */

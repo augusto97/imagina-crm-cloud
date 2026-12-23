@@ -14,6 +14,7 @@ import { useCompanyHours } from '@/hooks/useCompanyHours';
 import { useFields } from '@/hooks/useFields';
 import { useCreateSlaColumns, useHelpdeskSettings, useUpdateHelpdeskSettings } from '@/hooks/useHelpdesk';
 import { useTeams } from '@/hooks/useTeams';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useMemberNames } from '@/hooks/useWpUsers';
 import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
@@ -43,12 +44,19 @@ export function SlaPolicyPanel({ listId, onGoToMail }: { listId: number; onGoToM
     const companyHoursQ = useCompanyHours();
     const toast = useToast();
     const [draft, setDraft] = useState<SlaPolicy | null>(null);
+    const [saved, setSaved] = useState<SlaPolicy | null>(null);
     const [hoursText, setHoursText] = useState<Record<string, string>>({});
 
     const loaded = settingsQ.data?.settings;
     useEffect(() => {
-        if (loaded && draft === null) setDraft(loaded.sla);
+        if (loaded && draft === null) {
+            setDraft(loaded.sla);
+            setSaved(loaded.sla);
+        }
     }, [loaded, draft]);
+
+    // v0.1.525 — cambiar de sección o salir sin guardar pregunta.
+    useUnsavedChangesGuard(draft !== null && JSON.stringify(draft) !== JSON.stringify(saved));
 
     const fields = useMemo(() => fieldsQ.data ?? [], [fieldsQ.data]);
     const priorityField = useMemo(() => fields.find((f) => f.id === draft?.priority_field_id) ?? null, [fields, draft?.priority_field_id]);
@@ -102,6 +110,7 @@ export function SlaPolicyPanel({ listId, onGoToMail }: { listId: number; onGoToM
             {
                 onSuccess: (s) => {
                     setDraft(s.sla);
+                    setSaved(s.sla);
                     setHoursText({});
                     toast.success(__('SLA guardado'), __('Los tickets abiertos se recalculan en unos segundos.'));
                 },
@@ -439,7 +448,10 @@ export function SlaPolicyPanel({ listId, onGoToMail }: { listId: number; onGoToM
                             onClick={() =>
                                 columns.mutate(undefined, {
                                     onSuccess: (s) => {
-                                        setDraft((d) => (d ? { ...d, first_due_field_id: s.sla.first_due_field_id, resolution_due_field_id: s.sla.resolution_due_field_id, sla_status_field_id: s.sla.sla_status_field_id } : d));
+                                        const withColumns = (d: SlaPolicy | null): SlaPolicy | null =>
+                                            d ? { ...d, first_due_field_id: s.sla.first_due_field_id, resolution_due_field_id: s.sla.resolution_due_field_id, sla_status_field_id: s.sla.sla_status_field_id } : d;
+                                        setDraft(withColumns);
+                                        setSaved(withColumns);
                                         toast.success(__('Columnas creadas'));
                                     },
                                     onError: (err) => toast.error(__('No se pudieron crear'), err instanceof Error ? err.message : ''),

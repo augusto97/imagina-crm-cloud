@@ -458,6 +458,11 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**Auditoría a fondo (2026-12-23) — v0.1.525** — hecho en §11. Salieron cosas más
+grandes que se le propusieron al usuario y esperan respuesta: están en
+`docs/ideas.md` §2 («De la auditoría del 2026-12-23»). Sin probar: iPhone real y
+segundo factor en la ventana de «vuelve a entrar».
+
 **Panel del paso y editor de correos (2026-12-22) — v0.1.524** — pedido: «Esa
 barra lateral derecha creo que también se podría mejorar. Y el editor de correos
 también». Hecho (§11). Pendiente: ver las plantillas nuevas en Gmail y Outlook
@@ -1912,6 +1917,52 @@ aquí, en el apéndice de `docs/historial.md`.
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
 
+- **2026-12-23 · v0.1.525 (auditoría a fondo: lo escrito no se pierde, permisos y uso diario)**
+  — Pedido: «audita profundamente la app y revisa… qué más le podemos mejorar o que
+  presenta fallas o qué podemos hacer más estable y con una mejor interfaz. todo para
+  que sea más útil y accesible para los usuarios y más fácil de usar». Se auditó con
+  datos de prueba (una lista de 60.000 registros y personas con distintos permisos),
+  haciendo tareas de principio a fin, cortando internet, venciendo sesiones y con dos
+  personas a la vez. Migración **0152** (comentarios de invitados). ADR-S127 y nota en
+  ADR-S66.
+  **Fugas de datos cerradas**: un invitado de afuera veía los comentarios internos y
+  campos que quien le compartió no ve; el valor de un campo oculto salía en títulos y
+  plantillas de Cobros, Suscripciones, mesa de ayuda, firmas, aprobaciones, tiempo y
+  duplicados, y el historial mostraba lo calculado a partir de uno oculto. El equipo
+  le escribe ahora a la persona invitada marcando «Visible para la persona invitada».
+  **Lo escrito no se pierde** (ADR-S127): choques entre dos personas (tableros se
+  juntan; automatizaciones y descripción preguntan), sesión vencida sin salir de la
+  pantalla, barra «Sin conexión», borradores de comentarios, aviso antes de salir en
+  formularios, documentos y ajustes, y errores del alta junto al botón con el campo
+  señalado (antes el alta podía no decir nada: `noValidate`).
+  **Estabilidad**: la cookie de sesión se renueva con el uso; el límite de pedidos es
+  por persona y no por oficina; una lista que no cargaba quedaba pidiendo sin fin;
+  preparar cobros dos veces duplicaba columnas; una fecha imposible (31/02) se
+  aceptaba; el export y las vistas agrupadas aguantan listas grandes; la vigilancia de
+  la plataforma avisa si la cola de automatizaciones se atrasa. El instalador del
+  guardián podía cerrarse a medias sin decir nada (`pipefail` + `awk … exit`; lo
+  encontró el CI).
+  **Campos**: cambiar el tipo muestra antes cuántos datos se conservan
+  (`POST /lists/:list/fields/:field/convert-preview`) y ya no «adivina» un número
+  dentro de un texto; renombrar una opción no desconecta los registros.
+  **Uso diario**: «⋯ Más» en cada lista (importar, exportar, edición masiva,
+  duplicados, papelera), buscador por correo, teléfono y sin tildes, montos con puntos
+  y comas en toda la app, estados vacíos que dicen por qué y cómo salir, aviso cuando
+  una mención no le llega a alguien, «Avisar de cada respuesta a» en los formularios,
+  Compartir del tablero empieza por el equipo, una lista en blanco nace con «Nombre».
+  **Permisos**: los botones que el servidor iba a rechazar ya no se ofrecen (por rol,
+  por lista y por registro) y una lista sin acceso lo dice.
+  **Accesibilidad**: la tabla (también agrupada) se anuncia celda por celda y se
+  recorre con el teclado; foco que vuelve a su sitio; errores ligados a su campo;
+  textos de 16 px en los formularios del celular (iPhone no hace zoom).
+  **Peso**: la entrada pasó de 285 a 274 KB.
+  **Se retiró** `GET /me/mentions`: nadie lo usaba y mostraba pedazos de comentarios
+  de registros que la persona ya no podía ver.
+  **A tener en cuenta**: un registro que compartió alguien que ya no está en la empresa
+  deja de abrirle al invitado hasta que otra persona lo comparta de nuevo; las
+  respuestas internas viejas a un invitado siguen internas; las listas enteras ya
+  compartidas no se recortan solas.
+  **Sin probar**: iPhone real, segundo factor en la ventana de «vuelve a entrar».
 - **2026-12-22 · v0.1.524 (panel del paso y editor de correos rediseñados)**
   — Pedido, con captura del editor de automatizaciones: «Esa barra lateral derecha
   creo que también se podría mejorar. Y el editor de correos también». Sin

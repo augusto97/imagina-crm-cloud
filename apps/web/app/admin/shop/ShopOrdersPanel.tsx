@@ -24,6 +24,7 @@ import { useToast } from '@/components/ui/toast';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { __, sprintf } from '@/lib/i18n';
 import { lazyDialog } from '@/lib/lazyDialog';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr, getTenantFormat } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -180,7 +181,7 @@ export function ShopOrdersPanel({ shopId, shopName, listSlug }: { shopId: number
                     <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : orders.isError ? (
+            ) : loadFailed(orders) ? (
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-3 imcrm-py-6 imcrm-text-sm imcrm-text-destructive">
                     {__('No se pudieron cargar los pedidos.')}
                     <Button size="sm" variant="outline" onClick={() => void orders.refetch()}>

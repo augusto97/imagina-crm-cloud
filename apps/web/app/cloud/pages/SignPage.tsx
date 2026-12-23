@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { brandVars, hexToHslTriplet } from '@/hooks/useBranding';
 import { applyDocumentTitle } from '@/lib/favicon';
+import { appFetch, readJson } from '@/lib/http';
 import { __, sprintf } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -31,13 +32,13 @@ class SignApiError extends Error {
 }
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-    const res = await fetch(`${apiBase()}/public/sign/${path}`, {
+    const res = await appFetch(`${apiBase()}/public/sign/${path}`, {
         method,
         headers: { Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
         credentials: 'omit',
         body: body !== undefined ? JSON.stringify(body) : undefined,
     });
-    const payload = (await res.json().catch(() => null)) as { data?: T; message?: string; code?: string } | null;
+    const payload = (await readJson(res)) as { data?: T; message?: string; code?: string } | null;
     if (!res.ok) {
         const fallback =
             res.status === 404

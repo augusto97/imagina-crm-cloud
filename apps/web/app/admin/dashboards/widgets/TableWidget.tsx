@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { renderCellValue } from '@/admin/records/renderCellValue';
 import { useFields } from '@/hooks/useFields';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { useWidgetData, WidgetDataOverrideContext } from '@/hooks/useDashboards';
 import { fetchRelationTitles, relationIds, relationTarget, type RelationTitles } from '@/hooks/useRelationTitles';
 import type { FieldEntity } from '@/types/field';
@@ -51,7 +52,7 @@ export function TableWidget({ dashboardId, widget }: TableWidgetProps): JSX.Elem
                     <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center imcrm-py-6">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                     </div>
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : data.data && 'rows' in data.data ? (
                     <Body

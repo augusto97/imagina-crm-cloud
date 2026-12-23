@@ -3,9 +3,11 @@ import { automationCommentAuthor, parseTeamHandles, readAutomationCommentMark, t
 import type {
     CommentDto,
     CommentKind,
+    CommentNotNotified,
     CommentReactionEmoji,
     CommentReactionSummary,
     CreateCommentInput,
+    Role,
     UpdateCommentInput,
 } from '@imagina-base/shared';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -18,7 +20,9 @@ import { TenantDb } from '../tenancy/tenant-db.service';
 import { CommentsRepository, type CommentRow } from './comments.repository';
 import { NotifyHub } from '../notifications/notify-hub';
 import { TeamsService } from '../teams/teams.service';
-import { canCommentOn } from '../lists/list-acl';
+import { canCommentOn, sharesInList } from '../lists/list-acl';
+import { loadGuestShares } from '../guests/guest-shares';
+import { commentVisibility, type CommentViewer } from './comment-visibility';
 
 @Injectable()
 export class CommentsService {
@@ -41,15 +45,16 @@ export class CommentsService {
         recordId: number,
     ): Promise<CommentDto[]> {
         await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId);
-        return this.tenantDb.withTenant(tenantId, (tx) => this.listInTx(tx, tenantId, recordId));
+        return this.tenantDb.withTenant(tenantId, (tx) => this.listInTx(tx, tenantId, recordId, actor));
     }
 
     /**
      * Comentarios de un registro YA autorizado (el llamador verificó que la
      * persona lo ve). Lo usa el bundle de la ficha para no repetir el chequeo.
+     * `viewer` es obligatorio a propósito: a un invitado no le llega nada interno.
      */
-    async listInTx(tx: Tx, tenantId: number, recordId: number, limit?: number): Promise<CommentDto[]> {
-        const rows = await this.repo.listByRecordWithAuthor(tx, tenantId, recordId, limit);
+    async listInTx(tx: Tx, tenantId: number, recordId: number, viewer: CommentViewer, limit?: number): Promise<CommentDto[]> {
+        const rows = await this.repo.listByRecordWithAuthor(tx, tenantId, recordId, viewer, limit);
         const clients = await this.clientAuthors(tx, tenantId, rows);
         // v0.1.291 — las reacciones de toda la tanda en una query.
         const reactions = await this.repo.reactionsFor(
@@ -57,7 +62,9 @@ export class CommentsService {
             tenantId,
             rows.filter((r) => r.deletedAt === null).map((r) => r.id),
         );
-        return rows.map((r) => toComment(r, r.userName, clients.get(r.userId), reactions.get(r.id)));
+        const out = rows.map((r) => toComment(r, r.userName, clients.get(r.userId), reactions.get(r.id)));
+        // A quién le toca un comentario es reparto interno del equipo.
+        return viewer.role === 'guest' ? out.map((c) => ({ ...c, assigned_to: null, resolved_at: null, resolved_by: null })) : out;
     }
 
     /**
@@ -86,6 +93,7 @@ export class CommentsService {
         const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId, { comment: true });
 
         let mentioned: number[] = [];
+        let leftOut: number[] = [];
         let mentionedTeams: Array<{ teamId: number; name: string; userIds: number[] }> = [];
         const row = await this.tenantDb.withTenant(tenantId, async (tx) => {
             // v0.1.291 — hilos de UN nivel: responder a una respuesta cuelga
@@ -93,7 +101,7 @@ export class CommentsService {
             // (una respuesta a algo interno jamás llega al portal).
             let root: CommentRow | null = null;
             if (input.parent_id !== undefined) {
-                root = await this.threadRoot(tx, tenantId, recordId, input.parent_id);
+                root = await this.threadRoot(tx, tenantId, recordId, input.parent_id, actor);
             }
             const row = await this.repo.insert(tx, {
                 tenantId,
@@ -104,18 +112,14 @@ export class CommentsService {
                 kind: input.kind,
                 parentId: root?.id ?? null,
                 metadata: input.metadata ?? {},
-                // C3 — un invitado no escribe para el portal del cliente.
-                visibility:
-                    actor.role === 'guest'
-                        ? 'internal'
-                        : root
-                          ? root.visibility === 'client'
-                              ? 'client'
-                              : 'internal'
-                          : (input.visibility ?? 'internal'),
+                // C3 — un invitado no escribe para el portal del cliente:
+                // v0.1.525 — su comentario es su conversación con el equipo.
+                visibility: actor.role === 'guest' ? 'guest' : root ? commentVisibility(root.visibility) : (input.visibility ?? 'internal'),
             });
             // Menciones @login: se extraen y persisten en el mismo tx.
-            mentioned = await this.storeMentions(tx, tenantId, row);
+            const named = await this.storeMentions(tx, tenantId, row);
+            mentioned = named.reached;
+            leftOut = named.leftOut;
             // C1 — @equipo: la manija del nombre (`@ventas-norte`) → sus personas.
             mentionedTeams = await this.teamMentions(tx, tenantId, row.body);
             // Comentar te suscribe al registro (ADR-S40) — en el MISMO tx, no
@@ -143,12 +147,89 @@ export class CommentsService {
             mentioned,
             ...(mentionedTeams.length > 0 ? { mentionedTeams } : {}),
             commentId: row.row.id,
-            visibility: row.row.visibility === 'client' ? 'client' : 'internal',
+            visibility: commentVisibility(row.row.visibility),
             ...(row.row.parentId !== null ? { parentId: row.row.parentId } : {}),
             source: 'app',
             ...(input.metadata && typeof input.metadata === 'object' && 'agent' in input.metadata ? { fromAgent: true } : {}),
         });
-        return toComment(row.row, row.name);
+        const dto = toComment(row.row, row.name);
+        // v0.1.525 — antes la mención a quien no puede ver el registro se perdía
+        // sin que nadie se enterara. Se le dice sólo a quien escribió, si es del
+        // equipo (un invitado no conoce el directorio ni sus permisos).
+        if (actor.role === 'guest' || actor.role === 'client') return dto;
+        const missed = await this.notNotified(tenantId, listId, recordId, row.row.id, actor.userId, [...mentioned, ...leftOut], mentionedTeams);
+        return missed.length > 0 ? { ...dto, not_notified: missed } : dto;
+    }
+
+    /**
+     * De los mencionados, a quiénes no les llega el aviso porque no pueden ver el
+     * registro: el mismo criterio con el que `NotificationsService` elige a quién
+     * avisar (acceso por rol, rol propio, equipos y lo compartido a un invitado).
+     */
+    private async notNotified(
+        tenantId: number,
+        listId: number,
+        recordId: number,
+        commentId: number,
+        authorId: number,
+        mentioned: readonly number[],
+        teams: ReadonlyArray<{ name: string; userIds: number[] }>,
+    ): Promise<CommentNotNotified[]> {
+        const ids = [...new Set([...mentioned, ...teams.flatMap((t) => t.userIds)])].filter((id) => id !== authorId);
+        if (ids.length === 0) return [];
+        const { people, teamsOf, shares } = await this.tenantDb.withTenant(tenantId, async (tx) => ({
+            people: await tx
+                .select({
+                    userId: memberships.userId,
+                    role: memberships.role,
+                    customRoleId: memberships.customRoleId,
+                    name: users.name,
+                    email: users.email,
+                    disabledAt: users.disabledAt,
+                })
+                .from(memberships)
+                .innerJoin(users, eq(users.id, memberships.userId))
+                .where(and(eq(memberships.tenantId, tenantId), inArray(memberships.userId, ids))),
+            teamsOf: this.teams ? await this.teams.teamIdsByUser(tx, tenantId, ids) : new Map<number, number[]>(),
+            shares: await loadGuestShares(tx, tenantId, ids, recordId),
+        }));
+        const viewers = await this.records.viewersOf(
+            tenantId,
+            listId,
+            recordId,
+            people
+                .filter((p) => p.role !== 'client' && !p.disabledAt)
+                .map((p) => {
+                    const own = p.role === 'guest' ? shares.get(p.userId) : undefined;
+                    return {
+                        userId: p.userId,
+                        role: p.role as Role,
+                        teamIds: teamsOf.get(p.userId) ?? [],
+                        customRoleId: p.customRoleId ?? null,
+                        ...(own ? { shares: own } : {}),
+                    };
+                }),
+        );
+        const out: CommentNotNotified[] = [];
+        for (const p of people) {
+            if (!mentioned.includes(p.userId)) continue;
+            const name = p.name?.trim() || p.email;
+            if (!viewers.has(p.userId)) {
+                out.push({ name, kind: 'user', missing: 1, total: 1 });
+            } else if (
+                // Ve el registro, pero este comentario es sólo del equipo.
+                p.role === 'guest' &&
+                !(await this.tenantDb.withTenant(tenantId, (tx) => this.repo.isVisibleTo(tx, tenantId, commentId, { userId: p.userId, role: 'guest' })))
+            ) {
+                out.push({ name, kind: 'guest', missing: 1, total: 1 });
+            }
+        }
+        for (const t of teams) {
+            const members = t.userIds.filter((id) => id !== authorId);
+            const missing = members.filter((id) => !viewers.has(id)).length;
+            if (missing > 0) out.push({ name: t.name, kind: 'team', missing, total: members.length });
+        }
+        return out;
     }
 
     /**
@@ -205,7 +286,7 @@ export class CommentsService {
                 metadata: { automation: mark },
                 visibility: input.visibility,
             });
-            mentioned = await this.storeMentions(tx, tenantId, row);
+            mentioned = (await this.storeMentions(tx, tenantId, row)).reached;
             mentionedTeams = await this.teamMentions(tx, tenantId, row.body);
             return row;
         });
@@ -220,7 +301,7 @@ export class CommentsService {
             mentioned,
             ...(mentionedTeams.length > 0 ? { mentionedTeams } : {}),
             commentId: row.id,
-            visibility: row.visibility === 'client' ? 'client' : 'internal',
+            visibility: commentVisibility(row.visibility),
             source: 'app',
             fromAutomation: mark,
         });
@@ -232,7 +313,7 @@ export class CommentsService {
      * raíz es SU padre (un solo nivel). Tiene que ser de este registro; un raíz
      * eliminado sólo acepta respuestas mientras su hilo siga vivo.
      */
-    private async threadRoot(tx: Tx, tenantId: number, recordId: number, parentId: number): Promise<CommentRow> {
+    private async threadRoot(tx: Tx, tenantId: number, recordId: number, parentId: number, viewer: CommentViewer): Promise<CommentRow> {
         const invalid = (): BadRequestException =>
             new BadRequestException({
                 code: 'invalid_parent',
@@ -248,6 +329,8 @@ export class CommentsService {
         // Un raíz borrado sigue aceptando respuestas SÓLO si su hilo está vivo
         // (se ve como «Comentario eliminado» con sus respuestas debajo).
         if (root.deletedAt !== null && !(await this.repo.hasLiveReplies(tx, tenantId, root.id))) throw invalid();
+        // Un invitado no responde a lo que no ve (ni confirma que existe).
+        if (!(await this.repo.isVisibleTo(tx, tenantId, root.id, viewer))) throw invalid();
         return root;
     }
 
@@ -267,7 +350,7 @@ export class CommentsService {
         const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId, { comment: true });
         const reactions = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.repo.findById(tx, tenantId, id);
-            if (!current || current.recordId !== recordId) throw commentNotFound(id);
+            if (!current || current.recordId !== recordId || !(await this.repo.isVisibleTo(tx, tenantId, id, actor))) throw commentNotFound(id);
             await this.repo.toggleReaction(tx, tenantId, id, actor.userId, emoji);
             return (await this.repo.reactionsFor(tx, tenantId, [id])).get(id) ?? [];
         });
@@ -286,7 +369,7 @@ export class CommentsService {
         const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId, { comment: true });
         const row = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.repo.findById(tx, tenantId, id);
-            if (!current || current.recordId !== recordId) throw commentNotFound(id);
+            if (!current || current.recordId !== recordId || !(await this.repo.isVisibleTo(tx, tenantId, id, actor))) throw commentNotFound(id);
             // Sólo el autor edita su comentario (o quien puede editar records).
             if (current.userId !== actor.userId) {
                 throw new ForbiddenException('Sólo el autor puede editar el comentario');
@@ -298,11 +381,11 @@ export class CommentsService {
             if (patch.metadata !== undefined) {
                 changes.metadata = { ...stripReservedCommentMetadata(patch.metadata), ...reservedCommentMetadata(current.metadata) };
             }
-            if (patch.visibility !== undefined && actor.role === 'guest' && patch.visibility === 'client') {
+            if (patch.visibility !== undefined && actor.role === 'guest' && patch.visibility !== 'guest') {
                 // C3 — un invitado no escribe para el portal del cliente.
                 throw new ForbiddenException({
                     code: 'guest_cannot_publish',
-                    message: 'Como invitado no puedes mostrar comentarios en el portal del cliente',
+                    message: 'Como invitado no puedes cambiar quién ve un comentario',
                     data: { status: 403 },
                 });
             }
@@ -442,15 +525,15 @@ export class CommentsService {
     /**
      * Extrae los tokens `@login` del body, los matchea contra los emails de
      * los MIEMBROS del workspace (case-insensitive; jamás usuarios ajenos) y
-     * persiste una mención por usuario (sin auto-mención, dedupe). El bell
-     * (`GET /me/mentions`) las consume; el "no leído" es client-side.
+     * persiste una mención por usuario (sin auto-mención, dedupe). El aviso
+     * sale por el hub, que sí mira si la persona puede ver el registro.
      */
-    private async storeMentions(tx: Tx, tenantId: number, row: CommentRow): Promise<number[]> {
+    private async storeMentions(tx: Tx, tenantId: number, row: CommentRow): Promise<{ reached: number[]; leftOut: number[] }> {
         const tokens = Array.from(row.body.matchAll(/@([\w.+-]+@[\w.-]+\.\w+)/g), (m) => m[1]!.toLowerCase());
         const unique = Array.from(new Set(tokens));
-        if (unique.length === 0) return [];
+        if (unique.length === 0) return { reached: [], leftOut: [] };
         const members = await tx
-            .select({ userId: memberships.userId, email: users.email })
+            .select({ userId: memberships.userId, email: users.email, role: memberships.role })
             .from(memberships)
             .innerJoin(users, eq(users.id, memberships.userId))
             .where(
@@ -459,11 +542,23 @@ export class CommentsService {
                     inArray(sql`lower(${users.email})`, unique),
                 ),
             );
-        const targets = members.filter((m) => m.userId !== row.userId);
-        if (targets.length === 0) return [];
+        const targets: typeof members = [];
+        const leftOut: number[] = [];
+        for (const m of members) {
+            if (m.userId === row.userId) continue;
+            // v0.1.525 — nombrar a un invitado en un comentario que no ve no se
+            // lo cuenta (la mención guarda un pedazo del texto).
+            if (m.role === 'guest' && !(await this.repo.isVisibleTo(tx, tenantId, row.id, { userId: m.userId, role: 'guest' }))) {
+                leftOut.push(m.userId);
+                continue;
+            }
+            targets.push(m);
+        }
+        const out = { reached: targets.map((m) => m.userId), leftOut };
+        if (targets.length === 0) return out;
         // v0.1.466 — una automatización no tiene cuenta (la mención guarda el
         // autor como cuenta): el aviso sale igual por el hub, sin fila aquí.
-        if (row.userId <= 0) return targets.map((m) => m.userId);
+        if (row.userId <= 0) return out;
         const snippet = row.body.slice(0, 180);
         await tx.insert(mentions).values(
             targets.map((m) => ({
@@ -476,7 +571,7 @@ export class CommentsService {
                 snippet,
             })),
         );
-        return targets.map((m) => m.userId);
+        return out;
     }
 
     /**
@@ -521,7 +616,7 @@ export class CommentsService {
         // C3 — un invitado comenta sólo con nivel «comentar» o «editar».
         if (
             opts.comment &&
-            !canCommentOn(list.settings, actor, { id: record.id, createdBy: record.created_by ?? 0, data: {} })
+            !canCommentOn(list.settings, sharesInList(actor, list.id), { id: record.id, createdBy: record.created_by ?? 0, data: {} })
         ) {
             throw new ForbiddenException({
                 code: 'guest_cannot_comment',
@@ -560,7 +655,7 @@ function toComment(
         kind: row.kind as CommentKind,
         parent_id: row.parentId,
         metadata: deleted ? {} : row.metadata,
-        visibility: row.visibility === 'client' ? 'client' : 'internal',
+        visibility: commentVisibility(row.visibility),
         from_client: clientName !== undefined,
         author_name: clientName ?? null,
         created_at: row.createdAt.toISOString(),

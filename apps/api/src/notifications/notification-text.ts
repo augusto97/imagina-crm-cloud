@@ -97,6 +97,10 @@ export function notificationTitle(
             // v0.1.505 — el pedido de mejorar el plan arma su propio título.
             out = `Piden mejorar el plan`;
             break;
+        case 'form':
+            // v0.1.525 — la respuesta de un formulario arma su propio título.
+            out = `Respuesta nueva: ${rec}`;
+            break;
     }
     return out.length > MAX_TITLE ? `${out.slice(0, MAX_TITLE - 1)}…` : out;
 }

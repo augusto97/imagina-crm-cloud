@@ -1,22 +1,17 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, CloudOff, FileQuestion, Loader2 } from 'lucide-react';
+import { ArrowLeft, CloudOff, FileQuestion, Loader2, TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { __ } from '@/lib/i18n';
+import { isGoneError } from '@/lib/queryState';
 
 /** Lo que se usa de una consulta de TanStack Query. */
 interface FailedQuery {
     error: unknown;
     isFetching: boolean;
     refetch: () => unknown;
-}
-
-/** ¿El servidor dijo que eso no existe (o que ya no es tuyo)? Reintentar no sirve. */
-export function isGoneError(error: unknown): boolean {
-    const status = (error as { status?: unknown } | null | undefined)?.status;
-    return status === 404 || status === 403 || status === 410;
 }
 
 /**
@@ -67,6 +62,29 @@ export function LoadError({
                 variant={variant}
                 action={actions.length > 0 ? <div className="imcrm-flex imcrm-flex-wrap imcrm-justify-center imcrm-gap-2">{actions}</div> : undefined}
             />
+        </div>
+    );
+}
+
+/**
+ * v0.1.525 — Falló un refresco de fondo y lo que se ve es lo último que llegó:
+ * se dice, sin quitarlo de la pantalla. Se va solo cuando el reintento
+ * (automático, ver `watchConnection`) sale bien.
+ */
+export function StaleNotice({ query }: { query: FailedQuery & { isError: boolean; data: unknown } }): JSX.Element | null {
+    if (!query.isError || query.data === undefined) return null;
+    return (
+        <div
+            role="status"
+            data-testid="stale-notice"
+            className="imcrm-mb-2 imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2 imcrm-gap-y-1 imcrm-rounded-lg imcrm-border imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-px-3 imcrm-py-1.5 imcrm-text-sm"
+        >
+            <TriangleAlert className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-warning" aria-hidden />
+            <span className="imcrm-min-w-0 imcrm-flex-1">{__('No se pudo actualizar. Estás viendo lo último que se cargó.')}</span>
+            <Button variant="outline" size="sm" className="imcrm-gap-1.5 max-sm:imcrm-h-10" disabled={query.isFetching} onClick={() => void query.refetch()}>
+                {query.isFetching && <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" aria-hidden />}
+                {__('Reintentar')}
+            </Button>
         </div>
     );
 }

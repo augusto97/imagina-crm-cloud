@@ -399,7 +399,7 @@ export function FormOriginSettings({
                         const f = byId.get(fv.field_id);
                         return f !== undefined && f.type !== 'checkbox' && (fv.value === null || fv.value === '' || (Array.isArray(fv.value) && fv.value.length === 0));
                     }) && (
-                        <p className="imcrm-text-[11px] imcrm-text-warning-foreground" data-testid="form-fixed-empty">
+                        <p className="imcrm-text-[11px] imcrm-text-warning" data-testid="form-fixed-empty">
                             {__('Un valor vacío no se guarda: elige qué poner o quítalo.')}
                         </p>
                     )}

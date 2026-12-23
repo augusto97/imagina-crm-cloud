@@ -10,9 +10,11 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { useList } from '@/hooks/useLists';
 import { usePublicList } from '@/hooks/usePublicList';
+import { confirmUnsavedChanges } from '@/hooks/useUnsavedChangesGuard';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 
 import { DocumentTemplatesPanel } from '../documents/DocumentTemplatesPanel';
 import { BookingPanel } from '../booking/BookingPanel';
@@ -95,7 +97,9 @@ export function ListBuilderPage(): JSX.Element {
     /** En el celular, sin `?s=` se muestra el índice. */
     const showIndex = !desktop && (rawSection === null || rawSection === '');
 
-    const select = (id: ListSettingsSectionId): void => {
+    const select = async (id: ListSettingsSectionId): Promise<void> => {
+        // v0.1.525 — la sección que se deja puede tener algo sin guardar.
+        if (id === active || !(await confirmUnsavedChanges())) return;
         setParams(
             (prev) => {
                 const next = new URLSearchParams(prev);
@@ -115,7 +119,7 @@ export function ListBuilderPage(): JSX.Element {
         );
     }
 
-    if (list.isError || !list.data) {
+    if (loadFailed(list) || !list.data) {
         return (
             <div className="imcrm-flex imcrm-flex-col imcrm-items-start imcrm-gap-3">
                 <Button variant="ghost" size="sm" onClick={() => navigate('/lists')} className="imcrm-gap-2">
@@ -324,7 +328,7 @@ export function ListBuilderPage(): JSX.Element {
             )}
             {active === 'sla' && (
                 <PlanModuleGate module="helpdesk">
-                    <SlaPolicyPanel listId={data.id} onGoToMail={() => select('correo')} />
+                    <SlaPolicyPanel listId={data.id} onGoToMail={() => void select('correo')} />
                 </PlanModuleGate>
             )}
         </>
@@ -372,7 +376,7 @@ export function ListBuilderPage(): JSX.Element {
                     <SettingsNav
                         items={navItems}
                         active={active}
-                        onPick={select}
+                        onPick={(id) => void select(id)}
                         label={__('Secciones de configuración')}
                         testId="list-settings-nav"
                         tour="list-settings-nav"

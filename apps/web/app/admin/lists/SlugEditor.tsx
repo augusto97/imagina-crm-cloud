@@ -130,8 +130,17 @@ export function SlugEditor({
                     className="imcrm-border-0 imcrm-rounded-none imcrm-shadow-none focus-visible:imcrm-ring-0 imcrm-font-mono"
                     spellCheck={false}
                     autoComplete="off"
+                    aria-describedby={isRenaming ? undefined : `slug-${type}-help`}
                 />
             </div>
+            {/* v0.1.525 — nadie sabía para qué era ni si había que tocarlo. */}
+            {isRenaming ? null : (
+                <p id={`slug-${type}-help`} className="imcrm-text-xs imcrm-leading-relaxed imcrm-text-muted-foreground">
+                    {type === 'field'
+                        ? __('Con este nombre reconocen el campo las automatizaciones, las plantillas y las integraciones. Se completa solo: no hace falta tocarlo.')
+                        : __('Aparece en la dirección de la lista y lo usan las integraciones. Se completa solo: no hace falta tocarlo.')}
+                </p>
+            )}
             {statusText !== null && statusTone !== null && (
                 <div
                     className={cn('imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-xs', toneClass[statusTone])}

@@ -45,6 +45,7 @@ import {
     staffLabel,
     tenantFormatSchema,
     timeZoneLabel,
+    phoneLengthIssue,
     validateFieldValue,
     zonedDayAndMinute,
     ATTRIBUTION_KEYS,
@@ -680,7 +681,9 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
             if (raw === '' && p.config.settings.ask_phone === 'required') errors.phone = 'Escribe tu teléfono.';
             else if (raw !== '') {
                 const res = validateFieldValue({ type: phoneField?.type === 'phone' ? 'phone' : 'text', config: phoneField?.config ?? {}, is_required: false }, raw);
+                const issue = res.ok && phoneField?.type === 'phone' ? phoneLengthIssue(String(res.value)) : null;
                 if (!res.ok) errors.phone = res.error;
+                else if (issue !== null) errors.phone = issue;
                 else phone = String(res.value);
             }
         }
@@ -1527,6 +1530,11 @@ export class BookingPublicService implements OnModuleInit, BookingSimulator {
             const res = validateFieldValue({ type: field.type, config: field.config, is_required: false }, raw);
             if (!res.ok) {
                 errors[item.id] = res.error;
+                continue;
+            }
+            const issue = field.type === 'phone' && typeof res.value === 'string' ? phoneLengthIssue(res.value) : null;
+            if (issue !== null) {
+                errors[item.id] = issue;
                 continue;
             }
             data[jsonbKeyForField(field.id)] = res.value;

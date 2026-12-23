@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, ArrowRight, CheckCircle2, Loader2, Plus, Trash2, Undo2, Wand2, X } from 'lucide-react';
 import {
+    BULK_EDIT_MAX_TARGET,
     bulkOpsFor,
     type BulkEditPreview,
     type BulkEditResult,
@@ -223,6 +224,16 @@ export function BulkEditDialog({
                                             />
                                         )}
                                     </div>
+                                )}
+
+                                {/* El tope se dice al elegir, no después de aplicar. */}
+                                {scope === 'matching' && matchingCount !== null && matchingCount > BULK_EDIT_MAX_TARGET && (
+                                    <p className="imcrm-m-0 imcrm-rounded-md imcrm-border imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-foreground" data-testid="imcrm-bulk-cap">
+                                        {sprintf(
+                                            __('Se cambian como máximo %s a la vez: los primeros de la vista. Para el resto, filtra la vista y hazlo por partes.'),
+                                            formatNumber(BULK_EDIT_MAX_TARGET),
+                                        )}
+                                    </p>
                                 )}
 
                                 <ol className="imcrm-space-y-2.5">

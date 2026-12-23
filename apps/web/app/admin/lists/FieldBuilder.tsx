@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { isMirrorField, managedFieldLockMap, mirrorSourceName, readMirrorListMarker, readScanFieldId, SCAN_SEARCH_FIELD_TYPES, type ManagedFieldLock } from '@imagina-base/shared';
+import { foldSearchText, isMirrorField, managedFieldLockMap, mirrorSourceName, readMirrorListMarker, readScanFieldId, SCAN_SEARCH_FIELD_TYPES, type ManagedFieldLock } from '@imagina-base/shared';
 import {
     Columns3,
     GripVertical,
@@ -55,6 +55,7 @@ import { useContainerWidth } from '@/admin/dashboards/widgets/useContainerWidth'
 import { invalidateForList } from '@/hooks/useRecords';
 import { fieldIconOf, fieldTypeIcon } from '@/lib/fieldTypeIcons';
 import { IMAGE_FIELD_KIND, fieldKindOf, fieldKindPreset, fieldTypeLabel } from '@/lib/fieldTypeCatalog';
+import { newFieldConfig } from '@/lib/newFieldConfig';
 import { formatDateStr } from '@/lib/tenantFormat';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -146,11 +147,11 @@ export function FieldBuilder({ listId }: FieldBuilderProps): JSX.Element {
     }, [types.data]);
 
     const all = useMemo(() => fields.data ?? [], [fields.data]);
-    const term = search.trim().toLowerCase();
+    const term = foldSearchText(search.trim());
     const visible = all.filter((f) => {
         if (typeFilter !== '' && fieldKindOf(f) !== typeFilter) return false;
         if (term === '') return true;
-        return f.label.toLowerCase().includes(term) || f.slug.toLowerCase().includes(term);
+        return foldSearchText(f.label).includes(term) || f.slug.toLowerCase().includes(term);
     });
 
     /** Tipos presentes en la lista con su contador, para la navegación. */
@@ -193,7 +194,7 @@ export function FieldBuilder({ listId }: FieldBuilderProps): JSX.Element {
         for (let n = 2; taken.has(label); n++) label = `${base} ${n}`;
         const preset = fieldKindPreset(kind);
         try {
-            const created = await createField.mutateAsync({ label, type: preset.type, config: preset.config });
+            const created = await createField.mutateAsync({ label, type: preset.type, config: { ...newFieldConfig(preset.type), ...preset.config } });
             setSelectedId(created.id);
             toast.success(__('Campo creado'), label);
         } catch (err) {

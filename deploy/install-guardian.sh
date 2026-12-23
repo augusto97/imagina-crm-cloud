@@ -85,13 +85,16 @@ APP_USER=$(systemctl show -p User --value "$SERVICE" 2>/dev/null || true); APP_U
 id "$APP_USER" >/dev/null 2>&1 || fail "no existe el usuario $APP_USER del servicio $SERVICE."
 
 PG_CONTAINER=$(env_get PG_CONTAINER)
+# Con `pipefail`, nada de cortar la lectura antes de tiempo (`awk … exit`,
+# `| grep -q`): el comando de la izquierda muere con SIGPIPE y el instalador se
+# cerraba sin decir nada (v0.1.525).
 if [ -z "$PG_CONTAINER" ] && command -v docker >/dev/null 2>&1; then
-    PG_CONTAINER=$(docker ps -a --format '{{.Names}} {{.Image}}' 2>/dev/null | awk '$2 ~ /^postgres/ {print $1; exit}')
+    PG_CONTAINER=$(docker ps -a --format '{{.Names}} {{.Image}}' 2>/dev/null | awk '$2 ~ /^postgres/ && !n++ {print $1}')
 fi
 
 REDIS_SERVICE=
 for s in redis-server redis; do
-    if systemctl list-unit-files "$s.service" --no-legend 2>/dev/null | grep -q "^$s.service"; then REDIS_SERVICE=$s; break; fi
+    if grep -q "^$s.service" <<<"$(systemctl list-unit-files "$s.service" --no-legend 2>/dev/null)"; then REDIS_SERVICE=$s; break; fi
 done
 
 # ── Página de rescate: lo que se eligió antes se conserva ────────────────
@@ -132,7 +135,7 @@ if [ "$WORKER_ENABLED" = 1 ] && [ -z "$NODE_BIN" ]; then
 fi
 WORKER_PORT=$(prev_conf WORKER_PORT); WORKER_PORT=${WORKER_PORT:-3901}
 port_busy() {
-    command -v ss >/dev/null 2>&1 && ss -Hltn "( sport = :$1 )" 2>/dev/null | grep -q .
+    command -v ss >/dev/null 2>&1 && [ -n "$(ss -Hltn "( sport = :$1 )" 2>/dev/null)" ]
 }
 if [ "$WORKER_ENABLED" = 1 ] && ! systemctl is-active --quiet "$WORKER_SERVICE" 2>/dev/null; then
     p=$WORKER_PORT
@@ -142,7 +145,7 @@ fi
 APP_WORKDIR=$(systemctl show -p WorkingDirectory --value "$SERVICE" 2>/dev/null || true)
 case "$APP_WORKDIR" in /*) ;; *) APP_WORKDIR="$BASE/current/apps/api" ;; esac
 if [ "$RESCUE_ENABLED" = 1 ] && command -v ss >/dev/null 2>&1 \
-    && ss -Hltn "( sport = :$RESCUE_PORT )" 2>/dev/null | grep -q . \
+    && [ -n "$(ss -Hltn "( sport = :$RESCUE_PORT )" 2>/dev/null)" ] \
     && ! systemctl is-active --quiet imagina-rescue 2>/dev/null; then
     fail "el puerto $RESCUE_PORT ya lo usa otro programa. Elige otro: bash $0 --puerto 8898"
 fi
@@ -286,7 +289,7 @@ RCONF
 
     # El firewall del sistema, si está activo (el del panel o del proveedor se
     # abre aparte: lo dice el resumen).
-    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
+    if command -v ufw >/dev/null 2>&1 && grep -q "Status: active" <<<"$(ufw status 2>/dev/null)"; then
         ufw allow "$RESCUE_PORT/tcp" comment 'Imagina Base: pagina de rescate' >/dev/null 2>&1 || true
     fi
 fi
@@ -377,7 +380,7 @@ mv -f "$DROPIN.tmp" "$DROPIN"
 if [ "$(cat "$DROPIN")" != "$OLD_DROPIN" ]; then
     systemctl daemon-reload
     # El papel nuevo recién vale al reiniciar la app (unos segundos sin atender).
-    if grep -q IMAGINA_ROLE "$DROPIN" || printf '%s' "$OLD_DROPIN" | grep -q IMAGINA_ROLE; then
+    if grep -q IMAGINA_ROLE "$DROPIN" || grep -q IMAGINA_ROLE <<<"$OLD_DROPIN"; then
         systemctl restart "$SERVICE" 2>/dev/null || true
         ROLE_CHANGED=1
     fi

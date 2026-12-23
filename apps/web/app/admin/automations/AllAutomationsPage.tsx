@@ -12,6 +12,7 @@ import { useAutomationOverview, useSetAutomationsActive } from '@/hooks/useAutom
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { __, sprintf } from '@/lib/i18n';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
+import { loadFailed } from '@/lib/queryState';
 import { usePersistedChoice } from '@/lib/usePersistedChoice';
 import { cn } from '@/lib/utils';
 
@@ -125,7 +126,7 @@ export function AllAutomationsPage(): JSX.Element {
                 </p>
             </header>
 
-            {overview.isError && <LoadError query={overview} title={__('No se pudieron cargar las automatizaciones')} />}
+            {loadFailed(overview) && <LoadError query={overview} title={__('No se pudieron cargar las automatizaciones')} />}
 
             {overview.isLoading ? (
                 <ul className="imcrm-divide-y imcrm-divide-border imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border" aria-hidden>

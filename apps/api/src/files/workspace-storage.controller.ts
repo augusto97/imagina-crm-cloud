@@ -50,7 +50,7 @@ export class WorkspaceStorageController {
         if (req.tenant!.role !== 'admin') {
             throw new ForbiddenException({
                 code: 'admin_only',
-                message: 'Sólo el admin del workspace puede cambiar dónde se guardan los archivos',
+                message: 'Sólo un administrador de la empresa puede cambiar dónde se guardan los archivos',
                 data: { status: 403 },
             });
         }

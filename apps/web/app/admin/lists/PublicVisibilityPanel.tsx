@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Globe, Loader2 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
@@ -16,6 +16,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useFields } from '@/hooks/useFields';
 import { usePublicList, useUpdatePublicList, publicListUrl } from '@/hooks/usePublicList';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
@@ -53,11 +54,16 @@ export function PublicVisibilityPanel({ listId }: Props): JSX.Element {
     const [searchEnabled, setSearchEnabled] = useState(true);
     const [domains, setDomains] = useState('');
     const [dirty, setDirty] = useState(false);
+    // v0.1.525 — cambiar de sección o salir sin guardar pregunta.
+    useUnsavedChangesGuard(dirty, __('Los cambios de la página pública no están guardados. Si sales ahora, se pierden.'));
+    const dirtyRef = useRef(dirty);
+    dirtyRef.current = dirty;
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [copied, setCopied] = useState<'url' | 'embed' | null>(null);
 
     useEffect(() => {
-        if (query.data) {
+        // Una lectura nueva (alguien cambió algo) no borra lo que se está armando.
+        if (query.data && !dirtyRef.current) {
             const d = query.data;
             setEnabled(d.enabled);
             setVisible(d.visible_field_slugs);
@@ -66,7 +72,6 @@ export function PublicVisibilityPanel({ listId }: Props): JSX.Element {
             setPerPage(d.per_page);
             setSearchEnabled(d.search_enabled);
             setDomains(d.allowed_domains.join('\n'));
-            setDirty(false);
         }
     }, [query.data]);
 

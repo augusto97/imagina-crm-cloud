@@ -63,7 +63,7 @@ export class AutomationHooksController {
         if (hook.readOnly) {
             throw new ForbiddenException({
                 code: 'workspace_read_only',
-                message: 'El workspace está en solo-lectura por el estado de facturación',
+                message: 'La empresa está en solo lectura por el estado de facturación',
                 data: { status: 403 },
             });
         }

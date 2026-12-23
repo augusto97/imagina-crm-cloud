@@ -122,7 +122,7 @@ export class GanttService {
                 end_field_id: q.endFieldId,
                 from: q.from,
                 to: q.to,
-                total: tl.rows.length,
+                total: tl.total,
                 truncated: tl.truncated,
                 unscheduled_total: tl.unscheduledTotal,
             },

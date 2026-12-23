@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/toast';
 import { useDashboards, useDuplicateDashboard } from '@/hooks/useDashboards';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 
 import { DashboardCreateDialog } from './DashboardCreateDialog';
 import { DashboardThumbnail } from './DashboardThumbnail';
@@ -66,7 +67,7 @@ export function DashboardsIndexPage(): JSX.Element {
                 )}
             </header>
 
-            {dashboards.isError && (
+            {loadFailed(dashboards) && (
                 <LoadError query={dashboards} title={__('No se pudieron cargar los tableros')} />
             )}
 

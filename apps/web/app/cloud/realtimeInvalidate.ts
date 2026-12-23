@@ -6,7 +6,7 @@ import { fieldHistoryKeys } from '@/hooks/fieldHistoryKeys';
 import { activityKeys } from '@/hooks/useActivity';
 import { commentsKeys } from '@/hooks/useComments';
 import { customRolesKeys } from '@/hooks/useCustomRoles';
-import { invalidateDashboardsForList } from '@/hooks/useDashboards';
+import { dashboardsKeys, invalidateDashboardsForList } from '@/hooks/useDashboards';
 import { fieldsKeys } from '@/hooks/useFields';
 import { isRecentLocalListsChange, listsKeys } from '@/hooks/useLists';
 import { notificationKeys } from '@/hooks/useNotifications';
@@ -88,10 +88,33 @@ export function mergeRtEvents(prev: RtInvalidate | undefined, next: RtInvalidate
 
 export interface RealtimeInvalidator {
     handle(ev: RtInvalidate): void;
+    /** Se perdieron avisos (hubo un corte): vuelve a pedir lo que está a la vista. */
+    catchUp(): void;
     /** La pestaña volvió a verse: aplica lo que quedó guardado. */
     onVisible(): void;
     dispose(): void;
 }
+
+/** Todo lo que el realtime puede avisar (y algo que no: la sesión, por los roles). */
+const REALTIME_ROOTS: ReadonlySet<unknown> = new Set([
+    listsKeys.all[0],
+    fieldsKeys.all[0],
+    recordsKeys.all[0],
+    AGGREGATES_NS,
+    viewsKeys.all[0],
+    descriptionKeys.all[0],
+    activityKeys.all[0],
+    fieldHistoryKeys.all[0],
+    timeKeys.all[0],
+    timeKeys.active[0],
+    commentsKeys.all[0],
+    layoutDataKeys.all[0],
+    dashboardsKeys.all[0],
+    notificationKeys.all[0],
+    teamsKeys.all[0],
+    customRolesKeys.all[0],
+    'me',
+]);
 
 interface Throttle {
     timer: ReturnType<typeof setTimeout>;
@@ -270,6 +293,11 @@ export function createRealtimeInvalidator(qc: QueryClient, options: RealtimeInva
 
     return {
         handle,
+        catchUp(): void {
+            // Lo que no está montado queda marcado como viejo y se pide al abrirlo.
+            void qc.invalidateQueries({ predicate: (q) => REALTIME_ROOTS.has(q.queryKey[0]) });
+            deferred.clear();
+        },
         onVisible(): void {
             if (deferred.size === 0 || isHidden()) return;
             const batch = [...deferred.values()];

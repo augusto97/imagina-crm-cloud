@@ -229,6 +229,25 @@ describe('AutomationEngine (Postgres real) — modelo flexible', () => {
         expect(denied.failed[0]).toMatchObject({ id: b.id, name: 'Avisar' });
     });
 
+    it('dos personas en la misma automatización: la versión vieja da 409 y no pisa (v0.1.525)', async () => {
+        const made = await automationsService.create(tenantId, 'deals', {
+            name: 'A dos manos',
+            trigger_type: 'record_created',
+            trigger_config: {},
+            actions: [{ type: 'send_email', config: { to: 'a@ejemplo.test', subject: 'Hola', body: 'Hola' } }],
+            is_active: false,
+        });
+        await automationsService.update(tenantId, 'deals', made.id, { name: 'De Ana', expected_updated_at: made.updated_at });
+        await expect(
+            automationsService.update(tenantId, 'deals', made.id, { name: 'De Luis', expected_updated_at: made.updated_at }),
+        ).rejects.toMatchObject({ response: { code: 'stale_version' } });
+        const now = await automationsService.get(tenantId, 'deals', made.id);
+        expect(now.name).toBe('De Ana');
+        const last = await automationsService.update(tenantId, 'deals', made.id, { name: 'De Luis', expected_updated_at: now.updated_at });
+        expect(last.name).toBe('De Luis');
+        await automationsService.remove(tenantId, 'deals', made.id);
+    });
+
     it('update_field: deal grande (field_filters) → marca VIP; run success con log', async () => {
         await automationsService.create(tenantId, 'deals', {
             name: 'Marcar VIP',

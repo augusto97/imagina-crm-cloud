@@ -23,6 +23,7 @@ import { useFields } from '@/hooks/useFields';
 import { listsKeys, useLists } from '@/hooks/useLists';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 type Choice = number | 'create' | null;
@@ -59,7 +60,7 @@ export function SubscriptionChargeLogEditor({ listId }: { listId: number }): JSX
         onError: (err) => toast.error(__('No se pudo guardar'), err instanceof Error ? err.message : String(err)),
     });
 
-    if (q.isError) return <p className="imcrm-text-xs imcrm-text-destructive">{__('No se pudo leer el registro de cobros de esta lista.')}</p>;
+    if (loadFailed(q)) return <p className="imcrm-text-xs imcrm-text-destructive">{__('No se pudo leer el registro de cobros de esta lista.')}</p>;
     if (q.isLoading || !q.data) return <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('Cargando…')}</p>;
     const status: SubscriptionChargeLogStatus = q.data;
     const cfg = status.config;

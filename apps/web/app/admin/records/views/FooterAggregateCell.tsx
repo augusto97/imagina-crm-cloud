@@ -155,10 +155,11 @@ export function FooterAggregateCell({
                             // hover de la fila completa del footer (estilo
                             // ClickUp). Al hover individual del trigger
                             // se opaca a foreground completo.
-                            ? 'imcrm-opacity-0 group-hover/footer:imcrm-opacity-60 imcrm-text-muted-foreground hover:imcrm-bg-accent/40 hover:imcrm-text-foreground hover:imcrm-opacity-100'
+                            ? 'imcrm-opacity-0 group-hover/footer:imcrm-opacity-60 focus-visible:imcrm-opacity-100 imcrm-text-muted-foreground hover:imcrm-bg-accent/40 hover:imcrm-text-foreground hover:imcrm-opacity-100'
                             : 'imcrm-text-foreground hover:imcrm-bg-accent/40',
                     )}
                     title={kind ? labelForKind(kind) : __('Elegir cálculo')}
+                    aria-label={[field.label, kind ? labelForKind(kind) : __('Calcular'), formatted].filter(Boolean).join(': ')}
                 >
                     <span
                         className={cn(

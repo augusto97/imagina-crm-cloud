@@ -5,6 +5,7 @@ import { SHOP_STATS_RANGES, formStatSourceLabel, formatShopMoney, widgetRate, ty
 import { BarList, Section, withShares } from '@/admin/forms/FormStatsSheet';
 import { StatTile } from '@/components/ui/stat-tile';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateStr, formatNumber, getTenantFormat } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -44,7 +45,7 @@ export function ShopStatsPanel({ shopId }: { shopId: number }): JSX.Element {
                 {stats.isFetching && <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin imcrm-text-muted-foreground" aria-label={__('Actualizando')} />}
             </div>
             {stats.isLoading || !data ? (
-                stats.isError ? (
+                loadFailed(stats) ? (
                     <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las estadísticas.')}</p>
                 ) : (
                     <p className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm imcrm-text-muted-foreground">

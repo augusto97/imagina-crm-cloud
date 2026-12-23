@@ -119,7 +119,7 @@ function validateTypedValue(field: FieldValueSpec, raw: unknown): ValueValidatio
         }
         case 'date': {
             if (typeof raw !== 'string' || !isoDateSchema.safeParse(raw).success) {
-                return fail('Fecha inválida. Usa formato YYYY-MM-DD.');
+                return fail(typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? 'Esa fecha no existe en el calendario.' : 'Fecha inválida. Usa formato AAAA-MM-DD.');
             }
             return ok(raw);
         }

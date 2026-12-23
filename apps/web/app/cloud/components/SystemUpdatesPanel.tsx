@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UpdateRunStatus, UpdateStatus } from '@imagina-base/shared';
 import { CloudApiError } from '@/lib/cloud/client';
+import { loadFailed } from '@/lib/queryState';
 import { RefreshCw } from 'lucide-react';
 import { api } from '@/cloud/session';
 import { Badge } from '@/components/ui/badge';
@@ -46,7 +47,7 @@ export function SystemUpdatesPanel(): JSX.Element | null {
     });
 
     // 403 (no superadmin) o cualquier error → no mostrar el panel.
-    if (statusQ.isError) {
+    if (loadFailed(statusQ)) {
         const e = statusQ.error;
         if (e instanceof CloudApiError && e.status !== 403) {
             // errores no-403 tampoco bloquean la página; sólo ocultamos.

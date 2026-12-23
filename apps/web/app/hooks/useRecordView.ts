@@ -20,6 +20,7 @@ import { aiAgentKeys } from './useAiAgents';
 import { checklistKeys } from './useChecklists';
 import { commentsKeys, fromApiComment } from './useComments';
 import { fieldsKeys } from './useFields';
+import { guestsKeys } from './useGuests';
 import { listsKeys } from './useLists';
 import { notificationKeys } from './useNotifications';
 import { descriptionKeys } from './useRecordDescription';
@@ -96,6 +97,8 @@ export function seedRecordView(qc: QueryClient, b: RecordViewBundle): void {
     if (b.approvals) qc.setQueryData(approvalKeys.forRecord(lid, recordId), b.approvals);
     // E6 — propuestas pendientes de los agentes de IA (la tarjeta no sale a pedirlas).
     if (b.agent_proposals) qc.setQueryData(aiAgentKeys.forRecord(lid, recordId), normalizeDates(b.agent_proposals));
+    // v0.1.525 — quién de afuera lo ve: al comentar se elige si lo lee.
+    if (b.guest_names) qc.setQueryData(guestsKeys.names(recordId), b.guest_names);
     // A8 — dependencias («bloqueado por» / «bloquea»): la sección no sale a pedirlas.
     if (b.dependencies) qc.setQueryData(dependencyKeys.forRecord(lid, recordId), b.dependencies);
     // A9 — checklists del registro: la sección no sale a pedirlos.
@@ -155,7 +158,7 @@ export function useRecordView(
     listKey: string | number | undefined,
     recordId: number | undefined,
     enabled = true,
-): { ready: boolean; isError: boolean; data: RecordViewBundle | undefined } {
+): { ready: boolean; isError: boolean; error: unknown; data: RecordViewBundle | undefined } {
     const qc = useQueryClient();
     const on = enabled && listKey !== undefined && listKey !== '' && recordId !== undefined && recordId > 0;
     const keyList = on ? canonicalListId(qc, listKey) : '';
@@ -182,5 +185,5 @@ export function useRecordView(
     useEffect(() => {
         if (settled) setReadyFor(sig);
     }, [settled, sig]);
-    return { ready: settled || readyFor === sig, isError: query.isError, data: query.data };
+    return { ready: settled || readyFor === sig, isError: query.isError, error: query.error, data: query.data };
 }

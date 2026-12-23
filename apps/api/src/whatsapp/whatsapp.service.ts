@@ -2959,7 +2959,7 @@ export class WhatsappService {
         const data = (sample?.data ?? {}) as Record<string, unknown>;
         const hidden = await this.fields.hiddenSlugsFor(tenantId, list, fields, actor);
         const merge = await this.mergerFor(tenantId, list, fields, data, sample?.id ?? 0, hidden);
-        const titleId = resolveTitleFieldId(fields, list.settings as Record<string, unknown>);
+        const titleId = resolveTitleFieldId(fields.filter((f) => !hidden.has(f.slug)), list.settings as Record<string, unknown>);
         const rawTitle = titleId ? data[jsonbKeyForField(titleId)] : undefined;
         const title = typeof rawTitle === 'string' ? rawTitle.trim() : '';
         const prep = await this.tenantDb.withTenant(tenantId, async (tx) => {

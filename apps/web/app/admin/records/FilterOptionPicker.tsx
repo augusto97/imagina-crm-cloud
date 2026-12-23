@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
@@ -71,6 +71,7 @@ export function FilterOptionPicker({
     const [search, setSearch] = useState('');
     const [highlight, setHighlight] = useState(0);
     const containerRef = useRef<HTMLDivElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
 
     const selected: string[] = mode === 'multi'
         ? (Array.isArray(value) ? value.map(String) : [])
@@ -107,6 +108,15 @@ export function FilterOptionPicker({
         };
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
+    }, [open]);
+
+    // v0.1.525 — al cerrar con el foco en el buscador (que desaparece), vuelve
+    // al botón: antes se perdía y Tab arrancaba otra vez desde el principio.
+    const focusInList = useRef(false);
+    useLayoutEffect(() => {
+        if (open || !focusInList.current) return;
+        focusInList.current = false;
+        buttonRef.current?.focus({ preventScroll: true });
     }, [open]);
 
     useEffect(() => {
@@ -177,8 +187,22 @@ export function FilterOptionPicker({
     const showSearch = onSearch !== undefined || options.length > 6;
 
     return (
-        <div ref={containerRef} className="imcrm-relative imcrm-w-full" data-testid={testId}>
+        <div
+            ref={containerRef}
+            className="imcrm-relative imcrm-w-full"
+            data-testid={testId}
+            onFocus={(e) => {
+                focusInList.current = !buttonRef.current?.contains(e.target);
+            }}
+            onBlur={(e) => {
+                if (e.relatedTarget === null || e.currentTarget.contains(e.relatedTarget)) return;
+                // Se fue con Tab a otro control: la lista no queda abierta tapando.
+                focusInList.current = false;
+                setOpen(false);
+            }}
+        >
             <button
+                ref={buttonRef}
                 type="button"
                 aria-label={ariaLabel}
                 aria-haspopup="listbox"

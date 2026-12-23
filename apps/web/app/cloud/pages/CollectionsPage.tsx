@@ -10,6 +10,7 @@ import { api } from '@/cloud/session';
 import { Badge } from '@/components/ui/badge';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 /**
@@ -37,7 +38,7 @@ export function CollectionsPage(): JSX.Element {
     );
 
     if (q.isLoading) return <div className="imcrm-p-6 imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</div>;
-    if (q.isError || !q.data) {
+    if (loadFailed(q) || !q.data) {
         const msg = q.error instanceof CloudApiError ? q.error.message : __('No se pudo cargar la conexión.');
         return (
             <div className="imcrm-mx-auto imcrm-max-w-4xl imcrm-space-y-4 imcrm-p-6">

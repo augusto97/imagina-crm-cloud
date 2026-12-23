@@ -22,6 +22,7 @@ import { lookupDisplayField, lookupValues, rollupDisplayField } from '@/lib/thro
 import type { FieldEntity } from '@/types/field';
 import { UrlImage } from '@/components/fields/UrlImage';
 import { isImageUrlField } from '@/lib/imageProxy';
+import { relativeDay } from '@/lib/calendarDay';
 import { toUtcIso } from '@/lib/utcDate';
 import { withThumbWidth } from '@/lib/fileThumbs';
 import { cn } from '@/lib/utils';
@@ -202,7 +203,9 @@ function DateDisplay({ value, kind }: { value: unknown; kind: 'date' | 'datetime
 
     // v0.1.104 — orden de fecha y reloj según el formato del workspace.
     const absolute = kind === 'date' ? formatDateStr(value) : formatDateTimeStr(value);
-    const rel = relativeTimeFrom(d);
+    // v0.1.525 — por DÍAS del calendario en la zona de la empresa: antes se
+    // restaban horas y la fecha de hoy decía «(ayer)».
+    const rel = relativeDay(kind === 'date' ? value.slice(0, 10) : value);
 
     return (
         // v0.1.234 — la fecha nunca se parte ("2026-07-" / "21"): si no entra,
@@ -441,50 +444,4 @@ function OptionChip({
             {label}
         </span>
     );
-}
-
-/**
- * Formato relativo simple ("hace 3 días", "en 2 semanas", "hoy").
- * Devuelve `null` si la diferencia es < 1 día y kind=date — para
- * datetime sigue formateando "hace X minutos / horas".
- */
-export function relativeTimeFrom(d: Date): string | null {
-    const now = Date.now();
-    const diffMs = d.getTime() - now;
-    const diffSec = Math.round(diffMs / 1000);
-    const diffMin = Math.round(diffSec / 60);
-    const diffHour = Math.round(diffMin / 60);
-    const diffDay = Math.round(diffHour / 24);
-
-    if (Math.abs(diffDay) === 0) return __('hoy');
-    if (diffDay === 1) return __('mañana');
-    if (diffDay === -1) return __('ayer');
-    if (Math.abs(diffDay) < 7) {
-        return diffDay > 0
-            ? sprintf(__('en %d días'), diffDay)
-            : sprintf(__('hace %d días'), -diffDay);
-    }
-    if (Math.abs(diffDay) < 30) {
-        const weeks = Math.round(diffDay / 7);
-        return weeks > 0
-            ? sprintf(__('en %d sem.'), weeks)
-            : sprintf(__('hace %d sem.'), -weeks);
-    }
-    if (Math.abs(diffDay) < 365) {
-        const months = Math.round(diffDay / 30);
-        // Singular de verdad: «en 1 mes», no «en 1 meses».
-        if (Math.abs(months) === 1) return months > 0 ? __('en 1 mes') : __('hace 1 mes');
-        return months > 0
-            ? sprintf(__('en %d meses'), months)
-            : sprintf(__('hace %d meses'), -months);
-    }
-    const years = Math.round(diffDay / 365);
-    if (Math.abs(years) === 1) return years > 0 ? __('en 1 año') : __('hace 1 año');
-    return years > 0
-        ? sprintf(__('en %d años'), years)
-        : sprintf(__('hace %d años'), -years);
-}
-
-function sprintf(template: string, n: number): string {
-    return template.replace('%d', String(n));
 }

@@ -72,7 +72,7 @@ export class BrandingService {
             if (!file) {
                 throw new BadRequestException({
                     code: 'logo_not_found',
-                    message: 'El archivo del logo no existe en este workspace',
+                    message: 'El archivo del logo no existe en esta empresa',
                     data: { status: 400 },
                 });
             }

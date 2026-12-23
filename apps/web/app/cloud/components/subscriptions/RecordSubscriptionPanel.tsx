@@ -28,6 +28,7 @@ import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { parseLocalAmount } from '@/lib/money';
+import { loadFailed } from '@/lib/queryState';
 import { formatDate, formatDateTimeStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -75,7 +76,7 @@ function RecordSubscriptionPanelInner({
         invalidateForList(qc, recordsKeys.all, listId);
     };
 
-    if (isGuest || q.isLoading || q.isError || !q.data) return null;
+    if (isGuest || q.isLoading || loadFailed(q) || !q.data) return null;
     const data = q.data;
     if (data.plans.length === 0 && data.subscriptions.length === 0) {
         if (!showEmptyHint) return null;

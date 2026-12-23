@@ -35,6 +35,7 @@ import { useLists } from '@/hooks/useLists';
 import { useEmptyTrash, usePurgeFromTrash, useRestoreFromTrash, useTrashPage } from '@/hooks/useTrash';
 import { FIELD_TYPE_CATALOG } from '@/lib/fieldTypeCatalog';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
@@ -171,7 +172,10 @@ export function TrashPanel(): JSX.Element {
                         days,
                     )}
                 </p>
-                {meta?.can_empty && allCount > 0 && (
+                {/* v0.1.525 — vaciar borra TODO lo de la empresa: no se ofrece
+                    mirando sólo una lista o una búsqueda (el aviso contaba lo
+                    filtrado y borraba lo demás también). */}
+                {meta?.can_empty && allCount > 0 && listId === undefined && q === '' && (
                     <Button
                         variant="outline"
                         size="sm"
@@ -233,7 +237,7 @@ export function TrashPanel(): JSX.Element {
                     <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : query.isError ? (
+            ) : loadFailed(query) ? (
                 <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar la papelera.')}</p>
             ) : items.length === 0 ? (
                 <div

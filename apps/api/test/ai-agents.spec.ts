@@ -459,7 +459,7 @@ describe('Agentes de IA (Postgres + Redis reales, modelo falso)', () => {
         expect(upd?.agentId).toBe(a.id);
         expect(upd?.userId).toBeNull();
         expect(rows.some((x) => x.action === 'ai_agent' && x.agentId === a.id)).toBe(true);
-        const cs = await withTenant(pg.db, tenantA, (tx) => comments.listInTx(tx, tenantA, r.id));
+        const cs = await withTenant(pg.db, tenantA, (tx) => comments.listInTx(tx, tenantA, r.id, ana));
         expect(cs.map((c) => c.body)).toEqual(['Lo subí a alta.']);
         expect(await proposals.forRecord(tenantA, ana, 'tickets', r.id)).toEqual([]);
     });

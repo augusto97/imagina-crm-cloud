@@ -3,6 +3,7 @@ import { ArrowUpCircle, FileText, List as ListIcon, Loader2, RotateCw, UserRound
 import { GUEST_LEVELS, GUEST_LEVEL_LABELS, type GuestLevel, type GuestSummary, type StaffRole } from '@imagina-base/shared';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { ShareReduced } from '@/admin/guests/GuestAccess';
 import { api as cloudApi, useSession } from '@/cloud/session';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -35,7 +36,7 @@ export function GuestsPanel(): JSX.Element {
                         <CardTitle>{__('Invitados')}</CardTitle>
                         <CardDescription>
                             {__(
-                                'Personas de afuera —un proveedor, un freelancer, el contador— que ven SÓLO lo que les compartiste: una lista entera o algunos registros. No ocupan un usuario de tu plan. Se invitan desde «Compartir» de cada lista o registro.',
+                                'Personas de afuera —un proveedor, un freelancer, el contador— que ven SÓLO lo que les compartiste: una lista entera o algunos registros. No ocupan un usuario de tu plan. No ven los comentarios internos ni los campos que no ve quien les compartió. Se invitan desde «Compartir» de cada lista o registro.',
                             )}
                         </CardDescription>
                     </div>
@@ -221,6 +222,7 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
                                     {r.title}
                                 </a>
                                 <span className="imcrm-text-xs imcrm-text-muted-foreground"> · {r.list_name}</span>
+                                <ShareReduced level={r.level} effective={r.effective} />
                             </span>
                             <LevelSelect
                                 value={r.level}

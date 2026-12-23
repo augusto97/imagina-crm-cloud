@@ -24,7 +24,7 @@ import type { Tx } from '../db/client';
 import { lists, records, timeEntries, users, type TimeEntryRow } from '../db/schema';
 import { neutralizeFormula } from '../export/export.service';
 import { FieldsService } from '../fields/fields.service';
-import { assignmentKeys, effectivePermissions, scopeWhere } from '../lists/list-acl';
+import { assignmentKeys, effectivePermissions, listRowInScope, scopeWhere } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { RecordsService, type Actor } from '../records/records.service';
@@ -180,10 +180,11 @@ export class TimeTrackingService {
      * registro se borró mientras corría, el cronómetro se detiene solo (no
      * queda uno colgado que no lleva a ningún lado).
      */
-    async active(tenantId: number, userId: number): Promise<ActiveTimerDto | null> {
+    async active(tenantId: number, actor: Actor): Promise<ActiveTimerDto | null> {
+        const userId = actor.userId;
         const found = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const [row] = await tx
-                .select({ ...entryColumns, listSlug: lists.slug, listName: lists.name, listSettings: lists.settings, data: records.data, recordDeleted: records.deletedAt })
+                .select({ ...entryColumns, listSlug: lists.slug, listName: lists.name, listSettings: lists.settings, data: records.data, recordCreatedBy: records.createdBy, recordDeleted: records.deletedAt })
                 .from(timeEntries)
                 .innerJoin(lists, eq(lists.id, timeEntries.listId))
                 .innerJoin(records, eq(records.id, timeEntries.recordId))
@@ -196,8 +197,15 @@ export class TimeTrackingService {
                 return { kind: 'stopped' as const, listId: row.listId };
             }
             const fields = await this.fields.listByListIdWithinTx(tx, tenantId, row.listId);
-            const titleId = resolveTitleFieldId(fields, row.listSettings as Record<string, unknown>);
-            const raw = titleId !== null ? (row.data as Record<string, unknown>)[jsonbKeyForField(titleId)] : null;
+            const settings = row.listSettings as Record<string, unknown>;
+            const titleId = resolveTitleFieldId(fields, settings);
+            const titleSlug = fields.find((f) => f.id === titleId)?.slug;
+            // v0.1.525 — el título, sólo si quien mide el tiempo lo ve hoy.
+            const seesTitle =
+                titleSlug !== undefined &&
+                !effectivePermissions(settings, actor).fields_hidden.includes(titleSlug) &&
+                listRowInScope(settings, actor, 'view', { id: row.recordId, createdBy: row.recordCreatedBy, data: row.data });
+            const raw = titleId !== null && seesTitle ? (row.data as Record<string, unknown>)[jsonbKeyForField(titleId)] : null;
             return {
                 kind: 'timer' as const,
                 timer: {

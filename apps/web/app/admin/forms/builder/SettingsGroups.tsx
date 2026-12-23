@@ -28,6 +28,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { FilterUserPicker } from '@/admin/records/FilterUserPicker';
 import { useRecordTemplates } from '@/hooks/useRecordTemplates';
 import { __ } from '@/lib/i18n';
 import { formatDateStr } from '@/lib/tenantFormat';
@@ -203,6 +204,18 @@ function GeneralGroup({ ctx }: { ctx: SettingsContext }): JSX.Element {
             <Field label={__('Nombre interno')} hint={__('Sólo lo ve tu equipo.')}>
                 <Input value={ctx.name} onChange={(e) => ctx.setName(e.target.value)} data-testid="form-internal-name" />
             </Field>
+            <Field
+                label={__('Avisar de cada respuesta a')}
+                hint={__('Les llega a la campana, al correo y al celular, si pueden ver la lista. Cada persona lo apaga en Ajustes → Cuenta → Avisos.')}
+            >
+                <div data-testid="form-notify">
+                    <FilterUserPicker
+                        mode="multi"
+                        value={ctx.config.settings.notify_user_ids}
+                        onChange={(next) => ctx.onChange(updateSettings(ctx.config, { notify_user_ids: Array.isArray(next) ? next.map(Number).filter((n) => n > 0).slice(0, 20) : [] }))}
+                    />
+                </div>
+            </Field>
             <LayoutSettings config={ctx.config} onChange={ctx.onChange} />
             <Section title={__('Lo que se ve en el formulario')}>
                 <p className="imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
@@ -224,7 +237,7 @@ function GeneralGroup({ ctx }: { ctx: SettingsContext }): JSX.Element {
             </Section>
             <p className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-[11px] imcrm-leading-snug imcrm-text-muted-foreground">
                 <Code2 className="imcrm-mt-0.5 imcrm-h-3 imcrm-w-3 imcrm-shrink-0" />
-                {__('Para avisarle a alguien de cada respuesta, arma una automatización con «Cuando se envía un formulario».')}
+                {__('Para hacer algo más con cada respuesta (asignarla, mandar un WhatsApp…), arma una automatización con «Cuando se envía un formulario».')}
             </p>
         </>
     );

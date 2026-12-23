@@ -7,6 +7,7 @@ import type {
 } from '@imagina-base/shared';
 
 import { api } from '@/lib/api';
+import { __ } from '@/lib/i18n';
 
 /**
  * v0.1.292 (ADR-S50) — Compartir un tablero hacia afuera: el enlace público y
@@ -35,6 +36,7 @@ export function usePublicDashboard(id: number, enabled: boolean) {
 export function useUpdatePublicDashboard(id: number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo guardar el enlace público') },
         mutationFn: async (input: UpdatePublicDashboardInput) => (await api.patch<PublicDashboardAdmin>(`/dashboards/${id}/public`, input)).data,
         onSuccess: (data) => qc.setQueryData(dashboardSharingKeys.public(id), data),
     });
@@ -43,6 +45,7 @@ export function useUpdatePublicDashboard(id: number) {
 export function useRegeneratePublicDashboard(id: number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el enlace') },
         mutationFn: async () => (await api.post<PublicDashboardAdmin>(`/dashboards/${id}/public/regenerate`)).data,
         onSuccess: (data) => qc.setQueryData(dashboardSharingKeys.public(id), data),
     });

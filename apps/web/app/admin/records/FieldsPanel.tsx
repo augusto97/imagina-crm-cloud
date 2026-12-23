@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
+import { foldSearchText } from '@imagina-base/shared';
 import { ArrowLeft, Search, Settings2 } from 'lucide-react';
 
 import { FieldConfigEditor } from '@/admin/lists/FieldConfigEditor';
@@ -18,9 +19,11 @@ import {
 import { useCreateField, useFields } from '@/hooks/useFields';
 import { useLists } from '@/hooks/useLists';
 import { ApiError } from '@/lib/api';
-import { DERIVED_FIELD_TYPES, FIELD_TYPE_OPTIONS, POPULAR_FIELD_TYPES, SYSTEM_FIELD_TYPES, fieldKindOf, fieldTypeOptionOf } from '@/lib/fieldTypeCatalog';
+import { cleanFieldConfig } from '@/lib/fieldOptions';
+import { DERIVED_FIELD_TYPES, FIELD_TYPE_OPTIONS, POPULAR_FIELD_TYPES, SYSTEM_FIELD_TYPES, fieldKindOf, fieldTypeOptionOf, searchFieldTypes } from '@/lib/fieldTypeCatalog';
 import { fieldIconOf, fieldTypeIcon } from '@/lib/fieldTypeIcons';
 import { __, sprintf } from '@/lib/i18n';
+import { newFieldConfig } from '@/lib/newFieldConfig';
 import { cn } from '@/lib/utils';
 import type { FieldEntity, FieldTypeSlug } from '@/types/field';
 
@@ -88,15 +91,8 @@ export function FieldsPanel({ listId, listSlug, open, onOpenChange }: FieldsPane
     // v0.1.338 (ADR-S87) — sin «Inteligencia artificial» en el plan, no se ofrece el campo con IA.
     const aiOff = usePlanModuleOff('ai');
     const filtered = useMemo(() => {
-        const q = search.trim().toLowerCase();
         const base = aiOff ? FIELD_TYPE_OPTIONS.filter((o) => o.type !== 'ai') : FIELD_TYPE_OPTIONS;
-        if (q === '') return base;
-        return base.filter(
-            (o) =>
-                o.label.toLowerCase().includes(q)
-                || o.description.toLowerCase().includes(q)
-                || o.key.includes(q),
-        );
+        return searchFieldTypes(base, search);
     }, [search, aiOff]);
 
     const popular = useMemo(
@@ -109,7 +105,8 @@ export function FieldsPanel({ listId, listSlug, open, onOpenChange }: FieldsPane
 
     const pick = (next: FieldTypeSlug, presetLabel = '', presetConfig: Record<string, unknown> = {}): void => {
         setType(next);
-        setConfig(presetConfig);
+        // v0.1.525 — la moneda y el país de la empresa ya puestos.
+        setConfig({ ...newFieldConfig(next), ...presetConfig });
         // v0.1.300 — una columna de sistema o el ID automático ya traen su nombre.
         const named = presetLabel !== ''
             ? presetLabel
@@ -126,8 +123,13 @@ export function FieldsPanel({ listId, listSlug, open, onOpenChange }: FieldsPane
         e.preventDefault();
         if (type === '' || label.trim() === '') return;
         setError(null);
+        const cleaned = cleanFieldConfig(type, config);
+        if (!cleaned.ok) {
+            setError(cleaned.message);
+            return;
+        }
         try {
-            await create.mutateAsync({ label: label.trim(), type, is_required: isRequired && !DERIVED_FIELD_TYPES.has(type), config });
+            await create.mutateAsync({ label: label.trim(), type, is_required: isRequired && !DERIVED_FIELD_TYPES.has(type), config: cleaned.config });
             onOpenChange(false);
         } catch (err) {
             setError(err instanceof ApiError || err instanceof Error ? err.message : 'Error');
@@ -431,10 +433,8 @@ function CopyFromList({
     const source = sourceId ?? others[0]?.id ?? null;
     const fields = useFields(source ?? undefined);
 
-    const q = search.trim().toLowerCase();
-    const rows = (fields.data ?? []).filter(
-        (f) => q === '' || f.label.toLowerCase().includes(q),
-    );
+    const q = foldSearchText(search.trim());
+    const rows = (fields.data ?? []).filter((f) => q === '' || foldSearchText(f.label).includes(q));
 
     if (others.length === 0) {
         return (

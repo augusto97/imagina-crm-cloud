@@ -46,7 +46,7 @@ export interface SlugValidationResult {
 }
 
 export function validateSlugFormat(slug: string): SlugValidationResult {
-    if (!slug) return { ok: false, message: 'El slug no puede estar vacío.' };
+    if (!slug) return { ok: false, message: 'El nombre interno no puede estar vacío.' };
     if (slug.length > MAX_SLUG_LENGTH) {
         return { ok: false, message: `Máximo ${MAX_SLUG_LENGTH} caracteres.` };
     }

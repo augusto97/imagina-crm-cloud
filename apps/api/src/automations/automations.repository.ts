@@ -45,6 +45,11 @@ export class AutomationsRepository {
             );
     }
 
+    /** Bloquea la fila hasta el final de la transacción (guardar comprobando la versión). */
+    async lock(tx: Tx, tenantId: number, id: number): Promise<void> {
+        await tx.select({ id: automations.id }).from(automations).where(and(eq(automations.tenantId, tenantId), eq(automations.id, id))).for('update');
+    }
+
     async insert(tx: Tx, values: typeof automations.$inferInsert): Promise<AutomationRow> {
         const [row] = await tx.insert(automations).values(values).returning();
         if (!row) throw new Error('Insert de automation no devolvió fila');

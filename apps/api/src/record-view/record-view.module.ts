@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module';
 import { CommentsModule } from '../comments/comments.module';
 import { DashboardsModule } from '../dashboards/dashboards.module';
 import { FieldsModule } from '../fields/fields.module';
+import { GuestsModule } from '../guests/guests.module';
 import { ListsModule } from '../lists/lists.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RecordsModule } from '../records/records.module';
@@ -35,6 +36,8 @@ import { RecordViewService } from './record-view.service';
         ChecklistsModule,
         // E6 — propuestas pendientes de los agentes de IA.
         AiAgentsModule,
+        // v0.1.525 — quién de afuera ve el registro.
+        GuestsModule,
     ],
     controllers: [RecordViewController],
     providers: [RecordViewService],

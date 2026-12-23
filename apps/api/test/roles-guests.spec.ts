@@ -345,7 +345,7 @@ describe('C2/C3 — roles propios e invitados (Postgres + Redis reales)', () => 
         billing = new BillingService(tenantDb, plans, new EmailQuotaService(pg.db, plans), new TenantSmtpService(pg.db, env));
         roles = new CustomRolesService(tenantDb, rt, audit);
         members = new MembersService(tenantDb, new MembersRepository(), auth, billing, undefined, roles, rt);
-        guests = new GuestsService(tenantDb, auth, billing, lists, recs, rt, audit);
+        guests = new GuestsService(tenantDb, auth, billing, lists, recs, rt, audit, fieldsSvc);
         meSvc = new MeService(pg.db, tenantDb, new MeRepository());
         guard = new TenantGuard(tenantDb, new Reflector());
 
@@ -569,8 +569,8 @@ describe('C2/C3 — roles propios e invitados (Postgres + Redis reales)', () => 
         const s = await guests.shareRecord(tenantId, admin(), 'proyectos', rec.id, { email: 'niveles@afuera.test', level: 'comment' });
         let g = await actorOf(s.user_id);
         const c = await comments.create(tenantId, g, 'proyectos', rec.id, { body: 'Visto', kind: 'note', visibility: 'client' });
-        // Un invitado no escribe para el portal del cliente.
-        expect(c.visibility).toBe('internal');
+        // Un invitado no escribe para el portal del cliente: es su conversación con el equipo (v0.1.525).
+        expect(c.visibility).toBe('guest');
         await expect(recs.update(tenantId, g, 'proyectos', rec.id, { data: { [key('titulo')]: 'X' } })).rejects.toBeInstanceOf(NotFoundException);
 
         await guests.updateRecordShare(tenantId, admin(), 'proyectos', rec.id, s.id, 'edit');

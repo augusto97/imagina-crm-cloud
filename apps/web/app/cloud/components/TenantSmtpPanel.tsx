@@ -11,6 +11,7 @@ import { api, useSession } from '@/cloud/session';
 import { explainSendError, tlsMismatch, formatSmtpRate, parseSmtpRate } from './smtpHelp';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
+import { loadFailed } from '@/lib/queryState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -150,7 +151,7 @@ export function TenantSmtpPanel({ mode }: { mode?: 'platform' | 'smtp' | 'accoun
 
     // 403 (no admin) o cualquier error → ocultar el panel (mismo patrón que
     // el SMTP global de plataforma).
-    if (smtpQ.isError) return null;
+    if (loadFailed(smtpQ)) return null;
     if (!smtpQ.data) return null;
 
     const c: SmtpConfigPublic = smtpQ.data;

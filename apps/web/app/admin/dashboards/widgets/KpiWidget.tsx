@@ -40,6 +40,7 @@ import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { withAffixes } from '@/lib/affixes';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { WidgetSpec } from '@/types/dashboard';
@@ -174,7 +175,7 @@ export function KpiWidget({ dashboardId, widget }: KpiWidgetProps): JSX.Element 
             <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1.5 imcrm-min-h-0">
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-6 imcrm-w-6 imcrm-animate-spin imcrm-text-muted-foreground" />
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : data.data && 'value' in data.data ? (
                     <Body

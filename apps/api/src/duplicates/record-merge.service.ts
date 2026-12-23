@@ -207,7 +207,8 @@ export class RecordMergeService {
                 throw new NotFoundException({ code: 'record_not_found', message: 'Alguno de esos registros ya no existe o no lo puedes ver.', data: { status: 404 } });
             }
             const byId = new Map(found.map((r) => [r.id, r]));
-            const titleId = resolveTitleFieldId(scope.fields, scope.list.settings);
+            // v0.1.525 — sin los campos que quien fusiona no ve.
+            const titleId = resolveTitleFieldId(scope.fields.filter((f) => !scope.hiddenIds.has(f.id)), scope.list.settings);
             const titles = new Map<number, string>();
             for (const r of found) {
                 const v = titleId ? (r.data as Record<string, unknown>)[`f${titleId}`] : null;

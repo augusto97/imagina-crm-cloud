@@ -62,7 +62,7 @@ export class WorkspacesController {
         if (req.tenant!.role !== 'admin') {
             throw new ForbiddenException({
                 code: 'admin_only',
-                message: 'Sólo el admin del workspace puede editar esta configuración',
+                message: 'Sólo un administrador de la empresa puede editar esta configuración',
                 data: { status: 403 },
             });
         }
@@ -282,7 +282,7 @@ export class WorkspacesController {
         if (!report) {
             throw new NotFoundException({
                 code: 'smtp_not_configured',
-                message: 'Configura primero el SMTP del workspace (con un remitente válido)',
+                message: 'Configura primero el correo de la empresa (con un remitente válido)',
                 data: { status: 404 },
             });
         }

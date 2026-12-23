@@ -5,11 +5,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 
 import { AdminCloudApp } from '@/cloud/AdminCloudApp';
 import { initDomainBoot } from '@/cloud/domainBoot';
-import { getOauthRequestId, OauthConsentPage } from '@/cloud/pages/OauthConsentPage';
-import { getResetToken, ResetPasswordPage } from '@/cloud/pages/ResetPasswordPage';
-import { getVerifyToken, VerifyEmailPage } from '@/cloud/pages/VerifyEmailPage';
+import { getOauthRequestId } from '@/cloud/pages/oauthRequestId';
 import { isRecoveryPath } from '@/cloud/pages/recoveryPath';
+import { getResetToken } from '@/cloud/pages/resetToken';
 import { getSignToken } from '@/cloud/pages/signToken';
+import { getVerifyToken } from '@/cloud/pages/verifyToken';
 import { FilePreviewHost } from '@/components/files/FilePreviewHost';
 import { AppErrorBoundary } from '@/components/ErrorBoundary';
 import { BootSplashDone } from '@/components/BootSplashDone';
@@ -25,6 +25,7 @@ import { registerServiceWorker, takeTenantParam } from '@/lib/pwa/serviceWorker'
 import { useSession } from '@/cloud/session';
 import { installUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { installErrorReporter } from '@/lib/errorReporter';
+import { installFocusReturn } from '@/lib/focusReturn';
 import '@fontsource-variable/inter';
 import '@/styles/globals.css';
 
@@ -68,6 +69,7 @@ initDomainBoot();
 // orden de registro).
 installUnsavedChangesGuard();
 installErrorReporter('app');
+installFocusReturn();
 
 /**
  * Entry standalone de Imagina Base: monta la UI REAL del admin (fork pulido
@@ -80,6 +82,11 @@ const SignPage = lazy(() => import('@/cloud/pages/SignPage'));
 // v0.1.519 — la de recuperar un servidor (ADR-S43), igual: se abre una vez en la
 // vida y pesaba en cada inicio de sesión.
 const RecoveryPage = lazy(() => import('@/cloud/pages/RecoveryPage').then((m) => ({ default: m.RecoveryPage })));
+// v0.1.525 — y las que se abren desde un enlace: nueva contraseña, confirmar el
+// correo y autorizar una conexión.
+const ResetPasswordPage = lazy(() => import('@/cloud/pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage })));
+const VerifyEmailPage = lazy(() => import('@/cloud/pages/VerifyEmailPage').then((m) => ({ default: m.VerifyEmailPage })));
+const OauthConsentPage = lazy(() => import('@/cloud/pages/OauthConsentPage').then((m) => ({ default: m.OauthConsentPage })));
 
 const container = document.getElementById('root');
 // v0.1.227 — encuadrada por otro sitio (clickjacking) la app no se monta.
@@ -116,20 +123,20 @@ if (container && !framedByOther) {
                                 <BootSplashDone />
                             </Suspense>
                         ) : resetToken ? (
-                            <>
+                            <Suspense fallback={null}>
                                 <ResetPasswordPage token={resetToken} />
                                 <BootSplashDone />
-                            </>
+                            </Suspense>
                         ) : verifyToken ? (
-                            <>
+                            <Suspense fallback={null}>
                                 <VerifyEmailPage token={verifyToken} />
                                 <BootSplashDone />
-                            </>
+                            </Suspense>
                         ) : oauthRequestId ? (
-                            <>
+                            <Suspense fallback={null}>
                                 <OauthConsentPage requestId={oauthRequestId} />
                                 <BootSplashDone />
-                            </>
+                            </Suspense>
                         ) : (
                             <AdminCloudApp />
                         )}

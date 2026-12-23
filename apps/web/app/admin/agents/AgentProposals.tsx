@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/toast';
 import { useApplyAgentProposal, useDiscardAgentProposal, useRecordAgentProposals } from '@/hooks/useAiAgents';
 import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
@@ -184,7 +185,7 @@ export function MyAgentProposalsTab({ query }: { query: UseQueryResult<MyAgentPr
             </p>
         );
     }
-    if (query.isError || !query.data) return <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las propuestas.')}</p>;
+    if (loadFailed(query) || !query.data) return <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las propuestas.')}</p>;
     const { pending } = query.data;
     if (pending.length === 0) {
         return (

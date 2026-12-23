@@ -276,12 +276,30 @@ describe('v0.1.360 — actualizar un registro con un formulario (Postgres + Redi
         // Sin publicar.
         await svc.update(tenantId, 'clientes', form.id, { enabled: false });
         expect(await statusOf(svc.createEditLink(tenantId, ADMIN, 'clientes', form.id, rec.id))).toBe(409);
-        expect(await svc.editLinkForms(tenantId, 'clientes')).toEqual([]);
+        expect(await svc.editLinkForms(tenantId, 'clientes', ADMIN)).toEqual([]);
         await svc.update(tenantId, 'clientes', form.id, { enabled: true });
-        expect(await svc.editLinkForms(tenantId, 'clientes')).toEqual([{ id: form.id, name: 'Actualiza tus datos', title: 'Actualiza tus datos', days: 30 }]);
+        expect(await svc.editLinkForms(tenantId, 'clientes', ADMIN)).toEqual([{ id: form.id, name: 'Actualiza tus datos', title: 'Actualiza tus datos', days: 30 }]);
         // Con los enlaces apagados.
         const plain = await updateForm({ edit_links: { enabled: false } });
         expect(await statusOf(svc.createEditLink(tenantId, ADMIN, 'clientes', plain.id, rec.id))).toBe(409);
+    });
+
+    it('v0.1.525 — quien no ve un campo que el formulario pregunta no puede armar un enlace que se lo muestre', async () => {
+        const form = await updateForm();
+        const rec = await seedRecord();
+        const jefa = { userId: 7, role: 'manager' as const };
+        const hide = (slugs: string[]) =>
+            lists.updatePermissions(tenantId, 'clientes', { permissions: { manager: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: slugs } } });
+        // Oculto, pero el formulario no lo pregunta: el enlace se arma como siempre.
+        await hide(['notas']);
+        expect(await statusOf(svc.createEditLink(tenantId, jefa, 'clientes', form.id, rec.id))).toBe(200);
+        expect(await svc.editLinkForms(tenantId, 'clientes', jefa)).toHaveLength(1);
+        // Uno que sí pregunta (aunque sólo a veces se muestre): ni se ofrece ni se arma.
+        await hide(['nit']);
+        expect(await svc.editLinkForms(tenantId, 'clientes', jefa)).toEqual([]);
+        expect(await statusOf(svc.createEditLink(tenantId, jefa, 'clientes', form.id, rec.id))).toBe(403);
+        expect(await statusOf(svc.createEditLink(tenantId, ADMIN, 'clientes', form.id, rec.id))).toBe(200);
+        await lists.updatePermissions(tenantId, 'clientes', { permissions: {} });
     });
 
     it('un formulario cerrado por fecha no deja actualizar; uno con el cupo lleno sí', async () => {

@@ -7,6 +7,7 @@ import { useFields } from '@/hooks/useFields';
 import { useLists } from '@/hooks/useLists';
 import { getBootData } from '@/lib/boot';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import type { ForecastData, ForecastTotalsData, WidgetSpec } from '@/types/dashboard';
 
@@ -60,7 +61,7 @@ export function ForecastWidget({ dashboardId, widget }: { dashboardId: number; w
                 <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center">
                     <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                 </div>
-            ) : data.isError ? (
+            ) : loadFailed(data) ? (
                 <WidgetError error={data.error} />
             ) : forecast === null ? (
                 <p className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center imcrm-text-xs imcrm-text-muted-foreground">{__('Sin datos.')}</p>

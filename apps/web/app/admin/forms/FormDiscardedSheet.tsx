@@ -7,6 +7,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useToast } from '@/components/ui/toast';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDate, formatDateTimeStr } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 
@@ -75,7 +76,7 @@ export function FormDiscardedSheet({ open, onOpenChange, listId, form }: { open:
                             <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" aria-hidden />
                             {__('Cargando…')}
                         </p>
-                    ) : discarded.isError ? (
+                    ) : loadFailed(discarded) ? (
                         <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las respuestas apartadas.')}</p>
                     ) : rows.length === 0 ? (
                         <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-4 imcrm-py-8 imcrm-text-center" data-testid="form-discarded-empty">

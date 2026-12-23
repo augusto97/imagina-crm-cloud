@@ -25,6 +25,7 @@ import { useLists } from '@/hooks/useLists';
 import { memberNamesFor, MemberDirectoryContext } from '@/hooks/useWpUsers';
 import { useToast } from '@/components/ui/toast';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import { formatDateTime, getTenantFormat } from '@/lib/tenantFormat';
 import { CONTENT_WIDGET_TYPES, type WidgetSpec } from '@/types/dashboard';
@@ -64,7 +65,7 @@ export function WidgetExportMenu({
     const [busy, setBusy] = useState<'png' | 'csv' | null>(null);
 
     if (CONTENT_WIDGET_TYPES.includes(widget.type)) return null;
-    const ready = data.data !== undefined && !data.isError;
+    const ready = data.data !== undefined && !loadFailed(data);
 
     const build = async (): Promise<{ report: WidgetReport; card: Element | null } | null> => {
         const fieldList = (fields.data ?? []) as unknown as ReportField[];

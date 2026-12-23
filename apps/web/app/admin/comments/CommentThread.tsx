@@ -1,10 +1,12 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, CornerDownRight, Loader2, Reply } from 'lucide-react';
 import type { CommentReactionEmoji } from '@imagina-base/shared';
 
 import { CommentContent } from '@/admin/comments/CommentContent';
 import { CommentReactions } from '@/admin/comments/CommentReactions';
-import { MentionAutocomplete } from '@/admin/comments/MentionAutocomplete';
+import { FOCUSED_COMMENT_CLASS } from '@/admin/comments/commentFocus';
+import { MentionTextarea } from '@/admin/comments/MentionTextarea';
+import { hasCommentDraft, useCommentDraft } from '@/admin/comments/useCommentDraft';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,6 +14,8 @@ import { SuggestReplyButton } from '@/admin/comments/SuggestReplyButton';
 import { useToast } from '@/components/ui/toast';
 import { useCreateComment, useDeleteComment, useToggleCommentReaction, useUpdateComment } from '@/hooks/useComments';
 import { useGuestCanComment } from '@/hooks/useGuests';
+import { useIsGuest } from '@/lib/guest';
+import { cn } from '@/lib/utils';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import type { CommentEntity } from '@/types/comment';
@@ -31,6 +35,7 @@ export function CommentThreadFooter({
     replies,
     authorOf,
     canEdit,
+    focusId = null,
 }: {
     listId: number;
     recordId: number;
@@ -38,13 +43,20 @@ export function CommentThreadFooter({
     replies: readonly CommentEntity[];
     authorOf: (c: CommentEntity) => string;
     canEdit: (c: CommentEntity) => boolean;
+    /** v0.1.525 — el comentario al que llegó un aviso: si es una respuesta, el hilo se abre. */
+    focusId?: number | null;
 }): JSX.Element {
     const react = useToggleCommentReaction(listId, recordId);
     const toast = useToast();
     // C3 — un invitado con «Puede ver» lee el hilo pero no responde ni reacciona.
     const canPost = useGuestCanComment(listId, recordId);
-    const [expanded, setExpanded] = useState(false);
-    const [replying, setReplying] = useState(false);
+    // v0.1.525 — una respuesta sin enviar vuelve a abrirse con lo escrito.
+    const [replying, setReplying] = useState(() => canPost && hasCommentDraft(listId, recordId, `reply-${root.id}`));
+    const [expanded, setExpanded] = useState(replying);
+    const focusedReply = focusId !== null && replies.some((r) => r.id === focusId);
+    useEffect(() => {
+        if (focusedReply) setExpanded(true);
+    }, [focusedReply]);
 
     const toggle = (commentId: number, emoji: CommentReactionEmoji): void => {
         react.mutate(
@@ -102,6 +114,7 @@ export function CommentThreadFooter({
                                 canEdit={canEdit(r)}
                                 onReact={(emoji) => toggle(r.id, emoji)}
                                 onReply={canPost ? openReply : undefined}
+                                focused={r.id === focusId}
                             />
                         ))}
                     {replying && (
@@ -109,7 +122,7 @@ export function CommentThreadFooter({
                             listId={listId}
                             recordId={recordId}
                             rootId={root.id}
-                            forClient={root.visibility === 'client'}
+                            audience={root.visibility ?? 'internal'}
                             onDone={() => setReplying(false)}
                         />
                     )}
@@ -127,6 +140,7 @@ function ReplyItem({
     canEdit,
     onReact,
     onReply,
+    focused,
 }: {
     listId: number;
     recordId: number;
@@ -136,23 +150,26 @@ function ReplyItem({
     onReact: (emoji: CommentReactionEmoji) => void;
     /** Sin función, no se ofrece «Responder» (ni se reacciona). */
     onReply?: () => void;
+    focused: boolean;
 }): JSX.Element {
     const update = useUpdateComment(listId, recordId);
     const remove = useDeleteComment(listId, recordId);
     const confirm = useConfirm();
     const toast = useToast();
-    const [editing, setEditing] = useState(false);
-    const [draft, setDraft] = useState(reply.content);
+    const { text: draft, setText: setDraft, restored, clear: clearDraft } = useCommentDraft(listId, recordId, `edit-${reply.id}`, reply.content);
+    const [editing, setEditing] = useState(restored && canEdit);
     const edited = reply.created_at !== reply.updated_at;
 
     const save = async (): Promise<void> => {
         const content = draft.trim();
         if (content === '' || content === reply.content) {
+            clearDraft();
             setEditing(false);
             return;
         }
         try {
             await update.mutateAsync({ id: reply.id, content });
+            clearDraft();
             setEditing(false);
         } catch (err) {
             toast.error(__('No se pudo editar'), err instanceof Error ? err.message : '');
@@ -169,7 +186,7 @@ function ReplyItem({
     };
 
     return (
-        <div className="imcrm-group/reply imcrm-flex imcrm-gap-2" data-testid="imcrm-comment-reply-item">
+        <div className={cn('imcrm-group/reply imcrm-flex imcrm-gap-2', focused && FOCUSED_COMMENT_CLASS)} data-comment-id={reply.id} data-testid="imcrm-comment-reply-item">
             <Initials name={name} size={20} />
             <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-1">
                 <p className="imcrm-flex imcrm-flex-wrap imcrm-items-baseline imcrm-gap-x-1.5 imcrm-text-[12.5px]">
@@ -179,12 +196,20 @@ function ReplyItem({
                 </p>
                 {editing ? (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                        <Textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
+                        <Textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={__('Editar respuesta')} autoFocus={!restored} />
                         <div className="imcrm-flex imcrm-gap-2">
                             <Button size="sm" className="imcrm-h-7" onClick={() => void save()} disabled={draft.trim() === '' || update.isPending}>
                                 {__('Guardar')}
                             </Button>
-                            <Button size="sm" variant="ghost" className="imcrm-h-7" onClick={() => setEditing(false)}>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                className="imcrm-h-7"
+                                onClick={() => {
+                                    clearDraft();
+                                    setEditing(false);
+                                }}
+                            >
                                 {__('Cancelar')}
                             </Button>
                         </div>
@@ -229,34 +254,27 @@ function ReplyComposer({
     listId,
     recordId,
     rootId,
-    forClient,
+    audience,
     onDone,
 }: {
     listId: number;
     recordId: number;
     rootId: number;
-    forClient: boolean;
+    /** Quién ve el hilo además del equipo: la respuesta la ve la misma gente. */
+    audience: 'internal' | 'client' | 'guest';
     onDone: () => void;
 }): JSX.Element {
     const create = useCreateComment(listId, recordId);
+    const isGuest = useIsGuest();
     const toast = useToast();
-    const [draft, setDraft] = useState('');
-    const [cursor, setCursor] = useState(0);
-    const ref = useRef<HTMLTextAreaElement | null>(null);
-
-    const mention = useMemo(() => {
-        const m = /(?:^|\s)@([A-Za-z0-9._-]{0,60})$/.exec(draft.slice(0, cursor));
-        if (!m) return null;
-        const query = m[1] ?? '';
-        return { query, start: cursor - query.length - 1, end: cursor };
-    }, [draft, cursor]);
+    const { text: draft, setText: setDraft, restored, clear: clearDraft } = useCommentDraft(listId, recordId, `reply-${rootId}`);
 
     const submit = async (): Promise<void> => {
         const content = draft.trim();
         if (content === '') return;
         try {
             await create.mutateAsync({ content, parent_id: rootId });
-            setDraft('');
+            clearDraft();
             onDone();
         } catch (err) {
             toast.error(__('No se pudo responder'), err instanceof Error ? err.message : '');
@@ -265,57 +283,32 @@ function ReplyComposer({
 
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5" data-testid="imcrm-reply-composer">
-            <div className="imcrm-relative">
-                <Textarea
-                    ref={ref}
-                    autoFocus
-                    rows={2}
-                    value={draft}
-                    placeholder={__('Escribe una respuesta… Usa @ para mencionar.')}
-                    aria-label={__('Respuesta')}
-                    onChange={(e) => {
-                        setDraft(e.target.value);
-                        setCursor(e.target.selectionStart ?? e.target.value.length);
-                    }}
-                    onKeyUp={(e) => setCursor(e.currentTarget.selectionStart ?? e.currentTarget.value.length)}
-                    onClick={(e) => setCursor(e.currentTarget.selectionStart ?? e.currentTarget.value.length)}
-                    onKeyDown={(e) => {
-                        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                            e.preventDefault();
-                            void submit();
-                        }
-                        if (e.key === 'Escape' && draft.trim() === '' && mention === null) {
-                            e.stopPropagation();
-                            onDone();
-                        }
-                    }}
-                    className="imcrm-min-h-[56px] imcrm-text-sm"
-                />
-                <MentionAutocomplete
-                    query={mention?.query ?? ''}
-                    anchor={mention !== null ? { top: 'top', left: 8 } : null}
-                    onSelect={(user) => {
-                        if (mention === null) return;
-                        const before = draft.slice(0, mention.start);
-                        const inserted = `@${user.login} `;
-                        const next = before + inserted + draft.slice(mention.end);
-                        setDraft(next);
-                        const pos = before.length + inserted.length;
-                        setCursor(pos);
-                        requestAnimationFrame(() => {
-                            ref.current?.focus();
-                            ref.current?.setSelectionRange(pos, pos);
-                        });
-                    }}
-                    onClose={() => {
-                        if (mention !== null) setCursor(mention.end);
-                    }}
-                />
-            </div>
+            <MentionTextarea
+                // Un borrador que vuelve solo no le quita el foco a la ficha.
+                autoFocus={!restored}
+                rows={2}
+                value={draft}
+                placeholder={__('Escribe una respuesta… Usa @ para mencionar.')}
+                aria-label={__('Respuesta')}
+                onChange={setDraft}
+                onSubmit={() => void submit()}
+                onEscape={(e) => {
+                    if (draft.trim() !== '') return;
+                    e.stopPropagation();
+                    onDone();
+                }}
+                className="imcrm-min-h-[56px] imcrm-text-sm"
+            />
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2">
                 <span className="imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-[11px] imcrm-text-muted-foreground">
                     <CornerDownRight className="imcrm-h-3 imcrm-w-3" />
-                    {forClient ? __('El cliente también verá tu respuesta.') : __('Respuesta interna: sólo la ve el equipo.')}
+                    {isGuest
+                        ? __('La verá el equipo con quien trabajas.')
+                        : audience === 'client'
+                          ? __('El cliente también verá tu respuesta.')
+                          : audience === 'guest'
+                            ? __('La persona invitada también verá tu respuesta.')
+                            : __('Respuesta interna: sólo la ve el equipo.')}
                 </span>
                 <span className="imcrm-flex-1" />
                 {/* v0.1.456 — un borrador de la IA para este hilo (nunca se envía solo). */}
@@ -323,12 +316,22 @@ function ReplyComposer({
                     listId={listId}
                     recordId={recordId}
                     commentId={rootId}
-                    forClient={forClient}
+                    // Para el cliente o la persona invitada: el borrador se escribe para alguien de afuera.
+                    forClient={audience !== 'internal'}
                     draft={draft}
                     onSuggest={setDraft}
                     disabled={create.isPending}
                 />
-                <Button type="button" size="sm" variant="ghost" className="imcrm-h-7" onClick={onDone}>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="imcrm-h-7"
+                    onClick={() => {
+                        clearDraft();
+                        onDone();
+                    }}
+                >
                     {__('Cancelar')}
                 </Button>
                 <Button

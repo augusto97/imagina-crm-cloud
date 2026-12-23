@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { api } from '@/lib/api';
 import type { CreateListInput, ListSummary, UpdateListInput } from '@/types/list';
+import { __ } from '@/lib/i18n';
 
 export const listsKeys = {
     all: ['lists'] as const,
@@ -82,6 +83,29 @@ export function useList(idOrSlug: string | number | undefined) {
     });
 }
 
+/**
+ * v0.1.525 — La lista que YA está en la caché (índice o detalle), sin pedir
+ * nada y al día cuando llega. Para quien necesita un dato de la lista (qué
+ * campos no ve quien mira) y no es dueño de cargarla.
+ */
+export function useCachedList(idOrSlug: string | number | undefined): ListSummary | undefined {
+    const qc = useQueryClient();
+    const key = idOrSlug === undefined ? '' : String(idOrSlug);
+    const index = useLists(false).data;
+    const listed = Array.isArray(index) ? index.find((l) => l.slug === key || String(l.id) === key) : undefined;
+    const detail = useQuery({
+        queryKey: listsKeys.detail(listed ? String(listed.id) : key),
+        queryFn: async () => {
+            const res = await api.get<ListSummary>(`/lists/${key}`);
+            seedListDetail(qc, res.data);
+            return res.data;
+        },
+        enabled: false,
+        staleTime: META_STALE_TIME,
+    }).data;
+    return detail ?? listed;
+}
+
 function findInIndex(qc: QueryClient, key: string): ListSummary | undefined {
     if (key === '') return undefined;
     const all = qc.getQueryData<ListSummary[]>(listsKeys.list());
@@ -113,6 +137,7 @@ export function useCreateList() {
 export function useUpdateList(idOrSlug: string | number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudieron guardar los cambios de la lista') },
         mutationFn: async (input: UpdateListInput) => {
             const res = await trackLocalListsChange(api.patch<ListSummary>(`/lists/${idOrSlug}`, input));
             return res.data;

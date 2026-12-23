@@ -1,4 +1,4 @@
-import { APPROVAL_FIELD_OPTIONS, fileFieldOnlyImages } from '@imagina-base/shared';
+import { APPROVAL_FIELD_OPTIONS, fileFieldOnlyImages, foldSearchText, searchTokens } from '@imagina-base/shared';
 import type { FieldTypeMeta, FieldTypeSlug, FormulaInfo } from '@/types/field';
 
 /**
@@ -27,52 +27,57 @@ interface CatalogEntry {
      *  de campos estilo ClickUp). */
     description: string;
     supportsUnique: boolean;
+    /**
+     * v0.1.525 — Con qué otras palabras lo busca la gente («precio» → Moneda,
+     * «celular» → Teléfono). Sin tildes; no se muestran.
+     */
+    keywords: string;
 }
 
 // Orden pensado para el dropdown: primero los más usados.
 const ENTRIES: CatalogEntry[] = [
-    { slug: 'text', label: 'Texto', description: 'Una línea de texto corto.', supportsUnique: true },
-    { slug: 'long_text', label: 'Texto largo', description: 'Párrafos de texto sin límite.', supportsUnique: true },
-    { slug: 'number', label: 'Número', description: 'Valor numérico con decimales configurables.', supportsUnique: true },
-    { slug: 'currency', label: 'Moneda', description: 'Importe monetario con moneda y decimales.', supportsUnique: true },
-    { slug: 'select', label: 'Selección', description: 'Una opción de una lista predefinida.', supportsUnique: false },
-    { slug: 'multi_select', label: 'Selección múltiple', description: 'Varias opciones de una lista predefinida.', supportsUnique: false },
-    { slug: 'date', label: 'Fecha', description: 'Una fecha del calendario.', supportsUnique: true },
-    { slug: 'datetime', label: 'Fecha y hora', description: 'Fecha del calendario con hora.', supportsUnique: true },
-    { slug: 'checkbox', label: 'Casilla', description: 'Sí o no (marcado / sin marcar).', supportsUnique: false },
-    { slug: 'email', label: 'Email', description: 'Dirección de correo validada.', supportsUnique: true },
-    { slug: 'phone', label: 'Teléfono', description: 'Número con indicativo del país.', supportsUnique: true },
-    { slug: 'url', label: 'URL', description: 'Enlace web validado.', supportsUnique: true },
-    { slug: 'user', label: 'Usuario', description: 'Un miembro del workspace.', supportsUnique: false },
+    { slug: 'text', label: 'Texto', description: 'Una línea de texto corto.', supportsUnique: true, keywords: 'nombre titulo palabra codigo corto direccion ciudad documento cedula nit' },
+    { slug: 'long_text', label: 'Texto largo', description: 'Párrafos de texto sin límite.', supportsUnique: true, keywords: 'nota notas parrafo comentario observacion descripcion detalle mensaje' },
+    { slug: 'number', label: 'Número', description: 'Valor numérico con decimales configurables.', supportsUnique: true, keywords: 'cantidad entero decimal cifra numerico unidades peso' },
+    { slug: 'currency', label: 'Moneda', description: 'Importe monetario con moneda y decimales.', supportsUnique: true, keywords: 'dinero precio costo valor monto importe total pago pesos dolares euros plata presupuesto tarifa' },
+    { slug: 'select', label: 'Selección', description: 'Una opción de una lista predefinida.', supportsUnique: false, keywords: 'desplegable lista opcion opciones estado etapa categoria tipo menu dropdown etiqueta unica' },
+    { slug: 'multi_select', label: 'Selección múltiple', description: 'Varias opciones de una lista predefinida.', supportsUnique: false, keywords: 'desplegable lista opcion opciones etiquetas tags categorias varias' },
+    { slug: 'date', label: 'Fecha', description: 'Una fecha del calendario.', supportsUnique: true, keywords: 'dia calendario vencimiento cumpleanos plazo entrega' },
+    { slug: 'datetime', label: 'Fecha y hora', description: 'Fecha del calendario con hora.', supportsUnique: true, keywords: 'dia hora cita reunion agenda horario momento' },
+    { slug: 'checkbox', label: 'Casilla', description: 'Sí o no (marcado / sin marcar).', supportsUnique: false, keywords: 'check checkbox si no marcar tilde verdadero falso hecho listo activo interruptor' },
+    { slug: 'email', label: 'Email', description: 'Dirección de correo validada.', supportsUnique: true, keywords: 'correo mail e-mail electronico' },
+    { slug: 'phone', label: 'Teléfono', description: 'Número con indicativo del país.', supportsUnique: true, keywords: 'celular movil whatsapp numero contacto tel fijo indicativo' },
+    { slug: 'url', label: 'URL', description: 'Enlace web validado.', supportsUnique: true, keywords: 'enlace link pagina web sitio direccion red social' },
+    { slug: 'user', label: 'Usuario', description: 'Una persona de la empresa: el responsable, el asesor…', supportsUnique: false, keywords: 'persona responsable encargado asignado asignar miembro vendedor asesor empleado' },
     // C1 — Equipos.
-    { slug: 'team', label: 'Equipo', description: 'Uno o varios equipos de la empresa (Ventas, Soporte…).', supportsUnique: false },
-    { slug: 'relation', label: 'Relación', description: 'Vincula registros de otra lista.', supportsUnique: false },
-    { slug: 'file', label: 'Archivo', description: 'Documentos y archivos adjuntos al registro (PDF, Excel, fotos…).', supportsUnique: false },
-    { slug: 'rating', label: 'Calificación', description: 'Estrellas (de 1 a 10).', supportsUnique: false },
-    { slug: 'percent', label: 'Porcentaje', description: 'Avance de 0 a 100 con barra.', supportsUnique: false },
-    { slug: 'duration', label: 'Duración', description: 'Tiempo en horas y minutos.', supportsUnique: false },
+    { slug: 'team', label: 'Equipo', description: 'Uno o varios equipos de la empresa (Ventas, Soporte…).', supportsUnique: false, keywords: 'equipos area departamento grupo responsable' },
+    { slug: 'relation', label: 'Relación', description: 'Vincula registros de otra lista.', supportsUnique: false, keywords: 'vincular vinculo conectar enlazar relacionar otra lista cliente' },
+    { slug: 'file', label: 'Archivo', description: 'Documentos y archivos adjuntos al registro (PDF, Excel, fotos…).', supportsUnique: false, keywords: 'adjunto adjuntar documento pdf excel subir foto archivos contrato' },
+    { slug: 'rating', label: 'Calificación', description: 'Estrellas (de 1 a 10).', supportsUnique: false, keywords: 'estrellas puntaje puntuacion nota prioridad valoracion' },
+    { slug: 'percent', label: 'Porcentaje', description: 'Avance de 0 a 100 con barra.', supportsUnique: false, keywords: 'avance progreso barra % descuento' },
+    { slug: 'duration', label: 'Duración', description: 'Tiempo en horas y minutos.', supportsUnique: false, keywords: 'tiempo horas minutos' },
     // Fórmulas (A1).
-    { slug: 'formula', label: 'Fórmula', description: 'Calcula un valor con una fórmula en español: SI, SUMA, DIAS_ENTRE, MAYUSC…', supportsUnique: false },
-    { slug: 'computed', label: 'Calculado', description: 'Se calcula a partir de otros campos.', supportsUnique: false },
+    { slug: 'formula', label: 'Fórmula', description: 'Calcula un valor con una fórmula en español: SI, SUMA, DIAS_ENTRE, MAYUSC…', supportsUnique: false, keywords: 'calcular calculo operacion suma automatico excel' },
+    { slug: 'computed', label: 'Calculado', description: 'Se calcula a partir de otros campos.', supportsUnique: false, keywords: 'calcular calculo suma resta formula automatico' },
     // v0.1.170 — a través de una relación (ADR-S19).
-    { slug: 'lookup', label: 'Buscar en relación (lookup)', description: 'Muestra un campo del registro vinculado, siempre al día.', supportsUnique: false },
-    { slug: 'rollup', label: 'Resumen de relación (rollup)', description: 'Cuenta, suma o promedia los registros vinculados.', supportsUnique: false },
+    { slug: 'lookup', label: 'Buscar en relación (lookup)', description: 'Muestra un campo del registro vinculado, siempre al día.', supportsUnique: false, keywords: 'traer dato otra lista vinculado buscar' },
+    { slug: 'rollup', label: 'Resumen de relación (rollup)', description: 'Cuenta, suma o promedia los registros vinculados.', supportsUnique: false, keywords: 'total sumar contar promedio otra lista vinculados' },
     // v0.1.277 (ADR-S41).
-    { slug: 'ai', label: 'Campo con IA', description: 'Resume, clasifica, extrae o traduce a partir de otros campos (también PDF e imágenes).', supportsUnique: false },
+    { slug: 'ai', label: 'Campo con IA', description: 'Resume, clasifica, extrae o traduce a partir de otros campos (también PDF e imágenes).', supportsUnique: false, keywords: 'inteligencia artificial resumir traducir clasificar automatico chatgpt' },
     // v0.1.291.
-    { slug: 'time_tracked', label: 'Tiempo registrado', description: 'Suma el tiempo cargado en el registro (cronómetro y entradas a mano).', supportsUnique: false },
+    { slug: 'time_tracked', label: 'Tiempo registrado', description: 'Suma el tiempo cargado en el registro (cronómetro y entradas a mano).', supportsUnique: false, keywords: 'cronometro horas reloj trabajado' },
     // A9.
-    { slug: 'checklist_progress', label: 'Progreso del checklist', description: 'Porcentaje de ítems hechos en los checklists del registro.', supportsUnique: false },
+    { slug: 'checklist_progress', label: 'Progreso del checklist', description: 'Porcentaje de ítems hechos en los checklists del registro.', supportsUnique: false, keywords: 'tareas pendientes avance subtareas lista' },
     // v0.1.300 — ID automático y columnas de sistema.
-    { slug: 'autonumber', label: 'ID automático', description: 'Un código que se asigna solo al crear cada registro: TCK-0001, PED-2026-0042.', supportsUnique: false },
-    { slug: 'created_at', label: 'Fecha de creación', description: 'Cuándo se creó el registro. Se llena solo.', supportsUnique: false },
-    { slug: 'updated_at', label: 'Última modificación', description: 'Cuándo se cambió el registro por última vez. Se llena solo.', supportsUnique: false },
-    { slug: 'created_by', label: 'Creado por', description: 'Quién creó el registro. Se llena solo.', supportsUnique: false },
-    { slug: 'updated_by', label: 'Modificado por', description: 'Quién cambió el registro por última vez. Se llena solo.', supportsUnique: false },
+    { slug: 'autonumber', label: 'ID automático', description: 'Un código que se asigna solo al crear cada registro: TCK-0001, PED-2026-0042.', supportsUnique: false, keywords: 'consecutivo numeracion codigo folio radicado serie numero automatico' },
+    { slug: 'created_at', label: 'Fecha de creación', description: 'Cuándo se creó el registro. Se llena solo.', supportsUnique: false, keywords: 'alta registro ingreso' },
+    { slug: 'updated_at', label: 'Última modificación', description: 'Cuándo se cambió el registro por última vez. Se llena solo.', supportsUnique: false, keywords: 'actualizado editado cambio' },
+    { slug: 'created_by', label: 'Creado por', description: 'Quién creó el registro. Se llena solo.', supportsUnique: false, keywords: 'autor quien' },
+    { slug: 'updated_by', label: 'Modificado por', description: 'Quién cambió el registro por última vez. Se llena solo.', supportsUnique: false, keywords: 'editor quien' },
     // Campo «Botón» (A5).
     // C5 — Aprobaciones.
-    { slug: 'approval', label: 'Aprobación', description: 'Muestra el estado de la aprobación del registro (pendiente, aprobada, rechazada…). Se filtra y agrupa.', supportsUnique: false },
-    { slug: 'button', label: 'Botón', description: 'Un click abre WhatsApp o un enlace, marca como pagado, corre una automatización o genera un PDF.', supportsUnique: false },
+    { slug: 'approval', label: 'Aprobación', description: 'Muestra el estado de la aprobación del registro (pendiente, aprobada, rechazada…). Se filtra y agrupa.', supportsUnique: false, keywords: 'aprobar autorizar visto bueno' },
+    { slug: 'button', label: 'Botón', description: 'Un click abre WhatsApp o un enlace, marca como pagado, corre una automatización o genera un PDF.', supportsUnique: false, keywords: 'accion click enviar whatsapp' },
 ];
 
 /** Tipos que NO viven en la columna de datos (referencias / derivados). */
@@ -180,6 +185,7 @@ export function fieldTypeLabel(type: string): string {
  */
 export const IMAGE_FIELD_KIND = 'image';
 const IMAGE_FIELD_LABEL = 'Imagen';
+const IMAGE_FIELD_KEYWORDS = 'foto fotos fotografia logo picture imagenes avatar galeria';
 const IMAGE_FIELD_DESCRIPTION = 'Fotos y logos: se ven como miniatura en la tabla, la ficha y las tarjetas.';
 
 export function fieldKindOf(field: { type: string; config?: unknown }): string {
@@ -212,6 +218,8 @@ export interface FieldTypeOption {
     type: FieldTypeSlug;
     label: string;
     description: string;
+    /** Otras palabras con las que se busca. */
+    keywords: string;
     /** Config con la que nace (sólo «Imagen»: `{ only_images: true }`). */
     config?: Record<string, unknown>;
 }
@@ -232,14 +240,27 @@ export const POPULAR_FIELD_TYPES: readonly string[] = [
 ];
 
 export const FIELD_TYPE_OPTIONS: FieldTypeOption[] = ENTRIES.flatMap((e): FieldTypeOption[] => {
-    const option: FieldTypeOption = { key: e.slug, type: e.slug, label: e.label, description: e.description };
+    const option: FieldTypeOption = { key: e.slug, type: e.slug, label: e.label, description: e.description, keywords: e.keywords };
     // v0.1.426 — «Imagen» va justo antes de «Archivo»: es lo que se busca para fotos.
     if (e.slug !== 'file') return [option];
     return [
-        { key: IMAGE_FIELD_KIND, type: 'file', label: IMAGE_FIELD_LABEL, description: IMAGE_FIELD_DESCRIPTION, config: { only_images: true } },
+        { key: IMAGE_FIELD_KIND, type: 'file', label: IMAGE_FIELD_LABEL, description: IMAGE_FIELD_DESCRIPTION, keywords: IMAGE_FIELD_KEYWORDS, config: { only_images: true } },
         option,
     ];
 });
+
+/**
+ * v0.1.525 — Buscador de tipos: sin importar tildes, mayúsculas ni plurales, y
+ * por cómo lo llama la gente. Antes «telefono», «precio» o «desplegable» no
+ * encontraban nada.
+ */
+export function searchFieldTypes(options: readonly FieldTypeOption[], query: string): FieldTypeOption[] {
+    const words = searchTokens(query);
+    return options.filter((o) => {
+        const text = foldSearchText(`${o.label} ${o.description} ${o.keywords} ${o.key}`);
+        return words.every((w) => text.includes(w) || (w.length >= 5 && text.includes(w.replace(/e?s$/, ''))));
+    });
+}
 
 /** La opción del catálogo que corresponde a un campo (o a un tipo + config). */
 export function fieldTypeOptionOf(field: { type: string; config?: unknown }): FieldTypeOption | undefined {

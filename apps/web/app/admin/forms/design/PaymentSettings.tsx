@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import { COLLECTION_CURRENCY_OPTIONS, COLLECTION_PROVIDER_LABEL, collectionCurrencyError, collectionCurrencyFor, type FormConfig, type FormPaymentSource } from '@imagina-base/shared';
 
+import { NumberInput } from '@/components/fields/NumberInput';
 import { Input } from '@/components/ui/input';
 import { api } from '@/cloud/session';
 import { __ } from '@/lib/i18n';
@@ -34,11 +35,7 @@ function connectionOptionLabel(name: string, provider: string, test: boolean): s
     return label;
 }
 
-const toAmount = (raw: string): number | null => {
-    if (raw.trim() === '') return null;
-    const n = Number(raw);
-    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
-};
+const toAmount = (n: number | null): number | null => (n !== null && n >= 0 ? Math.round(n * 100) / 100 : null);
 
 /**
  * v0.1.361 — Cobrar al enviar: con la conexión de cobro del equipo (Mercado
@@ -149,12 +146,10 @@ export function PaymentSettings({ config, fields, onChange }: { config: FormConf
 
                         {p.source === 'fixed' && (
                             <Field label={__('Monto')}>
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    step="any"
-                                    value={p.amount ?? ''}
-                                    onChange={(e) => set({ amount: toAmount(e.target.value) })}
+                                <NumberInput
+                                    value={p.amount}
+                                    onChange={(n) => set({ amount: toAmount(n) })}
+                                    onInvalid={() => set({ amount: null })}
                                     data-testid="form-payment-amount"
                                 />
                             </Field>
@@ -200,10 +195,10 @@ export function PaymentSettings({ config, fields, onChange }: { config: FormConf
                                     </Field>
                                     <div className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-2">
                                         <Field label={__('Mínimo')}>
-                                            <Input type="number" min={0} step="any" value={p.min ?? ''} onChange={(e) => set({ min: toAmount(e.target.value) })} data-testid="form-payment-min" />
+                                            <NumberInput value={p.min} onChange={(n) => set({ min: toAmount(n) })} onInvalid={() => set({ min: null })} data-testid="form-payment-min" />
                                         </Field>
                                         <Field label={__('Máximo')}>
-                                            <Input type="number" min={0} step="any" value={p.max ?? ''} onChange={(e) => set({ max: toAmount(e.target.value) })} data-testid="form-payment-max" />
+                                            <NumberInput value={p.max} onChange={(n) => set({ max: toAmount(n) })} onInvalid={() => set({ max: null })} data-testid="form-payment-max" />
                                         </Field>
                                     </div>
                                 </>

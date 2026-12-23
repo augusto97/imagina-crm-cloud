@@ -1,7 +1,7 @@
 import { useRecordActivity } from '@/hooks/useActivity';
 import { useComments } from '@/hooks/useComments';
 import { __, sprintf } from '@/lib/i18n';
-import { parseUtcDate } from '@/lib/utcDate';
+import { daysFromToday } from '@/lib/calendarDay';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
 
@@ -89,8 +89,8 @@ function autoMetric(
 }
 
 function daysSince(iso: string | null | undefined): number | null {
-    if (!iso) return null;
-    const t = parseUtcDate(iso).getTime();
-    if (Number.isNaN(t)) return null;
-    return Math.max(0, Math.floor((Date.now() - t) / 86_400_000));
+    // v0.1.525 — días del calendario: lo de anoche es «Ayer», no «Hoy» por
+    // llevar menos de 24 horas.
+    const d = iso ? daysFromToday(iso) : null;
+    return d === null ? null : Math.max(0, -d);
 }

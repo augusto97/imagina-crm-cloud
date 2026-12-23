@@ -8,6 +8,7 @@ import {
     useEmailSignature,
     useUpdateEmailSignature,
 } from '@/hooks/useEmailSignature';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { CardTitle } from '@/components/ui/card';
 import { __ } from '@/lib/i18n';
 import { sanitizeHtml } from '@/lib/sanitize';
@@ -34,6 +35,8 @@ export function EmailSignatureCard(): JSX.Element {
     const [draft, setDraft] = useState('');
     const [dirty, setDirty] = useState(false);
     const [mode, setMode] = useState<'visual' | 'html'>('visual');
+    // v0.1.525 — cambiar de sección con la firma a medias pregunta antes.
+    useUnsavedChangesGuard(dirty, __('Tu firma tiene cambios sin guardar. Si sales ahora, se pierden.'));
 
     useEffect(() => {
         if (query.data !== undefined && !dirty) {

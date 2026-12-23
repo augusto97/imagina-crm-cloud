@@ -350,7 +350,12 @@ export class SignaturesService {
     ): Promise<{ matched: number; byStatus: Partial<Record<SignatureRequestStatus, number>>; rows: Array<SignatureRequestDto & { record_title: string }> }> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const fields = await this.fields.listByListId(tenantId, list.id);
-        const titleId = resolveTitleFieldId(fields.map((f) => ({ id: f.id, type: f.type as FieldType })), list.settings);
+        // v0.1.525 — el título, sin los campos que quien pregunta no ve.
+        const hidden = await this.fields.hiddenSlugsFor(tenantId, list, fields, actor);
+        const titleId = resolveTitleFieldId(
+            fields.filter((f) => !hidden.has(f.slug)).map((f) => ({ id: f.id, type: f.type as FieldType })),
+            list.settings,
+        );
         const limit = Math.min(Math.max(opts.limit ?? 30, 1), 100);
         const base = await this.base(tenantId);
         return this.tenantDb.withTenant(tenantId, async (tx) => {

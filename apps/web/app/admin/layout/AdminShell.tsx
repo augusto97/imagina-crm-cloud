@@ -127,7 +127,7 @@ export function AdminShell(): JSX.Element {
                     {/* v0.1.261 — sin ancho máximo: el área de trabajo ocupa toda
                         la ventana, como ClickUp (las páginas de formularios
                         —Ajustes, sincronizaciones— ponen su propio tope). */}
-                    <div className="imcrm-w-full">
+                    <div className="imcrm-w-full imcrm-pb-[var(--imcrm-float-gap,0px)]">
                         {/* Una pantalla que falla no se lleva el menú ni la barra. */}
                         <SafeOutlet />
                     </div>

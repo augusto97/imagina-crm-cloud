@@ -27,6 +27,7 @@ export function useDismissLayoutHint() {
     const qc = useQueryClient();
     const tenantId = useSession((s) => s.activeTenantId);
     return useMutation({
+        meta: { errorNotice: false },
         mutationFn: async (listId: number): Promise<LayoutHints> =>
             readLayoutHints((await api.post<LayoutHints>('/me/layout-hints/dismiss', { list_id: listId })).data),
         onMutate: (listId) => {

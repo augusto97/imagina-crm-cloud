@@ -5,6 +5,7 @@ import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { withAffixes } from '@/lib/affixes';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import type { WidgetSpec } from '@/types/dashboard';
 
 import { WidgetError } from './WidgetError';
@@ -43,7 +44,7 @@ export function GaugeWidget({ dashboardId, widget }: GaugeWidgetProps): JSX.Elem
             <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center imcrm-min-h-0">
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : data.data && 'value' in data.data ? (
                     <div className="imcrm-flex imcrm-h-full imcrm-w-full imcrm-flex-col imcrm-items-center imcrm-justify-center imcrm-gap-1 imcrm-min-h-0">

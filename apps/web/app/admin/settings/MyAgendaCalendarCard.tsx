@@ -14,6 +14,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { api } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 /**
@@ -203,7 +204,7 @@ export function MyAgendaCalendarCard(): JSX.Element {
             )}
 
             {q.isLoading && <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>}
-            {q.isError && <p className="imcrm-text-sm imcrm-text-destructive">{errText(q.error)}</p>}
+            {loadFailed(q) && <p className="imcrm-text-sm imcrm-text-destructive">{errText(q.error)}</p>}
 
             {d && !d.connection && (
                 <Card>

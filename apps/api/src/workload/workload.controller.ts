@@ -134,10 +134,10 @@ function parseFilter(v: unknown): FilterGroup | undefined {
     try {
         raw = JSON.parse(v);
     } catch {
-        throw badRequest('invalid_filter', 'filter_tree debe ser JSON');
+        throw badRequest('invalid_filter', 'El filtro no se pudo leer. Quítalo y vuelve a armarlo.');
     }
     const parsed = filterTreeSchema.safeParse(raw);
-    if (!parsed.success) throw badRequest('invalid_filter', 'filter_tree inválido');
+    if (!parsed.success) throw badRequest('invalid_filter', 'El filtro no es válido. Quítalo y vuelve a armarlo.');
     return parsed.data;
 }
 

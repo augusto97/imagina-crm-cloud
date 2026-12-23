@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { effortLevelsForChoice } from '@/lib/aiModels';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * Consola de plataforma → Asistente IA (ADR-S21). El operador decide:
@@ -92,7 +93,7 @@ export function PlatformAiCard(): JSX.Element | null {
         onError: (err) => setNotice({ kind: 'err', text: err instanceof Error ? err.message : __('No se pudo probar') }),
     });
 
-    if (q.isError) return null;
+    if (loadFailed(q)) return null;
     const s = q.data;
 
     return (

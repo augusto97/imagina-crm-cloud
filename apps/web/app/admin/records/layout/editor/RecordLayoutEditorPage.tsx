@@ -6,6 +6,7 @@ import { useFields } from '@/hooks/useFields';
 import { useList } from '@/hooks/useLists';
 import { useRecord, useRecords } from '@/hooks/useRecords';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import type { RecordEntity } from '@/types/record';
 
 import { safeDesignBack } from '../recordModalMode';
@@ -32,7 +33,7 @@ export function RecordLayoutEditorPage(): JSX.Element {
     const wanted = useRecord(list.data?.id, recordId);
     const sample = useRecords(recordId === undefined || wanted.isError ? list.data?.id : undefined, { page: 1, per_page: 1 });
 
-    if (list.isError) {
+    if (loadFailed(list)) {
         return <p className="imcrm-p-6 imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar la lista.')}</p>;
     }
     if (!list.data || !fields.data || sample.isLoading || (recordId !== undefined && wanted.isLoading)) return <Loading />;

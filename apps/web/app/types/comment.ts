@@ -1,4 +1,4 @@
-import type { CommentReactionSummary } from '@imagina-base/shared';
+import type { CommentNotNotified, CommentReactionSummary, CommentVisibility } from '@imagina-base/shared';
 
 export type CommentKind = 'note' | 'call' | 'email' | 'meeting';
 
@@ -37,8 +37,8 @@ export interface CommentEntity {
     parent_id: number | null;
     content: string;
     metadata: CommentMetadata;
-    /** `client` = el cliente también lo ve en su portal. */
-    visibility?: 'internal' | 'client';
+    /** `client` = el cliente también lo ve en su portal; `guest` = la persona invitada de afuera también (v0.1.525). */
+    visibility?: CommentVisibility;
     /** Lo escribió el cliente desde su portal (no un miembro del equipo). */
     from_client?: boolean;
     /** Nombre del autor cuando es un cliente (el directorio del equipo no lo tiene). */
@@ -53,11 +53,13 @@ export interface CommentEntity {
     assigned_to?: number | null;
     resolved_at?: string | null;
     resolved_by?: number | null;
+    /** v0.1.525 — al publicar: mencionados a los que no les llega el aviso (no pueden ver el registro). */
+    not_notified?: CommentNotNotified[];
 }
 
 export interface CreateCommentInput {
     content: string;
     parent_id?: number | null;
     metadata?: CommentMetadata;
-    visibility?: 'internal' | 'client';
+    visibility?: CommentVisibility;
 }

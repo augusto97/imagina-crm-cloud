@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CardTitle } from '@/components/ui/card';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 /**
@@ -62,7 +63,7 @@ export function AuditLogPanel(): JSX.Element | null {
 
     // Se auto-oculta si el backend responde 403 (no admin) — mismo patrón que
     // el resto de los paneles gateados.
-    if (!isAdmin || query.isError) return null;
+    if (!isAdmin || loadFailed(query)) return null;
 
     const entries = query.data?.pages.flatMap((p) => p.data) ?? [];
 

@@ -27,6 +27,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { __, sprintf } from '@/lib/i18n';
 import { foldText } from '@/lib/folderSections';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 /**
@@ -36,7 +37,7 @@ import { cn } from '@/lib/utils';
  */
 export function PlatformHelpCard(): JSX.Element {
     const q = usePlatformHelp();
-    if (q.isError) return <p className="imcrm-text-sm imcrm-text-destructive">{String(q.error)}</p>;
+    if (loadFailed(q)) return <p className="imcrm-text-sm imcrm-text-destructive">{String(q.error)}</p>;
     if (!q.data) {
         return (
             <Card>

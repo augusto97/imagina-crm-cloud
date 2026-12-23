@@ -9,14 +9,15 @@ import { Label } from '@/components/ui/label';
 import { useCreateField, useFields, useUpdateField } from '@/hooks/useFields';
 import { useFieldTypes } from '@/hooks/useFieldTypes';
 import { ApiError } from '@/lib/api';
-import { formulaConversionNote, riskOf } from '@/lib/fieldTypeMigration';
-import { formulaConfigFromComputed } from './formula/formulaConvert';
+import { cleanFieldConfig } from '@/lib/fieldOptions';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity, FieldTypeSlug } from '@/types/field';
 
+import { FieldConversionNotice } from './FieldConversionNotice';
 import { FieldTypeSelect } from './FieldTypeSelect';
 import { SlugEditor } from './SlugEditor';
+import { configForType, useFieldConversion } from './useFieldConversion';
 import type { ManagedFieldLock } from '@imagina-base/shared';
 import { ManagedFieldNote, StoreFieldNote } from '@/admin/records/StoreColumnBadge';
 
@@ -27,10 +28,9 @@ import { ManagedFieldNote, StoreFieldNote } from '@/admin/records/StoreColumnBad
  * - config específica del tipo (delegada a `<FieldConfigEditor />`)
  *
  * En modo edición (cuando `field` está presente):
- * - El selector de tipo permite cambiar a tipos compatibles
- *   (definidos en `app/lib/fieldTypeMigration.ts` y validados en
- *   backend por `FieldTypeMigration`). Las transiciones con pérdida
- *   muestran badge de riesgo en la opción y un warning antes de submit.
+ * - El selector de tipo permite cambiar a los tipos que el servidor sabe
+ *   convertir, dice cuántos valores se conservan y confirma si se pierde algo
+ *   (`useFieldConversion`).
  * - Los demás atributos siguen siendo editables.
  */
 interface FieldDialogProps {
@@ -69,6 +69,7 @@ export function FieldDialog({
     const [isUnique, setIsUnique] = useState(false);
     const [config, setConfig] = useState<Record<string, unknown>>({});
     const [submitError, setSubmitError] = useState<string | null>(null);
+    const { state: conversion, confirmConversion } = useFieldConversion(listId, isEdit ? field : null, type, config);
 
     // Pre-llenar / resetear al abrir el dialog. Importante: `create` y
     // `update` (hooks de TanStack Query) cambian de referencia en cada
@@ -115,13 +116,10 @@ export function FieldDialog({
         }
     }, [supportsUnique, isUnique]);
 
-    // Cuando cambia el tipo, reseteamos config para evitar arrastrar
-    // claves de un tipo previo (ej. options al pasar de select a number).
+    // Cada tipo arranca con SU config (no se arrastran claves del anterior).
     const handleTypeChange = (next: FieldTypeSlug | ''): void => {
         setType(next);
-        // Fórmulas (A1): «Convertir en fórmula» arranca con la fórmula
-        // equivalente al calculado, para revisarla.
-        setConfig(next === 'formula' && field?.type === 'computed' ? formulaConfigFromComputed(field.config ?? {}, listFields.data ?? []) : {});
+        setConfig(configForType(isEdit ? field : null, next, listFields.data ?? []));
     };
 
     const handleSubmit = async (e: React.FormEvent): Promise<void> => {
@@ -129,20 +127,13 @@ export function FieldDialog({
         if (!type) return;
         setSubmitError(null);
 
-        // Si el usuario está cambiando el tipo en modo edición,
-        // confirmamos antes de submitear cuando el riesgo es
-        // `destructive` (ej. multi_select → select pierde N-1 valores).
-        if (isEdit && field && type !== field.type) {
-            const risk = riskOf(field.type, type);
-            if (risk === 'destructive') {
-                const ok = window.confirm(
-                    __(
-                        'Esta conversión puede perder datos en los registros existentes. ¿Continuar?',
-                    ),
-                );
-                if (! ok) return;
-            }
+        const cleaned = cleanFieldConfig(type, config);
+        if (!storeField && !cleaned.ok) {
+            setSubmitError(cleaned.message);
+            return;
         }
+        const finalConfig = cleaned.ok ? cleaned.config : config;
+        if (!storeField && !(await confirmConversion())) return;
 
         try {
             if (isEdit && field && storeField) {
@@ -158,7 +149,7 @@ export function FieldDialog({
                         ...(type !== field.type ? { type } : {}),
                         is_required: isRequired,
                         is_unique: isUnique,
-                        config,
+                        config: finalConfig,
                     },
                 });
             } else {
@@ -168,7 +159,7 @@ export function FieldDialog({
                     slug: slug || undefined,
                     is_required: isRequired,
                     is_unique: isUnique,
-                    config,
+                    config: finalConfig,
                 });
             }
             onOpenChange(false);
@@ -236,14 +227,15 @@ export function FieldDialog({
                                 {storeField ? null : (
                                     <>
                                         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-                                            <Label>{__('Tipo')}</Label>
+                                            <Label htmlFor="field-type">{__('Tipo')}</Label>
                                             <FieldTypeSelect
+                                                id="field-type"
                                                 value={type}
                                                 onChange={handleTypeChange}
                                                 editingFromType={isEdit && field ? field.type : undefined}
                                             />
                                             {isEdit && field && type !== '' && type !== field.type && (
-                                                <TypeChangeWarning fromType={field.type} toType={type} />
+                                                <FieldConversionNotice from={field.type} to={type} state={conversion} />
                                             )}
                                         </div>
 
@@ -345,41 +337,5 @@ function ColumnTitle({ children }: { children: React.ReactNode }): JSX.Element {
         <p className="imcrm-text-[11px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
             {children}
         </p>
-    );
-}
-
-function TypeChangeWarning({
-    fromType,
-    toType,
-}: {
-    fromType: string;
-    toType: string;
-}): JSX.Element | null {
-    const formulaNote = formulaConversionNote(fromType, toType);
-    if (formulaNote) {
-        return (
-            <div className="imcrm-mt-1 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-muted-foreground">
-                {formulaNote}
-            </div>
-        );
-    }
-    const risk = riskOf(fromType, toType);
-    if (risk === null || risk === 'safe') {
-        // safe = sin warning. null no debería pasar porque el dropdown
-        // filtra por allowedTargetsFor.
-        return null;
-    }
-    const palette = risk === 'destructive'
-        ? 'imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-text-destructive'
-        : 'imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-text-warning-foreground';
-    const message = risk === 'destructive'
-        ? __('Esta conversión perderá información en los registros existentes (ej. multi_select → select solo conserva el primer valor).')
-        : __('Esta conversión puede modificar algunos valores existentes (ej. truncar a 255 caracteres o descartar la hora).');
-
-    return (
-        <div className={cn('imcrm-mt-1 imcrm-rounded-md imcrm-border imcrm-px-3 imcrm-py-2 imcrm-text-xs', palette)}>
-            <strong>{__('Atención:')}</strong> {message}{' '}
-            {__('Antes de continuar, considera hacer un export por seguridad.')}
-        </div>
     );
 }

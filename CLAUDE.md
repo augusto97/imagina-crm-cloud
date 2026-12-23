@@ -12,7 +12,7 @@
 >   estado actual, hilos abiertos y bitácora. Al empezar una sesión se leen
 >   sus §0–§9 y el comienzo de §10; el resto se busca. **Se actualiza en cada
 >   release.**
-> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S126). Fuente de
+> - **`STANDALONE.md`** — la arquitectura y los ADRs (S01–S127). Fuente de
 >   verdad de las decisiones técnicas: buscar el ADR del módulo que se toca
 >   (§7 de este archivo dice cuál). No contradecirlo sin proponer un ADR nuevo.
 > - **`docs/historial.md`** — qué se hizo en cada versión hasta v0.1.475, con
@@ -203,7 +203,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 `lib/cloud/client.ts`), shapes y lógica pura compartida en
 `packages/shared/src/` (`schemas/`, `field-types/`, `templates/`, `help/`,
 `whats-new/`…). Migraciones: `apps/api/src/db/migrations/NNNN_*.sql` +
-`meta/_journal.json` (última: **0151**).
+`meta/_journal.json` (última: **0152**).
 
 | Área | Módulos API | Front | ADR |
 |---|---|---|---|
@@ -268,6 +268,8 @@ futuro, se agrega aquí en UNA línea.
 - Editor de texto (TipTap): un cambio cuenta sólo si el editor tiene el foco o viene de la UI (`applyUiEdit`); si no, abrir una ficha borraba descripciones (v0.1.133, 135).
 - CSS: `text-overflow` no aplica a contenedores flex (v0.1.144); `position: sticky` se pega al scroll container más cercano (v0.1.192-193); un `transform` crea contexto de apilado → flotantes por portal (v0.1.146); `scrollbar-width` apaga `::-webkit-scrollbar` (v0.1.147); el `preflight` de Tailwind está apagado: los márgenes del navegador (`fieldset`, `legend`…) se limpian en la base de `globals.css` (v0.1.519); clases repetidas en el CSS de las páginas públicas chocan (v0.1.424, lo vigila `shop-page-css.spec`).
 - Al imprimir, el ancho de la hoja cambia los media queries y la app se remontaba en su versión de celular → `useMediaQuery` conserva su respuesta mientras imprime (v0.1.521).
+- `lib/api.ts` entrega `updated_at` sin la «Z»: para mandarlo como versión (`expected_updated_at`) va por `versionOf()` (v0.1.525).
+- Un `<form>` cuyos campos se cierran al perder el foco (la ficha) lleva `noValidate`: la validación del navegador frenaba el envío sin mostrar nada (v0.1.525).
 - Copiar al portapapeles: siempre `copyText` (`lib/copyText.ts`): `navigator.clipboard` no existe fuera de HTTPS y falla sin avisar (v0.1.519).
 - Fechas: nunca `+ 'Z'` a ciegas → `parseUtcDate`; fecha y hora viaja como instante UTC; «hoy» siempre en la zona de la empresa (v0.1.210, 252, 263).
 - Números: se leen con el formato de la empresa (`parseLooseAmount` y el lector de la empresa): «1.500.000» es un millón y medio (v0.1.205, 451).
@@ -300,5 +302,5 @@ futuro, se agrega aquí en UNA línea.
 - La auto-actualización no toca nginx/Caddy/systemd/`.env`: las correcciones viajan dentro de la app (v0.1.186, 227).
 - Una pestaña abierta pide chunks de la versión anterior: `deploy.sh` copia sus assets (14 días); sin eso, 404 → recarga sola (v0.1.501).
 - Los servicios corren con `UMask=0077`: lo que sirve nginx/Caddy (`web/`) lo deja legible `deploy.sh` (v0.1.514).
-- En los workflows (`set -o pipefail`) nada de `x | grep -q`: grep sale antes y `x` falla con «write error» al azar → leer a una variable y `grep -q … <<<"$VAR"` (v0.1.517).
+- En los workflows y en `deploy/*.sh` (`set -o pipefail`) nada de `x | grep -q` ni `x | awk '… exit'`: el de la derecha sale antes y `x` falla con «write error» al azar → leer a una variable y `grep -q … <<<"$VAR"` (v0.1.517).
 - La poda de versiones viejas la hace la versión nueva al arrancar (el `restart` mata a `finalize.sh`) (v0.1.278). La carpeta del WAL de Postgres necesita dueño postgres (v0.1.337).

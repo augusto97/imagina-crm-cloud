@@ -20,10 +20,12 @@ import { RECORD_AI_REWRITE_META, RECORD_AI_TEXT_MAX, markdownToRichDoc, resolveE
 import { useRecordAiGate } from '@/admin/records/ai/RecordAi';
 import { api } from '@/cloud/session';
 import { usePlanModuleOff } from '@/components/PlanModuleNotice';
+import { useToastOptional } from '@/components/ui/toast';
 import { FLOATING_MENU_ATTR } from '@/lib/escapeGuard';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
+import { useUploadTracker } from '../pendingUploads';
 import { AI_REWRITE_GROUPS, AiWritePanel, type AiWriteRequest } from './AiWritePanel';
 import { SubtaskPrompt } from './SubtaskPrompt';
 import { RecordPickerDialog } from './RecordPickerDialog';
@@ -34,6 +36,11 @@ import { filterCommands, type SlashCommand } from './slashCommands';
 
 interface DescriptionEditorProps {
     value: JSONContent | null;
+    /**
+     * v0.1.525 — Sube cuando `value` trae una versión del servidor que hay que
+     * mostrar en el editor ya montado (no hay cambios propios que perder).
+     */
+    reseed?: number;
     editable: boolean;
     /** Lista del registro: arranca seleccionada al mencionar otro registro. */
     listSlug?: string;
@@ -89,6 +96,7 @@ interface UrlPromptState {
  */
 export function DescriptionEditor({
     value,
+    reseed = 0,
     editable,
     listSlug,
     recordId,
@@ -101,6 +109,9 @@ export function DescriptionEditor({
     const fileInput = useRef<HTMLInputElement>(null);
     const [uploadKind, setUploadKind] = useState<'image' | 'file'>('file');
     const [uploading, setUploading] = useState(false);
+    // v0.1.525 — una imagen subiendo cuenta como cambio sin guardar.
+    const uploads = useUploadTracker();
+    const toast = useToastOptional();
     const [pickRecord, setPickRecord] = useState(false);
     /**
      * Inserciones que hace la propia UI (mención, archivo, embed, subtarea).
@@ -109,6 +120,8 @@ export function DescriptionEditor({
      * sin esta marca el bloque recién insertado NO se guardaba.
      */
     const uiEdit = useRef(false);
+    /** Mientras entra una versión del servidor, los cambios no son de la persona. */
+    const seeding = useRef(false);
     /** Título tipeado de la subtarea a crear (null = diálogo cerrado). */
     const [newSubtask, setNewSubtask] = useState<string | null>(null);
     const [userQuery, setUserQuery] = useState<string | null>(null);
@@ -311,7 +324,7 @@ export function DescriptionEditor({
                 },
             },
             onUpdate: ({ editor: ed }) => {
-                onChange(isDocEmpty(ed) ? null : ed.getJSON(), ed.isFocused || uiEdit.current);
+                onChange(isDocEmpty(ed) ? null : ed.getJSON(), !seeding.current && (ed.isFocused || uiEdit.current));
                 syncSlash(ed);
             },
             onSelectionUpdate: ({ editor: ed }) => syncSlash(ed),
@@ -419,17 +432,32 @@ export function DescriptionEditor({
      * archivo), la respuesta del autosave anterior volvía a montar el
      * documento viejo y se perdía lo insertado. Mientras el editor está
      * montado, la fuente de verdad es lo que hay en pantalla; lo que llega del
-     * servidor sólo importa al cambiar de registro (y ahí el componente se
-     * remonta con `key`).
+     * servidor sólo entra al cambiar de registro (y ahí el componente se
+     * remonta con `key`) o cuando quien lo monta sabe que no hay cambios
+     * propios (`reseed`, v0.1.525: antes la versión de otra persona no se veía
+     * y el guardado siguiente la borraba).
      */
-    const seeded = useRef(false);
+    const seeded = useRef<number | null>(null);
     useEffect(() => {
-        if (!editor || seeded.current) return;
-        seeded.current = true;
-        if (value === null) return;
+        if (!editor || seeded.current === reseed) return;
+        const first = seeded.current === null;
+        seeded.current = reseed;
+        if (first && value === null) return;
         if (JSON.stringify(editor.getJSON()) === JSON.stringify(value)) return;
-        editor.commands.setContent(value, { emitUpdate: false });
-    }, [editor, value]);
+        // Lo que el editor acomode al recibirlo no lo escribió nadie, aunque
+        // tenga el foco: si contara como edición, se guardaría solo.
+        seeding.current = true;
+        try {
+            const { from, to } = editor.state.selection;
+            editor.commands.setContent(value ?? '', { emitUpdate: false });
+            if (!first && editor.isFocused) {
+                const max = editor.state.doc.content.size;
+                editor.commands.setTextSelection({ from: Math.min(from, max), to: Math.min(to, max) });
+            }
+        } finally {
+            seeding.current = false;
+        }
+    }, [editor, value, reseed]);
 
     useEffect(() => {
         editor?.setEditable(editable);
@@ -656,9 +684,16 @@ export function DescriptionEditor({
                     if (file === undefined) return;
                     setUploadError(null);
                     setUploading(true);
+                    const upload = uploads.begin();
                     void api
                         .uploadFile(file)
                         .then(({ id }) => {
+                            if (upload.cancelled) return;
+                            if (editor.isDestroyed) {
+                                // Se cambió de pestaña con la subida en marcha: que no se pierda callada.
+                                toast?.error(__('El archivo subió, pero no se agregó a la descripción'), __('Cambiaste de pestaña antes de que terminara: agrégalo otra vez.'));
+                                return;
+                            }
                             applyUiEdit(() => editor
                                 .chain()
                                 .focus()
@@ -675,7 +710,10 @@ export function DescriptionEditor({
                         .catch((err: unknown) => {
                             setUploadError(err instanceof Error && err.message !== '' ? err.message : __('No se pudo subir el archivo.'));
                         })
-                        .finally(() => setUploading(false));
+                        .finally(() => {
+                            upload.done();
+                            setUploading(false);
+                        });
                 }}
             />
             {uploading && (

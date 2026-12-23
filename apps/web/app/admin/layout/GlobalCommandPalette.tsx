@@ -38,6 +38,7 @@ import { copyText } from '@/lib/copyText';
 import { dashboardColor, dashboardIcon } from '@/lib/dashboardIcon';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { DEFAULT_DASHBOARD_ICON, DEFAULT_LIST_ICON, listColor, listIcon, type ListIconComponent } from '@/lib/listIcons';
+import { usePageCommands } from '@/lib/pageCommands';
 import { paletteMatches, paletteRank } from '@/lib/paletteSearch';
 import { moduleEnabled } from '@/lib/cloudFeatures';
 import { CAP, useCan } from '@/lib/permissions';
@@ -129,6 +130,7 @@ export function GlobalCommandPalette({
     // Fase 7 — las guías de Ayuda y sus dos accesos («Abrir la ayuda», recorrido).
     const helpCommands = usePaletteHelpCommands(query, open);
     const typing = query.trim() !== '';
+    const pageCommands = usePageCommands();
 
     const folderName = useMemo(() => {
         const map = new Map<number, string>();
@@ -162,13 +164,22 @@ export function GlobalCommandPalette({
             }
         }
 
+        // v0.1.525 — lo que se puede hacer en la lista abierta (importar,
+        // exportar…), antes que las guías que sólo cuentan cómo.
+        if (typing && pageCommands) {
+            for (const c of pageCommands.commands) {
+                if (c.disabled || !paletteMatches(`${c.label} ${c.keywords ?? ''}`, q)) continue;
+                out.push({ id: `page-${c.id}`, label: c.label, description: c.hint, icon: c.icon, section: pageCommands.section, action: c.run });
+            }
+        }
+
         // Registros de la búsqueda del servidor (sólo cuando se escribe).
         if (typing && debounced.trim() === q && records.data) {
             for (const hit of records.data) {
                 out.push({
                     id: `record-${hit.record_id}`,
                     label: hit.title || sprintf(__('Registro #%d'), hit.record_id),
-                    description: sprintf(__('Registro · %s'), hit.list_name),
+                    description: hit.match ? `${sprintf(__('Registro · %s'), hit.list_name)} · ${hit.match}` : sprintf(__('Registro · %s'), hit.list_name),
                     icon: listIcon(hit.list_icon) ?? DEFAULT_LIST_ICON,
                     iconColor: listColor(hit.list_color),
                     section: __('Registros'),
@@ -233,7 +244,8 @@ export function GlobalCommandPalette({
         if (create && canCreateRecords && lists.data) {
             const rest = create[2]!.trim();
             const targets = lists.data
-                .filter((list) => rest === '' || paletteMatches(list.name, rest))
+                // v0.1.525 — sólo donde sus permisos en la lista le dejan crear.
+                .filter((list) => list.my_access?.create !== false && (rest === '' || paletteMatches(list.name, rest)))
                 .sort((a, b) => paletteRank(a.name, rest) - paletteRank(b.name, rest))
                 .slice(0, 5);
             for (const list of targets) {
@@ -302,6 +314,7 @@ export function GlobalCommandPalette({
         typing,
         debounced,
         recents,
+        pageCommands,
         records.data,
         lists.data,
         folderName,

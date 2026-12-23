@@ -82,11 +82,13 @@ export function WebhooksCard(): JSX.Element {
         },
     });
     const toggle = useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el webhook') },
         mutationFn: (s: WebhookSubscriptionDto) => api.updateWebhook(s.id, { active: !s.active }),
         onSuccess: () => void invalidate(),
     });
-    const remove = useMutation({ mutationFn: (id: number) => api.deleteWebhook(id), onSuccess: () => void invalidate() });
+    const remove = useMutation({ meta: { errorNotice: __('No se pudo eliminar el webhook') }, mutationFn: (id: number) => api.deleteWebhook(id), onSuccess: () => void invalidate() });
     const rotate = useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el secreto') },
         mutationFn: (id: number) => api.rotateWebhookSecret(id),
         onSuccess: (res) => {
             setSecret(res);
@@ -94,6 +96,7 @@ export function WebhooksCard(): JSX.Element {
         },
     });
     const test = useMutation({
+        meta: { errorNotice: __('No se pudo enviar la prueba') },
         mutationFn: (id: number) => api.testWebhook(id),
         onSuccess: (res, id) => {
             setTestResult((m) => ({
@@ -308,6 +311,7 @@ function DeliveryLog({ subscription }: { subscription: WebhookSubscriptionDto })
     const key = ['webhook-deliveries', tenantId, subscription.id];
     const log = useQuery({ queryKey: key, queryFn: () => api.webhookDeliveries(subscription.id), refetchInterval: 15_000 });
     const redeliver = useMutation({
+        meta: { errorNotice: __('No se pudo reenviar') },
         mutationFn: (deliveryId: number) => api.redeliverWebhook(subscription.id, deliveryId),
         onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
     });

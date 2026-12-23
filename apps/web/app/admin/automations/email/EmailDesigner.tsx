@@ -12,6 +12,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { useToast } from '@/components/ui/toast';
 import { useEventCallback } from '@/hooks/useEventCallback';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { api } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -138,6 +139,8 @@ function DesignerBody(props: EmailDesignerProps): JSX.Element {
     const [showTemplates, setShowTemplates] = useState(Boolean(props.startWithTemplates));
     const [dragging, setDragging] = useState<DragSource | null>(null);
     const dirty = draftIsDirty(hist);
+    // v0.1.525 — también con «Atrás», al recargar o con un enlace del menú.
+    useUnsavedChangesGuard(dirty, __('Lo que cambiaste en este correo todavía no se aplicó. Si sales ahora, se pierde.'));
 
     const commit = useCallback((patch: (d: EmailDesign) => EmailDesign, key: string | null = null) => {
         setHist((h) => commitDraft(h, (d) => ({ ...d, design: patch(d.design) }), key, Date.now()));

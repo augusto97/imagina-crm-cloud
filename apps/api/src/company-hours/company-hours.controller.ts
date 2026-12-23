@@ -37,7 +37,7 @@ export class CompanyHoursController {
         if (req.tenant!.role !== 'admin') {
             throw new ForbiddenException({
                 code: 'admin_only',
-                message: 'Sólo el admin del workspace puede cambiar el horario laboral',
+                message: 'Sólo un administrador de la empresa puede cambiar el horario laboral',
                 data: { status: 403 },
             });
         }

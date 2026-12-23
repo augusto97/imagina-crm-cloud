@@ -3,6 +3,7 @@ import { Loader2, TrendingDown, TrendingUp } from 'lucide-react';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import type { WidgetSpec } from '@/types/dashboard';
 
@@ -36,7 +37,7 @@ export function StatDeltaWidget({ dashboardId, widget }: StatDeltaWidgetProps): 
             <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-gap-1.5 imcrm-min-h-0">
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-6 imcrm-w-6 imcrm-animate-spin imcrm-text-muted-foreground" />
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : data.data && 'previous' in data.data ? (
                     <Body

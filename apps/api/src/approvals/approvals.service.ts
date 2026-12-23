@@ -49,7 +49,7 @@ import { AutomationDispatcher } from '../automations/automation-dispatcher.servi
 import type { Tx } from '../db/client';
 import { automations, fields as fieldsTable, lists as listsTable, memberships, records, users, type ApprovalFlowRow, type ApprovalRequestRow } from '../db/schema';
 import { FieldsService } from '../fields/fields.service';
-import { listRowInScope, type AclSubject } from '../lists/list-acl';
+import { effectivePermissions, listRowInScope, withDependentComputed, type AclSubject } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { NotificationsService, fallbackWorkTitle } from '../notifications/notifications.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -410,7 +410,7 @@ export class ApprovalsService {
             if (!record) throw requestNotFound();
             const members = await this.loadMembers(tx, tenantId);
             const [dto] = await this.toDtos(tx, tenantId, list, fields, record, [found], actor, members);
-            return { request: dto!, list: { id: list.id, slug: list.slug, name: list.name }, record_title: recordTitle(fields, list, record) };
+            return { request: dto!, list: { id: list.id, slug: list.slug, name: list.name }, record_title: recordTitle(visibleFields(fields, list, actor), list, record) };
         });
     }
 
@@ -792,8 +792,10 @@ export class ApprovalsService {
                     listId: list.id,
                     recordId: record.id,
                     actorId: actorId > 0 ? actorId : null,
-                    title: resolvedTitle({ status, deciderName: info.decidio || null, recordTitle: recordTitle(fields, list, record), flowName: req.flowName }),
+                    title: (_: string, hidden: ReadonlySet<number>) =>
+                        resolvedTitle({ status, deciderName: info.decidio || null, recordTitle: titleWithout(hidden, fields, list, record), flowName: req.flowName }),
                     body: req.reason,
+                    ctx: noticeCtx(fields, list, record),
                 })
                 .catch((err) => this.logger.warn(`Aviso de la aprobación ${req.id} a quien la pidió: ${String(err)}`));
         }
@@ -862,8 +864,10 @@ export class ApprovalsService {
             listId: list.id,
             recordId: record.id,
             actorId: req.requestedBy,
-            title: askTitle({ requesterName, recordTitle: recordTitle(fields, list, record), flowName: req.flowName, stepIndex, steps: config.steps }),
+            title: (_: string, hidden: ReadonlySet<number>) =>
+                askTitle({ requesterName, recordTitle: titleWithout(hidden, fields, list, record), flowName: req.flowName, stepIndex, steps: config.steps }),
             body: req.note,
+            ctx: noticeCtx(fields, list, record),
             mail: {
                 actions: [
                     { label: 'Aprobar', path: `/approvals/${req.id}?d=approve`, tone: 'primary' },
@@ -950,7 +954,7 @@ export class ApprovalsService {
                     list_icon: list.icon ?? null,
                     list_color: list.color ?? null,
                     record_id: record.id,
-                    record_title: recordTitle(fieldsByList.get(list.id) ?? [], list, record),
+                    record_title: recordTitle(visibleFields(fieldsByList.get(list.id) ?? [], list, actor), list, record),
                     requested_by_name: r.requestedBy !== null ? (names.get(r.requestedBy) ?? null) : r.automationName ? `Automatización «${r.automationName}»` : null,
                     requested_at: r.requestedAt.toISOString(),
                     note: r.note,
@@ -1322,6 +1326,26 @@ function recordTitle(fields: readonly Field[], list: Pick<List, 'settings'>, rec
     const raw = titleId !== null ? record.data[jsonbKeyForField(titleId)] : null;
     if (typeof raw === 'string' && raw.trim() !== '') return raw.trim();
     return fallbackWorkTitle([...fields], record.data, record.id);
+}
+
+/**
+ * v0.1.525 — Los campos que ve quien pregunta: el título de una aprobación (y su
+ * reemplazo, el primer dato con valor) no puede salir de un campo oculto para él.
+ */
+function visibleFields(fields: readonly Field[], list: Pick<List, 'settings'>, actor: AclSubject): Field[] {
+    const slugs = effectivePermissions(list.settings, actor).fields_hidden;
+    if (slugs.length === 0) return [...fields];
+    const hidden = withDependentComputed(fields, new Set(fields.filter((f) => slugs.includes(f.slug)).map((f) => f.id)));
+    return fields.filter((f) => !hidden.has(f.id));
+}
+
+function titleWithout(hidden: ReadonlySet<number>, fields: readonly Field[], list: Pick<List, 'settings'>, record: RecordRowLite): string {
+    return recordTitle(fields.filter((f) => !hidden.has(f.id)), list, record);
+}
+
+/** El registro del aviso: con esto, cada destinatario recibe el título que ÉL ve. */
+function noticeCtx(fields: readonly Field[], list: List, record: RecordRowLite): { list: List; fields: Field[]; title: string; data: Record<string, unknown> } {
+    return { list, fields: [...fields], title: recordTitle(fields, list, record), data: record.data };
 }
 
 function noApproversMessage(step: ApprovalStep, index: number, fields: readonly Field[], record: RecordRowLite): string {

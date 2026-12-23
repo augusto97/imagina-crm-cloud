@@ -75,22 +75,6 @@ export class MeController {
         return { data: await this.me.searchUsers(tenantId(req), q ?? '', parsedLimit, req.tenant!.role) };
     }
 
-    /**
-     * Menciones al usuario en el workspace activo (la campana del topbar).
-     * Shape estilo activity: la UI muestra `changes.snippet` + `created_at`;
-     * el "no leído" es client-side (localStorage del bell).
-     */
-    @Get('mentions')
-    @UseGuards(SessionGuard, TenantGuard)
-    async mentions(
-        @Req() req: FastifyRequest,
-        @Query('limit') limit?: string,
-    ): Promise<{ data: unknown[] }> {
-        return {
-            data: await this.me.mentions(tenantId(req), req.authUserId!, Number(limit ?? 20)),
-        };
-    }
-
     /** v0.1.252 — `GET /me/users?ids=1,2,3`: varios miembros en una request. */
     @Get('users')
     @UseGuards(SessionGuard, TenantGuard)

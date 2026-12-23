@@ -394,7 +394,8 @@ export function datetimeFilterRange(value: unknown, timeZone: string = FALLBACK_
         start = zonedInstant(naive[1]!, timeZone, { h: Number(naive[2]), m: Number(naive[3]) });
     } else {
         const t = Date.parse(v);
-        if (!Number.isFinite(t)) return null;
+        // Un año de cinco cifras («+012026-…») se lee en JS pero no en Postgres.
+        if (!Number.isFinite(t) || /^[+-]/.test(v)) return null;
         start = new Date(Math.floor(t / 60_000) * 60_000);
     }
     if (!Number.isFinite(start.getTime())) return null;

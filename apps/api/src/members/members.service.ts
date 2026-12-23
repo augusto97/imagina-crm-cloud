@@ -183,7 +183,7 @@ export class MembersService {
             if (targetUserId === actingUserId) {
                 throw new ForbiddenException({
                     code: 'cannot_remove_self',
-                    message: 'No puedes quitarte a ti mismo del workspace',
+                    message: 'No puedes quitarte a ti mismo de la empresa',
                     data: { status: 403 },
                 });
             }
@@ -204,7 +204,7 @@ export class MembersService {
         if (admins <= 1) {
             throw new ConflictException({
                 code: 'last_admin',
-                message: 'El workspace debe conservar al menos un admin',
+                message: 'La empresa debe conservar al menos un administrador',
                 data: { status: 409 },
             });
         }
@@ -236,7 +236,7 @@ function agencyMember() {
 function notMember(userId: number) {
     return new ConflictException({
         code: 'not_member',
-        message: `El usuario ${userId} no es miembro de este workspace`,
+        message: `El usuario ${userId} no pertenece a esta empresa`,
         data: { status: 409 },
     });
 }

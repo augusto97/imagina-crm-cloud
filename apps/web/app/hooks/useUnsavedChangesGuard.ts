@@ -33,6 +33,13 @@ import { __ } from '@/lib/i18n';
  *
  * Lo que NO cubre: una navegación programática (`navigate()` en un botón).
  * Para esos casos está `confirmLeave()`: `if (await confirmLeave()) navigate(…)`.
+ * v0.1.525 — Si el botón está en OTRO componente (el menú de secciones de una
+ * página de ajustes), `confirmUnsavedChanges()` pregunta por el editor que
+ * tenga cambios, sin tener que pasárselo.
+ *
+ * v0.1.525 — `onLeave` corre cuando la persona acepta salir sin guardar (por
+ * ejemplo, para que un autoguardado no lo vuelva a intentar por su cuenta).
+ * Con varios editores a medias en la misma página se pregunta UNA vez.
  *
  * Usa el diálogo de la app (`ConfirmProvider`); fuera de él, `window.confirm`.
  */
@@ -42,6 +49,8 @@ interface PopGuard {
     url: string;
     state: unknown;
     ask: () => Promise<boolean>;
+    /** Se aceptó salir. */
+    leave: () => void;
 }
 
 /** Guardias activas (editores con cambios), la última es la que manda. */
@@ -49,6 +58,21 @@ const popGuards: PopGuard[] = [];
 let installed = false;
 /** El «Atrás» que el propio guard re-ejecuta tras confirmar. */
 let bypassNextPop = false;
+/** Un clic que la guardia re-ejecuta tras confirmar (ninguna vuelve a preguntar). */
+let bypassClick = false;
+
+function leaveAll(): void {
+    for (const guard of [...popGuards]) guard.leave();
+}
+
+/** Antes de una navegación programática: pregunta si algún editor tiene cambios sin guardar. */
+export async function confirmUnsavedChanges(): Promise<boolean> {
+    const guard = popGuards[popGuards.length - 1];
+    if (!guard) return true;
+    const ok = await guard.ask();
+    if (ok) leaveAll();
+    return ok;
+}
 
 function onPopState(e: PopStateEvent): void {
     if (bypassNextPop) {
@@ -63,6 +87,7 @@ function onPopState(e: PopStateEvent): void {
     window.history.pushState(guard.state, '', guard.url);
     void guard.ask().then((ok) => {
         if (!ok) return;
+        leaveAll();
         // Tras el pushState, la entrada anterior ES el destino.
         bypassNextPop = true;
         window.history.back();
@@ -81,32 +106,10 @@ export function installUnsavedChangesGuard(): void {
     window.addEventListener('popstate', onPopState, true);
 }
 
-export function useUnsavedChangesGuard(dirty: boolean, message?: string): { confirmLeave: () => Promise<boolean> } {
-    const confirm = useOptionalConfirm();
-    const text = message ?? __('Tienes cambios sin guardar. Si sales ahora, se pierden.');
-    // Un clic que el propio hook re-ejecuta tras confirmar.
-    const bypassClick = useRef(false);
-    const dirtyRef = useRef(dirty);
-    dirtyRef.current = dirty;
-
-    const ask = useCallback(async (): Promise<boolean> => {
-        if (confirm) {
-            return confirm({
-                title: __('¿Salir sin guardar?'),
-                description: text,
-                confirmLabel: __('Salir sin guardar'),
-                cancelLabel: __('Seguir editando'),
-                destructive: true,
-            });
-        }
-        return window.confirm(text);
-    }, [confirm, text]);
-
-    const confirmLeave = useCallback(async (): Promise<boolean> => (dirtyRef.current ? ask() : true), [ask]);
-
-    // 1. Cerrar / recargar la pestaña.
+/** Sólo la salida 1 (cerrar o recargar la pestaña): lo que se guarda solo y todavía no terminó. */
+export function useBeforeUnloadGuard(active: boolean): void {
     useEffect(() => {
-        if (!dirty) return;
+        if (!active) return;
         const onBeforeUnload = (e: BeforeUnloadEvent): void => {
             e.preventDefault();
             // Chrome viejo / Safari: hace falta `returnValue` para mostrar el aviso.
@@ -114,7 +117,39 @@ export function useUnsavedChangesGuard(dirty: boolean, message?: string): { conf
         };
         window.addEventListener('beforeunload', onBeforeUnload);
         return () => window.removeEventListener('beforeunload', onBeforeUnload);
-    }, [dirty]);
+    }, [active]);
+}
+
+export function useUnsavedChangesGuard(dirty: boolean, message?: string, onLeave?: () => void): { confirmLeave: () => Promise<boolean> } {
+    const confirm = useOptionalConfirm();
+    const text = message ?? __('Tienes cambios sin guardar. Si sales ahora, se pierden.');
+    const dirtyRef = useRef(dirty);
+    dirtyRef.current = dirty;
+
+    const onLeaveRef = useRef(onLeave);
+    onLeaveRef.current = onLeave;
+
+    const ask = useCallback(async (): Promise<boolean> => {
+        return confirm
+            ? await confirm({
+                  title: __('¿Salir sin guardar?'),
+                  description: text,
+                  confirmLabel: __('Salir sin guardar'),
+                  cancelLabel: __('Seguir editando'),
+                  destructive: true,
+              })
+            : window.confirm(text);
+    }, [confirm, text]);
+
+    const confirmLeave = useCallback(async (): Promise<boolean> => {
+        if (!dirtyRef.current) return true;
+        const ok = await ask();
+        if (ok) onLeaveRef.current?.();
+        return ok;
+    }, [ask]);
+
+    // 1. Cerrar / recargar la pestaña.
+    useBeforeUnloadGuard(dirty);
 
     // 2. Enlaces de la app. Fase de CAPTURA en `document`: corre antes que los
     //    handlers de React (que viven en el contenedor raíz), así un `Link`
@@ -122,7 +157,7 @@ export function useUnsavedChangesGuard(dirty: boolean, message?: string): { conf
     useEffect(() => {
         if (!dirty) return;
         const onClick = (e: MouseEvent): void => {
-            if (bypassClick.current || e.defaultPrevented) return;
+            if (bypassClick || e.defaultPrevented) return;
             // Abrir en otra pestaña / ventana no pierde nada.
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : null;
@@ -141,11 +176,12 @@ export function useUnsavedChangesGuard(dirty: boolean, message?: string): { conf
             e.stopPropagation();
             void ask().then((ok) => {
                 if (!ok) return;
-                bypassClick.current = true;
+                leaveAll();
+                bypassClick = true;
                 try {
                     anchor.click();
                 } finally {
-                    bypassClick.current = false;
+                    bypassClick = false;
                 }
             });
         };
@@ -158,7 +194,7 @@ export function useUnsavedChangesGuard(dirty: boolean, message?: string): { conf
     useEffect(() => {
         if (!dirty) return;
         installUnsavedChangesGuard();
-        const guard: PopGuard = { url: window.location.href, state: window.history.state as unknown, ask };
+        const guard: PopGuard = { url: window.location.href, state: window.history.state as unknown, ask, leave: () => onLeaveRef.current?.() };
         popGuards.push(guard);
         return () => {
             const i = popGuards.indexOf(guard);

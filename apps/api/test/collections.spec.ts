@@ -855,6 +855,30 @@ describe('Cobros de las empresas — Mercado Pago y Wompi (v0.1.251)', () => {
         await expect(svc.cancelLink(tenantId, admin, link.id)).rejects.toThrow(/pendiente/);
     });
 
+    it('v0.1.525 — quien no ve el título o el monto no los recibe en el panel ni en el detalle de la conexión', async () => {
+        fakeMercadoPago();
+        const connId = await connectMp();
+        const inv = await seedInvoice();
+        await svc.setupFields(tenantId, admin, inv.slug);
+        await svc.createForRecord(tenantId, admin, inv.slug, inv.recordId, { connection_id: connId, title: 'Cobro', amount: 1000, currency: 'COP', expires_days: 7 });
+        await listsService.updatePermissions(tenantId, inv.slug, {
+            permissions: { manager: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: ['numero', 'total', 'correo'] } },
+        });
+        const manager = { userId: agentId, role: 'manager' as const };
+
+        const panel = await svc.recordPayments(tenantId, manager, inv.slug, inv.recordId);
+        expect(JSON.stringify(panel.suggested)).not.toMatch(/FAC-001|150000|cliente@correo/);
+        expect(panel.suggested).toMatchObject({ amount: null, payer_email: null });
+
+        // Quien conectó la cuenta la administra aunque no sea admin.
+        await withTenant(pg.db, tenantId, (tx) => tx.update(connections).set({ visibility: 'private', ownerUserId: agentId }).where(eq(connections.id, connId)));
+        const detail = await svc.connectionDetail(tenantId, manager, connId);
+        expect(detail.links.map((l) => l.record_title)).toEqual([`Registro #${inv.recordId}`]);
+        // Quien sí ve la columna recibe lo de siempre.
+        expect((await svc.connectionDetail(tenantId, { userId: agentId, role: 'admin' }, connId)).links.map((l) => l.record_title)).toEqual(['FAC-001']);
+        expect((await svc.recordPayments(tenantId, admin, inv.slug, inv.recordId)).suggested).toMatchObject({ title: 'FAC-001', amount: 150000 });
+    });
+
     it('vencer: antes le pregunta al proveedor — lo pagado mientras el servidor estaba caído queda «Pagado» (v0.1.433)', async () => {
         const mp = fakeMercadoPago();
         const connId = await connectMp();

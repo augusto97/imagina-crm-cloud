@@ -23,9 +23,9 @@ import {
     type UpdateMostUsedInput,
     type UpdateGuideProgressInput,
 } from '@imagina-base/shared';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/client';
-import { lists, memberships, mentions, savedViews, tenants } from '../db/schema';
+import { lists, memberships, savedViews, tenants } from '../db/schema';
 import { AuditService } from '../audit/audit.service';
 import { can } from '../authz/can';
 import { TenantDb } from '../tenancy/tenant-db.service';
@@ -86,7 +86,7 @@ export class MeService {
         if (!row || !directoryVisible(row, who)) {
             throw new NotFoundException({
                 code: 'user_not_found',
-                message: `El usuario ${userId} no es miembro de este workspace`,
+                message: `El usuario ${userId} no pertenece a esta empresa`,
                 data: { status: 404 },
             });
         }
@@ -95,33 +95,6 @@ export class MeService {
 
     getEmailSignature(userId: number): Promise<string> {
         return this.repo.getSignature(this.db, userId);
-    }
-
-    /** Últimas menciones del usuario en el tenant (RLS + índice por usuario). */
-    async mentions(
-        tenantId: number,
-        userId: number,
-        rawLimit: number,
-    ): Promise<Array<Record<string, unknown>>> {
-        const limit = Math.min(Math.max(Math.trunc(rawLimit) || 20, 1), 100);
-        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
-            tx
-                .select()
-                .from(mentions)
-                .where(and(eq(mentions.tenantId, tenantId), eq(mentions.mentionedUserId, userId)))
-                .orderBy(desc(mentions.id))
-                .limit(limit),
-        );
-        // Shape estilo activity (lo que consume el NotificationBell).
-        return rows.map((m) => ({
-            id: m.id,
-            list_id: m.listId,
-            record_id: m.recordId,
-            user_id: m.authorUserId,
-            action: 'comment_created',
-            changes: { snippet: m.snippet },
-            created_at: m.createdAt.toISOString(),
-        }));
     }
 
     async updateEmailSignature(userId: number, signature: string): Promise<string> {

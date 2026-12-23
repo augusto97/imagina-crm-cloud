@@ -143,7 +143,7 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         const first = await time.start(tenantA, ana, 'proyectos', a, 'maquetando');
         expect(first.stopped).toBeNull();
         expect(first.entry).toMatchObject({ source: 'timer', running: true, seconds: 0, note: 'maquetando', user_name: 'Ana' });
-        const active = await time.active(tenantA, ana.userId);
+        const active = await time.active(tenantA, ana);
         expect(active).toMatchObject({ list_slug: 'proyectos', record_title: 'Sitio web' });
         expect(timerEvents).toContainEqual([tenantA, ana.userId]);
 
@@ -152,7 +152,7 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         // El de «Sitio web» quedó guardado con sus ~10 minutos.
         expect(second.stopped).toMatchObject({ record_id: a, running: false });
         expect(second.stopped!.seconds).toBeGreaterThanOrEqual(600);
-        expect((await time.active(tenantA, ana.userId))!.entry.record_id).toBe(b);
+        expect((await time.active(tenantA, ana))!.entry.record_id).toBe(b);
         // A nivel base: UN solo cronómetro abierto (índice único parcial).
         const open = await withTenant(pg.db, tenantA, (tx) =>
             tx.select().from(timeEntries).where(and(eq(timeEntries.userId, ana.userId), sql`${timeEntries.endedAt} IS NULL`)),
@@ -169,9 +169,23 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         const stopped = await time.stop(tenantA, ana);
         expect(stopped).toMatchObject({ record_id: b, running: false });
         expect(stopped!.seconds).toBeGreaterThanOrEqual(120);
-        expect(await time.active(tenantA, ana.userId)).toBeNull();
+        expect(await time.active(tenantA, ana)).toBeNull();
         // Detener sin nada en curso no falla.
         expect(await time.stop(tenantA, ana)).toBeNull();
+    });
+
+    it('v0.1.525 — el cronómetro en curso no muestra un título que quien mide no ve', async () => {
+        const a = await rec('Sitio secreto');
+        await time.start(tenantA, caro, 'proyectos', a);
+        expect((await time.active(tenantA, caro))!.record_title).toBe('Sitio secreto');
+        const before = await lists.get(tenantA, 'proyectos');
+        const perms = (before.settings as { permissions: { permissions: Record<string, unknown> } }).permissions;
+        await lists.update(tenantA, 'proyectos', {
+            settings: { ...before.settings, permissions: { permissions: { ...perms.permissions, manager: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: ['nombre'] } } } },
+        });
+        expect((await time.active(tenantA, caro))!.record_title).toBe(`Registro #${a}`);
+        await lists.update(tenantA, 'proyectos', { settings: before.settings });
+        await time.stop(tenantA, caro);
     });
 
     it('cargas a mano, total por persona, editar/borrar lo propio (y admin/manager lo de todos)', async () => {
@@ -293,7 +307,7 @@ describe('Registro de tiempo (Postgres real + RLS)', () => {
         const r = await rec('Se borra');
         await time.start(tenantA, ana, 'proyectos', r);
         await records.remove(tenantA, ana, 'proyectos', r);
-        expect(await time.active(tenantA, ana.userId)).toBeNull();
+        expect(await time.active(tenantA, ana)).toBeNull();
         const open = await withTenant(pg.db, tenantA, (tx) =>
             tx.select().from(timeEntries).where(and(eq(timeEntries.recordId, r), sql`${timeEntries.endedAt} IS NULL`)),
         );

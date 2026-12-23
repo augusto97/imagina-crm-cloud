@@ -4,13 +4,29 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/ui/toast';
 import { useUpdateRecord } from '@/hooks/useRecords';
 import { ApiError } from '@/lib/api';
-import { __ } from '@/lib/i18n';
+import { __, sprintf } from '@/lib/i18n';
+import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
 
 import { isCloseCancelled, type CloseCancelledError } from '../dependencies/closeGuard';
+import { fieldsToReview } from '../saveErrors';
+import { SaveQueue, isTransientError, type SaveState } from '../saveQueue';
+import { browserOnline, saveErrorText, useSaveQueueLifecycle } from '../useSaveQueueLifecycle';
 import { layoutDataKeys } from './useLayoutData';
 
 const DELAY_MS = 700;
+
+type Values = Record<string, unknown>;
+
+const isEmpty = (o: Values): boolean => Object.keys(o).length === 0;
+
+/** Los campos de `patch` que el servidor rechazó, y los que no tuvieron nada que ver. */
+export function splitRejected(patch: Values, errors: Record<string, string>): { bad: Values; rest: Values } {
+    const bad: Values = {};
+    const rest: Values = {};
+    for (const [slug, v] of Object.entries(patch)) (slug in errors ? bad : rest)[slug] = v;
+    return { bad, rest };
+}
 
 /**
  * v0.1.230 — La ficha nueva guarda SOLA, campo por campo (como ClickUp o
@@ -18,87 +34,137 @@ const DELAY_MS = 700;
  * juntan unos instantes (escribir no manda una petición por tecla) y se
  * mandan sólo los campos que cambiaron.
  *
- * Mientras un campo tiene un cambio pendiente, la versión del servidor no lo
- * pisa (si no, lo que llega de la respuesta anterior borraría lo que la
+ * Mientras un campo tiene un cambio sin confirmar, la versión del servidor no
+ * lo pisa (si no, lo que llega de la respuesta anterior borraría lo que la
  * persona sigue escribiendo).
+ *
+ * v0.1.525 — Si el guardado falla, lo escrito se queda en pantalla y pendiente
+ * (`SaveQueue`): un reintento solo y, si no, «Sin guardar · Reintentar». Un
+ * valor que el servidor rechaza no se reintenta: su error va en el campo y los
+ * demás se guardan sin él.
  */
-export function useRecordAutosave(listId: number, record: RecordEntity) {
+export function useRecordAutosave(listId: number, record: RecordEntity, title: string, fields: readonly FieldEntity[] = []) {
     const update = useUpdateRecord(listId);
     const toast = useToast();
     const qc = useQueryClient();
-    const server = useMemo<Record<string, unknown>>(() => ({ ...record.fields, ...record.relations }), [record]);
-    const [values, setValues] = useState<Record<string, unknown>>(server);
+    const server = useMemo<Values>(() => ({ ...record.fields, ...record.relations }), [record]);
+    const [values, setValues] = useState<Values>(server);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [saving, setSaving] = useState(false);
-    const pending = useRef<Record<string, unknown>>({});
-    const timer = useRef<number | null>(null);
+    const [queueState, setQueueState] = useState<SaveState>('saved');
+    const [hasRejected, setHasRejected] = useState(false);
     const serverRef = useRef(server);
     serverRef.current = server;
+    /** Lo que el servidor no aceptó: no se vuelve a mandar hasta que cambie o se pida. */
+    const rejected = useRef<Values>({});
+    const reason = useRef('');
+    /** Un aviso por racha de fallos, no uno por intento. */
+    const told = useRef(false);
 
-    // Lo que llega del servidor reemplaza lo local, salvo lo que está pendiente.
-    useEffect(() => {
-        setValues((local) => {
-            const next = { ...server };
-            for (const k of Object.keys(pending.current)) next[k] = local[k];
-            return next;
-        });
-    }, [server]);
+    const setRejected = useCallback((next: Values): void => {
+        rejected.current = next;
+        setHasRejected(!isEmpty(next));
+    }, []);
 
-    const flush = useCallback(async (): Promise<void> => {
-        if (timer.current !== null) {
-            window.clearTimeout(timer.current);
-            timer.current = null;
-        }
-        const patch = pending.current;
-        if (Object.keys(patch).length === 0) return;
-        pending.current = {};
-        setSaving(true);
-        try {
-            await update.mutateAsync({ id: record.id, values: patch });
+    // Lo último de cada render, para la cola (que vive lo que la ficha).
+    const live = useRef({ update, toast, qc, fields, recordId: record.id });
+    live.current = { update, toast, qc, fields, recordId: record.id };
+
+    const queueRef = useRef<SaveQueue<Values> | null>(null);
+    queueRef.current ??= new SaveQueue<Values>({
+        delay: DELAY_MS,
+        isOnline: browserOnline,
+        onState: setQueueState,
+        merge: (older, newer) => ({ ...older, ...newer }),
+        send: async (patch) => {
+            const l = live.current;
+            await l.update.mutateAsync({ id: l.recordId, values: patch });
+            told.current = false;
             setErrors((e) => {
                 const next = { ...e };
                 for (const k of Object.keys(patch)) delete next[k];
                 return next;
             });
             // Los gráficos de la ficha pueden depender de lo que cambió.
-            void qc.invalidateQueries({ queryKey: layoutDataKeys.all });
-        } catch (err) {
+            void l.qc.invalidateQueries({ queryKey: layoutDataKeys.all });
+        },
+        onFailure: (err, patch) => {
             // A8 — canceló el cierre de algo bloqueado: lo local vuelve a lo
-            // guardado (si no, la ficha mostraría «Completado» sin estarlo).
+            // guardado (si no, la ficha mostraría «Completado» sin estarlo) y
+            // lo demás que se había escrito junto al estado se guarda igual.
             if (isCloseCancelled(err)) {
                 const slug = (err as CloseCancelledError).statusSlug;
-                if (!(slug in pending.current)) setValues((v) => ({ ...v, [slug]: serverRef.current[slug] }));
-                // Lo demás que se había escrito junto al estado se guarda igual.
+                if (!(slug in (queueRef.current?.queued ?? {}))) setValues((v) => ({ ...v, [slug]: serverRef.current[slug] }));
                 const { [slug]: _skip, ...rest } = patch;
                 void _skip;
-                if (Object.keys(rest).length > 0) {
-                    pending.current = { ...rest, ...pending.current };
-                    if (timer.current !== null) window.clearTimeout(timer.current);
-                    timer.current = window.setTimeout(() => void flushRef.current(), DELAY_MS);
-                }
-                return;
+                return { keep: isEmpty(rest) ? null : rest, again: true };
             }
-            if (err instanceof ApiError) setErrors((e) => ({ ...e, ...err.errors }));
-            toast.error(__('No se pudo guardar'), err instanceof Error ? err.message : undefined);
-        } finally {
-            setSaving(false);
-        }
-    }, [qc, record.id, toast, update]);
+            reason.current = saveErrorText(err);
+            const fieldErrors = err instanceof ApiError ? err.errors : {};
+            if (!isEmpty(fieldErrors)) setErrors((e) => ({ ...e, ...fieldErrors }));
+            const { bad, rest } = splitRejected(patch, fieldErrors);
+            if (!isEmpty(bad)) {
+                setRejected({ ...rejected.current, ...bad });
+                live.current.toast.error(__('No se pudo guardar'), fieldsToReview(live.current.fields, fieldErrors) ?? Object.values(fieldErrors)[0] ?? reason.current);
+                return { keep: isEmpty(rest) ? null : rest, again: true };
+            }
+            if (!told.current) {
+                told.current = true;
+                live.current.toast.error(__('No se pudo guardar'), reason.current);
+            }
+            return { keep: patch, transient: isTransientError(err) };
+        },
+    });
+    const queue = queueRef.current;
+
+    useSaveQueueLifecycle(queue, true, {
+        title: () => sprintf(/* translators: %s: nombre del registro */ __('No se guardaron tus cambios en «%s»'), title),
+        reason: () => reason.current,
+    });
+
+    // Lo que llega del servidor reemplaza lo local, salvo lo que no se guardó.
+    useEffect(() => {
+        setValues((local) => {
+            const next = { ...server };
+            for (const k of Object.keys({ ...rejected.current, ...queue.unsaved })) next[k] = local[k];
+            return next;
+        });
+    }, [server, queue]);
 
     const setValue = useCallback(
         (slug: string, value: unknown): void => {
             setValues((v) => ({ ...v, [slug]: value }));
-            pending.current = { ...pending.current, [slug]: value };
-            if (timer.current !== null) window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => void flush(), DELAY_MS);
+            if (slug in rejected.current) {
+                const { [slug]: _old, ...rest } = rejected.current;
+                void _old;
+                setRejected(rest);
+            }
+            queue.push({ [slug]: value });
         },
-        [flush],
+        [queue, setRejected],
     );
 
-    // Salir de la ficha con cambios pendientes: se guardan igual.
-    const flushRef = useRef(flush);
-    flushRef.current = flush;
-    useEffect(() => () => void flushRef.current(), []);
+    /** Manda ya lo pendiente. `true` = no queda nada sin guardar. */
+    const flush = useCallback(async (): Promise<boolean> => (await queue.flush()) && isEmpty(rejected.current), [queue]);
 
-    return { values, setValue, errors, saving, flush };
+    /** «Reintentar»: también lo que el servidor había rechazado. */
+    const retry = useCallback(async (): Promise<boolean> => {
+        told.current = false;
+        if (!isEmpty(rejected.current)) {
+            const again = rejected.current;
+            setRejected({});
+            queue.push({ ...again, ...queue.unsaved });
+        }
+        return (await queue.retry()) && isEmpty(rejected.current);
+    }, [queue, setRejected]);
+
+    /** La persona decidió salir sin guardarlo. */
+    const discard = useCallback((): void => {
+        queue.discard();
+        setRejected({});
+        setErrors({});
+        setValues(serverRef.current);
+    }, [queue, setRejected]);
+
+    const state: SaveState = queueState === 'saved' && hasRejected ? 'unsaved' : queueState;
+    return { values, setValue, errors, state, saving: state === 'saving', flush, retry, discard };
 }

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
 import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * v0.1.120 — Verificación en dos pasos (TOTP).
@@ -223,7 +224,7 @@ export function TwoFactorCard(): JSX.Element {
 
             {status.isLoading ? (
                 <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
-            ) : status.isError ? (
+            ) : loadFailed(status) ? (
                 <p className="imcrm-text-sm imcrm-text-muted-foreground">
                     {status.error instanceof Error ? status.error.message : __('No se pudo cargar.')}
                 </p>

@@ -90,7 +90,7 @@ export class WorkspacePortalAuthController {
         if (req.tenant!.role !== 'admin') {
             throw new ForbiddenException({
                 code: 'admin_only',
-                message: 'Sólo el admin del workspace puede editar esta configuración',
+                message: 'Sólo un administrador de la empresa puede editar esta configuración',
                 data: { status: 403 },
             });
         }

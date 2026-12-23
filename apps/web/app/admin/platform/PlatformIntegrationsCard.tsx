@@ -27,6 +27,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 import { LEGAL_QUERY_KEY, PlatformLegalCard } from './PlatformLegalCard';
 import { ProviderGuideView, type GuideValues } from './ProviderGuideView';
@@ -52,7 +53,7 @@ export function PlatformIntegrationsCard(): JSX.Element {
         retry: false,
     });
 
-    if (q.isError) {
+    if (loadFailed(q)) {
         return <p className="imcrm-text-sm imcrm-text-destructive">{errText(q.error)}</p>;
     }
     const data = q.data;

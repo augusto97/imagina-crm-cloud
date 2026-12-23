@@ -46,6 +46,25 @@ describe('integratedLayoutFlavor', () => {
     });
 });
 
+describe('la fecha que vence (v0.1.525)', () => {
+    const countdowns = (f: LayoutFieldLite, flavor: 'auto' | 'task' | 'support'): Array<string | undefined> => {
+        const layout = autoRecordLayout({ fields: [field(1, 'Nombre', 'text'), f], relations: [], flavor });
+        return layout.pages
+            .flatMap((p) => p.sections.flatMap((s) => s.blocks.flat()))
+            .filter((b) => (b.config as { display?: string }).display === 'countdown')
+            .map((b) => b.title);
+    };
+    it('una fecha cualquiera no es una entrega', () => {
+        for (const label of ['Fecha de ingreso', 'Fecha', 'Cumpleaños'])
+            for (const flavor of ['auto', 'task', 'support'] as const) expect(countdowns(field(2, label, 'date'), flavor)).toEqual([]);
+    });
+    it('la que vence lleva el nombre de su campo, y también cuenta la que se marcó para resaltar', () => {
+        expect(countdowns(field(2, 'Fecha límite', 'date'), 'task')).toEqual(['Fecha límite']);
+        expect(countdowns(field(2, 'Vence (SLA)', 'datetime'), 'support')).toEqual(['Vence (SLA)']);
+        expect(countdowns(field(2, 'Garantía hasta', 'date', { highlight_overdue: true }), 'auto')).toEqual(['Garantía hasta']);
+    });
+});
+
 describe('integratedRecordLayout', () => {
     it('es la ficha automática con los campos de cada lista del otro lado', () => {
         const layout = integratedRecordLayout({

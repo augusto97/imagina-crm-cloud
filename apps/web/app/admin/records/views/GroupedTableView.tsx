@@ -1,8 +1,7 @@
 import { createContext, forwardRef, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { formatDuration, parseTeamGroupKey } from '@imagina-base/shared';
-import { ChevronDown, ChevronRight, Inbox, KeyRound, Loader2, Plus } from 'lucide-react';
+import { ChevronDown, ChevronRight, KeyRound, Loader2, Plus } from 'lucide-react';
 
-import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { useAggregates, type AggregatesResponse } from '@/hooks/useAggregates';
 import { useRecords, useRecordsGroupedBundle } from '@/hooks/useRecords';
 import { RecurrencesBatchProvider } from '@/hooks/useRecurrences';
@@ -20,7 +19,7 @@ import { RelationTitlesContext } from '../relationTitlesContext';
 import { useRelationTitlesForRows } from '@/hooks/useRelationTitles';
 import { LoadError } from '@/components/LoadError';
 import { __, _n, sprintf } from '@/lib/i18n';
-import { formatDateStr, formatDateTimeStr } from '@/lib/tenantFormat';
+import { formatDateStr, formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { lookupDisplayField, rollupDisplayField } from '@/lib/throughFields';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -51,6 +50,7 @@ import { createHScrollGroup, type HScrollGroup } from './hscrollGroup';
 import { useElementHeight, usePageStickyTop, useStuckSentinel } from './stickyTop';
 import { isImageUrlField } from '@/lib/imageProxy';
 import { useMainVirtualRows } from './useMainVirtualRows';
+import { RecordsEmpty } from './RecordsEmpty';
 import { SortIndicator } from './SortIndicator';
 import type { ActiveSort } from '../recordsState';
 import { FloatingAddColumn, tableMinWidth, RightEdgeFade, useOverflowsRight } from './FloatingAddColumn';
@@ -59,9 +59,11 @@ import { activeColorRules, cellTintStyle, evaluateRowColors, rowTintStyle, type 
 import { computeFrozen, FROZEN_EDGE_SHADOW, type FrozenLayout } from '../grid/frozen';
 import type { GridColumnRef } from '../grid/gridPlan';
 import { useGridController } from '../grid/useGridController';
+import { useGridAnnounce } from '../grid/gridAnnounce';
 import { CellMarkOverlay, ERROR_CELL_SHADOW } from '../grid/CellMarkOverlay';
 import { GridEditContext } from '../grid/editStore';
 import { GridOverlays } from '../grid/GridOverlays';
+import { loadFailed } from '@/lib/queryState';
 import { titleFieldOf } from '@/lib/recordTitle';
 import { asDisplayField, displayTypeOf } from '@/lib/fieldTypeCatalog';
 import { useWpUser } from '@/hooks/useWpUsers';
@@ -85,6 +87,9 @@ interface HScrollSync {
     group: HScrollGroup;
     registerBody: (el: HTMLDivElement) => () => void;
 }
+/** Grupos que el servidor abre solos (`MAX_AUTO_EXPANDED`). */
+const MANY_GROUPS = 40;
+
 const HScrollSyncContext = createContext<HScrollSync | null>(null);
 
 interface GroupedTableViewProps {
@@ -285,10 +290,6 @@ function GroupedTableViewImpl({
         };
     }, []);
 
-    const isOpen = (key: string): boolean => {
-        if (openLocally.has(key)) return true;
-        return ! collapsedSet.has(key);
-    };
 
     // Field ids que tienen sentido para aggregates (el resto los
     // omite el backend). Se calcula una vez para toda la vista —
@@ -296,8 +297,12 @@ function GroupedTableViewImpl({
     const aggregateFieldIds = useMemo(
         () => fields
             .filter(footerIsAggregatable)
+            // v0.1.525 — sólo las columnas visibles con un cálculo elegido en
+            // el pie, como la tabla (v0.1.482): sumar todas para no mostrarlas
+            // era lo más lento de agrupar una lista grande.
+            .filter((f) => columnVisibility[f.slug] !== false && footerAggregates?.[f.slug] !== undefined)
             .map((f) => f.id),
-        [fields],
+        [fields, columnVisibility, footerAggregates],
     );
 
     // Bundle endpoint: UNA request trae los grupos, las filas de los
@@ -347,8 +352,20 @@ function GroupedTableViewImpl({
         onStatusChange?.({ total: matchingTotal, fetching: bundle.isFetching });
     }, [onStatusChange, matchingTotal, bundle.isFetching]);
 
-    const toggleGroup = (key: string): void => {
-        const willBeOpen = ! isOpen(key);
+    /**
+     * v0.1.525 — El servidor abre solos los primeros 40 grupos. Los demás
+     * llegan cerrados y se abren con un click: dar por abierto lo que no vino
+     * pedía sus filas de a un grupo (hasta 300 pedidos a la vez) y congelaba la
+     * pestaña al agrupar por cliente, fecha o ciudad.
+     */
+    const isOpen = (key: string, rawKey?: string): boolean => {
+        if (openLocally.has(key)) return true;
+        if (collapsedSet.has(key)) return false;
+        return rawKey === undefined || bundle.data === undefined || bundle.data.expanded[rawKey] !== undefined;
+    };
+
+    const toggleGroup = (key: string, rawKey?: string): void => {
+        const willBeOpen = ! isOpen(key, rawKey);
         // Update local override.
         setOpenLocally((prev) => {
             const next = new Set(prev);
@@ -449,25 +466,11 @@ function GroupedTableViewImpl({
         );
     }
 
-    if (bundle.isError) {
-        return (
-            <p className="imcrm-text-sm imcrm-text-destructive">
-                {sprintf(__('Error: %s'), (bundle.error as Error).message)}
-            </p>
-        );
-    }
+    if (loadFailed(bundle)) return <LoadError query={bundle} title={__('No se pudieron cargar los grupos')} />;
 
     if (buckets.length === 0) {
         return (
-            <div className="imcrm-px-4 imcrm-py-8">
-                <EmptyState
-                    icon={Inbox}
-                    title={__('No hay registros')}
-                    description={__('Esta lista no tiene registros que coincidan con los filtros actuales.')}
-                    variant="bare"
-                    action={onAddRecord ? <NewRecordAction onClick={() => onAddRecord(groupByField, null)} /> : undefined}
-                />
-            </div>
+            <RecordsEmpty onAddRecord={onAddRecord ? () => onAddRecord(groupByField, null) : undefined} />
         );
     }
 
@@ -479,6 +482,24 @@ function GroupedTableViewImpl({
         <RecordUpdaterProvider listId={listId}>
        <WrapTextContext.Provider value={wrapText}>
         <div ref={rootRef} className="imcrm-flex imcrm-flex-col imcrm-gap-3">
+            {/* v0.1.525 — el aviso va ARRIBA (estaba después de 300 grupos). */}
+            {(bundle.data?.meta.total_groups ?? 0) > MANY_GROUPS && subField === null && (
+                <p className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-muted-foreground" data-testid="grouped-many">
+                    {(bundle.data?.meta.hidden_groups ?? 0) > 0
+                        ? sprintf(
+                              /* translators: 1: total groups, 2: shown groups */
+                              __('Son %1$s grupos: se ven los primeros %2$s y los demás llegan cerrados. Para verlos todos, filtra o agrupa por un campo con menos valores.'),
+                              formatNumber(bundle.data?.meta.total_groups ?? 0),
+                              formatNumber((bundle.data?.meta.total_groups ?? 0) - (bundle.data?.meta.hidden_groups ?? 0)),
+                          )
+                        : sprintf(
+                              /* translators: 1: total groups, 2: open groups */
+                              __('Son %1$s grupos: los primeros %2$s se abren solos; abre los demás con un clic.'),
+                              formatNumber(bundle.data?.meta.total_groups ?? 0),
+                              formatNumber(MANY_GROUPS),
+                          )}
+                </p>
+            )}
             {/* Scroll horizontal único compartido entre todos los
                 buckets — sin esto cada bucket tenía su propio
                 overflow-x-auto y las columnas no quedaban alineadas
@@ -566,8 +587,8 @@ function GroupedTableViewImpl({
                                                     parentCondition={{ field: groupByField, value: bucket.value }}
                                                     headerOffset={parentHeaderHeight}
                                                     level={1}
-                                                    isOpen={isOpen(subKey)}
-                                                    onToggle={() => toggleGroup(subKey)}
+                                                    isOpen={isOpen(subKey, pairRaw)}
+                                                    onToggle={() => toggleGroup(subKey, pairRaw)}
                                                     prefetchedRecords={prefetched?.records}
                                                     prefetchedAggregates={prefetched?.aggregates}
                                                     onAddRecord={
@@ -589,8 +610,8 @@ function GroupedTableViewImpl({
                                 {...shared}
                                 groupByField={groupByField}
                                 bucket={bucket}
-                                isOpen={isOpen(key)}
-                                onToggle={() => toggleGroup(key)}
+                                isOpen={isOpen(key, rawKey)}
+                                onToggle={() => toggleGroup(key, rawKey)}
                                 prefetchedRecords={prefetched?.records}
                                 prefetchedAggregates={prefetched?.aggregates}
                                 onAddRecord={
@@ -614,23 +635,23 @@ function GroupedTableViewImpl({
                 {/* v0.1.189 — plural de verdad ("1 grupo · 1 registro"). */}
                 {sprintf(
                     /* translators: %d total groups */
-                    _n('%d grupo', '%d grupos', bundle.data?.meta.total_groups ?? 0),
-                    bundle.data?.meta.total_groups ?? 0,
+                    _n('%s grupo', '%s grupos', bundle.data?.meta.total_groups ?? 0),
+                    formatNumber(bundle.data?.meta.total_groups ?? 0),
                 )}
                 {' · '}
                 {sprintf(
                     /* translators: %d total records */
-                    _n('%d registro', '%d registros', bundle.data?.meta.total_records ?? 0),
-                    bundle.data?.meta.total_records ?? 0,
+                    _n('%s registro', '%s registros', bundle.data?.meta.total_records ?? 0),
+                    formatNumber(bundle.data?.meta.total_records ?? 0),
                 )}
                 {(bundle.data?.meta.hidden_groups ?? 0) > 0 && (
                     <span className="imcrm-ml-1 imcrm-text-amber-700 dark:imcrm-text-amber-400">
                         {' · '}
                         {sprintf(
                             /* translators: %1$d shown groups, %2$d hidden groups */
-                            __('Se muestran los primeros %1$d grupos; %2$d más quedan afuera. Agrupa por un campo con menos valores distintos o filtra.'),
+                            __('Se muestran los primeros %1$d grupos; %2$s más quedan afuera. Agrupa por un campo con menos valores distintos o filtra.'),
                             (bundle.data?.meta.total_groups ?? 0) - (bundle.data?.meta.hidden_groups ?? 0),
-                            bundle.data?.meta.hidden_groups ?? 0,
+                            formatNumber(bundle.data?.meta.hidden_groups ?? 0),
                         )}
                     </span>
                 )}
@@ -940,7 +961,7 @@ function GroupBucketSection({
               }
             : {
                   isLoading: fallbackRecords.isLoading || (isOpen && bundleFetching && ! fallbackEnabled),
-                  isError: fallbackRecords.isError,
+                  isError: loadFailed(fallbackRecords),
                   error: fallbackRecords.error,
                   data: fallbackRecords.data,
               };
@@ -1069,6 +1090,7 @@ function GroupBucketSection({
         frozenCount: decor.frozen.count,
         singleClickEdit,
     });
+    const announce = useGridAnnounce(grid, gridRows, gridColumns);
     const rowColors = useMemo(() => {
         const out = new Map<number, RowColors>();
         if (decor.rules.length === 0) return out;
@@ -1320,11 +1342,13 @@ function GroupBucketSection({
                         <div
                             ref={bodyScrollRef}
                             className="imcrm-overflow-x-auto imcrm-native-hscroll-hidden focus-visible:imcrm-outline-none"
-                            aria-label={__('Registros del grupo: usa las flechas para moverte, Mayús para elegir un rango y Ctrl+C o Ctrl+V para copiar y pegar')}
+                            aria-label={sprintf(__('Registros de «%s»'), labelText)}
+                            {...announce.gridProps}
                             {...grid.containerProps}
                         >
+                        {announce.texts}
                         <GridEditContext.Provider value={grid.editStore}>
-                        <table className={tableClassName} style={tableStyle} aria-label={labelText} data-tour="records-table">
+                        <table role="presentation" className={tableClassName} style={tableStyle} data-tour="records-table">
                             {colGroup}
                             <tbody>
                                 {windowed.paddingTop > 0 && (
@@ -1338,6 +1362,8 @@ function GroupBucketSection({
                                     return (
                                         <tr
                                             key={record.id}
+                                            role="row"
+                                            aria-selected={isSelected || undefined}
                                             data-index={index}
                                             ref={windowed.active ? windowed.measureElement : undefined}
                                             onContextMenu={(e) => {
@@ -1355,6 +1381,7 @@ function GroupBucketSection({
                                             )}
                                         >
                                             <td
+                                                role="gridcell"
                                                 className="imcrm-w-7 imcrm-px-1.5 imcrm-py-2.5 imcrm-align-middle"
                                                 onClick={(e) => e.stopPropagation()}
                                             >
@@ -1390,6 +1417,8 @@ function GroupBucketSection({
                                                 return (
                                                     <td
                                                         key={c.id}
+                                                        role={ci === 0 ? 'rowheader' : 'gridcell'}
+                                                        {...announce.cellAria(index, ci)}
                                                         data-cell={`${index}:${ci}`}
                                                         data-active={grid.active?.row === index && grid.active.col === ci ? 'true' : undefined}
                                                         data-tour={ci === 0 && index === 0 && onRowClick ? 'records-row' : undefined}
@@ -1433,6 +1462,7 @@ function GroupBucketSection({
                                                         {hasHandle && (
                                                             <span
                                                                 data-fill-handle
+                                                                aria-hidden
                                                                 className="imcrm-fill-handle"
                                                                 title={__('Arrastra para rellenar hacia abajo')}
                                                                 onMouseDown={grid.onFillHandleMouseDown}
@@ -1673,8 +1703,8 @@ const GroupHeaderButton = forwardRef<
             <span className="imcrm-text-xs imcrm-text-muted-foreground">
                 {sprintf(
                     /* translators: %d count */
-                    _n('%d registro', '%d registros', bucket.count),
-                    bucket.count,
+                    _n('%s registro', '%s registros', bucket.count),
+                    formatNumber(bucket.count),
                 )}
             </span>
         </button>

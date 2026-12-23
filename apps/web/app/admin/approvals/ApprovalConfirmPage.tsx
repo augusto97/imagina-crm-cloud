@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { useApprovalRequest } from '@/hooks/useApprovals';
 import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 import { ApprovalDecisionBar, ApprovalRequestCard, ApprovalStatusChip } from './ApprovalParts';
 import { approvalProgressLabel, confirmLabel, decisionFromQuery } from './approvalUi';
@@ -40,7 +41,7 @@ export function ApprovalConfirmPage(): JSX.Element {
             </div>
         );
     }
-    if (query.isError || !query.data) {
+    if (loadFailed(query) || !query.data) {
         const notFound = query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 403);
         return (
             <div className="imcrm-mx-auto imcrm-flex imcrm-w-full imcrm-max-w-xl imcrm-flex-col imcrm-gap-3 imcrm-py-6" data-testid="approval-confirm">

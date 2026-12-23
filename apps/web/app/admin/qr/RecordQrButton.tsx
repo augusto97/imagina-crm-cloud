@@ -9,8 +9,10 @@ import { useToast } from '@/components/ui/toast';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
+import { appFetch, failureOf } from '@/lib/http';
 import { __, sprintf } from '@/lib/i18n';
 import { lazyWithReload } from '@/lib/lazyWithReload';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import { RecordAction } from '@/admin/records/actions/RecordAction';
@@ -114,8 +116,8 @@ export function RecordQrDialog({
     const downloadImage = async (): Promise<void> => {
         if (!info) return;
         try {
-            const res = await fetch(imageBig, { credentials: 'omit' });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const res = await appFetch(imageBig, { credentials: 'omit' });
+            if (!res.ok) throw await failureOf(res);
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -144,7 +146,7 @@ export function RecordQrDialog({
                         <div className="imcrm-min-w-0 imcrm-flex-1">
                             <Dialog.Title className="imcrm-text-base imcrm-font-semibold">{__('Código QR del registro')}</Dialog.Title>
                             <Dialog.Description className="imcrm-truncate imcrm-text-sm imcrm-text-muted-foreground">
-                                {info ? info.title : q.isError ? __('No se pudo cargar') : __('Cargando…')}
+                                {info ? info.title : loadFailed(q) ? __('No se pudo cargar') : __('Cargando…')}
                             </Dialog.Description>
                         </div>
                         <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
@@ -152,7 +154,7 @@ export function RecordQrDialog({
                         </Dialog.Close>
                     </div>
 
-                    {q.isError && (
+                    {loadFailed(q) && (
                         <p className="imcrm-mt-4 imcrm-text-sm imcrm-text-destructive">
                             {q.error instanceof CloudApiError ? q.error.message : __('No se pudo armar el código QR.')}
                         </p>

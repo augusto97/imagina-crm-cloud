@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 export const LEGAL_QUERY_KEY = ['platform-legal'] as const;
 
@@ -61,7 +62,7 @@ export function PlatformLegalCard({ q }: { q: UseQueryResult<PlatformLegalView> 
         onError: (err) => setNotice({ kind: 'err', text: err instanceof CloudApiError || err instanceof Error ? err.message : String(err) }),
     });
 
-    if (q.isError) return <p className="imcrm-text-sm imcrm-text-destructive">{String(q.error)}</p>;
+    if (loadFailed(q)) return <p className="imcrm-text-sm imcrm-text-destructive">{String(q.error)}</p>;
     if (!view) return <Card><CardContent className="imcrm-py-6 imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</CardContent></Card>;
 
     const missing = view.missing;

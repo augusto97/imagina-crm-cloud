@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useDeleteWhatsNew, usePlatformWhatsNew, useRestoreWhatsNew, useUpdateWhatsNew } from '@/hooks/useWhatsNew';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime, formatNumber } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
@@ -135,7 +136,7 @@ export function PlatformWhatsNewCard(): JSX.Element {
                     <div className="imcrm-flex imcrm-justify-center imcrm-py-10">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" aria-label={__('Cargando…')} />
                     </div>
-                ) : list.isError ? (
+                ) : loadFailed(list) ? (
                     <p className="imcrm-text-sm imcrm-text-destructive">{String(list.error)}</p>
                 ) : items.length === 0 ? (
                     <p className="imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-4 imcrm-py-8 imcrm-text-center imcrm-text-sm imcrm-text-muted-foreground">

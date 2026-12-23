@@ -97,13 +97,25 @@ export function SavedFiltersDropdown({
             <DropdownMenuContent
                 className="imcrm-w-[280px] imcrm-p-2"
                 align="end"
+                // v0.1.525 — adentro hay cuadros y botones, no ítems de menú: el
+                // menú bloqueaba Tab y con teclado no se podía aplicar ninguno.
+                role="dialog"
+                aria-label={__('Filtros guardados')}
             >
+              <div
+                onKeyDown={(e) => {
+                    if (e.key !== 'Escape') e.stopPropagation();
+                }}
+              >
                 <div className="imcrm-relative imcrm-mb-2">
                     <Search className="imcrm-pointer-events-none imcrm-absolute imcrm-left-2 imcrm-top-2 imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground" />
                     <Input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder={__('Buscar…')}
+                        aria-label={__('Buscar un filtro guardado')}
+                        // En el celular abriría el teclado encima de la lista.
+                        autoFocus={!window.matchMedia('(pointer: coarse)').matches}
                         className="imcrm-h-8 imcrm-pl-7 imcrm-text-xs"
                     />
                 </div>
@@ -130,6 +142,7 @@ export function SavedFiltersDropdown({
                                 value={savingName}
                                 onChange={(e) => setSavingName(e.target.value)}
                                 placeholder={__('Nombre del filtro')}
+                                aria-label={__('Nombre del filtro')}
                                 className="imcrm-h-8 imcrm-text-xs"
                                 autoFocus
                             />
@@ -183,6 +196,7 @@ export function SavedFiltersDropdown({
                         </Button>
                     )}
                 </div>
+              </div>
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -229,8 +243,8 @@ function FilterSection({ title, icon, items, onApply, onDelete }: FilterSectionP
                     <button
                         type="button"
                         onClick={() => onDelete(item.id, item.name)}
-                        className="imcrm-rounded imcrm-p-0.5 imcrm-text-muted-foreground imcrm-opacity-0 hover:imcrm-text-destructive group-hover:imcrm-opacity-100"
-                        aria-label={__('Eliminar')}
+                        className="imcrm-rounded imcrm-p-0.5 imcrm-text-muted-foreground imcrm-opacity-0 hover:imcrm-text-destructive focus-visible:imcrm-opacity-100 group-hover:imcrm-opacity-100 [@media(hover:none)]:imcrm-opacity-100"
+                        aria-label={sprintf(__('Eliminar «%s»'), item.name)}
                     >
                         <Trash2 className="imcrm-h-3 imcrm-w-3" />
                     </button>

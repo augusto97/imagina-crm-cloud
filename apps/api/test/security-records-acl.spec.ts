@@ -196,7 +196,7 @@ describe('Seguridad: archivos y ACL por lista (Postgres real)', () => {
         expect(await files.resolve(tenantId, [x], agent)).toEqual([]);
 
         // (3) un invitado con el registro compartido para editar: sólo lo que él subió
-        const guest: Actor = { userId: guestId, role: 'guest', shares: new Map([[own.id, { listId: own.list_id, level: 'edit' as const }]]) };
+        const guest: Actor = { userId: guestId, role: 'guest', shares: new Map([[own.id, { listId: own.list_id, level: 'edit' as const, by: admin }]]) };
         expect(await code(recs.updateDescription(tenantId, guest, 'clientes', own.id, { description: fileDoc(x) } as never))).toBe('file_not_attachable');
         const mine = await upload(guestId);
         expect(await code(recs.updateDescription(tenantId, guest, 'clientes', own.id, { description: fileDoc(mine) } as never))).toBe('ok');

@@ -107,13 +107,24 @@ export function rateLimitMaxFor(
 }
 
 /**
- * La clave del contador: el visitante (`rateKeyForIp`: IPv4, o su red /64)
- * más la bolsa de la ruta. La general sin prefijo (como siempre).
+ * v0.1.525 — El tope de TODAS las sesiones válidas de una misma dirección
+ * juntas (una oficina, un hotel): alto, para que nadie se quede sin app por sus
+ * compañeros, pero con techo para que muchas cuentas desde un solo lugar no
+ * puedan cargar el servidor. 12.000 por minuto con el valor de fábrica.
  */
-export function rateLimitKeyFor(req: RoutePathSource & { ip?: string }): string {
+export function officeLimitMax(env: { RATE_LIMIT_MAX: number }): number {
+    return env.RATE_LIMIT_MAX * 20;
+}
+
+/**
+ * La clave del contador: el visitante (`rateKeyForIp`: IPv4, o su red /64)
+ * más la bolsa de la ruta. La general sin prefijo (como siempre) o, con una
+ * sesión ya COMPROBADA, la persona (`u:<id>`, ver `common/rate-limit.ts`).
+ */
+export function rateLimitKeyFor(req: RoutePathSource & { ip?: string }, person?: string): string {
     const who = rateKeyForIp(req.ip);
     const bucket = rateLimitBucketFor(req);
-    return bucket === 'general' ? who : `${bucket}:${who}`;
+    return bucket === 'general' ? (person ?? who) : `${bucket}:${who}`;
 }
 
 export function isHealthProbe(req: RoutePathSource): boolean {

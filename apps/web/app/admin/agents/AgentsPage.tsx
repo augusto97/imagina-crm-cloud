@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAiAgents } from '@/hooks/useAiAgents';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 import { agentColor, agentIcon, runStatusTone, shortTokens } from './agentUi';
@@ -53,7 +54,7 @@ export function AgentsPage(): JSX.Element {
                     <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : agents.isError ? (
+            ) : loadFailed(agents) ? (
                 <LoadError query={agents} title={__('No se pudieron cargar los agentes')} />
             ) : list.length > 0 ? (
                 <Card>

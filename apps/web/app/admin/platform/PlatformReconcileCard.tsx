@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 const DATETIME = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const TIME = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' });
@@ -71,7 +72,7 @@ export function PlatformReconcileCard(): JSX.Element | null {
         onError: (err) => setError(err instanceof CloudApiError ? err.message : __('No se pudo empezar la revisión')),
     });
 
-    if (q.isError || !q.data || !status) return null;
+    if (loadFailed(q) || !q.data || !status) return null;
     const current = interval ?? status.interval_minutes;
     const running = status.running || runNow.isPending;
     const anyProvider = q.data.mercadopago.configured || q.data.paypal.configured;

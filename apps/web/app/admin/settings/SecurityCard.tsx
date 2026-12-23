@@ -13,6 +13,7 @@ import { describeDevice } from '@/lib/deviceLabel';
 import { __ } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { useIsGuest } from '@/lib/guest';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { PlanModuleGate } from '@/components/PlanModuleNotice';
 
@@ -75,6 +76,7 @@ export function SecurityCard(): JSX.Element {
     });
 
     const revokeOne = useMutation({
+        meta: { errorNotice: __('No se pudo cerrar esa sesión') },
         mutationFn: (id: string) => api.revokeSession(id),
         onSuccess: () => void qc.invalidateQueries({ queryKey: ['account-sessions'] }),
     });
@@ -282,7 +284,7 @@ export function SecurityCard(): JSX.Element {
 
                 {sessions.isLoading ? (
                     <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
-                ) : sessions.isError ? (
+                ) : loadFailed(sessions) ? (
                     <p className="imcrm-text-sm imcrm-text-muted-foreground">
                         {sessions.error instanceof Error ? sessions.error.message : __('No se pudo cargar.')}
                     </p>

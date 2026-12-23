@@ -59,6 +59,7 @@ import {
     type PublicFormItem,
     jsonbKeyForField,
     tenantFormatSchema,
+    phoneLengthIssue,
     validateFieldValue,
     type CreateFormInput,
     type Field,
@@ -129,6 +130,7 @@ import { DomainsService } from '../domains/domains.service';
 import { PlatformNetworkService } from '../network/platform-network.service';
 import { AutomationDispatcher } from '../automations/automation-dispatcher.service';
 import { IncidentHub } from '../incidents/incident-hub';
+import { NotifyHub } from '../notifications/notify-hub';
 import { BillingService } from '../billing/billing.service';
 import { FieldsService } from '../fields/fields.service';
 import { FilesService, assertNewAttachable, type FileActor } from '../files/files.service';
@@ -416,6 +418,8 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
         @Optional() private readonly widgets?: ContactWidgetsService,
         // v0.1.409 (ADR-S102) — la dirección rápida (por Cloudflare) para los códigos de insertar.
         @Optional() private readonly network?: PlatformNetworkService,
+        // v0.1.525 — «Avisar de cada respuesta a».
+        @Optional() private readonly notify?: NotifyHub,
     ) {
         this.pcache = cache ?? NO_PUBLIC_CACHE;
     }
@@ -1306,13 +1310,22 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
         if (!rec || !listRowInScope(list.settings as Record<string, unknown>, actor, 'edit', { id: rec.id, createdBy: rec.createdBy, data: rec.data })) {
             throw new NotFoundException({ code: 'record_not_found', message: `Registro ${recordId} no encontrado`, data: { status: 404 } });
         }
+        // v0.1.525 — el enlace abre lo que el formulario pregunta: quien no ve uno
+        // de esos campos lo vería (y lo cambiaría) abriéndolo él mismo.
+        if (await this.asksHidden(tenantId, list, actor, config)) {
+            throw new ForbiddenException({
+                code: 'form_edit_link_hidden_fields',
+                message: 'Este formulario pregunta datos que tú no ves en esta lista: pídele el enlace a quien la administra.',
+                data: { status: 403 },
+            });
+        }
         const { code, expiresAt } = editLinkCode((t, fid, rid, exp, v) => this.editSig(t, fid, rid, exp, v), tenantId, row.id, rec.id, config.settings.edit_links);
         const base = (await this.publicBase(tenantId)) ?? this.env.APP_BASE_URL.replace(/\/+$/, '');
         return { url: editLinkUrl(base, row.token, code), expires_at: expiresAt.toISOString() };
     }
 
     /** Los formularios publicados de la lista que aceptan enlaces para actualizar (para la ficha). */
-    async editLinkForms(tenantId: number, listIdOrSlug: string): Promise<Array<{ id: number; name: string; title: string; days: number }>> {
+    async editLinkForms(tenantId: number, listIdOrSlug: string, actor: AclSubject): Promise<Array<{ id: number; name: string; title: string; days: number }>> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
             tx
@@ -1325,10 +1338,27 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
         for (const r of rows) {
             const links = readEditLinks(r.config);
             if (!links) continue;
-            const title = readConfig(r.config).settings.title;
+            const config = readConfig(r.config);
+            // No se ofrece uno que al pedirlo se rechazaría (`createEditLink`).
+            if (await this.asksHidden(tenantId, list, actor, config)) continue;
+            const title = config.settings.title;
             out.push({ id: r.id, name: r.name, title: title || r.name, days: links.days });
         }
         return out;
+    }
+
+    /** ¿El formulario pregunta (también sin mostrarlo) por algún campo que esta persona no ve? */
+    private async asksHidden(tenantId: number, list: { id: number; settings: Record<string, unknown> }, actor: AclSubject, config: FormConfig): Promise<boolean> {
+        if (actor.role === 'admin') return false;
+        const fields = await this.fields.listByListId(tenantId, list.id);
+        const slugs = await this.fields.hiddenSlugsFor(tenantId, list, fields, actor);
+        if (slugs.size === 0) return false;
+        const hidden = new Set(fields.filter((f) => slugs.has(f.slug)).map((f) => f.id));
+        return config.items.some((i) =>
+            i.type === 'field'
+                ? hidden.has(i.field_id) || (!!i.other_field_id && hidden.has(i.other_field_id))
+                : i.type === 'matrix' && i.rows.some((r) => hidden.has(r.field_id)),
+        );
     }
 
     /** Los avances vencidos se borran (conexión base, de a 500). */
@@ -1783,6 +1813,10 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
             after: created.data,
             form: { id: f.row.id, name: f.row.name, title: f.config.settings.title, origin },
         });
+        const notifyIds = f.config.settings.notify_user_ids;
+        if (notifyIds.length > 0) {
+            this.notify?.emit({ type: 'form', tenantId: f.row.tenantId, listId: f.row.listId, recordId: created.id, userIds: notifyIds, formName: f.config.settings.title || f.row.name });
+        }
         return { id: created.id, data: created.data, withdrawRef: evidence?.withdrawRef ?? null };
     }
 
@@ -2709,7 +2743,7 @@ export class FormsService implements OnModuleInit, OnModuleDestroy {
                 }
                 raw = field.type === 'multi_select' ? order : formatRankingText(order, field.type === 'long_text');
             }
-            const err = put(field, raw);
+            const err = put(field, raw) ?? (field.type === 'phone' && !item.hidden ? phoneLengthIssue(String(data[jsonbKeyForField(field.id)] ?? '')) : null);
             if (err) {
                 // Un campo oculto con un valor de la dirección que no sirve no
                 // es culpa del visitante: se descarta en silencio.

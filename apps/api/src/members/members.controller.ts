@@ -135,7 +135,7 @@ function assertAdmin(req: FastifyRequest): void {
     if (req.tenant!.role !== 'admin') {
         throw new ForbiddenException({
             code: 'admin_only',
-            message: 'Sólo un admin puede gestionar los miembros del workspace',
+            message: 'Sólo un administrador puede gestionar los miembros de la empresa',
             data: { status: 403 },
         });
     }

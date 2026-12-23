@@ -4,6 +4,7 @@ import { asDisplayField } from '@/lib/fieldTypeCatalog';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import type { WidgetSpec } from '@/types/dashboard';
 
 import { WidgetError } from './WidgetError';
@@ -113,7 +114,7 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
         return (
             <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-3">
                 <WidgetHeader title={widget.title || __('Distribución')} subtitle={subtitle} right={<CompareBadge compare={compare} />} />
-                {data.isError ? (
+                {loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : breakdown.groups.length > 0 && widget.config.bar_style === 'tracker' ? (
                     <TrackerBlocks model={breakdown} format={fmt} tip={tip} />
@@ -151,7 +152,7 @@ export function BarChartWidget({ dashboardId, widget }: BarChartWidgetProps): JS
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                     </div>
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : rows.length > 0 ? (
                     vertical ? (

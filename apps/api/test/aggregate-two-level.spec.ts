@@ -197,7 +197,7 @@ describe('Agrupado en dos niveles (v0.1.287)', () => {
         // Un campo oculto para el rol no se agrupa: sus grupos serían los valores ocultos.
         await expect(
             agg.run(tenantId, 'ventas', { metric: 'count', group_by_field_id: f.estado, sub_group_by_field_id: f.region }, { viewer }),
-        ).rejects.toThrow(/no pertenece/);
+        ).rejects.toThrow(/tu rol no puede ver/);
     });
 
     it('bundle: subgrupos en la MISMA request, en el orden del catálogo, con sus filas y su pie', async () => {

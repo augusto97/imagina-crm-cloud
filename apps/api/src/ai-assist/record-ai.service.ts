@@ -146,14 +146,17 @@ export class RecordAiService {
         const gathered = await this.context.gather(tenantId, actor, listKey, recordId);
         const comments = gathered.comments;
         let thread = comments;
+        let withGuest = false;
         if (input.comment_id) {
             const target = comments.find((c) => c.id === input.comment_id);
             if (!target) throw new ForbiddenException({ code: 'comment_not_found', message: 'Ese comentario ya no está en este registro.', data: { status: 403 } });
             const rootId = target.parent_id ?? target.id;
             thread = comments.filter((c) => c.id === rootId || c.parent_id === rootId);
+            withGuest = thread.some((c) => c.id === rootId && c.visibility === 'guest');
         }
-        // Una respuesta para el cliente no ve las notas internas del equipo.
-        if (input.for_client) thread = thread.filter((c) => c.visibility === 'client' || c.from_client);
+        // Una respuesta para el cliente no ve las notas internas del equipo. La
+        // conversación con una persona invitada, sólo al responder en ella (v0.1.525).
+        if (input.for_client) thread = thread.filter((c) => c.visibility === 'client' || c.from_client || (withGuest && c.visibility === 'guest'));
         const access = await this.access(tenantId, true);
         const { text } = await this.ask(tenantId, access, {
             system: replySystemPrompt(input.for_client),

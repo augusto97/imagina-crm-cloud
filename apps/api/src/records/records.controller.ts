@@ -360,7 +360,7 @@ export function parseListQuery(raw: Record<string, unknown>): ListRecordsQuery {
         } catch {
             throw new BadRequestException({
                 code: 'invalid_filter',
-                message: 'El parámetro filter_tree debe ser JSON válido',
+                message: 'El filtro no se pudo leer. Quítalo y vuelve a armarlo.',
                 data: { status: 400 },
             });
         }

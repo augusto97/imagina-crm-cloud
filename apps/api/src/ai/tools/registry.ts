@@ -3,6 +3,7 @@ import type { ZodType as ZodTypeAny } from 'zod';
 import { toolInputSchema } from '../../common/zod-json-schema';
 import type { AclExtras } from '../../lists/list-acl';
 import { can, canAny } from '../../authz/can';
+import { missingCapabilityMessage } from '../../authz/capability-phrases';
 import type { AiProposalApplier } from '../proposals.store';
 
 /**
@@ -152,10 +153,10 @@ export class AiToolRegistry {
         const tool = this.tools.get(name);
         if (!tool) return { content: { error: `Herramienta desconocida: ${name}` }, isError: true };
         if (!toolAllowed(ctx, tool.capability)) {
-            const needs = Array.isArray(tool.capability) ? tool.capability.join(' o ') : String(tool.capability);
+            const needs = (Array.isArray(tool.capability) ? tool.capability : [tool.capability]) as Capability[];
             return {
                 content: {
-                    error: `Tu rol (${ctx.role}) no tiene permiso para esta acción (requiere ${needs}). Dile a la persona que un administrador puede hacerlo.`,
+                    error: missingCapabilityMessage(needs),
                 },
                 isError: true,
             };

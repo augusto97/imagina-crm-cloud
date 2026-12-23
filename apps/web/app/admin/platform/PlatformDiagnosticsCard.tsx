@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -59,7 +60,7 @@ export function PlatformDiagnosticsCard(): JSX.Element {
             </p>
         );
     }
-    if (q.isError || !q.data) {
+    if (loadFailed(q) || !q.data) {
         return <p className="imcrm-p-6 imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar el diagnóstico.')}</p>;
     }
     const account = q.data.account_mail;

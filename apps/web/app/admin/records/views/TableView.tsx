@@ -10,9 +10,8 @@ import {
     type ColumnSizingState,
     type VisibilityState,
 } from '@tanstack/react-table';
-import { GripVertical, Inbox, KeyRound, Plus } from 'lucide-react';
+import { GripVertical, KeyRound, Plus } from 'lucide-react';
 
-import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { useAggregates } from '@/hooks/useAggregates';
 import { RecordRowMenu, type RowMenuTarget } from '../RecordRowMenu';
 import { SubtaskFetcher } from '../SubtaskFetcher';
@@ -25,6 +24,7 @@ import { SortIndicator } from './SortIndicator';
 import { formatElapsed, pickStatusField, type ViewColorRule } from '@imagina-base/shared';
 
 import { activeColorRules, cellTintStyle, evaluateRowColors, rowTintStyle, type RowColors } from '../grid/colorRules';
+import { useGridAnnounce } from '../grid/gridAnnounce';
 import { computeFrozen, FROZEN_EDGE_SHADOW } from '../grid/frozen';
 import type { GridColumnRef } from '../grid/gridPlan';
 import { useGridController } from '../grid/useGridController';
@@ -55,6 +55,7 @@ import { makeConditionReasons } from '@/lib/fieldVisibility';
 import { renderCellValue } from '@/admin/records/renderCellValue';
 import type { ActiveSort } from '@/admin/records/recordsState';
 import { FooterAggregateCell, footerIsAggregatable, type AggregateKind } from './FooterAggregateCell';
+import { RecordsEmpty } from './RecordsEmpty';
 import { StickyHScrollbar } from './StickyHScrollbar';
 import { createHScrollGroup } from './hscrollGroup';
 import { usePageStickyTop, useStuckSentinel } from './stickyTop';
@@ -596,6 +597,8 @@ export function TableView({
         singleClickEdit,
     });
 
+    const announce = useGridAnnounce(grid, gridRows, gridColumns);
+
     // Colores condicionales: se evalúan en el navegador con el evaluador
     // COMPARTIDO de condiciones (el mismo de las automatizaciones), con "hoy"
     // en el reloj de la empresa.
@@ -741,7 +744,7 @@ export function TableView({
                 // compone en móvil, y eso se veía como cuadros pegados.
                 style={{ willChange: 'scroll-position' }}
             >
-            <table className={tableClassName} style={tableStyle} aria-hidden={false}>
+            <table className={tableClassName} style={tableStyle} aria-label={__('Columnas')}>
                 {colGroup}
                 <thead>
                     {table.getHeaderGroups().map((hg) => (
@@ -983,29 +986,17 @@ export function TableView({
                 // va plana sobre el canvas, estilo ClickUp — solo hairlines.
                 ref={tableContainerRef}
                 className="imcrm-overflow-x-auto imcrm-native-hscroll-hidden focus-visible:imcrm-outline-none"
-                aria-label={__('Registros: usa las flechas para moverte entre celdas, Mayús para elegir un rango, Ctrl+C y Ctrl+V para copiar y pegar, y Enter para editar')}
+                aria-label={__('Registros de la lista')}
+                aria-rowcount={Math.max(totalCount ?? 0, rowNumberOffset + rows.length)}
+                {...announce.gridProps}
                 {...grid.containerProps}
             >
+            {announce.texts}
             <GridEditContext.Provider value={grid.editStore}>
-            <table className={tableClassName} style={tableStyle} aria-label={__('Registros de la lista')} data-tour="records-table">
+            <table role="presentation" className={tableClassName} style={tableStyle} data-tour="records-table">
                 {colGroup}
                 <tbody>
-                    {rows.length === 0 ? (
-                        <tr>
-                            <td
-                                colSpan={tableColumns.length + 1}
-                                className="imcrm-px-4 imcrm-py-8"
-                            >
-                                <EmptyState
-                                    icon={Inbox}
-                                    title={__('No hay registros')}
-                                    description={__('Esta lista todavía no tiene registros que coincidan con los filtros actuales.')}
-                                    variant="bare"
-                                    action={onAddRecord ? <NewRecordAction onClick={onAddRecord} /> : undefined}
-                                />
-                            </td>
-                        </tr>
-                    ) : (
+                    {rows.length > 0 && (
                         <>
                             {paddingTop > 0 && (
                                 <tr aria-hidden style={{ height: `${paddingTop}px` }}>
@@ -1028,6 +1019,9 @@ export function TableView({
                             return (
                                 <tr
                                     key={row.id}
+                                    role="row"
+                                    aria-rowindex={rowNumber}
+                                    aria-selected={isSelected || undefined}
                                     data-index={virtualActive ? virtualRows[visualIndex]?.index : undefined}
                                     ref={virtualActive ? windowed.measureElement : undefined}
                                     onContextMenu={(e) => {
@@ -1049,6 +1043,7 @@ export function TableView({
                                     )}
                                 >
                                     <td
+                                        role="gridcell"
                                         // v0.1.140 — w-8/px-2 (antes w-10/px-3): entre la
                                         // casilla, el chevron y el nombre había ~72px de
                                         // aire y la columna arrancaba muy adentro.
@@ -1108,11 +1103,14 @@ export function TableView({
                                         const cellFieldId = (cell.column.columnDef.meta as { fieldId: number | null } | undefined)?.fieldId ?? null;
                                         const cellColor = cellFieldId !== null ? colors?.cells.get(cellFieldId) : undefined;
                                         const hasHandle = grid.hasFillHandle(rowIndex, cellIndex);
+                                        const isActive = grid.active?.row === rowIndex && grid.active.col === cellIndex;
                                         return (
                                             <td
                                                 key={cell.id}
+                                                role={isOpenerCell ? 'rowheader' : 'gridcell'}
+                                                {...announce.cellAria(rowIndex, cellIndex)}
                                                 data-cell={`${rowIndex}:${cellIndex}`}
-                                                data-active={grid.active?.row === rowIndex && grid.active.col === cellIndex ? 'true' : undefined}
+                                                data-active={isActive ? 'true' : undefined}
                                                 data-tour={isOpenerCell && rowIndex === 0 && onRowClick ? 'records-row' : undefined}
                                                 style={{
                                                     width: cell.column.getSize(),
@@ -1147,6 +1145,7 @@ export function TableView({
                                                 {hasHandle && (
                                                     <span
                                                         data-fill-handle
+                                                        aria-hidden
                                                         className="imcrm-fill-handle"
                                                         title={__('Arrastra para rellenar hacia abajo')}
                                                         onMouseDown={grid.onFillHandleMouseDown}
@@ -1175,7 +1174,7 @@ export function TableView({
                     están invisibles por default y solo aparecen on hover
                     de la fila (vía `group/footer`). El bg matchea el body
                     — sin separador visual entre contenido y footer. */}
-                {(onAddRecord || onFooterAggregatesChange) && (
+                {rows.length > 0 && (onAddRecord || onFooterAggregatesChange) && (
                     <tfoot className="imcrm-group/footer">
                         <tr>
                             <td className="imcrm-w-7" />
@@ -1280,6 +1279,9 @@ export function TableView({
             </table>
             </GridEditContext.Provider>
             </div>
+            {/* v0.1.525 — FUERA del scroller: dentro de la tabla se centraba en el
+                ancho de todas las columnas y quedaba fuera de la pantalla. */}
+            {rows.length === 0 && <RecordsEmpty onAddRecord={onAddRecord} />}
         </div>
         {/* Scrollbar horizontal fija al fondo del viewport (estilo
             ClickUp) — la nativa del wrapper queda al fondo de la tabla,

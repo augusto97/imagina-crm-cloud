@@ -537,6 +537,23 @@
     }
 
     /*
+     * v0.1.525 — El iPhone acerca la página al tocar un cuadro de menos de
+     * 16px (y no la vuelve a alejar). En táctil, todo cuadro mide al menos eso;
+     * los más grandes (el título de la ficha) quedan como están. La segunda
+     * regla les gana a las clases de tamaño chico; con mouse no cambia nada.
+     */
+    @media (pointer: coarse) {
+        input,
+        select,
+        textarea {
+            font-size: max(16px, 1em);
+        }
+        :is(input, select, textarea):is(.imcrm-text-xs, .imcrm-text-sm, [class*='imcrm-text-[1']) {
+            font-size: 16px;
+        }
+    }
+
+    /*
      * Cuando el usuario marca "reducir movimiento" en su SO, anulamos
      * animaciones y transiciones (excepto opacidad para mantener feedback
      * visual de hover/focus). Cumple WCAG 2.3.3 (Animation from Interactions).
@@ -563,6 +580,27 @@
         :where(#root, #imcrm-root) select,
         :where(#root, #imcrm-root) textarea {
             border: 1px solid CanvasText;
+        }
+    }
+}
+
+/*
+ * v0.1.525 — Botones de dibujo chico: en táctil responden al dedo en 40×40 sin
+ * agrandar el dibujo ni mover lo de al lado.
+ */
+@layer components {
+    @media (pointer: coarse) {
+        .imcrm-tap {
+            position: relative;
+        }
+        .imcrm-tap::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: max(100%, 40px);
+            height: max(100%, 40px);
+            transform: translate(-50%, -50%);
         }
     }
 }
@@ -1294,6 +1332,12 @@ body.imcrm-grid-selecting {
        ficha, que va en 14. */
     font-size: 0.9375rem;
     line-height: 1.5;
+}
+/* En táctil, 16px: con menos, el iPhone acerca la página al tocarlo. */
+@media (pointer: coarse) {
+    .imcrm-imcrm-editor .ProseMirror {
+        font-size: 1rem;
+    }
 }
 .imcrm-imcrm-editor .ProseMirror p {
     margin: 0.2em 0;

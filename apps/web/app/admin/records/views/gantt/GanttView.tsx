@@ -65,7 +65,7 @@ import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { titleFieldOf, untitledLabel } from '@/lib/recordTitle';
-import { getTenantTimeZone } from '@/lib/tenantFormat';
+import { formatNumber, getTenantTimeZone } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import type { FilterTree, RecordEntity } from '@/types/record';
@@ -77,6 +77,7 @@ import { extractFieldOptions } from '../../fieldOptions';
 import { isEmptyTree } from '../../filterTree';
 import { activeColorRules, evaluateRowColors, ROW_COLOR_HEX } from '../../grid/colorRules';
 import { renderCellValue } from '../../renderCellValue';
+import { recordEditReason, useRecordReachFn } from '../../listAccess';
 import { storeAccessFor, useStoreRules } from '../../storeRules';
 import { sortParam } from '../kanban/kanbanModel';
 import { ganttToViewConfig, viewConfigToGantt } from '../savedViewMapping';
@@ -446,9 +447,11 @@ export function GanttView({
     );
 
     // ── Permisos de una barra ──
+    const reachOf = useRecordReachFn();
     const lockReasonOf = useCallback(
         (r: RecordEntity): string | null => {
             if (!canEdit) return __('No tienes permiso para cambiar las fechas.');
+            if (!reachOf(r).edit) return recordEditReason();
             for (const f of [startField, endField]) {
                 if (!f) continue;
                 const access = storeAccessFor(storeRules, f, r);
@@ -456,7 +459,7 @@ export function GanttView({
             }
             return null;
         },
-        [canEdit, startField, endField, storeRules],
+        [canEdit, reachOf, startField, endField, storeRules],
     );
 
     // ── Editar fechas (optimista + deshacer) ──
@@ -954,7 +957,12 @@ export function GanttView({
                 <div className="imcrm-flex-1" />
                 {data?.meta.truncated && (
                     <span className="imcrm-rounded-md imcrm-bg-amber-500/10 imcrm-px-2 imcrm-py-1 imcrm-text-[11px] imcrm-font-medium imcrm-text-amber-700 dark:imcrm-text-amber-400">
-                        {sprintf(__('Se muestran los primeros %d: filtra para ver el resto.'), GANTT_MAX_ROWS)}
+                        {sprintf(
+                            /* translators: 1: shown records, 2: total records */
+                            __('Se ven los %1$s más cercanos a hoy, de %2$s: filtra para ver el resto.'),
+                            formatNumber(GANTT_MAX_ROWS),
+                            formatNumber(data.meta.total),
+                        )}
                     </span>
                 )}
                 <Button

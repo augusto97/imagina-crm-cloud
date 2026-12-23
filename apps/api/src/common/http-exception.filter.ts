@@ -75,6 +75,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
                 ? 'Demasiados pedidos seguidos: espera un momento y vuelve a intentar.'
                 : exception instanceof Error && exception.message !== '' ? exception.message : 'Pedido rechazado';
             body = { code: codeForStatus(status), message, data: { status } };
+        } else if (exception instanceof RangeError && /call stack/i.test(exception.message)) {
+            // v0.1.525 — un JSON con miles de niveles agota la pila al
+            // validarlo: es del pedido, no del servidor.
+            status = HttpStatus.BAD_REQUEST;
+            body = { code: 'invalid_input', message: 'El pedido tiene demasiados niveles anidados.', data: { status } };
         } else {
             this.logger.error(exception instanceof Error ? exception.stack : String(exception));
             // v0.1.238 — queda a la vista en Plataforma → Diagnóstico.

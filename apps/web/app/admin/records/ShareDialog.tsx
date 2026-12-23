@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import type { UpdatePublicListInput } from '@imagina-base/shared';
 
 import { DomainChips } from '@/admin/forms/DomainChips';
+import { GuestSeesNote } from '@/admin/guests/GuestAccess';
 import { IconSquare } from '@/admin/lists/FolderBadge';
 import { ListAccessPanel } from '@/admin/lists/ListAccessPanel';
 import { publicFieldIds } from '@/admin/lists/publicListFields';
@@ -52,6 +53,8 @@ interface ShareDialogProps {
     /** Sólo quien administra la lista da accesos y la publica hacia afuera. */
     canPublish: boolean;
     initialTab?: ListShareTab;
+    /** v0.1.525 — la vista abierta: «Copiar enlace» lleva a ella, no a la lista pelada. */
+    view?: { id: number; name: string; is_private?: boolean } | null;
 }
 
 /**
@@ -76,6 +79,7 @@ export function ShareDialog({
     listColor: colorHex,
     canPublish,
     initialTab = 'people',
+    view = null,
 }: ShareDialogProps): JSX.Element {
     const [tab, setTab] = useState<ListShareTab>(initialTab);
     const publicOff = usePlanModuleOff('public_sharing');
@@ -155,7 +159,7 @@ export function ShareDialog({
                     </header>
 
                     {tab === 'people' ? (
-                        <PeopleTab listId={listId} listSlug={listSlug} canPublish={canPublish} onNavigate={() => onOpenChange(false)} />
+                        <PeopleTab listId={listId} listSlug={listSlug} view={view} canPublish={canPublish} onNavigate={() => onOpenChange(false)} />
                     ) : (
                         <PublicTab listId={listId} canPublish={canPublish} publicOff={publicOff} />
                     )}
@@ -227,26 +231,38 @@ function useCopy(): { copied: string | null; copy: (text: string, which: string)
 function PeopleTab({
     listId,
     listSlug,
+    view,
     canPublish,
     onNavigate,
 }: {
     listId: number;
     listSlug?: string;
+    view: ShareDialogProps['view'];
     canPublish: boolean;
     onNavigate: () => void;
 }): JSX.Element {
     const { copied, copy } = useCopy();
     // El enlace de la LISTA (no el de la pantalla actual: desde el menú
     // lateral se abre con otra cosa a la vista).
+    // Una vista privada sólo la abre su dueño: a los demás les llega la lista.
+    const sharedView = view && view.is_private !== true ? view : null;
     const privateUrl = listSlug
-        ? `${window.location.origin}${window.location.pathname}#/lists/${listSlug}/records`
+        ? `${window.location.origin}${window.location.pathname}#/lists/${listSlug}/records${sharedView ? `?view=${sharedView.id}` : ''}`
         : window.location.href;
+    const linkNote = sharedView
+        ? sprintf(__('El enlace abre la vista «%s» y sólo lo usa quien tiene acceso a la lista.'), sharedView.name)
+        : view
+          ? sprintf(__('La vista «%s» es privada: el enlace abre la lista, y sólo a quien tiene acceso.'), view.name)
+          : __('El enlace de la lista sólo lo abre quien tiene acceso.');
 
     return (
         <>
             <div className="imcrm-flex imcrm-min-h-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-4 imcrm-overflow-y-auto imcrm-px-4 imcrm-py-4 sm:imcrm-px-5" data-testid="list-share-body" data-tab="people">
                 {canPublish ? (
-                    <ListAccessPanel listId={listId} listSlug={listSlug} onNavigate={onNavigate} />
+                    <>
+                        <ListAccessPanel listId={listId} listSlug={listSlug} onNavigate={onNavigate} />
+                        <GuestSeesNote wholeList />
+                    </>
                 ) : (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
                         <div className="imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-px-3 imcrm-py-2.5">
@@ -265,7 +281,7 @@ function PeopleTab({
             <footer className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-x-3 imcrm-gap-y-2 imcrm-border-t imcrm-border-border imcrm-bg-muted/30 imcrm-px-4 imcrm-py-3 sm:imcrm-px-5">
                 <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-2 imcrm-text-xs imcrm-text-muted-foreground">
                     <Lock className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />
-                    <span className="imcrm-min-w-0">{__('El enlace de la lista sólo lo abre quien tiene acceso.')}</span>
+                    <span className="imcrm-min-w-0 imcrm-break-words">{linkNote}</span>
                 </span>
                 <Button
                     type="button"

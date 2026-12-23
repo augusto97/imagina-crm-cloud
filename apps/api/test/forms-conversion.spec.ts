@@ -185,6 +185,20 @@ describe('v0.1.374 — medir conversiones de un formulario (Postgres + Redis rea
         expect(beto[key('campana')]).toBeUndefined();
     });
 
+    // v0.1.525 — un teléfono al que le faltan dígitos se perdía en silencio: el
+    // registro quedaba, pero el mensaje de bienvenida nunca salía.
+    it('un teléfono incompleto se le pide de nuevo a la persona; uno con el indicativo repetido se arregla', async () => {
+        const form = await contactForm();
+        const send = (celular: string) =>
+            svc.submit(form.token, IP, { values: { [f.nombre!.id]: 'Lucía', [f.celular!.id]: celular }, uploads: {}, stamp: stamp(form.id) });
+        await expect(send('+57 300 111 22')).rejects.toMatchObject({
+            response: { code: 'form_invalid', data: { errors: { qcelu001: expect.stringContaining('en Colombia son 10 dígitos') } } },
+        });
+        await send('+57 58 412 123 4567');
+        const rows = await withTenant(pg.db, tenantId, (tx) => tx.select({ data: records.data }).from(records).where(eq(records.listId, listId)));
+        expect(rows.map((r) => (r.data as Record<string, unknown>)[key('celular')])).toEqual(['+584121234567']);
+    });
+
     it('el valor (fijo o de un cálculo), las conversiones mejoradas y la página de gracias con variables', async () => {
         const form = await contactForm({
             redirect_url: 'https://acme.co/gracias?n={{nombre}}&p={{plan}}&e={{correo}}&id={{envio.id}}&v={{valor}}&m={{moneda}}&c={{utm_campaign}}&x={{nada}}',

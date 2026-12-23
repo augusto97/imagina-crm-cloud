@@ -304,7 +304,8 @@ export class AgentToolbox {
         const ctx = await this.deps.records.readScoped(this.scope.tenantId, this.scope.owner, String(listId), async (_tx, s) => {
             const visible = s.fields.filter((f) => !s.hiddenIds.has(f.id) && !requesterHidden.has(f.id));
             const titleFieldId = resolveTitleFieldId(
-                s.fields.map((f) => ({ id: f.id, type: f.type as never })),
+                // v0.1.525 — sin lo oculto para el dueño ni para quien pidió el trabajo.
+                visible.map((f) => ({ id: f.id, type: f.type as never })),
                 (s.list.settings ?? {}) as Record<string, unknown>,
             );
             return { list: s.list, fields: s.fields, visible, bySlug: new Map(visible.map((f) => [f.slug, f])), titleFieldId };
@@ -454,7 +455,7 @@ export class AgentToolbox {
         const include = new Set(input.include ?? []);
         if (include.has('linked')) payload.vinculados = await this.linked(ctx, rec);
         if (include.has('comments')) {
-            const comments = await this.deps.tenantDb.withTenant(this.scope.tenantId, (tx) => this.deps.comments.listInTx(tx, this.scope.tenantId, recordId, 30));
+            const comments = await this.deps.tenantDb.withTenant(this.scope.tenantId, (tx) => this.deps.comments.listInTx(tx, this.scope.tenantId, recordId, this.scope.owner, 30));
             payload.comentarios = comments.slice(-15).map((c) => ({
                 autor: c.author_name ?? c.user_name ?? 'Alguien',
                 ...(c.visibility === 'client' ? { visible_para_el_cliente: true } : {}),

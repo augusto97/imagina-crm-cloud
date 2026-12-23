@@ -10,8 +10,7 @@ import { useFieldTypes } from '@/hooks/useFieldTypes';
 import { useListPermissions, useUpdateListPermissions } from '@/hooks/usePermissions';
 import { ApiError } from '@/lib/api';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
-import { formulaConversionNote, riskOf } from '@/lib/fieldTypeMigration';
-import { formulaConfigFromComputed } from './formula/formulaConvert';
+import { cleanFieldConfig } from '@/lib/fieldOptions';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity, FieldTypeSlug } from '@/types/field';
@@ -21,8 +20,10 @@ import { Select } from '@/components/ui/select';
 import { ManagedFieldNote, StoreFieldNote } from '@/admin/records/StoreColumnBadge';
 
 import { FieldConfigEditor } from './FieldConfigEditor';
+import { FieldConversionNotice } from './FieldConversionNotice';
 import { FieldTypeSelect } from './FieldTypeSelect';
 import { SlugEditor } from './SlugEditor';
+import { configForType, useFieldConversion } from './useFieldConversion';
 
 /**
  * Columna derecha del administrador de campos (v0.1.163).
@@ -32,8 +33,8 @@ import { SlugEditor } from './SlugEditor';
  *
  *   - **Nombre** y **descripción** ("cómo se usa este campo", se muestra
  *     como ayuda bajo el campo en los formularios).
- *   - **Tipo** (con conversión de datos y su aviso de riesgo) y **nombre
- *     interno** (el slug: etiqueta humana editable, regla de oro nº 1).
+ *   - **Tipo** (con conversión de datos: cuántos valores se conservan y
+ *     cuántos quedarían vacíos) y **nombre interno** (el slug: etiqueta humana editable, regla de oro nº 1).
  *   - **Configuración del tipo** (opciones, decimales, moneda, país…).
  *   - **Comportamiento**: obligatorio, sin repetidos, indexar, y usar el
  *     campo como título del registro.
@@ -76,6 +77,7 @@ export function FieldSettingsPanel({ listId, field, onDelete, onMakeTitle, store
     const [isUnique, setIsUnique] = useState(field.is_unique);
     const [config, setConfig] = useState<Record<string, unknown>>(field.config ?? {});
     const [error, setError] = useState<string | null>(null);
+    const { state: conversion, confirmConversion } = useFieldConversion(listId, field, type, config);
 
     // El panel se monta con `key={field.id}`, así que el estado arranca del
     // campo elegido; este efecto sólo re-sincroniza si el MISMO campo cambia
@@ -108,12 +110,12 @@ export function FieldSettingsPanel({ listId, field, onDelete, onMakeTitle, store
         e.preventDefault();
         if (label.trim() === '') return;
         setError(null);
-        if (type !== field.type && riskOf(field.type, type) === 'destructive') {
-            const ok = window.confirm(
-                __('Esta conversión puede perder datos en los registros existentes. ¿Continuar?'),
-            );
-            if (!ok) return;
+        const cleaned = cleanFieldConfig(type, config);
+        if (!storeField && !cleaned.ok) {
+            setError(cleaned.message);
+            return;
         }
+        if (!storeField && !(await confirmConversion())) return;
         try {
             if (storeField) {
                 await update.mutateAsync({
@@ -134,7 +136,7 @@ export function FieldSettingsPanel({ listId, field, onDelete, onMakeTitle, store
                     ...(type !== field.type ? { type } : {}),
                     is_required: isRequired,
                     is_unique: supportsUnique ? isUnique : false,
-                    config,
+                    config: cleaned.ok ? cleaned.config : config,
                 },
             });
         } catch (err) {
@@ -186,13 +188,11 @@ export function FieldSettingsPanel({ listId, field, onDelete, onMakeTitle, store
                             onChange={(next) => {
                                 if (!next) return;
                                 setType(next);
-                                // Fórmulas (A1): «Convertir en fórmula» arranca con la
-                                // fórmula equivalente al calculado, para revisarla.
-                                setConfig(next === 'formula' && field.type === 'computed' ? formulaConfigFromComputed(field.config ?? {}, listFields.data ?? []) : {});
+                                setConfig(configForType(field, next, listFields.data ?? []));
                             }}
                             editingFromType={field.type}
                         />
-                        {type !== field.type && <TypeRiskNote fromType={field.type} toType={type} />}
+                        {type !== field.type && <FieldConversionNotice from={field.type} to={type} state={conversion} />}
                         <SlugEditor
                             type="field"
                             label={__('Nombre interno')}
@@ -295,33 +295,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
             </p>
             {children}
         </div>
-    );
-}
-
-function TypeRiskNote({ fromType, toType }: { fromType: string; toType: string }): JSX.Element | null {
-    const formulaNote = formulaConversionNote(fromType, toType);
-    if (formulaNote) {
-        return (
-            <p className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/40 imcrm-px-2.5 imcrm-py-2 imcrm-text-xs imcrm-text-muted-foreground">
-                {formulaNote}
-            </p>
-        );
-    }
-    const risk = riskOf(fromType, toType);
-    if (risk === null || risk === 'safe') return null;
-    return (
-        <p
-            className={cn(
-                'imcrm-rounded-md imcrm-border imcrm-px-2.5 imcrm-py-2 imcrm-text-xs',
-                risk === 'destructive'
-                    ? 'imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-text-destructive'
-                    : 'imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-text-warning-foreground',
-            )}
-        >
-            {risk === 'destructive'
-                ? __('Al convertir se puede perder información de los registros existentes.')
-                : __('Al convertir se pueden modificar algunos valores existentes.')}
-        </p>
     );
 }
 

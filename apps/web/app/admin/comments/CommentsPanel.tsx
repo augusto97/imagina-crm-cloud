@@ -5,8 +5,10 @@ import { CommentContent } from '@/admin/comments/CommentContent';
 import { CommentThreadFooter, DeletedCommentPlaceholder } from '@/admin/comments/CommentThread';
 import { CommentAssignBar } from '@/admin/comments/CommentAssignBar';
 import { buildThreads } from '@/admin/comments/commentThreads';
-import { ClientVisibilityToggle, ClientVisibleBadge, useListPortalEnabled } from '@/admin/comments/clientVisibility';
-import { MentionAutocomplete } from '@/admin/comments/MentionAutocomplete';
+import { AudienceToggles, ClientVisibleBadge, useCommentAudience } from '@/admin/comments/clientVisibility';
+import { FOCUSED_COMMENT_CLASS, useCommentFocus } from '@/admin/comments/commentFocus';
+import { MentionTextarea } from '@/admin/comments/MentionTextarea';
+import { useCommentDraft } from '@/admin/comments/useCommentDraft';
 import { SuggestReplyButton } from '@/admin/comments/SuggestReplyButton';
 import { EmailCommentMeta, emailOf } from '@/admin/helpdesk/EmailCommentMeta';
 import { TicketMailPanel } from '@/admin/helpdesk/TicketMailPanel';
@@ -24,6 +26,7 @@ import {
 import { ApiError } from '@/lib/api';
 import { useGuestCanComment } from '@/hooks/useGuests';
 import { useIsGuest } from '@/lib/guest';
+import { cn } from '@/lib/utils';
 import { __ } from '@/lib/i18n';
 import type { CommentEntity } from '@/types/comment';
 import { parseUtcDate } from '@/lib/utcDate';
@@ -60,37 +63,20 @@ export function CommentsPanel({
     const update = useUpdateComment(listId, recordId);
     const remove = useDeleteComment(listId, recordId);
     const authorOf = useCommentAuthors(comments.data);
+    const focusId = useCommentFocus(comments.data)?.id ?? null;
     // v0.1.291 — hilos de un nivel: las respuestas van dentro de su raíz.
     const threads = useMemo(() => buildThreads(comments.data), [comments.data]);
     const canEditComment = (c: CommentEntity): boolean => isAdmin || c.user_id === currentUserId;
 
-    const [draft, setDraft] = useState('');
+    // v0.1.525 — lo que no se alcanzó a enviar vuelve al reabrir la ficha.
+    const { text: draft, setText: setDraft, audience: marked, setAudience, restored, clear: clearDraft } = useCommentDraft(listId, recordId, 'new');
     // Todo comentario nace INTERNO (sólo el equipo); el cliente ve lo que se marca.
     const isGuest = useIsGuest();
-    // C3 — un invitado no publica para el cliente del portal.
-    const portalEnabled = useListPortalEnabled(listId) && !isGuest;
+    const { client, guest, audience } = useCommentAudience(listId, recordId, marked);
     const canPost = useGuestCanComment(listId, recordId);
-    const [forClient, setForClient] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
-    const [cursor, setCursor] = useState(0);
     const scrollRef = useRef<HTMLDivElement | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-    /**
-     * Detecta si el cursor está dentro de un token `@<word>` activo.
-     * Si sí, devuelve la query (sin el `@`) y los offsets del token
-     * para reemplazar al seleccionar.
-     */
-    const mentionToken = useMemo<{ query: string; start: number; end: number } | null>(() => {
-        const before = draft.slice(0, cursor);
-        // Buscamos el último @ precedido por inicio de línea o
-        // whitespace, sin whitespace dentro del token.
-        const m = /(?:^|\s)@([A-Za-z0-9._-]{0,60})$/.exec(before);
-        if (!m) return null;
-        const query = m[1] ?? '';
-        const start = cursor - query.length - 1; // -1 por el '@'
-        return { query, start, end: cursor };
-    }, [draft, cursor]);
 
     // Scroll al final al recibir nuevos comentarios — UX típica de chat.
     // v0.1.286 — se mueve SÓLO el contenedor del hilo (su scrollTop). Antes
@@ -117,20 +103,12 @@ export function CommentsPanel({
         const content = draft.trim();
         if (content === '') return;
         try {
-            await create.mutateAsync({ content, visibility: portalEnabled && forClient ? 'client' : 'internal' });
-            setDraft('');
-            setForClient(false);
+            await create.mutateAsync({ content, visibility: audience });
+            clearDraft();
         } catch (err) {
             if (err instanceof ApiError || err instanceof Error) {
                 setSubmitError(err.message);
             }
-        }
-    };
-
-    const handleKeyDown = (e: React.KeyboardEvent): void => {
-        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-            e.preventDefault();
-            void handleSubmit();
         }
     };
 
@@ -155,11 +133,14 @@ export function CommentsPanel({
                         {threads.map(({ root: c, replies }) => (
                             <CommentItem
                                 key={c.id}
+                                listId={listId}
+                                recordId={recordId}
                                 comment={c}
                                 authorName={authorOf(c)}
                                 canEdit={canEditComment(c)}
                                 canDelete={canEditComment(c)}
                                 hasReplies={replies.length > 0}
+                                focused={c.id === focusId}
                                 onUpdate={(content) =>
                                     update.mutateAsync({ id: c.id, content })
                                 }
@@ -173,6 +154,7 @@ export function CommentsPanel({
                                         replies={replies}
                                         authorOf={authorOf}
                                         canEdit={canEditComment}
+                                        focusId={focusId}
                                     />
                                 }
                             />
@@ -190,83 +172,40 @@ export function CommentsPanel({
                 onSubmit={handleSubmit}
                 className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-border-t imcrm-border-border imcrm-pt-3"
             >
-                <div className="imcrm-relative">
-                    <Textarea
-                        ref={textareaRef}
-                        placeholder={__('Escribe un comentario… Usa @ para mencionar.')}
-                        rows={3}
-                        value={draft}
-                        onChange={(e) => {
-                            setDraft(e.target.value);
-                            setCursor(e.target.selectionStart ?? e.target.value.length);
-                        }}
-                        onKeyUp={(e) => {
-                            const t = e.currentTarget;
-                            setCursor(t.selectionStart ?? t.value.length);
-                        }}
-                        onClick={(e) => {
-                            const t = e.currentTarget;
-                            setCursor(t.selectionStart ?? t.value.length);
-                        }}
-                        onKeyDown={handleKeyDown}
-                        disabled={create.isPending}
-                    />
-
-                    <MentionAutocomplete
-                        query={mentionToken?.query ?? ''}
-                        anchor={
-                            mentionToken !== null
-                                ? { top: 'bottom', left: 8 }
-                                : null
-                        }
-                    onSelect={(user) => {
-                        if (mentionToken === null) return;
-                        // Reemplaza `@<query>` por `@<login> ` y reposiciona cursor.
-                        const before = draft.slice(0, mentionToken.start);
-                        const after = draft.slice(mentionToken.end);
-                        const inserted = `@${user.login} `;
-                        const next = before + inserted + after;
-                        setDraft(next);
-                        const newCursor = before.length + inserted.length;
-                        setCursor(newCursor);
-                        // Re-foco + posicionar cursor real del DOM.
-                        requestAnimationFrame(() => {
-                            const ta = textareaRef.current;
-                            if (ta) {
-                                ta.focus();
-                                ta.setSelectionRange(newCursor, newCursor);
-                            }
-                        });
-                    }}
-                        onClose={() => {
-                            // Cerrar = mover el cursor un espacio para escapar
-                            // del token; el menú simplemente desaparece sin
-                            // mutar texto.
-                            if (mentionToken !== null) {
-                                setCursor(mentionToken.end);
-                            }
-                        }}
-                    />
-                </div>
+                <MentionTextarea
+                    ref={textareaRef}
+                    placeholder={__('Escribe un comentario… Usa @ para mencionar.')}
+                    aria-label={__('Comentario')}
+                    rows={3}
+                    value={draft}
+                    onChange={setDraft}
+                    onSubmit={() => void handleSubmit()}
+                    disabled={create.isPending}
+                    menu="above"
+                />
                 {submitError && (
-                    <p className="imcrm-text-xs imcrm-text-destructive">{submitError}</p>
+                    <p role="alert" className="imcrm-text-xs imcrm-text-destructive">{submitError}</p>
+                )}
+                {restored && !submitError && (
+                    <p className="imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-comment-draft-restored">
+                        {__('Tenías este comentario sin enviar.')}
+                    </p>
                 )}
                 <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-end imcrm-gap-2">
                     {/* v0.1.456 — un borrador de la IA (nunca se envía solo). */}
                     <SuggestReplyButton
                         listId={listId}
                         recordId={recordId}
-                        forClient={portalEnabled && forClient}
+                        forClient={audience !== 'internal'}
                         draft={draft}
                         onSuggest={(text) => {
                             setDraft(text);
-                            setCursor(text.length);
                             requestAnimationFrame(() => textareaRef.current?.focus());
                         }}
                         disabled={create.isPending}
                     />
                     <span className="imcrm-flex-1" />
-                    {portalEnabled && <ClientVisibilityToggle checked={forClient} onChange={setForClient} disabled={create.isPending} />}
+                    <AudienceToggles client={client} guest={guest} audience={audience} onChange={setAudience} disabled={create.isPending} />
                     <Button
                         type="submit"
                         size="sm"
@@ -284,6 +223,10 @@ export function CommentsPanel({
 }
 
 interface CommentItemProps {
+    listId: number;
+    recordId: number;
+    /** v0.1.525 — se llegó a él desde un aviso. */
+    focused: boolean;
     comment: CommentEntity;
     authorName: string;
     canEdit: boolean;
@@ -297,6 +240,8 @@ interface CommentItemProps {
 }
 
 function CommentItem({
+    listId,
+    recordId,
     comment,
     authorName,
     canEdit: canEditRaw,
@@ -306,6 +251,7 @@ function CommentItem({
     onDelete,
     footer,
     assignBar,
+    focused,
 }: CommentItemProps): JSX.Element {
     // Un raíz eliminado (con respuestas vivas) ya no se edita ni se borra.
     // D2 — un correo (recibido o enviado) tampoco se edita: es lo que se mandó.
@@ -313,8 +259,8 @@ function CommentItem({
     const fromAutomation = isAutomationComment(comment);
     const canEdit = canEditRaw && !comment.deleted && emailOf(comment) === null && !fromAutomation;
     const canDelete = canDeleteRaw && !comment.deleted;
-    const [editing, setEditing] = useState(false);
-    const [draft, setDraft] = useState(comment.content);
+    const { text: draft, setText: setDraft, restored, clear: clearDraft } = useCommentDraft(listId, recordId, `edit-${comment.id}`, comment.content);
+    const [editing, setEditing] = useState(restored && canEdit);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const confirm = useConfirm();
@@ -322,6 +268,7 @@ function CommentItem({
     const handleSave = async (): Promise<void> => {
         const content = draft.trim();
         if (content === '' || content === comment.content) {
+            clearDraft();
             setEditing(false);
             return;
         }
@@ -329,6 +276,7 @@ function CommentItem({
         setError(null);
         try {
             await onUpdate(content);
+            clearDraft();
             setEditing(false);
         } catch (err) {
             if (err instanceof Error) setError(err.message);
@@ -357,7 +305,7 @@ function CommentItem({
     const wasEdited = comment.created_at !== comment.updated_at;
 
     return (
-        <li className="imcrm-group imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3">
+        <li className={cn('imcrm-group imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3', focused && FOCUSED_COMMENT_CLASS)} data-comment-id={comment.id}>
             <header className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
                 <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-xs">
                     <span
@@ -407,7 +355,9 @@ function CommentItem({
                         rows={3}
                         value={draft}
                         onChange={(e) => setDraft(e.target.value)}
-                        autoFocus
+                        aria-label={__('Editar comentario')}
+                        // Un borrador que vuelve solo no le quita el foco a la ficha.
+                        autoFocus={!restored}
                     />
                     {error && <p className="imcrm-text-xs imcrm-text-destructive">{error}</p>}
                     <div className="imcrm-flex imcrm-justify-end imcrm-gap-2">
@@ -416,7 +366,7 @@ function CommentItem({
                             size="sm"
                             variant="ghost"
                             onClick={() => {
-                                setDraft(comment.content);
+                                clearDraft();
                                 setEditing(false);
                                 setError(null);
                             }}

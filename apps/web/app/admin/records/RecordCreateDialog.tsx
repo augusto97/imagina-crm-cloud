@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BookmarkPlus } from 'lucide-react';
 import { jsonbKeyForField } from '@imagina-base/shared';
 
@@ -17,16 +18,18 @@ import {
 } from '@/components/ui/sheet';
 import { useCreateRecord } from '@/hooks/useRecords';
 import { useCreateFromTemplate, useRecordTemplates } from '@/hooks/useRecordTemplates';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
-import { ApiError } from '@/lib/api';
 import { escapeIntent, leaveField } from '@/lib/escapeGuard';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
 import { CreateDuplicateHint } from './duplicates/DuplicateHints';
+import { PendingUploadsProvider, usePendingUploads } from './pendingUploads';
 import { RecordFieldsForm } from './RecordFieldsForm';
+import { describeFieldErrors, describeSaveError, focusFirstFieldError, SaveErrorNotice } from './saveErrors';
 import { readonlyLockedReasons, useReadonlyFieldIds, withoutReadonlyValues } from './fieldAccess';
 import { RecordTitleInput } from './RecordTitleInput';
 import { titleFieldOf } from '@/lib/recordTitle';
@@ -96,6 +99,10 @@ export function RecordCreateDialog({
     const readonlyReasons = useMemo(() => readonlyLockedReasons(readonlyIds, fields), [readonlyIds, fields]);
     const titleReadonly = titleField !== undefined && readonlyIds?.has(titleField.id) === true;
     const { reset: resetCreate } = create;
+    // v0.1.525 — Un archivo subiendo cuenta como algo escrito: «Crear» lo espera.
+    const uploads = usePendingUploads();
+    const uploading = uploads.count > 0;
+    const { cancelAll: cancelUploads } = uploads;
     const [values, setValues] = useState<Record<string, unknown>>({});
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -109,6 +116,7 @@ export function RecordCreateDialog({
             setError(null);
             setFieldErrors({});
             resetCreate();
+            cancelUploads();
         } else {
             // Al abrir con prefill (add-inline de un grupo) sembramos el
             // form. `initialValues` vive en el state del caller — identidad
@@ -123,7 +131,7 @@ export function RecordCreateDialog({
         // `fields` fuera de las deps a propósito: re-sembrar al llegar un
         // campo nuevo pisaría lo que la persona ya escribió.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, resetCreate, initialValues, templateId]);
+    }, [open, resetCreate, cancelUploads, initialValues, templateId]);
 
     // C6 — al elegir una plantilla, sus valores FIJOS se ven puestos en el
     // formulario (y se pueden cambiar); los dinámicos —fechas relativas,
@@ -181,11 +189,14 @@ export function RecordCreateDialog({
             && JSON.stringify(v) !== JSON.stringify(seeded[k])
             && JSON.stringify(v) !== JSON.stringify(tplFixedRef.current[k]),
     );
+    const lossText = uploading ? __('Un archivo todavía se está subiendo y el registro no se ha creado.') : __('Lo que escribiste todavía no se guardó.');
+    // «Atrás», un enlace o cerrar la pestaña con el alta a medio escribir.
+    useUnsavedChangesGuard(open && !pending && (typed || uploading), lossText);
     const requestClose = async (): Promise<void> => {
-        if (typed && !pending) {
+        if ((typed || uploading) && !pending) {
             const ok = await confirm({
                 title: __('¿Descartar el registro nuevo?'),
-                description: __('Lo que escribiste todavía no se guardó.'),
+                description: lossText,
                 confirmLabel: __('Descartar'),
                 cancelLabel: __('Seguir editando'),
                 destructive: true,
@@ -195,16 +206,26 @@ export function RecordCreateDialog({
         onOpenChange(false);
     };
 
+    /** El aviso queda junto al botón y el foco va al primer campo con error. */
+    const showErrors = (message: string, errors: Record<string, string>): void => {
+        flushSync(() => {
+            setError(message);
+            setFieldErrors(errors);
+        });
+        focusFirstFieldError(contentRef.current, fields, errors, titleField?.slug);
+    };
+
     const handleSubmit = async (e: React.FormEvent): Promise<void> => {
         e.preventDefault();
+        // Enter también envía el formulario: con un archivo a medias, espera.
+        if (uploading || pending) return;
         setError(null);
         setFieldErrors({});
         // v0.1.300 — las validaciones del campo (mínimo/máximo, formato, obligatorio
         // si…) se avisan antes de mandar; el servidor las vuelve a exigir.
         const local = draftErrors(fields, values);
         if (Object.keys(local).length > 0) {
-            setFieldErrors(local);
-            setError(__('Revisa los campos marcados.'));
+            showErrors(describeFieldErrors(fields, local, titleField?.slug) ?? __('Revisa los campos marcados.'), local);
             return;
         }
         const sendValues = withoutReadonlyValues(readonlyIds, fields, values);
@@ -236,16 +257,13 @@ export function RecordCreateDialog({
             }
             onOpenChange(false);
         } catch (err) {
-            if (err instanceof ApiError) {
-                setError(err.message);
-                setFieldErrors(err.errors);
-            } else if (err instanceof Error) {
-                setError(err.message);
-            }
+            const out = describeSaveError(err, fields, titleField?.slug);
+            showErrors(out.message, out.fieldErrors);
         }
     };
 
     return (
+        <PendingUploadsProvider tracker={uploads.tracker}>
         <Sheet
             open={open}
             onOpenChange={(next) => {
@@ -303,7 +321,9 @@ export function RecordCreateDialog({
                             <SheetCloseButton />
                         </div>
 
-                        <form onSubmit={handleSubmit} className="imcrm-flex imcrm-min-h-0 imcrm-flex-1 imcrm-flex-col">
+                        {/* Sin la validación del navegador: en el celular frenaba el primer toque en
+                            «Crear registro» sin decir nada. La app valida y explica qué revisar. */}
+                        <form noValidate onSubmit={handleSubmit} className="imcrm-flex imcrm-min-h-0 imcrm-flex-1 imcrm-flex-col">
                             {/* ——— Contenido con scroll propio ——— */}
                             <div className="imcrm-min-h-0 imcrm-flex-1 imcrm-overflow-y-auto imcrm-px-4 imcrm-py-4 sm:imcrm-px-6 sm:imcrm-py-5">
                                 {/* C6 — desde una plantilla: valores, subtareas y checklists de una vez. */}
@@ -348,6 +368,7 @@ export function RecordCreateDialog({
                                     <div className="imcrm-mt-2">
                                         <RecordTitleInput
                                             field={titleField}
+                                            error={titleField ? fieldErrors[titleField.slug] : undefined}
                                             value={titleField ? values[titleField.slug] : undefined}
                                             onChange={(next) =>
                                                 titleField
@@ -358,9 +379,6 @@ export function RecordCreateDialog({
                                             autoFocus={!titleReadonly}
                                             className="imcrm--ml-1.5"
                                         />
-                                        {titleField && fieldErrors[titleField.slug] !== undefined && (
-                                            <p className="imcrm-mt-1 imcrm-text-xs imcrm-text-destructive">{fieldErrors[titleField.slug]}</p>
-                                        )}
                                     </div>
                                 </SheetTitle>
 
@@ -386,20 +404,15 @@ export function RecordCreateDialog({
 
                                 {/* A14 — mientras se escribe: ¿ya existe uno parecido? */}
                                 <CreateDuplicateHint listId={listId} listSlug={listSlug} fields={fields} values={values} />
-
-                                {error !== null && (
-                                    <div className="imcrm-mt-4 imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
-                                        {error}
-                                    </div>
-                                )}
                             </div>
 
+                            <SaveErrorNotice message={error} className="imcrm-shrink-0 imcrm-border-t imcrm-border-destructive/30" />
                             <SheetFooter>
                                 <Button type="button" variant="outline" onClick={() => void requestClose()}>
                                     {__('Cancelar')}
                                 </Button>
-                                <Button type="submit" disabled={pending} data-testid="imcrm-create-submit">
-                                    {pending ? __('Creando…') : template ? __('Crear desde la plantilla') : __('Crear registro')}
+                                <Button type="submit" disabled={pending || uploading} data-testid="imcrm-create-submit">
+                                    {uploading ? __('Subiendo archivo…') : pending ? __('Creando…') : template ? __('Crear desde la plantilla') : __('Crear registro')}
                                 </Button>
                             </SheetFooter>
                         </form>
@@ -407,5 +420,6 @@ export function RecordCreateDialog({
                 </div>
             </DialogPrimitive.Portal>
         </Sheet>
+        </PendingUploadsProvider>
     );
 }

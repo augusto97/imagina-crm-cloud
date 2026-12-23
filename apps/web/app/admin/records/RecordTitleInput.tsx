@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useFieldError } from '@/lib/fieldError';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
@@ -19,6 +20,8 @@ interface RecordTitleInputProps {
     className?: string;
     /** `true` en el alta: el campo arranca enfocado. */
     autoFocus?: boolean;
+    /** Por qué no se pudo guardar el título (se muestra debajo, enlazado al cuadro). */
+    error?: string;
 }
 
 /**
@@ -38,11 +41,13 @@ export function RecordTitleInput({
     editable,
     className,
     autoFocus = false,
+    error,
 }: RecordTitleInputProps): JSX.Element {
     const text = typeof value === 'string' ? value : '';
     // Borrador local: escribir no puede depender de que el padre re-renderice.
     const [draft, setDraft] = useState(text);
     const focused = useRef(false);
+    const { ref, errorId } = useFieldError<HTMLDivElement>(error);
 
     useEffect(() => {
         // Sólo se adopta el valor externo si no lo está tipeando el usuario
@@ -59,32 +64,37 @@ export function RecordTitleInput({
     }
 
     return (
-        <input
-            type="text"
-            value={draft}
-            autoFocus={autoFocus}
-            data-imcrm-title-input=""
-            aria-label={field.label}
-            placeholder={field.label}
-            onFocus={() => {
-                focused.current = true;
-            }}
-            onBlur={() => {
-                focused.current = false;
-            }}
-            onChange={(e) => {
-                setDraft(e.target.value);
-                onChange(e.target.value);
-            }}
-            className={cn(
-                base,
-                // Se ve como un título, no como un input: sin borde ni fondo
-                // hasta que se lo toca.
-                'imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-transparent imcrm-bg-transparent',
-                'imcrm-px-1.5 imcrm-py-0.5 imcrm-outline-none imcrm-transition-colors',
-                'hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-background',
-                'placeholder:imcrm-font-normal placeholder:imcrm-text-muted-foreground',
+        <div ref={ref} className="imcrm-min-w-0 imcrm-flex-1">
+            <input
+                type="text"
+                value={draft}
+                autoFocus={autoFocus}
+                data-imcrm-title-input=""
+                aria-label={field.label}
+                placeholder={field.label}
+                onFocus={() => {
+                    focused.current = true;
+                }}
+                onBlur={() => {
+                    focused.current = false;
+                }}
+                onChange={(e) => {
+                    setDraft(e.target.value);
+                    onChange(e.target.value);
+                }}
+                className={cn(
+                    base,
+                    // Se ve como un título, no como un input: sin borde ni fondo
+                    // hasta que se lo toca.
+                    'imcrm-w-full imcrm-rounded-md imcrm-border imcrm-border-transparent imcrm-bg-transparent',
+                    'imcrm-px-1.5 imcrm-py-0.5 imcrm-outline-none imcrm-transition-colors',
+                    'hover:imcrm-border-border focus:imcrm-border-ring focus:imcrm-bg-background',
+                    'placeholder:imcrm-font-normal placeholder:imcrm-text-muted-foreground',
+                )}
+            />
+            {error !== undefined && (
+                <p id={errorId} role="alert" className="imcrm-mt-1 imcrm-text-xs imcrm-text-destructive">{error}</p>
             )}
-        />
+        </div>
     );
 }

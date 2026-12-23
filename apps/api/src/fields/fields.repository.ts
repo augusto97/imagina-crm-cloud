@@ -58,6 +58,11 @@ export class FieldsRepository {
         return row ?? null;
     }
 
+    /** Bloquea la fila hasta el final de la transacción (cambios que parten de lo que hay). */
+    async lock(tx: Tx, tenantId: number, id: number): Promise<void> {
+        await tx.select({ id: fields.id }).from(fields).where(and(eq(fields.tenantId, tenantId), eq(fields.id, id))).for('update');
+    }
+
     /** Campo por id en CUALQUIER lista del tenant (relaciones cruzadas, v0.1.170). */
     async findAnyById(tx: Tx, tenantId: number, id: number): Promise<FieldRow | null> {
         const [row] = await tx

@@ -17,6 +17,8 @@ export const guestsKeys = {
     workspace: () => [...guestsKeys.all, 'workspace'] as const,
     list: (list: string | number) => [...guestsKeys.all, 'list', String(list)] as const,
     record: (list: string | number, recordId: number) => [...guestsKeys.all, 'record', String(list), recordId] as const,
+    /** Quién de afuera ve un registro (lo siembra el bundle de la ficha). */
+    names: (recordId: number) => [...guestsKeys.all, 'names', recordId] as const,
     sharedWithMe: () => [...guestsKeys.all, 'shared-with-me'] as const,
 };
 
@@ -53,6 +55,16 @@ export function useRecordShares(list: string | number | undefined, recordId: num
         queryFn: async () => (await api.get<RecordShareDto[]>(`/lists/${list}/records/${recordId}/shares`)).data ?? [],
         enabled: enabled && list !== undefined && list !== '' && recordId !== undefined && recordId > 0,
     });
+}
+
+/**
+ * v0.1.525 — ¿Alguien de afuera ve este registro? No pide nada: lo dice el bundle
+ * de la ficha, o los accesos si ya se abrió «Compartir».
+ */
+export function useRecordHasGuests(list: string | number, recordId: number): boolean {
+    const names = useQuery<string[]>({ queryKey: guestsKeys.names(recordId), queryFn: () => [], enabled: false });
+    const shares = useRecordShares(list, recordId, false);
+    return (names.data?.length ?? 0) > 0 || (shares.data ?? []).some((s) => s.effective !== null);
 }
 
 /** Lo que ve un invitado: «Compartido conmigo». */

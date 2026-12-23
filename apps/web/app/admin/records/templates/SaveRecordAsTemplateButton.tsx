@@ -38,7 +38,7 @@ type PartKey = (typeof PARTS)[number]['key'];
  * administrar la lista o sus vistas.
  */
 export function SaveRecordAsTemplateButton({ listId, listSlug, recordId, title, compact = false }: SaveRecordAsTemplateButtonProps): JSX.Element | null {
-    const canManage = useCanAny(CAP.MANAGE_LISTS, CAP.MANAGE_VIEWS, 'workspace_admin');
+    const canManage = useCanAny(CAP.MANAGE_LISTS, CAP.MANAGE_VIEWS);
     const save = useTemplateFromRecord(listId);
     const toast = useToast();
     const [open, setOpen] = useState(false);

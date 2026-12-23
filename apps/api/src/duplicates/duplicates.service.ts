@@ -97,6 +97,11 @@ class Groups {
 
 const pairKey = (a: number, b: number): string => (a < b ? `${a}:${b}` : `${b}:${a}`);
 
+/** v0.1.525 — El título no puede salir de un campo que quien mira no ve. */
+function visibleFields(scope: { fields: Field[]; hiddenIds: ReadonlySet<number> }): Field[] {
+    return scope.fields.filter((f) => !scope.hiddenIds.has(f.id));
+}
+
 function titleFor(fields: Field[], list: Pick<List, 'settings'>, id: number, data: Record<string, unknown>): string {
     const tid = resolveTitleFieldId(fields, list.settings);
     const v = tid ? data[`f${tid}`] : null;
@@ -242,7 +247,7 @@ export class DuplicatesService {
             const limit = Math.min(PAGE_MAX, Math.max(1, opts.limit ?? 20));
             const page = all.slice(offset, offset + limit);
             const shownIds = page.flatMap((g) => g.ids.slice(0, MERGE_MAX_RECORDS));
-            const summaries = await this.summaries(tx, tenantId, scope.list, scope.fields, shownIds, settings.rules.filter((_, i) => usable.some((u) => u.index === i)));
+            const summaries = await this.summaries(tx, tenantId, scope.list, visibleFields(scope), shownIds, settings.rules.filter((_, i) => usable.some((u) => u.index === i)));
             const groups: DuplicateGroup[] = page.map((g) => ({
                 ids: g.ids,
                 matched: [...(matched.get(g.root) ?? [])].sort((a, b) => a - b).map((i) => duplicateRuleLabel(settings.rules[i]!, scope.fields)),
@@ -357,12 +362,13 @@ export class DuplicatesService {
             .limit(20);
         const dismissed = excludeId ? await this.dismissedWith(tx, tenantId, excludeId) : new Set<number>();
         const out: DuplicateMatch[] = [];
+        const seen = visibleFields(scope);
         for (const r of rows) {
             if (dismissed.has(r.id)) continue;
             const d = (r.data ?? {}) as Record<string, unknown>;
             const matched = wanted.filter((w) => duplicateRuleKey(w.rule, byId, d) === w.key).map((w) => duplicateRuleLabel(w.rule, scope.fields));
             if (matched.length === 0) continue;
-            out.push({ id: r.id, title: titleFor(scope.fields, scope.list, r.id, d), matched });
+            out.push({ id: r.id, title: titleFor(seen, scope.list, r.id, d), matched });
             if (out.length >= CHECK_LIMIT) break;
         }
         return out;

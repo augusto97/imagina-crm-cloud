@@ -14,6 +14,7 @@ import {
     type BookingPayment,
 } from '@imagina-base/shared';
 
+import { NumberInput } from '@/components/fields/NumberInput';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { __, sprintf } from '@/lib/i18n';
@@ -204,13 +205,10 @@ export function BookingPaymentEditor({
                                     </Select>
                                 </Field>
                                 <Field label={p.deposit_kind === 'percent' ? __('Porcentaje') : sprintf(__('Monto (%s)'), p.currency)}>
-                                    <Input
-                                        type="number"
-                                        min={0}
-                                        max={p.deposit_kind === 'percent' ? 100 : undefined}
-                                        step="any"
-                                        value={p.deposit_value ?? ''}
-                                        onChange={(e) => set({ deposit_value: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) })}
+                                    <NumberInput
+                                        value={p.deposit_value}
+                                        onChange={(n) => set({ deposit_value: n === null ? null : Math.max(0, n) })}
+                                        onInvalid={() => set({ deposit_value: null })}
                                         data-testid="booking-payment-deposit-value"
                                     />
                                 </Field>

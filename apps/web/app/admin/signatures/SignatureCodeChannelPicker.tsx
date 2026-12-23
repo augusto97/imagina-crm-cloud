@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 import { useSignatureCodeChannels } from './useSignatures';
 
@@ -77,7 +78,7 @@ export function SignatureCodeChannelPicker({
             </p>
         );
     }
-    if (q.isError) {
+    if (loadFailed(q)) {
         return <p className="imcrm-rounded-md imcrm-bg-destructive/10 imcrm-px-3 imcrm-py-2 imcrm-text-sm imcrm-text-destructive">{__('No se pudieron leer tus conexiones. Vuelve a intentarlo.')}</p>;
     }
     if (options.length === 0) {

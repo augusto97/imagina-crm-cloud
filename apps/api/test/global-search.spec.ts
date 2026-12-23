@@ -98,6 +98,28 @@ describe('búsqueda global de registros por título', () => {
         expect((await titles(admin, 'ajena'))).toEqual([]);
     });
 
+    it('v0.1.525 — sin tildes, palabras en cualquier orden, y por correo o teléfono (los que la persona ve)', async () => {
+        expect(await titles(admin, 'ingenieria')).toEqual(['Acme Ingeniería', 'Portal de ingeniería']);
+        expect(await titles(admin, 'ingeniería acme')).toEqual(['Acme Ingeniería']);
+        await lists_.create(tenantId, { name: 'Contactos' });
+        const nombre = await fields_.create(tenantId, 'contactos', { label: 'Nombre', type: 'text', slug: 'nombre' });
+        const correo = await fields_.create(tenantId, 'contactos', { label: 'Correo', type: 'email', slug: 'correo' });
+        const cel = await fields_.create(tenantId, 'contactos', { label: 'Celular', type: 'phone', slug: 'celular' });
+        await recs.create(tenantId, admin, 'contactos', {
+            data: { [`f${nombre.id}`]: 'Marta Ríos', [`f${correo.id}`]: 'marta@ejemplo.test', [`f${cel.id}`]: '+573001112233' },
+        });
+        const byMail = await search.search(tenantId, admin, { q: 'marta@ejemplo', limit: 5 });
+        expect(byMail).toEqual([expect.objectContaining({ title: 'Marta Ríos', match: 'marta@ejemplo.test' })]);
+        expect(await titles(admin, '300 111')).toEqual(['Marta Ríos']);
+        expect((await search.search(tenantId, admin, { q: 'rios marta', limit: 5 }))[0]!.match).toBeNull();
+        // Un correo oculto para su rol no se busca (sería un oráculo).
+        await lists_.updatePermissions(tenantId, 'contactos', {
+            permissions: { viewer: { view: 'all', create: false, edit: 'none', delete: 'none', fields_hidden: ['correo'] } },
+        });
+        expect(await titles(viewer, 'marta@ejemplo')).toEqual([]);
+        expect(await titles(viewer, 'marta')).toEqual(['Marta Ríos']);
+    });
+
     it('respeta el scope de lectura del rol (el agente ve sólo lo suyo por defecto)', async () => {
         expect(await titles(agent, 'inge')).toEqual(['Ingenio del agente']);
         expect(await titles(viewer, 'inge')).toEqual(['Acme Ingeniería', 'Ingenio del agente', 'Portal de ingeniería']);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AlertTriangle, CheckCircle2, Copy, CornerDownRight, Loader2, Trash2, Undo2, X } from 'lucide-react';
-import type { BulkEditTarget, BulkStructureAction, BulkStructurePreview, BulkStructureResult } from '@imagina-base/shared';
+import { BULK_EDIT_MAX_TARGET, type BulkEditTarget, type BulkStructureAction, type BulkStructurePreview, type BulkStructureResult } from '@imagina-base/shared';
 
 import { RelationChip, RelationSearch } from '@/components/fields/RelationPicker';
 import { Button } from '@/components/ui/button';
@@ -219,6 +219,18 @@ export function BulkStructureDialog({
                                             />
                                         )}
                                     </div>
+                                )}
+
+                                {/* El tope se dice al elegir, no después de aplicar. */}
+                                {scope === 'matching' && matchingCount !== null && matchingCount > BULK_EDIT_MAX_TARGET && (
+                                    <p className="imcrm-m-0 imcrm-rounded-md imcrm-border imcrm-border-warning/40 imcrm-bg-warning/10 imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-foreground" data-testid="imcrm-structure-cap">
+                                        {sprintf(
+                                            action === 'delete'
+                                                ? __('Se eliminan como máximo %s a la vez: al terminar, repítelo para seguir con los que queden.')
+                                                : __('Se toman como máximo %s a la vez: los primeros de la vista. Para el resto, filtra la vista y hazlo por partes.'),
+                                            formatNumber(BULK_EDIT_MAX_TARGET),
+                                        )}
+                                    </p>
                                 )}
 
                                 {action === 'move' && <ParentChooser listId={listId} parentId={parentId} onChange={setParentId} />}

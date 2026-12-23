@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { formatNumber } from '@/lib/tenantFormat';
 import type { RecordListMeta } from '@/types/record';
 
 interface PaginationProps {
@@ -15,8 +16,8 @@ export function Pagination({ meta, onPageChange }: PaginationProps): JSX.Element
             <div className="imcrm-text-xs imcrm-text-muted-foreground">
                 {sprintf(
                     /* translators: %d: total number of records */
-                    _n('%d registro', '%d registros', meta.total),
-                    meta.total,
+                    _n('%s registro', '%s registros', meta.total),
+                    formatNumber(meta.total),
                 )}
             </div>
         );
@@ -30,10 +31,10 @@ export function Pagination({ meta, onPageChange }: PaginationProps): JSX.Element
             <span className="imcrm-text-xs imcrm-text-muted-foreground">
                 {sprintf(
                     /* translators: 1: range start, 2: range end, 3: total count */
-                    __('%1$d–%2$d de %3$d'),
-                    start,
-                    end,
-                    meta.total,
+                    __('%1$s–%2$s de %3$s'),
+                    formatNumber(start),
+                    formatNumber(end),
+                    formatNumber(meta.total),
                 )}
             </span>
             <div className="imcrm-flex imcrm-items-center imcrm-gap-1">

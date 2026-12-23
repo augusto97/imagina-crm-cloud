@@ -181,7 +181,7 @@ export class AggregateService {
         const { byId, fieldsById, clock } = ctx;
         const field = req.field_id !== undefined ? byId.get(req.field_id) : undefined;
         if (req.field_id !== undefined && !field) {
-            throw badRequest('field_id no pertenece a la lista');
+            throw fieldNotUsable(ctx, req.field_id);
         }
         this.assertMetricCompat(req.metric, field, fieldsById);
 
@@ -191,7 +191,7 @@ export class AggregateService {
 
         if (req.group_by_field_id !== undefined) {
             const groupField = byId.get(req.group_by_field_id);
-            if (!groupField) throw badRequest('group_by_field_id no pertenece a la lista');
+            if (!groupField) throw fieldNotUsable(ctx, req.group_by_field_id);
             const groupExpr = groupingExpr(groupField, req.time_bucket, fieldsById, clock.timeZone);
             if (groupKeyHasSubquery(groupField.type)) await disableJitForTx(tx);
 
@@ -205,7 +205,7 @@ export class AggregateService {
                     throw badRequest('El segundo agrupado tiene que ser otro campo.');
                 }
                 const subField = byId.get(req.sub_group_by_field_id);
-                if (!subField) throw badRequest('sub_group_by_field_id no pertenece a la lista');
+                if (!subField) throw fieldNotUsable(ctx, req.sub_group_by_field_id);
                 const subExpr = groupingExpr(subField, req.sub_time_bucket, fieldsById, clock.timeZone);
                 if (groupKeyHasSubquery(subField.type)) await disableJitForTx(tx);
                 return this.twoLevelGroups(tx, baseWhere, groupExpr, subExpr, aggExpr, req.metric, opts);
@@ -520,7 +520,7 @@ export class AggregateService {
             const ctx = await this.listContext(tenantId, listIdOrSlug, opts.viewer, tx);
             const { byId, fieldsById, clock } = ctx;
             const groupField = byId.get(opts.groupFieldId);
-            if (!groupField) throw badRequest('group_by no pertenece a la lista');
+            if (!groupField) throw fieldNotUsable(ctx, opts.groupFieldId);
             // Un carril por un campo que esta persona no ve (oculto por su rol)
             // se ignora: el tablero sigue funcionando, sin carriles — agrupar
             // por él mostraría los valores ocultos (SEC-25).
@@ -1283,6 +1283,19 @@ function throughGroupExpr(field: Field, byId: Map<number, FilterableField>): SQL
         );
     }
     return sql`(${expr})::text`;
+}
+
+/**
+ * v0.1.525 — Un campo que no se puede agregar, en palabras: porque el rol de
+ * quien mira no lo ve (un tablero compartido) o porque ya no está. Antes el
+ * gráfico decía «field_id no pertenece a la lista» en los dos casos.
+ */
+export function fieldNotUsable(ctx: Pick<AggregateListContext, 'hidden'>, fieldId: number): BadRequestException {
+    return badRequest(
+        ctx.hidden.has(fieldId)
+            ? 'Usa un dato que tu rol no puede ver. Si lo necesitas, pídelo a quien administra la lista.'
+            : 'Usa un campo que ya no está en la lista.',
+    );
 }
 
 function badRequest(message: string): BadRequestException {

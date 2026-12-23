@@ -156,8 +156,8 @@ describe('SLA de la mesa de ayuda con el horario laboral de la empresa (Postgres
         hours = new CompanyHoursService(tenantDb, tz, audit, fakeHolidays);
         hours.onModuleInit();
         const notifications = {
-            deliver: (_t: number, kind: string, _u: number[], p: { title: string }) => {
-                delivered.push({ kind, title: p.title });
+            deliver: (_t: number, kind: string, _u: number[], p: Parameters<NotificationsService['deliver']>[3]) => {
+                delivered.push({ kind, title: typeof p.title === 'string' ? p.title : p.title(p.ctx?.title ?? '', new Set()) });
                 return Promise.resolve();
             },
         } as unknown as NotificationsService;

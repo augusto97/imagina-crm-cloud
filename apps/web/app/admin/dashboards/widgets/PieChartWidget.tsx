@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import type { WidgetSpec } from '@/types/dashboard';
 
@@ -99,7 +100,7 @@ export function PieChartWidget({ dashboardId, widget }: PieChartWidgetProps): JS
             <div className={cn('imcrm-flex imcrm-flex-1 imcrm-min-h-0', asBar ? 'imcrm-flex-col' : 'imcrm-items-center imcrm-justify-center')}>
                 {data.isLoading ? (
                     <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : data.data && 'data' in data.data && data.data.data.length > 0 && asBar ? (
                     // v0.1.478 — «Barra segmentada»: un todo partido en sus

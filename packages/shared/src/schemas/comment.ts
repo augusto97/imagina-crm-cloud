@@ -15,8 +15,11 @@ export type CommentKind = z.infer<typeof commentKindSchema>;
  * `client` = también el cliente en su portal. Los comentarios que escribe el
  * cliente desde el portal son siempre `client`. Default `internal`: lo que el
  * equipo habla entre sí jamás se le muestra al cliente por accidente.
+ *
+ * v0.1.525 — `guest` = también la persona INVITADA de afuera (nunca el portal):
+ * lo que ella escribe y lo que se le responde. Un invitado no recibe `internal`.
  */
-export const COMMENT_VISIBILITIES = ['internal', 'client'] as const;
+export const COMMENT_VISIBILITIES = ['internal', 'client', 'guest'] as const;
 export const commentVisibilitySchema = z.enum(COMMENT_VISIBILITIES);
 export type CommentVisibility = z.infer<typeof commentVisibilitySchema>;
 
@@ -42,6 +45,20 @@ export type CommentReactionSummary = z.infer<typeof commentReactionSummarySchema
 /** Toggle de una reacción (`POST …/comments/:id/reactions`). */
 export const toggleCommentReactionSchema = z.object({ emoji: commentReactionEmojiSchema });
 export type ToggleCommentReactionInput = z.infer<typeof toggleCommentReactionSchema>;
+
+/**
+ * v0.1.525 — Alguien mencionado a quien NO le llega el aviso porque no puede ver
+ * el registro. De un equipo, cuántas de sus personas (`missing` de `total`).
+ * `guest`: una persona invitada que sí ve el registro, pero no este comentario
+ * (es sólo del equipo).
+ */
+export const commentNotNotifiedSchema = z.object({
+    name: z.string(),
+    kind: z.enum(['user', 'team', 'guest']),
+    missing: z.number().int().positive(),
+    total: z.number().int().positive(),
+});
+export type CommentNotNotified = z.infer<typeof commentNotNotifiedSchema>;
 
 export const commentSchema = z.object({
     id: idSchema,
@@ -83,6 +100,8 @@ export const commentSchema = z.object({
     assigned_to: idSchema.nullable().default(null),
     resolved_at: isoDateTimeSchema.nullable().default(null),
     resolved_by: z.number().int().nonnegative().nullable().default(null),
+    /** v0.1.525 — sólo en la respuesta de PUBLICAR, para quien lo escribió (nunca en el listado). */
+    not_notified: z.array(commentNotNotifiedSchema).optional(),
 });
 export type CommentDto = z.infer<typeof commentSchema>;
 

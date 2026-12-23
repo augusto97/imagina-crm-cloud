@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useUpdateField } from '@/hooks/useFields';
 import { ApiError } from '@/lib/api';
+import { cleanFieldConfig } from '@/lib/fieldOptions';
 import { fieldTypeOptionOf } from '@/lib/fieldTypeCatalog';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
 import { __ } from '@/lib/i18n';
@@ -79,10 +80,15 @@ export function FieldCreateDialog({
         e.preventDefault();
         if (label.trim() === '') return;
         setSubmitError(null);
+        const cleaned = cleanFieldConfig(field.type, config);
+        if (!storeField && !cleaned.ok) {
+            setSubmitError(cleaned.message);
+            return;
+        }
         try {
             await update.mutateAsync({
                 id: field.id,
-                input: storeField ? { label: label.trim() } : { label: label.trim(), is_required: isRequired, config },
+                input: storeField ? { label: label.trim() } : { label: label.trim(), is_required: isRequired, config: cleaned.ok ? cleaned.config : config },
             });
             onOpenChange(false);
         } catch (err) {

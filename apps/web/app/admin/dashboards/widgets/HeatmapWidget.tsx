@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import type { WidgetSpec } from '@/types/dashboard';
 
 import { useChartTip } from './ChartTip';
@@ -72,7 +73,7 @@ export function HeatmapWidget({ dashboardId, widget }: { dashboardId: number; wi
             <WidgetHeader title={widget.title || __('Cuándo pasa')} subtitle={subtitle} />
             {data.isLoading ? (
                 <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
-            ) : data.isError ? (
+            ) : loadFailed(data) ? (
                 <WidgetError error={data.error} />
             ) : raw?.unavailable ? (
                 <p className="imcrm-text-xs imcrm-text-muted-foreground">{raw.unavailable}</p>

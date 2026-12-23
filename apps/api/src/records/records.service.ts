@@ -8,6 +8,9 @@ import {
     Optional,
 } from '@nestjs/common';
 import {
+    dayToYmd,
+    ymdToDay,
+    zonedDayAndMinute,
     APPROVAL_STATUSES,
     SUBSCRIPTION_STATUS_OPTIONS,
     applyFieldDefaults,
@@ -40,7 +43,9 @@ import {
     mirrorValueError,
     readMirrorListMarker,
     pickStatusField,
+    DESCRIPTION_CONFLICT_CODE,
     richDocToPlainText,
+    richDocVersion,
     sameBulkValue,
     sanitizeRichDoc,
     validateFieldValue,
@@ -73,6 +78,7 @@ import {
     assignmentKeys,
     effectivePermissions,
     guestExtraHidden,
+    sharesInList,
     hiddenFieldsFor,
     listRowInScope,
     scopeWhere,
@@ -281,6 +287,7 @@ export class RecordsService {
     ): Promise<RecordDto> {
         const { list, fields } = await this.listAndFields(tenantId, listIdOrSlug);
         const listId = list.id;
+        actor = sharesInList(actor, listId);
         this.assertCanCreate(list, actor);
         // El tope del plan se verifica DENTRO de la transacción del alta (ver
         // assertRecordRoomInTx): aquí sólo se lee cuál es.
@@ -497,6 +504,7 @@ export class RecordsService {
         const list = outerTx
             ? await this.lists.getWithinTx(outerTx, tenantId, listIdOrSlug)
             : await this.lists.get(tenantId, listIdOrSlug);
+        actor = sharesInList(actor, list.id);
         const run = <T>(fn: (tx: Tx) => Promise<T>): Promise<T> =>
             outerTx ? fn(outerTx) : this.tenantDb.withTenant(tenantId, fn);
         const guest = actor.role === 'guest';
@@ -656,7 +664,15 @@ export class RecordsService {
                 limit: query.limit,
                 dir: query.sort_dir,
             });
-            const total = wantTotal ? await this.repo.count(tx, tenantId, ctx.list.id, { parent, where }) : undefined;
+            // v0.1.525 — si la página llegó hasta el final, el total ya se sabe:
+            // buscar recorría la lista dos veces (las filas y el conteo).
+            const from = byPage ? pageOffset! : sorted ? (query.cursor ?? 0) : query.cursor === undefined ? 0 : null;
+            const reachedEnd = from !== null && listed.length <= query.limit && (listed.length > 0 || from === 0);
+            const total = !wantTotal
+                ? undefined
+                : reachedEnd
+                  ? from + listed.length
+                  : await this.repo.count(tx, tenantId, ctx.list.id, { parent, where });
             // Pedimos limit+1 para detectar página siguiente sin contar todo;
             // la fila de más no se hidrata.
             const pageRows = listed.slice(0, query.limit);
@@ -687,6 +703,32 @@ export class RecordsService {
                       total_pages: Math.max(1, Math.ceil(total / query.limit)),
                   };
         return { data: page, meta: { next_cursor: nextCursor, ...pageMeta } };
+    }
+
+    /**
+     * v0.1.525 — Los ids de TODO lo que muestra el listado, en su orden (mismo
+     * filtro, búsqueda, alcance del rol y subtareas), leídos de una vez.
+     *
+     * Para recorrer una lista ORDENADA por un campo de punta a punta (exportar):
+     * por páginas, el cursor es un desplazamiento, y si alguien cambia un valor
+     * a mitad de camino una fila se corre de página —salía repetida o no
+     * salía—; además cada página volvía a ordenar la lista entera.
+     */
+    async orderedIds(
+        tenantId: number,
+        actor: Actor,
+        listIdOrSlug: string,
+        query: Pick<ListRecordsQuery, 'filter_tree' | 'search' | 'sort' | 'include_subtasks'>,
+    ): Promise<number[]> {
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const ctx = await this.readContext(tx, tenantId, actor, listIdOrSlug);
+            const full: ListRecordsQuery = { ...query, limit: 1, sort_dir: 'asc' };
+            return this.repo.idsInOrder(tx, tenantId, ctx.list.id, {
+                parent: query.include_subtasks === true ? 'any' : 'roots',
+                where: this.readWhere(ctx, full),
+                orderBy: parseFieldSort(query.sort, ctx.fieldsById, ctx.fields),
+            });
+        });
     }
 
     /**
@@ -938,6 +980,8 @@ export class RecordsService {
         fields: Field[];
         rows: RecordDto[];
         parents: RecordDto[];
+        /** Cuántos hay en el rango (aunque no entren todos). */
+        total: number;
         truncated: boolean;
         unscheduled: RecordDto[];
         unscheduledTotal: number;
@@ -980,7 +1024,33 @@ export class RecordsService {
             const where = andWhere(base, compileFilterTree(ctx.fieldsById, inRange, ctx.clock));
             const orderBy = parseFieldSort(opts.sort ?? `field_${s}:asc`, ctx.fieldsById, ctx.fields);
             const parent = opts.subtasks ? ('any' as const) : ('roots' as const);
-            const listed = await this.repo.list(tx, tenantId, ctx.list.id, { parent, where, orderBy, limit: opts.limit, dir: 'asc', offset: 0 });
+            let listed = await this.repo.list(tx, tenantId, ctx.list.id, { parent, where, orderBy, limit: opts.limit, dir: 'asc', offset: 0 });
+            const truncated = listed.length > opts.limit;
+            let total = listed.length;
+            if (truncated) {
+                // v0.1.525 — no entran todos: quedan los más cercanos a hoy (o
+                // al medio de lo que se mira) y no los más viejos. La vista abre
+                // en hoy: con los primeros por fecha se veía sin una sola barra.
+                total = await this.repo.count(tx, tenantId, ctx.list.id, { parent, where });
+                const today = zonedDayAndMinute(ctx.clock.now, ctx.clock.timeZone).ymd;
+                const pivot =
+                    today >= opts.from && today <= opts.to
+                        ? today
+                        : dayToYmd(Math.round(((ymdToDay(opts.from) ?? 0) + (ymdToDay(opts.to) ?? 0)) / 2));
+                const day = (id: number): SQL => {
+                    const text = sql`left(${records.data} ->> ${jsonbKeyForField(id)}, 10)`;
+                    return sql`(CASE WHEN pg_input_is_valid(${text}, 'date') THEN ${text}::date END)`;
+                };
+                const start = e === null ? day(s) : sql`coalesce(${day(s)}, ${day(e)})`;
+                const end = e === null ? day(s) : sql`coalesce(${day(e)}, ${day(s)})`;
+                const near = await this.repo.idsInOrder(tx, tenantId, ctx.list.id, {
+                    parent,
+                    where,
+                    orderBy: [sql`greatest(${start} - ${pivot}::date, ${pivot}::date - ${end}, 0) ASC NULLS LAST`],
+                    limit: opts.limit,
+                });
+                listed = await this.repo.list(tx, tenantId, ctx.list.id, { parent: 'any', where: inArray(records.id, near), orderBy, limit: opts.limit, dir: 'asc', offset: 0 });
+            }
             const pageRows = listed.slice(0, opts.limit);
             const ids = new Set(pageRows.map((r) => r.id));
             // Padres de las subtareas que entraron sin su padre: se agregan
@@ -1016,7 +1086,8 @@ export class RecordsService {
                 fields: ctx.fields,
                 rows,
                 parents,
-                truncated: listed.length > opts.limit,
+                total,
+                truncated,
                 unscheduled,
                 unscheduledTotal,
             };
@@ -1105,6 +1176,7 @@ export class RecordsService {
      */
     private async readContext(tx: Tx, tenantId: number, actor: Actor, listIdOrSlug: string): Promise<ReadContext> {
         const list = await this.lists.getWithinTx(tx, tenantId, listIdOrSlug);
+        actor = sharesInList(actor, list.id);
         const fields = await this.fields.listByListIdWithinTx(tx, tenantId, list.id);
         // v0.1.170 — los rollups filtran y ordenan por su subconsulta
         // correlacionada (el motor la arma; sin plan, se descartan).
@@ -1294,6 +1366,7 @@ export class RecordsService {
             // (una por paso) en cada edición de cada registro.
             const list = opts.prepared?.list ?? (await this.lists.getWithinTx(tx, tenantId, listIdOrSlug));
             const listId = list.id;
+            actor = sharesInList(actor, listId);
             const fields = opts.prepared?.fields ?? (await this.fields.listByListIdWithinTx(tx, tenantId, listId));
 
             // Nadie escribe en lo que no ve (C3: invitados; SEC: todo el equipo).
@@ -1303,7 +1376,7 @@ export class RecordsService {
             const rel = splitRelationValues(fields, input.data);
             // Con lock: dos ediciones simultáneas se encolan en vez de pisarse.
             const current = await this.repo.findByIdForUpdate(tx, tenantId, listId, id);
-            if (!current || !this.aclCanReach(list, actor, 'edit', current)) throw recordNotFound(id);
+            if (!current || !this.aclCanReach(list, actor, 'edit', current)) throw this.outOfReach(list, actor, 'edit', current, id);
             // SEC — lo que quien edita no ve: no sale en la respuesta ni se
             // compara en `expect` (sería un oráculo de igualdad).
             const hiddenKeys = await this.hiddenKeysFor(tx, tenantId, list, fields, actor);
@@ -1595,7 +1668,7 @@ export class RecordsService {
         const rel = splitRelationValues(fields, data);
         return this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.repo.findById(tx, tenantId, list.id, id);
-            if (!current || !this.aclCanReach(list, actor, 'edit', current)) throw recordNotFound(id);
+            if (!current || !this.aclCanReach(list, actor, 'edit', current)) throw this.outOfReach(list, actor, 'edit', current, id);
             const conditionHidden = (d: Record<string, unknown>): Set<number> => hiddenByConditionFor(list.settings, fields, actor, d);
             let patch = keepManagedUnchanged(
                 list.settings,
@@ -1813,6 +1886,7 @@ export class RecordsService {
         id: number,
     ): Promise<RichDoc | null> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
+        actor = sharesInList(actor, list.id);
         const result = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const row = await this.repo.findById(tx, tenantId, list.id, id);
             if (!row || !this.aclCanReach(list, actor, 'view', row)) return null;
@@ -1836,6 +1910,7 @@ export class RecordsService {
         input: UpdateRecordDescriptionInput,
     ): Promise<RichDoc | null> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
+        actor = sharesInList(actor, list.id);
         const clean = sanitizeRichDoc(input.description);
 
         let newlyMentioned: number[] = [];
@@ -1846,6 +1921,13 @@ export class RecordsService {
             const row = await this.repo.findByIdForUpdate(tx, tenantId, list.id, id);
             if (!row || !this.aclCanReach(list, actor, 'edit', row)) return false;
             const before = row.hasDescription ? (await this.repo.findDescription(tx, tenantId, list.id, id))?.description ?? null : null;
+            // v0.1.525 — quien edita dice qué versión vio: si otra persona la
+            // cambió mientras tanto, no se pisa en silencio (409). Con la fila
+            // bloqueada, dos guardados a la vez no pasan los dos.
+            if (input.base_version !== undefined) {
+                const current = richDocVersion(before);
+                if (current !== input.base_version && current !== richDocVersion(clean)) throw descriptionConflict();
+            }
             // SEC — imágenes y adjuntos que se SUMAN en este guardado: sólo lo
             // que quien escribe subió o ya puede ver (re-guardar lo que ya
             // estaba no se revisa: el autoguardado reescribe el documento).
@@ -1971,7 +2053,7 @@ export class RecordsService {
         assertNotStoreManaged(list, 'move');
         await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.repo.findById(tx, tenantId, list.id, id);
-            if (!current || !this.aclCanReach(list, actor, 'edit', current)) throw recordNotFound(id);
+            if (!current || !this.aclCanReach(list, actor, 'edit', current)) throw this.outOfReach(list, actor, 'edit', current, id);
             if (parentId !== null) {
                 if (parentId === id) throw subtaskError('subtask_self', 'Un registro no puede ser subtarea de sí mismo.');
                 const parent = await this.repo.findById(tx, tenantId, list.id, parentId);
@@ -2060,7 +2142,7 @@ export class RecordsService {
         let snapshot: { createdBy: number; data: Record<string, unknown> } | null = null;
         const deleted = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.repo.findById(tx, tenantId, listId, id);
-            if (!current || !this.aclCanReach(list, actor, 'delete', current)) return false;
+            if (!current || !this.aclCanReach(list, actor, 'delete', current)) throw this.outOfReach(list, actor, 'delete', current, id);
             snapshot = { createdBy: current.createdBy, data: (current.data ?? {}) as Record<string, unknown> };
             if (mirror) {
                 const parent = current.parentId ? await this.repo.findById(tx, tenantId, listId, current.parentId) : null;
@@ -2126,10 +2208,10 @@ export class RecordsService {
                 .for('update');
             const byId = new Map(rows.map((r) => [r.id, r]));
             const primary = byId.get(primaryId);
-            if (!primary || !this.aclCanReach(list, actor, 'edit', primary)) throw recordNotFound(primaryId);
+            if (!primary || !this.aclCanReach(list, actor, 'edit', primary)) throw this.outOfReach(list, actor, 'edit', primary, primaryId);
             for (const id of dupIds) {
                 const row = byId.get(id);
-                if (!row || !this.aclCanReach(list, actor, 'delete', row)) throw recordNotFound(id);
+                if (!row || !this.aclCanReach(list, actor, 'delete', row)) throw this.outOfReach(list, actor, 'delete', row, id);
                 snapshots.set(id, { createdBy: row.createdBy, data: (row.data ?? {}) as Record<string, unknown> });
             }
             const titleOf = (id: number): string => titles.get(id) ?? `#${id}`;
@@ -2392,7 +2474,7 @@ export class RecordsService {
                         const current = await this.repo.findById(tx, tenantId, list.id, item.id);
                         // SEC — el ACL de borrar ANTES de comparar: si no, `expect`
                         // era un oráculo de igualdad sobre registros ajenos.
-                        if (!current || !this.aclCanReach(list, actor, 'delete', current)) throw recordNotFound(item.id);
+                        if (!current || !this.aclCanReach(list, actor, 'delete', current)) throw this.outOfReach(list, actor, 'delete', current, item.id);
                         const hiddenKeys = await this.hiddenKeysFor(tx, tenantId, list, fields, actor);
                         await this.assertUnchanged(tx, tenantId, fields, current, withoutKeys(item.expect!, hiddenKeys));
                     });
@@ -2513,6 +2595,30 @@ export class RecordsService {
     ): boolean {
         // C3 — el id cuenta para los registros sueltos compartidos con un invitado.
         return listRowInScope(list.settings, actor, action, { id: row.id, createdBy: row.createdBy, data: row.data });
+    }
+
+    /**
+     * v0.1.525 — El registro no se puede cambiar o borrar: a quien lo VE se le
+     * dice por qué (antes, «Registro no encontrado» con el registro a la
+     * vista); a quien no, sigue sin existir.
+     */
+    private outOfReach(
+        list: List,
+        actor: Actor,
+        action: 'edit' | 'delete',
+        row: (Pick<RecordRow, 'data' | 'createdBy'> & { id?: number }) | null | undefined,
+        id: number,
+    ): NotFoundException | ForbiddenException {
+        // A un invitado, siempre lo mismo: no se le explica el acceso de la empresa.
+        if (!row || actor.role === 'guest' || !this.aclCanReach(list, actor, 'view', row)) return recordNotFound(id);
+        return new ForbiddenException({
+            code: action === 'edit' ? 'record_edit_forbidden' : 'record_delete_forbidden',
+            message:
+                action === 'edit'
+                    ? 'Puedes ver este registro, pero tu acceso a esta lista no te deja cambiarlo.'
+                    : 'Puedes ver este registro, pero tu acceso a esta lista no te deja eliminarlo.',
+            data: { status: 403 },
+        });
     }
 
     /**
@@ -2939,7 +3045,11 @@ export function hiddenByConditionFor(
     data: Record<string, unknown>,
 ): Set<number> {
     const hiddenKeys = hiddenWriteKeys(settings, fields, actor);
-    return new Set(fieldsHiddenByCondition(fields, withoutKeys(data, hiddenKeys)).keys());
+    const out = new Set(fieldsHiddenByCondition(fields, withoutKeys(data, hiddenKeys)).keys());
+    // v0.1.525 — lo que su acceso le oculta tampoco se le puede exigir: el alta
+    // no lo muestra, y pedírselo («obligatorio») la dejaba sin poder crear.
+    for (const f of fields) if (hiddenKeys.has(jsonbKeyForField(f.id))) out.add(f.id);
+    return out;
 }
 
 /**
@@ -3274,6 +3384,15 @@ function mergeData(
 
 function subtaskError(code: string, message: string): BadRequestException {
     return new BadRequestException({ code, message, data: { status: 400 } });
+}
+
+/** v0.1.525 — la descripción cambió desde que se abrió: se avisa, no se pisa. */
+function descriptionConflict(): ConflictException {
+    return new ConflictException({
+        code: DESCRIPTION_CONFLICT_CODE,
+        message: 'Otra persona cambió la descripción mientras la editabas. Tu texto no se guardó para no borrar el suyo.',
+        data: { status: 409 },
+    });
 }
 
 function recordNotFound(id: number): NotFoundException {

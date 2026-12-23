@@ -226,7 +226,7 @@ function notFound(): NotFoundException {
 
 function assertAdmin(req: FastifyRequest): void {
     if (req.tenant?.role !== 'admin') {
-        throw new ForbiddenException({ code: 'admin_required', message: 'Sólo un administrador del workspace puede cambiar esto', data: { status: 403 } });
+        throw new ForbiddenException({ code: 'admin_required', message: 'Sólo un administrador de la empresa puede cambiar esto', data: { status: 403 } });
     }
 }
 

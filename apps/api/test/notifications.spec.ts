@@ -99,7 +99,7 @@ describe('v0.1.276 — avisos (puro)', () => {
 
     it('preferencias: valores por defecto y basura tolerada', () => {
         const p = readNotificationPrefs(undefined);
-        expect(p.email).toEqual({ mention: true, assigned: true, comment: false, update: false, reminder: true, failure: true, reply: true, consent: true, approval: true, team_assigned: false, sla: true, agent: false, subscription: true, shop: true, signature: true, automation: false, plan: true });
+        expect(p.email).toEqual({ mention: true, assigned: true, comment: false, update: false, reminder: true, failure: true, reply: true, consent: true, approval: true, team_assigned: false, sla: true, agent: false, subscription: true, shop: true, signature: true, automation: false, plan: true, form: true });
         expect(p.digest).toBe('off');
         expect(readNotificationPrefs({ digest: 'semanal' }).digest).toBe('off');
     });
@@ -225,6 +225,9 @@ describe('v0.1.276 — avisos (Postgres + Redis reales)', () => {
     });
 
     beforeEach(async () => {
+        // Lo que el test anterior dejó avisando en segundo plano termina ANTES de
+        // borrar sus registros (si no, seguía escribiendo sobre uno que ya no está).
+        await settle();
         sent.length = 0;
         await redis.flushall();
         await withTenant(pg.db, tenantId, async (tx) => {
@@ -245,6 +248,15 @@ describe('v0.1.276 — avisos (Postgres + Redis reales)', () => {
         await recs.update(tenantId, actor, 'tareas', id, { data });
         await settle();
     };
+
+    it('v0.1.525 — una respuesta de formulario avisa a quienes se eligió, si son del equipo', async () => {
+        const id = await create({ [`f${f.titulo!.id}`]: 'Lucía Prada' });
+        await svc.onNotify({ type: 'form', tenantId, listId, recordId: id, userIds: [beto, cliente, 999_999], formName: 'Contacto' });
+        expect(await inbox(beto)).toEqual([expect.objectContaining({ kind: 'form', recordId: id, title: 'Respuesta nueva en «Contacto»: Lucía Prada' })]);
+        expect(await inbox(cliente)).toHaveLength(0);
+        expect(await inbox(ana)).toHaveLength(0);
+        expect(sent.map((m) => m.to)).toEqual(['beto@acme.test']);
+    });
 
     it('asignar avisa (y manda el correo); quien lo hace no se entera de lo suyo', async () => {
         const id = await create({ [`f${f.titulo!.id}`]: 'Preparar propuesta', [`f${f.resp!.id}`]: beto, [`f${f.estado!.id}`]: 'pendiente' });

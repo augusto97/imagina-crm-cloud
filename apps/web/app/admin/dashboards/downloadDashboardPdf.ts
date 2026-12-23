@@ -1,4 +1,5 @@
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureOf } from '@/lib/http';
 
 /**
  * v0.1.480 (ADR-S116, fase 3) — Baja un PDF de la API y lo guarda con el
@@ -6,11 +7,8 @@ import { getBootData } from '@/lib/boot';
  * PDF» del tablero (con sesión) y el del enlace público (sin sesión).
  */
 export async function downloadPdfFrom(url: string, headers: Record<string, string>, fallbackName: string): Promise<void> {
-    const res = await fetch(url, { method: 'GET', headers, credentials: 'include' });
-    if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { message?: string } | null;
-        throw new Error(body?.message ?? `HTTP ${res.status}`);
-    }
+    const res = await appFetch(url, { method: 'GET', headers, credentials: 'include' });
+    if (!res.ok) throw await failureOf(res);
     const blob = await res.blob();
     const cd = res.headers.get('content-disposition') ?? '';
     const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];

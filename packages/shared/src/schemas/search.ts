@@ -16,6 +16,8 @@ export const globalSearchHitSchema = z.object({
     record_id: idSchema,
     parent_id: idSchema.nullable(),
     title: z.string(),
+    /** v0.1.525 — el correo o el teléfono que coincidió, si no fue el nombre. */
+    match: z.string().nullable().optional(),
     list_id: idSchema,
     list_slug: z.string(),
     list_name: z.string(),

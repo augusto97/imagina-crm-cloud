@@ -19,7 +19,21 @@ export interface ListSummary {
      * puede cambiar. Los ajustes de permisos sólo le llegan a quien administra.
      */
     /** v0.1.470 — también los campos que quien mira no ve (para «Otros campos»). */
-    my_access?: { readonly_field_ids: number[]; hidden_field_slugs?: string[] };
+    my_access?: MyListAccess;
+}
+
+/** Un alcance dentro de una lista: todos, los que tiene asignados, los que creó o ninguno. */
+export type ListScope = 'all' | 'assigned' | 'own' | 'none';
+
+export interface MyListAccess {
+    readonly_field_ids: number[];
+    hidden_field_slugs?: string[];
+    /** v0.1.525 — qué registros de la lista ve, crea, cambia y borra (un invitado no lo recibe). */
+    view?: ListScope;
+    create?: boolean;
+    edit?: ListScope;
+    delete?: ListScope;
+    assignment?: { user_field_id: number | null; team_field_id: number | null; team_ids: number[] };
 }
 
 export interface CreateListInput {

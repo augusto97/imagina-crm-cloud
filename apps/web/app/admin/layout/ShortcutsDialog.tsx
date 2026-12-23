@@ -31,6 +31,8 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
         { keys: [__('Clic')], label: __('Elegir una celda') },
         { keys: ['Enter'], label: __('Editar la celda (o doble clic, o empezar a escribir)') },
         { keys: [__('Mayús'), __('Clic')], label: __('Elegir un rango (o arrastrar, o Mayús + flechas)'), sep: '+' },
+        { keys: [__('Mayús'), __('Espacio')], label: __('Marcar la fila'), sep: '+' },
+        { keys: ['Esc', 'Tab'], label: __('Salir de la tabla con el teclado'), sep: '·' },
         { keys: [mod('C'), mod('X'), mod('V')], label: __('Copiar, cortar y pegar (también desde Excel o Sheets)'), sep: '·' },
         { keys: [mod('D')], label: __('Rellenar hacia abajo') },
         { keys: [__('Supr')], label: __('Borrar el contenido') },

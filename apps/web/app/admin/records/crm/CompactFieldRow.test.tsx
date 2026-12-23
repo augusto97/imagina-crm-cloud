@@ -51,3 +51,21 @@ describe('CompactFieldRow de sólo lectura', () => {
         expect(host.querySelectorAll('button').length).toBeGreaterThan(0);
     });
 });
+
+describe('CompactFieldRow con un número que no se entiende', () => {
+    it('lo dice una sola vez mientras se edita, y con la fila cerrada queda el error del servidor', () => {
+        const at = (value: unknown): void =>
+            act(() =>
+                root.render(
+                    <QueryClientProvider client={new QueryClient()}>
+                        <CompactFieldRow field={field('currency')} listId={1} value={value} onChange={() => undefined} error="Se esperaba un número." scan={false} />
+                    </QueryClientProvider>,
+                ),
+            );
+        at('25 mil');
+        expect(host.textContent).toContain('Se esperaba un número.');
+        act(() => host.querySelector<HTMLElement>('button')!.click());
+        expect(host.textContent).toContain('«25 mil» no es un número');
+        expect(host.textContent).not.toContain('Se esperaba un número.');
+    });
+});

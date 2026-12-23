@@ -20,6 +20,7 @@ import type { FieldEntity } from '@/types/field';
 import { extractFieldOptions, type FieldOption } from './fieldOptions';
 import { UrlImage } from '@/components/fields/UrlImage';
 import { isImageUrlField } from '@/lib/imageProxy';
+import { daysFromToday } from '@/lib/calendarDay';
 import { parseUtcDate } from '@/lib/utcDate';
 
 /**
@@ -282,17 +283,12 @@ function withOverdueHighlight(
 
 /**
  * ¿El valor está vencido?
- * - `date` (`YYYY-MM-DD`): estrictamente anterior a HOY (local) —
- *   comparación lexicográfica de strings, sin parsear timezone.
+ * - `date` (`YYYY-MM-DD`): el día es anterior a HOY en la zona de la empresa
+ *   (v0.1.525: antes, en la del navegador).
  * - `datetime` (naive-UTC del backend): timestamp anterior a AHORA.
  */
 function isOverdueDateValue(type: string, value: string): boolean {
-    if (type === 'date') {
-        const now = new Date();
-        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        // 'YYYY-MM-DD' ordena lexicográficamente igual que cronológicamente.
-        return value.slice(0, 10) < today;
-    }
+    if (type === 'date') return (daysFromToday(value.slice(0, 10)) ?? 0) < 0;
     if (type === 'datetime') {
         const d = parseUtcDate(value);
         if (Number.isNaN(d.getTime())) return false;

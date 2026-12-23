@@ -4,7 +4,9 @@ import { Download, FileSpreadsheet, Loader2, LogOut, PauseCircle, RefreshCw } fr
 import type { MembershipSummary } from '@imagina-base/shared';
 
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureOf } from '@/lib/http';
 import { api as listsApi } from '@/lib/api';
+import { loadFailed } from '@/lib/queryState';
 import { api, useSession } from '@/cloud/session';
 import { switchWorkspace } from '@/cloud/workspaceSwitch';
 import { SubscriptionPanel } from '@/cloud/components/SubscriptionPanel';
@@ -123,14 +125,11 @@ function DataDownload(): JSX.Element | null {
             const boot = getBootData();
             const headers: Record<string, string> = {};
             if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
-            const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${l.slug}/export?format=xlsx`, {
+            const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${l.slug}/export?format=xlsx`, {
                 headers,
                 credentials: 'include',
             });
-            if (!res.ok) {
-                const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
-                throw new Error(typeof body?.message === 'string' ? body.message : 'No se pudo descargar.');
-            }
+            if (!res.ok) throw await failureOf(res);
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -147,7 +146,7 @@ function DataDownload(): JSX.Element | null {
         }
     };
 
-    if (lists.isError) return null;
+    if (loadFailed(lists)) return null;
     return (
         <section className="imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-5 imcrm-shadow-sm" data-testid="locked-download">
             <div className="imcrm-flex imcrm-items-start imcrm-gap-3">

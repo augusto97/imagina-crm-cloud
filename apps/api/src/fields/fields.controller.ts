@@ -14,11 +14,14 @@ import {
 import {
     appendFieldOptionSchema,
     createFieldSchema,
+    fieldConvertPreviewRequestSchema,
     reorderFieldsSchema,
     updateFieldSchema,
     type AppendFieldOptionInput,
     type CreateFieldInput,
     type Field,
+    type FieldConvertPreview,
+    type FieldConvertPreviewRequest,
     type ReorderFieldsInput,
     type UpdateFieldInput,
 } from '@imagina-base/shared';
@@ -152,6 +155,25 @@ export class FieldsController {
             });
         }
         return updated;
+    }
+
+    /**
+     * v0.1.525 — Qué pasaría con los valores guardados al cambiar el tipo
+     * (POST por la configuración que viaja en el cuerpo; no escribe nada).
+     */
+    @Post(':field/convert-preview')
+    @HttpCode(200)
+    @RequireCapability('manage_fields')
+    convertPreview(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('field') field: string,
+        @Body(new ZodValidationPipe(fieldConvertPreviewRequestSchema)) body: FieldConvertPreviewRequest,
+    ): Promise<FieldConvertPreview> {
+        return this.fields.convertPreview(tenantId(req), list, field, body, {
+            role: req.tenant!.role, ...aclOf(req),
+            userId: req.authUserId!,
+        });
     }
 
     /** Agrega una opción al vuelo (el «Crear» del selector de opciones). */

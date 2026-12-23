@@ -502,14 +502,16 @@ export class HelpdeskSlaService implements OnModuleInit {
                 listId: ctx.list.id,
                 recordId,
                 actorId: null,
-                title:
+                // v0.1.525 — con `ctx`, cada persona recibe el título que ELLA ve.
+                ctx: { list: ctx.list, fields: ctx.fields, title, data },
+                title: (shown: string) =>
                     a.alert === 'breached'
-                        ? `Se venció la ${label} de «${title}»`
-                        : `«${title}» está en riesgo: la ${label} vence ${when ?? 'pronto'}`,
-                body: [
+                        ? `Se venció la ${label} de «${shown}»`
+                        : `«${shown}» está en riesgo: la ${label} vence ${when ?? 'pronto'}`,
+                body: (hidden: ReadonlySet<number>) => [
                     `SLA ${SLA_ALERT_LABELS[a.alert]} · ${label}`,
                     when ? `Vence: ${when}` : null,
-                    priority ? `Prioridad: ${this.optionLabel(ctx.fields, p.priority_field_id, priority)}` : null,
+                    priority && !(p.priority_field_id && hidden.has(p.priority_field_id)) ? `Prioridad: ${this.optionLabel(ctx.fields, p.priority_field_id, priority)}` : null,
                     status ? `Estado del SLA: ${SLA_STATUS_LABELS[status]}` : null,
                 ]
                     .filter(Boolean)

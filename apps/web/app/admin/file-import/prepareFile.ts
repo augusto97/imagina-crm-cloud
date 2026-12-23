@@ -1,5 +1,6 @@
 import { FILE_IMPORT_MAX_SHEETS, FILE_IMPORT_MAX_TOTAL_CHARS, type FileImportSheetInput } from '@imagina-base/shared';
 
+import { readTextFile } from '@/lib/readTextFile';
 import { getTenantFormat } from '@/lib/tenantFormat';
 
 import { isExcelFile, isUnsupportedExcel } from '../records/import/useSpreadsheetFile';
@@ -26,7 +27,7 @@ export async function prepareFile(file: File): Promise<PreparedFile> {
         throw new PrepareFileError('Ese formato no se puede leer. Ábrelo en Excel (o en Google Sheets) y guárdalo como «Libro de Excel (.xlsx)» o como CSV.');
     }
     if (!isExcelFile(file)) {
-        const text = await file.text().catch(() => '');
+        const text = await readTextFile(file);
         if (text.trim() === '') throw new PrepareFileError('El archivo está vacío o no se pudo leer como texto.');
         return checkSize({ fileName: file.name, source: 'csv', sheets: [{ name: '', csv: text }], notes: [] });
     }

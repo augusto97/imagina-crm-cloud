@@ -3,6 +3,7 @@ import { Loader2, Sparkles, TrendingDown, TrendingUp, Trophy } from 'lucide-reac
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { WidgetSpec } from '@/types/dashboard';
@@ -62,7 +63,7 @@ export function InsightsWidget({ dashboardId, widget }: { dashboardId: number; w
             />
             {data.isLoading ? (
                 <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
-            ) : data.isError ? (
+            ) : loadFailed(data) ? (
                 <WidgetError error={data.error} />
             ) : insights.length === 0 ? (
                 <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('Todavía no hay datos suficientes para sacar conclusiones.')}</p>

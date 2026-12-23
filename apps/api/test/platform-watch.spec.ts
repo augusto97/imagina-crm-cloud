@@ -502,6 +502,38 @@ describe('Vigilancia del servidor (v0.1.431) — con Redis real', () => {
         expect(net.calls).toEqual([]);
     });
 
+    it('v0.1.525 — automatizaciones que no avanzan durante 10 minutos avisan; al vaciarse la cola se cierra', async () => {
+        const key = 'bull:automations:prioritized';
+        const minutes = async (from: number, to: number): Promise<void> => {
+            for (let i = from; i <= to; i++) await watch.checkAutomationsQueue(T0 + i * 60_000);
+        };
+        const open = async (): Promise<string[]> => (await alerts.list()).open.map((a) => a.title);
+        await redis.zadd(key, 1, 'a', 2, 'b');
+        await minutes(0, 9);
+        expect(await open()).toEqual([]);
+        // Avanza una: la cuenta empieza de nuevo.
+        await redis.zrem(key, 'a');
+        await minutes(10, 19);
+        expect(await open()).toEqual([]);
+        await minutes(20, 20);
+        expect(await open()).toEqual(['Las automatizaciones están detenidas']);
+        await redis.del(key);
+        await minutes(21, 21);
+        expect(await open()).toEqual([]);
+
+        // Muchas esperando, pero corriendo: atrasadas (no detenidas).
+        const many = Array.from({ length: 2100 }, (_, i) => [i + 1, `t${i}`]).flat();
+        await redis.zadd(key, ...many);
+        for (let i = 30; i <= 40; i++) {
+            await watch.checkAutomationsQueue(T0 + i * 60_000);
+            await redis.zpopmin(key);
+        }
+        expect(await open()).toEqual(['Las automatizaciones van atrasadas']);
+        await redis.del(key);
+        await minutes(41, 41);
+        expect(await open()).toEqual([]);
+    });
+
     it('v0.1.433 — Redis sin guardar en disco o que borra al llenarse avisa; corregido se cierra', async () => {
         const get = async (k: string) => ((await redis.config('GET', k)) as string[])[1] ?? '';
         const prev = { save: await get('save'), policy: await get('maxmemory-policy'), max: await get('maxmemory') };

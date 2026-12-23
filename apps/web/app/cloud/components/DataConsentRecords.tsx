@@ -20,6 +20,7 @@ import { useToast } from '@/components/ui/toast';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 
@@ -174,7 +175,7 @@ export function DataConsentRecords(): JSX.Element {
 
                 {first.isLoading ? (
                     <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
-                ) : first.isError ? (
+                ) : loadFailed(first) ? (
                     <p className="imcrm-text-sm imcrm-text-destructive">
                         {first.error instanceof CloudApiError ? first.error.message : __('No se pudo cargar la lista.')}
                     </p>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, ChevronRight, CircleDashed, EyeOff, Loader2, PartyPopper, Play, SkipForward, Trash2, Undo2, X } from 'lucide-react';
@@ -24,6 +24,9 @@ import { useFinishWelcome } from './useFinishWelcome';
 
 // «Agrega más con IA» abre la bienvenida completa: se baja sólo si se usa.
 const WelcomeDialog = lazy(() => import('./WelcomeDialog').then((m) => ({ default: m.WelcomeDialog })));
+
+/** La página de un registro (no la lista). */
+const RECORD_ROUTE = /^\/lists\/[^/]+\/records\/[^/]+/;
 
 /** Cuánto dura la celebración antes de que el widget se oculte solo. */
 const CELEBRATE_MS = 6000;
@@ -70,7 +73,9 @@ export function GettingStarted({ onCreateList }: { onCreateList: () => void }): 
     const onWelcomePage = data?.welcome === true && (location.pathname === '/lists' || location.pathname === '/');
     // v0.1.339 — «Crear desde un archivo» tiene su propia barra fija abajo (con «Crear»): el botón no la tapa.
     // v0.1.458 — «Importar de Airtable» también («Importar»).
-    const ownBottomBar = location.pathname.startsWith('/lists/new/file') || location.pathname.startsWith('/lists/new/airtable');
+    // v0.1.525 — En la ficha tampoco va: tapaba «Enviar» un comentario y «Guardar». Se sigue abriendo desde el menú.
+    const ownBottomBar =
+        location.pathname.startsWith('/lists/new/file') || location.pathname.startsWith('/lists/new/airtable') || RECORD_ROUTE.test(location.pathname);
     const visible = hasSteps && !onWelcomePage && (forced || (!ownBottomBar && !data!.prefs.hidden && !finished));
     const live = hasSteps && !finished;
 
@@ -143,6 +148,17 @@ export function GettingStarted({ onCreateList }: { onCreateList: () => void }): 
         },
         [qc],
     );
+
+    // v0.1.525 — El área de trabajo termina con aire del alto del botón: al
+    // llegar al final, lo que quedaba debajo (paginación, «Guardar») sube y se toca.
+    useLayoutEffect(() => {
+        if (!visible) return;
+        const root = document.documentElement;
+        root.style.setProperty('--imcrm-float-gap', '3.5rem');
+        return () => {
+            root.style.removeProperty('--imcrm-float-gap');
+        };
+    }, [visible]);
 
     if (!data || !visible) {
         return addMore ? (

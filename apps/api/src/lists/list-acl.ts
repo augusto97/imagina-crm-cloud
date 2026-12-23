@@ -9,14 +9,17 @@ import {
     readonlyFieldIdsOf,
     teamIdsOf,
     type ConfigurableRole,
+    type List,
     type ListPermissions,
     type RolePermissions,
     type Role,
     type Scope,
     type Capability,
+    withDependentComputed as dependentComputed,
     type GuestLevel,
 } from '@imagina-base/shared';
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { canAny } from '../authz/can';
 import { records } from '../db/schema';
 
 /**
@@ -43,10 +46,23 @@ export interface AclSubject extends AclExtras {
 }
 
 /**
- * C3 — Registros sueltos compartidos con un INVITADO (`record_shares`): id del
- * registro → lista y nivel. Lo carga el TenantGuard sólo para invitados.
+ * v0.1.525 — Un registro compartido con un invitado, YA recortado a lo que hoy
+ * puede quien lo compartió (`by`, con su acceso vigente): si esa persona ya no
+ * ve el registro, el acceso no se carga; si no lo edita, `level` baja.
  */
-export type GuestShares = ReadonlyMap<number, { listId: number; level: GuestLevel }>;
+export interface GuestShare {
+    listId: number;
+    level: GuestLevel;
+    /** Quién lo compartió: lo compartido nunca muestra ni deja editar más que él. */
+    by: AclSubject;
+}
+
+/**
+ * C3 — Registros sueltos compartidos con un INVITADO (`record_shares`): id del
+ * registro → lista, nivel y quién compartió. Los arma SÓLO `loadGuestShares`
+ * (el TenantGuard y los avisos).
+ */
+export type GuestShares = ReadonlyMap<number, GuestShare>;
 
 /**
  * Lo que el TenantGuard resuelve una vez por request además del rol y viaja
@@ -66,6 +82,17 @@ export interface AclExtras {
 /** Copia de los extras de un actor (para rearmarlo sin perder nada). */
 export function aclExtras(s: AclExtras): AclExtras {
     return { teamIds: s.teamIds, customRoleId: s.customRoleId, capabilities: s.capabilities, shares: s.shares };
+}
+
+/**
+ * v0.1.525 — El mismo invitado, sólo con los registros sueltos de ESTA lista:
+ * lo que no ve quien le compartió algo en otra lista no cuenta aquí. Quien no
+ * lo llama esconde de más, nunca de menos. Para el equipo no cambia nada.
+ */
+export function sharesInList<T extends AclExtras>(who: T, listId: number): T {
+    if (!who.shares || who.shares.size === 0) return who;
+    const here = new Map([...who.shares].filter(([, s]) => s.listId === listId));
+    return here.size === who.shares.size ? who : { ...who, shares: here };
 }
 
 function subjectOf(who: AclSubject | Role, userId?: number): AclSubject {
@@ -128,8 +155,19 @@ export function effectivePermissions(
     if (role === 'guest') {
         const own = subject.userId > 0 ? doc.users[String(subject.userId)] : undefined;
         const viewerHidden = doc.permissions.viewer?.fields_hidden ?? [];
-        if (!own) return { ...NO_ACCESS, fields_hidden: [...viewerHidden] };
-        return { ...own, delete: 'none', fields_hidden: [...new Set([...own.fields_hidden, ...viewerHidden])] };
+        // v0.1.525 — ni más que quien le compartió cada registro suelto: lo
+        // oculto y lo de sólo lectura de ESA persona también valen para él. Si
+        // le compartieron la lista entera para editar, los sueltos no suman
+        // nada y manda el acceso de la lista.
+        const by = own && own.edit !== 'none' ? [] : sharersOf(subject).map((s) => effectivePermissions(settings, s));
+        const hidden = new Set([...(own?.fields_hidden ?? []), ...viewerHidden, ...by.flatMap((p) => p.fields_hidden)]);
+        const readonly = new Set([...readonlyFieldIdsOf(own), ...by.flatMap((p) => readonlyFieldIdsOf(p))]);
+        return {
+            ...(own ?? NO_ACCESS),
+            delete: 'none',
+            fields_hidden: [...hidden],
+            ...(readonly.size > 0 ? { readonly_field_ids: [...readonly] } : {}),
+        };
     }
     if (subject.userId > 0) {
         const own = doc.users[String(subject.userId)];
@@ -147,6 +185,14 @@ export function effectivePermissions(
         if (own) return creatorSeesOwn(own);
     }
     return creatorSeesOwn(doc.permissions[role] ?? defaultRolePermissions(role as ConfigurableRole));
+}
+
+/** v0.1.525 — Quienes le compartieron registros sueltos a este invitado, sin repetir. */
+function sharersOf(who: AclExtras): AclSubject[] {
+    const out = new Map<number, AclSubject>();
+    // Un invitado no comparte: nunca se vuelve a entrar por aquí en cadena.
+    for (const s of who.shares?.values() ?? []) if (s.by.role !== 'guest') out.set(s.by.userId, s.by);
+    return [...out.values()];
 }
 
 /**
@@ -295,18 +341,50 @@ export function readonlyFieldIdsFor(
     return new Set(readonlyFieldIdsOf(perms));
 }
 
+/** Un alcance, sólo si el rol tiene alguna de las capacidades que esa acción pide en el API. */
+function scopeWith(who: AclSubject, scope: Scope, caps: readonly Capability[]): Scope {
+    return canAny(who, caps) ? scope : 'none';
+}
+
 /**
  * `my_access` de una lista para quien pregunta: lo que ve pero no puede
- * cambiar (C4) y, desde v0.1.470, lo que no ve (la ficha no lo cuenta en
- * «Otros campos»). Sólo slugs e ids: nada de la configuración del ACL.
+ * cambiar (C4), lo que no ve (v0.1.470: la ficha no lo cuenta en «Otros
+ * campos») y, desde v0.1.525, qué registros ve, crea, cambia y borra: antes
+ * la pantalla sólo miraba las capacidades del rol y ofrecía «Nuevo registro»
+ * o «Eliminar» donde la lista no lo deja. Nada de la configuración del ACL.
+ * Un invitado no lo recibe: lo suyo depende de cada registro compartido.
  */
 export function myListAccess(
     settings: Record<string, unknown>,
-    who: AclSubject | Role,
+    subject: AclSubject | Role,
     userId?: number,
-): { readonly_field_ids: number[]; hidden_field_slugs: string[] } {
-    const perms = effectivePermissions(settings, who, userId);
-    return { readonly_field_ids: [...new Set(readonlyFieldIdsOf(perms))], hidden_field_slugs: [...new Set(perms.fields_hidden)] };
+): NonNullable<List['my_access']> {
+    const who = subjectOf(subject, userId);
+    const perms = effectivePermissions(settings, who);
+    const fields = {
+        readonly_field_ids: [...new Set(readonlyFieldIdsOf(perms))],
+        hidden_field_slugs: [...new Set(perms.fields_hidden)],
+    };
+    if (who.role === 'guest') return fields;
+    const edit = scopeWith(who, perms.edit, ['edit_records', 'edit_own_records']);
+    const del = scopeWith(who, perms.delete, ['delete_records', 'delete_own_records']);
+    const doc = edit === 'assigned' || del === 'assigned' ? resolvePermissions(settings) : null;
+    return {
+        ...fields,
+        view: scopeWith(who, perms.view, ['view_records', 'view_own_records']),
+        create: perms.create && canAny(who, ['create_records']),
+        edit,
+        delete: del,
+        ...(doc
+            ? {
+                  assignment: {
+                      user_field_id: doc.assignment_field_id,
+                      team_field_id: doc.assignment_team_field_id ?? null,
+                      team_ids: [...(who.teamIds ?? [])],
+                  },
+              }
+            : {}),
+    };
 }
 
 /** Campos ocultos para el rol (Set de slugs). */
@@ -459,34 +537,9 @@ export function andWhere(a: SQL | undefined, b: SQL | undefined): SQL | undefine
     return a ?? b;
 }
 
-/**
- * SEC-36 (v0.1.239) — Un `computed` que usa como entrada un campo oculto (o
- * un lookup/rollup restringido) también se oculta: si no, `ganancia = precio −
- * costo` devolvía el costo despejado con una resta. Encadenados (un computed
- * sobre otro) se resuelven hasta que no cambia nada.
- */
-export function withDependentComputed(
-    fields: ReadonlyArray<{ id: number; type: string; config?: Record<string, unknown> | null }>,
-    hiddenIds: ReadonlySet<number>,
-): Set<number> {
-    const out = new Set(hiddenIds);
-    if (out.size === 0) return out;
-    let changed = true;
-    while (changed) {
-        changed = false;
-        for (const f of fields) {
-            // Campo con IA: su valor se calcula leyendo sus entradas (también
-            // los archivos de un campo Archivo): resume/extrae lo que tienen.
-            if ((f.type !== 'computed' && f.type !== 'formula' && f.type !== 'ai') || out.has(f.id)) continue;
-            // Fórmulas (A1): sus entradas son los campos que nombra la fórmula.
-            const inputs = f.type === 'formula' ? formulaDependencies(f.config ?? {}) : ((f.config?.inputs ?? []) as unknown[]);
-            if (inputs.some((id) => out.has(Number(id)))) {
-                out.add(f.id);
-                changed = true;
-            }
-        }
-    }
-    return out;
+// v0.1.525 — vive en shared: la pantalla esconde lo mismo que el servidor.
+export function withDependentComputed(fields: Parameters<typeof dependentComputed>[0], hiddenIds: ReadonlySet<number>): Set<number> {
+    return dependentComputed(fields, hiddenIds, formulaDependencies);
 }
 
 /**

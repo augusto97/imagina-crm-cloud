@@ -72,6 +72,7 @@ import {
 } from '@/hooks/usePlatform';
 import { ApiError } from '@/lib/api';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 import { formatDate, formatNumber } from '@/lib/tenantFormat';
@@ -258,7 +259,7 @@ export function PlatformTenantsCard(): JSX.Element {
             <CardContent className="imcrm-flex imcrm-flex-col imcrm-gap-4">
                 {showNew && <NewTenantForm onDone={() => setShowNew(false)} />}
 
-                {!tenants.isLoading && !tenants.isError && (
+                {!tenants.isLoading && !loadFailed(tenants) && (
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2.5">
                         <div className="imcrm-relative imcrm-w-full imcrm-max-w-sm">
                             <Search className="imcrm-pointer-events-none imcrm-absolute imcrm-left-2.5 imcrm-top-2.5 imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
@@ -280,7 +281,7 @@ export function PlatformTenantsCard(): JSX.Element {
                         <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                         {__('Cargando empresas…')}
                     </div>
-                ) : tenants.isError ? (
+                ) : loadFailed(tenants) ? (
                     <p className="imcrm-py-6 imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las empresas.')}</p>
                 ) : (
                     <div className="imcrm-overflow-x-auto">
@@ -680,7 +681,7 @@ function TenantSheet({ id, onClose }: { id: number | null; onClose: () => void }
                             <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> {__('Cargando detalle…')}
                         </div>
                     )}
-                    {detail.isError && (
+                    {loadFailed(detail) && (
                         <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar el detalle.')}</p>
                     )}
                     {detail.data && t && (

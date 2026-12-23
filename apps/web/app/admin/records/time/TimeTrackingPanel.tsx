@@ -21,6 +21,7 @@ import { useNow } from '@/hooks/useNow';
 import { getBootData } from '@/lib/boot';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -120,7 +121,7 @@ export function TimeTrackingPanel({
 
             {adding && <ManualEntryForm listId={listId} recordId={recordId} onDone={() => setAdding(false)} />}
 
-            {time.isError ? (
+            {loadFailed(time) ? (
                 <p className="imcrm-text-xs imcrm-text-destructive">{(time.error as Error).message}</p>
             ) : data && data.entries.length > 0 ? (
                 <ul className="imcrm-flex imcrm-flex-col imcrm-divide-y imcrm-divide-border imcrm-rounded-md imcrm-border imcrm-border-border" data-testid="imcrm-time-entries">

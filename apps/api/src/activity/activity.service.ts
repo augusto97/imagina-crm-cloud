@@ -7,10 +7,10 @@ import {
     type FieldHistoryEntry,
     type FieldHistoryPage
     } from '@imagina-base/shared';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { activity, fields as fieldsTable, records } from '../db/schema';
-import { assignmentKeys, listRowInScope, type AclSubject } from '../lists/list-acl';
+import { assignmentKeys, guestExtraHidden, listRowInScope, sharesInList, withDependentComputed, type AclSubject } from '../lists/list-acl';
 import { effectivePermissions, scopeWhere } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
@@ -30,6 +30,13 @@ function descriptionOnlyChange(diff: unknown): { from: unknown; to: unknown } | 
     if (!pair || typeof pair !== 'object' || !('to' in pair)) return null;
     return pair as { from: unknown; to: unknown };
 }
+
+/**
+ * v0.1.525 — Lo único del historial que ve un invitado: que el registro se creó,
+ * cambió o volvió. El resto es la operación interna (aprobaciones, checklists,
+ * WhatsApp, firmas, lo que anota un agente de IA, títulos de otros registros).
+ */
+const GUEST_ACTIONS: readonly ActivityAction[] = ['record_created', 'record_updated', 'record_restored'];
 
 /** Diff por campo entre dos `data` de record: `{ fN: { from, to } }`. */
 export function computeDiff(
@@ -180,10 +187,7 @@ export class ActivityService {
                 .where(and(eq(fieldsTable.id, fieldId), eq(fieldsTable.listId, list.id)))
                 .limit(1);
             if (!field) throw historyNotFound();
-            const perms = effectivePermissions(list.settings, opts.viewer);
-            if (perms.fields_hidden.includes(field.slug)) throw historyNotFound();
-            // C3 — un invitado no ve las relaciones (registros de otras listas).
-            if (opts.viewer.role === 'guest' && field.type === 'relation') throw historyNotFound();
+            if ((await this.hiddenFieldIds(tx, list, opts.viewer)).has(field.id)) throw historyNotFound();
             const [rec] = await tx
                 .select({ id: records.id, data: records.data, createdBy: records.createdBy })
                 .from(records)
@@ -209,16 +213,17 @@ export class ActivityService {
         opts: { recordId?: number; cursor?: number; limit?: number; viewer?: AclSubject },
     ): Promise<{ data: ActivityDto[]; meta: { next_cursor: string | null } }> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
-        const limit = Math.min(opts.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+        const limit = Math.min(Math.max(Math.trunc(opts.limit ?? DEFAULT_LIMIT) || DEFAULT_LIMIT, 1), MAX_LIMIT);
+        const guest = opts.viewer?.role === 'guest';
         const { rows, hiddenKeys } = await this.tenantDb.withTenant(tenantId, async (tx) => {
             // SEC-25 (v0.1.226): la actividad es una LECTURA de los registros
             // (el alta guarda TODOS sus valores en el diff). Se muestra sólo la
             // de los registros que esta persona puede ver, sin los campos que
             // su rol tiene ocultos.
-            let where;
+            let where: SQL | undefined;
             let hiddenKeys = new Set<string>();
             if (opts.viewer) {
-                const perms = effectivePermissions(list.settings, opts.viewer);
+                const perms = effectivePermissions(list.settings, sharesInList(opts.viewer, list.id));
                 const scope = scopeWhere(perms.view, opts.viewer, assignmentKeys(list.settings));
                 if (scope) {
                     where = inArray(
@@ -229,26 +234,8 @@ export class ActivityService {
                             .where(and(eq(records.tenantId, tenantId), eq(records.listId, list.id), scope)),
                     );
                 }
-                if (perms.fields_hidden.length > 0) {
-                    const hidden = await tx
-                        .select({ id: fieldsTable.id })
-                        .from(fieldsTable)
-                        .where(
-                            and(
-                                eq(fieldsTable.listId, list.id),
-                                inArray(fieldsTable.slug, perms.fields_hidden),
-                            ),
-                        );
-                    hiddenKeys = new Set(hidden.map((h) => jsonbKeyForField(h.id)));
-                }
-                // C3 — a un invitado tampoco le llegan los cambios de relaciones.
-                if (opts.viewer.role === 'guest') {
-                    const rels = await tx
-                        .select({ id: fieldsTable.id })
-                        .from(fieldsTable)
-                        .where(and(eq(fieldsTable.listId, list.id), eq(fieldsTable.type, 'relation')));
-                    for (const r of rels) hiddenKeys.add(jsonbKeyForField(r.id));
-                }
+                hiddenKeys = new Set([...(await this.hiddenFieldIds(tx, list, opts.viewer))].map((id) => jsonbKeyForField(id)));
+                if (guest) where = and(where, inArray(activity.action, [...GUEST_ACTIONS]));
             }
             const rows = await this.repo.list(tx, tenantId, list.id, {
                 recordId: opts.recordId,
@@ -261,10 +248,36 @@ export class ActivityService {
         const hasMore = rows.length > limit;
         const page = hasMore ? rows.slice(0, limit) : rows;
         const nextCursor = hasMore ? String(page[page.length - 1]!.id) : null;
+        const visible = page.map((r) => {
+            if (guest) return { ...r, diff: guestDiff(r.diff, hiddenKeys) };
+            return hiddenKeys.size > 0 ? { ...r, diff: stripKeys(r.diff, hiddenKeys) } : r;
+        });
         return {
-            data: page.map((r) => toActivity(hiddenKeys.size > 0 ? { ...r, diff: stripKeys(r.diff, hiddenKeys) } : r)),
+            // Un cambio en algo que el invitado no ve tampoco se le anuncia.
+            data: (guest ? visible.filter((r) => r.action !== 'record_updated' || Object.keys(r.diff as object).length > 0) : visible).map(toActivity),
             meta: { next_cursor: nextCursor },
         };
+    }
+
+    /**
+     * Los campos de la lista que quien mira NO ve: la misma regla de la ficha
+     * (v0.1.525: también lo que se calcula —un campo con IA— a partir de uno
+     * oculto, que antes salía en el historial).
+     */
+    private async hiddenFieldIds(tx: Tx, list: { id: number; settings: Record<string, unknown> }, viewer: AclSubject): Promise<Set<number>> {
+        if (viewer.role === 'admin') return new Set();
+        const who = sharesInList(viewer, list.id);
+        const slugs = effectivePermissions(list.settings, who).fields_hidden;
+        if (slugs.length === 0 && who.role !== 'guest') return new Set();
+        const all = await tx
+            .select({ id: fieldsTable.id, slug: fieldsTable.slug, type: fieldsTable.type, config: fieldsTable.config })
+            .from(fieldsTable)
+            .where(eq(fieldsTable.listId, list.id));
+        const ids = new Set([...all.filter((f) => slugs.includes(f.slug)).map((f) => f.id), ...guestExtraHidden(all, who)]);
+        return withDependentComputed(
+            all.map((f) => ({ id: f.id, type: f.type, config: f.config as Record<string, unknown> | null })),
+            ids,
+        );
     }
 }
 
@@ -321,4 +334,12 @@ function agentAuthor(row: ActivityRow): string | null {
 function stripKeys(diff: unknown, hidden: Set<string>): Record<string, unknown> {
     if (!diff || typeof diff !== 'object') return {};
     return Object.fromEntries(Object.entries(diff as Record<string, unknown>).filter(([k]) => !hidden.has(k)));
+}
+
+/** Para un invitado: sólo cambios de campos que ve y de la descripción (lista blanca). */
+function guestDiff(diff: unknown, hidden: Set<string>): Record<string, unknown> {
+    if (!diff || typeof diff !== 'object') return {};
+    return Object.fromEntries(
+        Object.entries(diff as Record<string, unknown>).filter(([k]) => (/^f\d+$/.test(k) && !hidden.has(k)) || k === 'description'),
+    );
 }

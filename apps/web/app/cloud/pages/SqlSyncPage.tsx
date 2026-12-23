@@ -29,6 +29,7 @@ import { fieldsKeys, useFields } from '@/hooks/useFields';
 import { useLists } from '@/hooks/useLists';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -105,7 +106,7 @@ export function SqlSyncPage(): JSX.Element {
                 )}
             </header>
 
-            {syncs.isError && <p className="imcrm-text-sm imcrm-text-destructive">{errText(syncs.error)}</p>}
+            {loadFailed(syncs) && <p className="imcrm-text-sm imcrm-text-destructive">{errText(syncs.error)}</p>}
 
             {editing !== null && (
                 <SyncEditor
@@ -153,10 +154,10 @@ function SyncCard({ sync: s, connectionId, onEdit }: { sync: SqlSync; connection
     const [showErrors, setShowErrors] = useState(false);
     const refresh = (): void => void qc.invalidateQueries({ queryKey: ['sql-syncs', connectionId] });
 
-    const run = useMutation({ mutationFn: () => api.sqlSyncRun(s.id), onSuccess: refresh });
-    const toggle = useMutation({ mutationFn: () => api.sqlSyncUpdate(s.id, { enabled: !s.enabled }), onSuccess: refresh });
+    const run = useMutation({ meta: { errorNotice: __('No se pudo sincronizar') }, mutationFn: () => api.sqlSyncRun(s.id), onSuccess: refresh });
+    const toggle = useMutation({ meta: { errorNotice: __('No se pudo cambiar la sincronización') }, mutationFn: () => api.sqlSyncUpdate(s.id, { enabled: !s.enabled }), onSuccess: refresh });
     const preview = useMutation({ mutationFn: () => api.sqlSyncDryRun(s.id), onSuccess: setDry });
-    const remove = useMutation({ mutationFn: () => api.sqlSyncRemove(s.id), onSuccess: refresh });
+    const remove = useMutation({ meta: { errorNotice: __('No se pudo quitar la sincronización') }, mutationFn: () => api.sqlSyncRemove(s.id), onSuccess: refresh });
 
     const st = s.status;
     const r = st.last_result;

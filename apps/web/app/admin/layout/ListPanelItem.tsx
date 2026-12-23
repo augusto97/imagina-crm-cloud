@@ -94,8 +94,10 @@ export const ListPanelItem = memo(function ListPanelItem({
     // v0.1.213 — una lista de tienda no admite altas ni importaciones: sus
     // registros nacen en WooCommerce.
     const storeManaged = readMirrorListMarker(list.settings) !== null;
-    const canCreate = useCan(CAP.CREATE_RECORDS) && !storeManaged;
-    const canImport = useCan(CAP.IMPORT_RECORDS) && !storeManaged;
+    // v0.1.525 — y que sus permisos en ESTA lista le dejen crear.
+    const createHere = !storeManaged && list.my_access?.create !== false;
+    const canCreate = useCan(CAP.CREATE_RECORDS) && createHere;
+    const canImport = useCan(CAP.IMPORT_RECORDS) && createHere;
 
     const [dialog, setDialog] = useState<ListDialog>(null);
     const toggleStar = (): void => onToggleStar(list.id);

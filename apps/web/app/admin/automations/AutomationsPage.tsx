@@ -69,6 +69,7 @@ import { ChoiceMenu, StatusChip } from './automationControls';
 import { AutomationTemplateDialog } from './AutomationTemplateDialog';
 import { AutomationRecipes } from './AutomationRecipes';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 import { FolderNameDialog } from './FolderNameDialog';
 import { SaveAutomationTemplateDialog } from './SaveAutomationTemplateDialog';
 import {
@@ -574,7 +575,7 @@ export function AutomationsPage(): JSX.Element {
                 </div>
             </header>
 
-            {automations.isError && (
+            {loadFailed(automations) && (
                 <LoadError query={automations} title={__('No se pudieron cargar las automatizaciones')} />
             )}
 

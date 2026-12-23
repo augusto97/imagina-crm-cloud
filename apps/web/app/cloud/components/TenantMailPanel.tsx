@@ -20,6 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
+import { loadFailed } from '@/lib/queryState';
 
 type Mode = TenantMailStatus['mode'];
 
@@ -44,7 +45,7 @@ export function TenantMailPanel(): JSX.Element | null {
         if (q.data && view === null) setView(q.data.mode);
     }, [q.data, view]);
 
-    if (q.isError) return null;
+    if (loadFailed(q)) return null;
     if (!q.data || view === null) {
         return <div className="imcrm-h-40 imcrm-animate-pulse imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-muted/40" />;
     }

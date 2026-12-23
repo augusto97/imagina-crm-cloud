@@ -28,6 +28,15 @@ interface DescriptionResponse {
     description: RichDoc | null;
 }
 
+/** La descripción que hay AHORA en el servidor; queda en el caché de la ficha. */
+export async function fetchRecordDescription(qc: QueryClient, listKey: string | number, recordId: number): Promise<RichDoc | null> {
+    const key = descriptionKeys.forRecord(canonicalListId(qc, listKey), recordId);
+    const res = await api.get<DescriptionResponse>(`/lists/${listKey}/records/${recordId}/description`);
+    const doc = res.data?.description ?? null;
+    qc.setQueryData(key, doc);
+    return doc;
+}
+
 export function useRecordDescription(
     listKey: string | number,
     recordId: number | null,
@@ -76,18 +85,30 @@ export function setHasDescription(qc: QueryClient, listKey: string | number, rec
     }
 }
 
+export interface UpdateDescriptionVars {
+    description: RichDoc | null;
+    /** v0.1.525 — la versión que se editó: si ya no es la del servidor, responde 409. */
+    baseVersion?: string;
+}
+
 export function useUpdateRecordDescription(listKey: string | number, recordId: number) {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async (description: RichDoc | null) => {
+        mutationFn: async ({ description, baseVersion }: UpdateDescriptionVars) => {
             const res = await api.patch<DescriptionResponse>(
                 `/lists/${listKey}/records/${recordId}/description`,
-                { description },
+                { description, ...(baseVersion !== undefined ? { base_version: baseVersion } : {}) },
             );
             return res.data?.description ?? null;
         },
-        onSuccess: (saved) => {
-            qc.setQueryData(descriptionKeys.forRecord(canonicalListId(qc, listKey), recordId), saved);
+        onSuccess: async (saved) => {
+            const key = descriptionKeys.forRecord(canonicalListId(qc, listKey), recordId);
+            // Una lectura que salió ANTES de este guardado traería el texto
+            // viejo y lo pondría en pantalla: se descarta y se pide otra.
+            const reading = qc.isFetching({ queryKey: key, exact: true }) > 0;
+            if (reading) await qc.cancelQueries({ queryKey: key, exact: true });
+            qc.setQueryData(key, saved);
+            if (reading) void qc.invalidateQueries({ queryKey: key, exact: true });
             setHasDescription(qc, listKey, recordId, saved !== null);
             // El aviso de realtime de ESTE guardado vuelve en un instante: es
             // nuestro, no hay que refrescar la lista por él.

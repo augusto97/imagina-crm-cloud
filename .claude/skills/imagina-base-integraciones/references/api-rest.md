@@ -190,6 +190,9 @@ POST /api/v1/lists/12/records
   `file` del registro `"f120": [id]`.
 - **Subtareas**: `parent_id` al crear.
 - **Descripción** (documento enriquecido): `GET/PATCH …/records/{id}/description`.
+  `base_version` (opcional) lo usa la propia app para no pisar lo que guardó
+  otra persona (`409` `description_conflict`). Una integración lo omite: sin él
+  se guarda como siempre y reemplaza lo que haya, así que conviene leer antes.
 - **Comentarios**: `POST …/records/{id}/comments` con `{ "body": "texto" }`
   (hasta 10.000 caracteres). Sirven para dejar constancia de lo que hizo la
   integración sin tocar los campos.

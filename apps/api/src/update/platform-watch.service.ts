@@ -33,6 +33,14 @@ const HB_LAST_KEY = 'pwatch:hb:last';
 /** Hasta dónde se avisaron los eventos del guardián (`at` del último). */
 const GUARDIAN_CURSOR_KEY = 'pwatch:guardian:at';
 const FRONT_BAD_KEY = 'pwatch:front:bad';
+/** v0.1.525 — la próxima automatización por correr y cuántas revisiones lleva sin moverse. */
+const QUEUE_HEAD_KEY = 'pwatch:queue:head';
+const QUEUE_SLOW_KEY = 'pwatch:queue:slow';
+/** Las claves de BullMQ de la cola de automatizaciones (prefijo por defecto). */
+const AUTOMATIONS_QUEUE_PREFIX = 'bull:automations:';
+/** Revisiones (una por minuto) antes de avisar, y desde cuántas esperando es «atrasada». */
+export const QUEUE_LAG_CHECKS = 10;
+export const QUEUE_LAG_WAITING = 2000;
 const SLOW_GATE_KEY = 'pwatch:slow';
 const CERT_GATE_KEY = 'pwatch:cert';
 
@@ -128,7 +136,8 @@ function fmtTime(iso: string): string {
  * copia de seguridad haría que Better Stack avise una caída que no existe.
  *
  *  - Cada minuto: el latido al monitoreo externo, los eventos del guardián
- *    (correo con lo que reparó o lo que no pudo) y si el guardián sigue vivo.
+ *    (correo con lo que reparó o lo que no pudo), si el guardián sigue vivo y si
+ *    las automatizaciones avanzan.
  *  - Cada 15 minutos: copias (fallidas, atrasadas, apagadas, sin salir del
  *    servidor), Google Drive, la última actualización, el registro de cambios
  *    de la base y, si no hay guardián, la puerta de entrada por el dominio.
@@ -174,6 +183,7 @@ export class PlatformWatchService {
         };
         await step('guardián', () => this.checkGuardian(now));
         await step('puerta de entrada', () => this.checkFront(now));
+        await step('cola de automatizaciones', () => this.checkAutomationsQueue(now));
         const slow = opts.force || (await this.redis.set(SLOW_GATE_KEY, '1', 'EX', 14 * 60 - 10, 'NX')) === 'OK';
         if (slow) {
             await step('copias', () => this.checkBackups(now));
@@ -712,6 +722,70 @@ export class PlatformWatchService {
      * datos cuando se llena (`maxmemory-policy` distinta de `noeviction`), se
      * pierden trabajos sin aviso.
      */
+    /**
+     * v0.1.525 — Las automatizaciones esperan turno en una cola. Si la primera de
+     * la fila es la misma durante 10 minutos, nadie las está corriendo; si pasan
+     * de 2.000 durante 10 minutos, van atrasadas. En los dos casos nadie se
+     * enteraba hasta que un cliente preguntaba por qué no llegó su correo.
+     */
+    async checkAutomationsQueue(now = Date.now()): Promise<void> {
+        const at = new Date(now);
+        const p = AUTOMATIONS_QUEUE_PREFIX;
+        if ((await this.redis.hexists(`${p}meta`, 'paused')) === 1) return;
+        const [byPriority, plain, firstPriority, firstPlain] = await Promise.all([
+            this.redis.zcard(`${p}prioritized`),
+            this.redis.llen(`${p}wait`),
+            this.redis.zrange(`${p}prioritized`, 0, 0),
+            this.redis.lindex(`${p}wait`, -1),
+        ]);
+        const waiting = byPriority + plain;
+        const head = firstPlain ?? firstPriority[0] ?? null;
+        let stuck = 0;
+        if (head === null) {
+            await this.redis.del(QUEUE_HEAD_KEY);
+        } else {
+            const [prev, count] = ((await this.redis.get(QUEUE_HEAD_KEY)) ?? '').split('|');
+            stuck = prev === head ? Number(count) + 1 : 1;
+            await this.redis.set(QUEUE_HEAD_KEY, `${head}|${stuck}`, 'EX', 3600);
+        }
+        let slow = 0;
+        if (waiting >= QUEUE_LAG_WAITING) {
+            slow = await this.redis.incr(QUEUE_SLOW_KEY);
+            await this.redis.expire(QUEUE_SLOW_KEY, 3600);
+        } else {
+            await this.redis.del(QUEUE_SLOW_KEY);
+        }
+        // `>`: la primera revisión sólo anota; hacen falta 10 minutos completos.
+        const stopped = stuck > QUEUE_LAG_CHECKS;
+        if (!stopped && slow <= QUEUE_LAG_CHECKS) {
+            if (waiting < QUEUE_LAG_WAITING && stuck <= 1) await this.alerts.resolve('queue:automations', { message: 'Las automatizaciones volvieron a correr al día.' }, at);
+            return;
+        }
+        const n = waiting.toLocaleString('es-CO');
+        await this.alerts.raise(
+            {
+                key: 'queue:automations',
+                source: 'queue',
+                severity: stopped ? 'critical' : 'warning',
+                title: stopped ? 'Las automatizaciones están detenidas' : 'Las automatizaciones van atrasadas',
+                detail: stopped ? `Ninguna avanza desde hace al menos 10 minutos (${n} esperando).` : `Hay ${n} esperando su turno desde hace al menos 10 minutos.`,
+                paragraphs: stopped
+                    ? [
+                          `Ninguna automatización avanza desde hace al menos 10 minutos: hay ${n} esperando su turno. No se pierden: corren en cuanto el proceso vuelva.`,
+                          'Reinicia la app desde la consola del servidor (como root): `imagina-reparar` (o `systemctl restart imagina-worker`; si ese servicio no existe, `systemctl restart imagina-api`).',
+                      ]
+                    : [
+                          `Hay ${n} automatizaciones esperando su turno desde hace al menos 10 minutos: corren, pero tarde. Suele pasar con una importación o una edición masiva muy grande, y se pone al día sola.`,
+                          'Si se repite a menudo, el servidor necesita correr más a la vez: sube AUTOMATIONS_CONCURRENCY en shared/.env.production y reinicia la app.',
+                      ],
+                action_path: '/platform?tab=diagnostico',
+                action_label: 'Abrir Plataforma → Diagnóstico',
+                remind_hours: 12,
+            },
+            at,
+        );
+    }
+
     async checkRedis(now = Date.now()): Promise<void> {
         const at = new Date(now);
         const info = `${await this.redis.info('persistence')}\n${await this.redis.info('memory')}`;

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useFields } from '@/hooks/useFields';
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureOf } from '@/lib/http';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FilterTree } from '@/types/record';
@@ -161,12 +162,10 @@ export function ExportButton({
             const headers: Record<string, string> = {};
             if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
 
-            const res = await fetch(url, { method: 'GET', headers, credentials: 'include' });
+            const res = await appFetch(url, { method: 'GET', headers, credentials: 'include' });
             if (!res.ok) {
                 // El servidor explica por qué (p. ej. una vista demasiado grande para Excel).
-                const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
-                setError(typeof body?.message === 'string' && body.message !== '' ? body.message : __('No se pudo exportar. Vuelve a intentarlo.'));
-                return;
+                throw await failureOf(res);
             }
 
             const blob = await res.blob();
@@ -181,8 +180,8 @@ export function ExportButton({
             URL.revokeObjectURL(objectUrl);
 
             setOpen(false);
-        } catch {
-            setError(__('No se pudo exportar. Vuelve a intentarlo.'));
+        } catch (err) {
+            setError(err instanceof Error && err.message !== '' ? err.message : __('No se pudo exportar. Vuelve a intentarlo.'));
         } finally {
             setBusy(false);
         }

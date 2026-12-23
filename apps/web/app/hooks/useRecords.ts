@@ -15,6 +15,7 @@ import type {
     RecordListResponse,
     RecordsQuery,
 } from '@/types/record';
+import { __ } from '@/lib/i18n';
 
 /**
  * 0.57.41 — set de identificadores (id numérico + slug) que pueden
@@ -529,6 +530,7 @@ export function useUpdateRecord(listId: string | number) {
     const qc = useQueryClient();
     const confirm = useOptionalConfirm();
     return useMutation<RecordEntity, Error, UpdateRecordVars, UpdateRecordContext>({
+        meta: { errorNotice: __('No se pudo guardar el cambio') },
         mutationFn: async ({ id, values }) => {
             const res = await api.patch<RecordEntity>(`/lists/${listId}/records/${id}`, {
                 fields: values,
@@ -594,6 +596,7 @@ export function useUpdateRecord(listId: string | number) {
 export function useDeleteRecord(listId: string | number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo eliminar el registro') },
         mutationFn: async ({ id, purge }: { id: number; purge?: boolean }) => {
             await api.delete(`/lists/${listId}/records/${id}`, {
                 query: { purge: purge ?? false },

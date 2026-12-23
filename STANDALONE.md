@@ -5306,6 +5306,28 @@ publicados, aprobadores, carga) lleva el rol propio; hay tests que lo auditan.
 Abrir un endpoint nuevo a invitados obliga a revisar su ACL y a sumarlo al test.
 El portal del cliente sigue aparte (rol `client`).
 
+**Nota (v0.1.525) — Nadie comparte más de lo que tiene.**
+- Un **registro suelto** vale lo que HOY puede quien lo compartió
+  (`guests/guest-shares.ts`, se resuelve al leer con su rol, equipos y permisos de la
+  lista; no hay copia que sincronizar). Falla cerrado: si esa persona ya no está o
+  dejó de ver el registro, el acceso no vale nada hasta que alguien lo vuelva a
+  compartir; si ya no lo edita, «puede editar» baja a «puede comentar».
+- La **lista entera** guarda, al compartir, los campos que quien invita no ve o no
+  cambia. Los accesos anteriores a esta versión no se recortan solos.
+- **Comentarios**: tercera visibilidad, `guest` (migración 0152), además de `internal`
+  y `client`. Un invitado NUNCA recibe `internal` —ni en la lista, ni en la ficha, ni
+  en respuestas, reacciones o avisos—: una sola regla, `comment-visibility.ts`. El
+  equipo le escribe marcando «Visible para la persona invitada» (sale sólo si alguien
+  de afuera ve ese registro: `guest_names` en el bundle de la ficha). Dos invitados
+  no se leen entre sí.
+- **`my_access` de la lista** dice también qué registros ve, crea, cambia y borra quien
+  pregunta, y la pantalla lo respeta por registro (`admin/records/listAccess.tsx`);
+  las capacidades de la interfaz salen siempre del servidor (`cloud/adminBoot.ts`),
+  no de una lista escrita a mano en el front.
+- **Campos ocultos**: también cuentan los que se calculan a partir de uno oculto
+  (`withDependentComputed`), y nunca salen en títulos, plantillas ni avisos que arma
+  otro módulo (cobros, suscripciones, mesa de ayuda, firmas, agentes).
+
 ---
 
 ### ADR-S67 — Agenda de citas pública (v0.1.313)
@@ -8942,7 +8964,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.185.0 (Variables con nombre y escribir sobre el correo — notas en ADR-S126 y ADR-S34)
+**Versión del documento:** 1.186.0 (Lo que se escribe no se pierde — ADR-S127)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11910,3 +11932,48 @@ empujaba los pasos) y «Lienzo» (el panel tapaba y desenfocaba el diagrama).
    incluso de lo que no reconoce). Ni el motor, ni el asistente, ni el MCP cambian.
    El panel es angosto en cualquier pantalla: sus grillas miden su propio ancho, no
    el de la ventana.
+
+### ADR-S127 — Lo que se escribe no se pierde: choques, sesión vencida y cortes (v0.1.525)
+
+**Pedido** (2026-12-22): «audita profundamente la app… qué podemos hacer más
+estable». La auditoría encontró una misma clase de falla en muchos sitios: lo
+escrito se perdía sin aviso porque otra persona guardó después, porque la sesión
+venció, porque se cortó internet o porque se cerró una ventana.
+
+**Decisión.**
+1. **Dos personas a la vez = versión en el pedido, no bloqueo.** Quien guarda dice
+   qué versión tenía a la vista; si ya no es la del servidor, `409`. Qué se hace
+   depende de si se puede juntar:
+   - Tableros: `expected_updated_at` → `stale_version`; el front vuelve a leer,
+     junta dato por dato (`lib/mergeEdits.ts`) y guarda. Nadie ve una pregunta.
+   - Automatizaciones: el mismo aviso, pero se PREGUNTA (juntar dos flujos no es
+     seguro).
+   - Descripción del registro: `base_version` es una huella del contenido
+     (`richDocVersion`), no una fecha: el registro cambia por mil motivos que no
+     tocan el texto → `description_conflict` y se elige.
+   El campo es OPCIONAL en todos: la API pública, el asistente y las
+   automatizaciones siguen guardando como siempre.
+2. **La fecha de versión se arma con `versionOf()`**: `lib/api.ts` entrega
+   `updated_at` sin la «Z» y el servidor compara el instante exacto.
+3. **La salida al servidor pasa por un solo lugar** (`lib/http.ts`): tiempo límite,
+   las LECTURAS se repiten si el servidor pide calma, los mensajes van con palabras
+   y avisa a quien quiera oír (`onTransport`). La barra de conexión y la ventana de
+   «vuelve a entrar» cuelgan de ahí (`lib/safety/`) y viven en el código de la app,
+   no en el de la pantalla de entrar (peso).
+4. **Un `401` con la app abierta no expulsa**: se pide la contraseña encima de lo que
+   se estaba haciendo y el pedido se repite. Es seguro repetirlo porque el servidor
+   lo rechazó antes de hacer nada. Si entra OTRA persona, la app se recarga.
+5. **La cookie de sesión se renueva con el uso** (como mucho una vez al día), igual
+   que ya lo hacía la sesión en Redis: antes vencía a los días de entrar aunque se
+   usara a diario.
+6. **El límite general cuenta por persona** cuando hay una sesión comprobada (600 por
+   minuto), con un tope por dirección IP de 20 personas (12.000); sin sesión válida,
+   por IP como siempre. Antes una oficina entera compartía 600. La sesión se
+   comprueba antes de creerle a la cookie, y preguntar por sesiones desconocidas
+   también tiene tope: una cookie inventada no compra pedidos.
+7. **Los borradores de comentarios se guardan en la pestaña** (`sessionStorage`) por
+   empresa, persona y registro; se borran al enviar o cancelar. Uno interno vuelve
+   como interno.
+8. **Preparar las columnas de cobro va de a uno por lista** (`serialize-by-key.ts`, en
+   memoria): con dos clics seguidos, o dos personas a la vez, se creaban dos veces.
+   Alcanza con que sea por proceso porque uno solo atiende la app (ADR-S05).

@@ -40,6 +40,8 @@ import { idSchema } from './common';
  * en mora, venció o se canceló (a quien la creó y a quienes siguen el registro).
  * v0.1.455 — `automation`: el aviso que manda la acción «Avisar en la app» de una
  * automatización (título y texto los arma quien la configuró).
+ * v0.1.525 — `form`: llegó una respuesta de un formulario (a quienes eligió el
+ * formulario en «Avisar de cada respuesta a»).
  */
 export const NOTIFICATION_KINDS = [
     'mention',
@@ -59,6 +61,7 @@ export const NOTIFICATION_KINDS = [
     'signature',
     'automation',
     'plan',
+    'form',
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -80,6 +83,7 @@ export const NOTIFICATION_KIND_LABELS: Record<NotificationKind, string> = {
     signature: 'Firmas: alguien firma o rechaza un documento que mandaste',
     automation: 'Automatizaciones: avisos que manda una automatización («Avisar en la app»)',
     plan: 'Plan: alguien del equipo pide mejorar el plan (sólo admins)',
+    form: 'Formularios: llega una respuesta nueva',
 };
 
 export interface NotificationDto {
@@ -133,7 +137,7 @@ export type MarkNotificationsInput = z.infer<typeof markNotificationsSchema>;
  */
 // E5 — `sla` también: un ticket que vence (o venció) y te toca tiene apuro.
 // v0.1.455 — `automation` también: quien armó la automatización eligió avisarte.
-export const PUSH_DEFAULT_KINDS: readonly NotificationKind[] = ['mention', 'assigned', 'approval', 'reminder', 'sla', 'shop', 'signature', 'automation'];
+export const PUSH_DEFAULT_KINDS: readonly NotificationKind[] = ['mention', 'assigned', 'approval', 'reminder', 'sla', 'shop', 'signature', 'automation', 'form'];
 
 /** `{ mention: z.boolean().prefault(…), … }` para TODOS los tipos (también los que se agreguen). */
 function kindFlagsSchema(defaults: readonly NotificationKind[]) {
@@ -198,6 +202,8 @@ export const notificationPrefsSchema = z.object({
             automation: z.boolean().default(false),
             /** v0.1.505 — alguien del equipo pide mejorar el plan: el admin decide, encendido. */
             plan: z.boolean().default(true),
+            /** v0.1.525 — una respuesta nueva de un formulario que eligió avisarte: encendido. */
+            form: z.boolean().default(true),
         })
         .prefault({}),
     /**
@@ -260,7 +266,8 @@ export const updateReminderSchema = z
         note: z.string().trim().max(500),
         done: z.boolean(),
     })
-    .partial();
+    .partial()
+    .refine((v) => Object.keys(v).length > 0, 'No hay nada para cambiar.');
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>;
 
 export interface ReminderDto {

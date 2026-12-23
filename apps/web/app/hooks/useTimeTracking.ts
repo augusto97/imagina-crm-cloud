@@ -5,6 +5,7 @@ import { invalidateForList, markLocalRecordsChange, recordsKeys } from '@/hooks/
 import { api } from '@/lib/api';
 import { useIsGuest } from '@/lib/guest';
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureOf } from '@/lib/http';
 
 /**
  * v0.1.291 — Registro de tiempo por registro (cronómetro + cargas a mano).
@@ -113,14 +114,11 @@ export async function downloadTimeCsv(listKey: string | number): Promise<void> {
     const boot = getBootData();
     const headers: Record<string, string> = {};
     if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
-    const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${listKey}/time/export`, {
+    const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${listKey}/time/export`, {
         headers,
         credentials: 'include',
     });
-    if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { message?: string } | null;
-        throw new Error(body?.message ?? `HTTP ${res.status}`);
-    }
+    if (!res.ok) throw await failureOf(res);
     const blob = await res.blob();
     const name = /filename="?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? `tiempo-${listKey}.csv`;
     const url = URL.createObjectURL(blob);

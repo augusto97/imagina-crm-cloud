@@ -8,7 +8,17 @@ import {
 } from '@imagina-base/shared';
 import { io, type Socket } from 'socket.io-client';
 import { useSession } from '@/cloud/session';
+import { SESSION_RENEWED } from '@/lib/safety/store';
 import { createRealtimeInvalidator, mergeRtEvents } from '@/cloud/realtimeInvalidate';
+
+/**
+ * v0.1.525 — Cuánto esperar para ponerse al día tras un corte: al azar, porque
+ * cuando el servidor se actualiza todas las pestañas vuelven a la vez.
+ */
+const CATCH_UP_MIN_MS = 500;
+const CATCH_UP_SPREAD_MS = 6000;
+/** El servidor cerró el socket (sesión vencida, le quitaron el acceso): socket.io no reintenta solo. */
+const KICKED_RETRY_MS = 30_000;
 
 /**
  * Realtime por invalidación push (STANDALONE §7). Conecta el socket (auth por
@@ -33,13 +43,59 @@ export function useRealtime(): void {
         const socket: Socket = io({ withCredentials: true, path: '/socket.io' });
 
         const join = () => socket.emit(RT_EVENT_JOIN, { tenantId });
-        socket.on('connect', join);
 
         // Qué se vuelve a pedir con cada aviso (y cuándo NO): `realtimeInvalidate`.
         const invalidator = createRealtimeInvalidator(qc);
         const invalidate = (ev: RtInvalidate): void => invalidator.handle(ev);
+
+        // v0.1.525 — lo que pasó durante un corte no se avisa después: al
+        // RECONECTAR se vuelve a pedir lo que está a la vista. En la primera
+        // conexión no (la pantalla se acaba de cargar).
+        let connectedOnce = false;
+        let missed = false;
+        let catchUpTimer: number | undefined;
+        let kickedTimer: number | undefined;
+        const catchUp = (): void => {
+            if (!missed || !socket.connected) return;
+            // Oculta: al volver a verla. Guardando algo: después, para no pisar
+            // en pantalla lo que todavía va en camino.
+            if (document.hidden) return;
+            if (qc.isMutating() > 0) {
+                catchUpTimer = window.setTimeout(catchUp, 1500);
+                return;
+            }
+            missed = false;
+            invalidator.catchUp();
+        };
+        const onConnect = (): void => {
+            join();
+            window.clearTimeout(kickedTimer);
+            if (connectedOnce) {
+                missed = true;
+                window.clearTimeout(catchUpTimer);
+                catchUpTimer = window.setTimeout(catchUp, CATCH_UP_MIN_MS + Math.random() * CATCH_UP_SPREAD_MS);
+            }
+            connectedOnce = true;
+        };
+        const onDisconnect = (reason: string): void => {
+            window.clearTimeout(catchUpTimer);
+            if (reason === 'io server disconnect') {
+                kickedTimer = window.setTimeout(() => socket.connect(), KICKED_RETRY_MS * (1 + Math.random()));
+            }
+        };
+        // Volvió a entrar tras cerrarse la sesión: el socket viejo ya no vale.
+        const onRenewed = (): void => {
+            socket.disconnect();
+            socket.connect();
+        };
+        socket.on('connect', onConnect);
+        socket.on('disconnect', onDisconnect);
+        window.addEventListener(SESSION_RENEWED, onRenewed);
+
         const onVisibility = (): void => {
-            if (!document.hidden) invalidator.onVisible();
+            if (document.hidden) return;
+            invalidator.onVisible();
+            catchUp();
         };
         document.addEventListener('visibilitychange', onVisibility);
 
@@ -70,8 +126,12 @@ export function useRealtime(): void {
         return () => {
             if (flushTimer !== null) window.clearTimeout(flushTimer);
             document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener(SESSION_RENEWED, onRenewed);
+            window.clearTimeout(catchUpTimer);
+            window.clearTimeout(kickedTimer);
             invalidator.dispose();
-            socket.off('connect', join);
+            socket.off('connect', onConnect);
+            socket.off('disconnect', onDisconnect);
             socket.disconnect();
         };
     }, [tenantId, qc]);

@@ -10,6 +10,8 @@
  * Convención: los componentes consumen `useCan('imcrm_manage_lists')` y el
  * gating se reduce a `if (!can) return null` o `disabled={!can}`.
  */
+import { createContext, useContext } from 'react';
+
 import { getBootData } from './boot';
 
 export const CAP = {
@@ -55,14 +57,22 @@ export const CAP = {
 export type Capability = (typeof CAP)[keyof typeof CAP];
 
 /**
+ * v0.1.525 — Lo que el rol permite en general pero la LISTA abierta no le deja
+ * a esta persona (sus permisos en esa lista). Lo pone `ListAccessProvider`
+ * alrededor de la tabla y la ficha: así todo botón que ya preguntaba con
+ * `useCan` deja de ofrecer lo que el servidor rechazaría, sin repetir la regla.
+ */
+export const DeniedCapsContext = createContext<ReadonlySet<string> | null>(null);
+
+/**
  * `true` si el usuario actual tiene la capability dada. Lee el snapshot
- * del bootstrap (rápido, sin red). Hook trivial, no re-renderea — las
- * caps no cambian dentro de la sesión SPA (cambiar de rol requiere
- * logout/login).
+ * del bootstrap (rápido, sin red); dentro de una lista, además, que esa lista
+ * no se la quite.
  */
 export function useCan(cap: Capability | 'workspace_admin'): boolean {
+    const denied = useContext(DeniedCapsContext);
     const caps = getBootData().user.capabilities;
-    return Boolean(caps[cap]);
+    return Boolean(caps[cap]) && !denied?.has(cap);
 }
 
 /**
@@ -71,8 +81,9 @@ export function useCan(cap: Capability | 'workspace_admin'): boolean {
  * (ej. `view_records || view_own_records`).
  */
 export function useCanAny(...caps: Array<Capability | 'workspace_admin'>): boolean {
+    const denied = useContext(DeniedCapsContext);
     const map = getBootData().user.capabilities;
-    return caps.some((c) => Boolean(map[c]));
+    return caps.some((c) => Boolean(map[c]) && !denied?.has(c));
 }
 
 /**

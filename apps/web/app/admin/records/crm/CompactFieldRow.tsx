@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AiFieldValue } from '../AiFieldValue';
 import { ExternalLink, Lock, Mail, Pencil, Phone } from 'lucide-react';
 import { fileFieldOnlyImages, formatPhone, isDataField, teamIdsOf } from '@imagina-base/shared';
@@ -12,6 +12,7 @@ import { UserPicker } from '@/components/ui/user-picker';
 import { DateCellEditor } from '@/admin/records/DateCellEditor';
 import { FileFieldControl } from '@/admin/records/FileFieldControl';
 import { maxFilesOf } from '@/admin/records/fileIds';
+import { useFieldError } from '@/lib/fieldError';
 import { fieldIconOf } from '@/lib/fieldTypeIcons';
 import { isImageUrlField } from '@/lib/imageProxy';
 import { __ } from '@/lib/i18n';
@@ -22,10 +23,12 @@ import { FieldHistoryButton } from '@/admin/records/history/FieldHistory';
 import { ScanFieldButton } from '@/admin/scan/ScanFieldButton';
 
 import { DurationControl } from '@/components/fields/DurationControl';
+import { NumberInput } from '@/components/fields/NumberInput';
 import { PhoneControl } from '@/components/fields/PhoneControl';
 import { RatingControl, type RatingIcon } from '@/components/fields/RatingControl';
 
 import { isDerivedFieldType } from '@/lib/fieldTypeCatalog';
+import { isUnreadNumber } from '@/lib/numberText';
 
 import { FieldValueDisplay } from './FieldValueDisplay';
 import { ButtonFieldControl } from '../buttons/ButtonFieldControl';
@@ -111,6 +114,25 @@ export function CompactFieldRow({
     scan = true,
 }: CompactFieldRowProps): JSX.Element {
     const [editing, setEditing] = useState(false);
+    const shownError = editing && isUnreadNumber(field.type, value) ? undefined : error;
+    const { ref: controlRef, errorId } = useFieldError<HTMLDivElement>(shownError);
+    const labelId = `${errorId}-label`;
+    // v0.1.525 — El cuadro se desmonta en el tick SIGUIENTE: hacerlo en medio
+    // del `blur` borraba el punto de partida del Tab y el foco saltaba al
+    // principio del panel («Cerrar») en vez de ir al campo que sigue. Con Enter
+    // o Esc (el foco sigue aquí) vuelve al valor de este mismo campo.
+    const backToValue = useRef(false);
+    const stopEditing = (): void => {
+        if (controlRef.current?.contains(document.activeElement)) backToValue.current = true;
+        window.setTimeout(() => setEditing(false), 0);
+    };
+    useLayoutEffect(() => {
+        if (editing || !backToValue.current) return;
+        backToValue.current = false;
+        if (document.activeElement === null || document.activeElement === document.body) {
+            controlRef.current?.querySelector('button')?.focus({ preventScroll: true });
+        }
+    }, [editing, controlRef]);
     const property = variant === 'property';
     const TypeIcon = fieldIconOf(field);
 
@@ -165,7 +187,7 @@ export function CompactFieldRow({
             field={field}
             value={value}
             onChange={onChange}
-            onBlur={() => setEditing(false)}
+            onBlur={stopEditing}
         />
     ) : (
         <ReadButton field={field} value={value} property={property} onEdit={() => setEditing(true)} />
@@ -202,6 +224,7 @@ export function CompactFieldRow({
                 <div className={cn('imcrm-prop-row imcrm-group imcrm-rounded-md imcrm-px-2 imcrm-py-1.5 imcrm-transition-colors hover:imcrm-bg-accent/50', editing && 'imcrm-bg-accent/40')}>
                     <div className="imcrm-flex imcrm-min-w-0 imcrm-items-start imcrm-gap-1">
                         <label
+                            id={labelId}
                             htmlFor={`field-${field.id}`}
                             className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-1.5 imcrm-pt-[3px] imcrm-text-xs imcrm-text-muted-foreground"
                             title={field.label}
@@ -212,9 +235,9 @@ export function CompactFieldRow({
                         </label>
                         {historyButton}
                     </div>
-                    <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
+                    <div ref={controlRef} role="group" aria-labelledby={labelId} className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
                         {control}
-                        {error !== undefined && <span className="imcrm-text-xs imcrm-text-destructive">{error}</span>}
+                        {shownError !== undefined && <span id={errorId} role="alert" className="imcrm-text-xs imcrm-text-destructive">{shownError}</span>}
                     </div>
                 </div>
             </div>
@@ -245,6 +268,7 @@ export function CompactFieldRow({
                 )}
             >
                 <label
+                    id={labelId}
                     htmlFor={`field-${field.id}`}
                     className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-1.5 imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground sm:imcrm-pt-0.5"
                 >
@@ -260,10 +284,10 @@ export function CompactFieldRow({
                 {historyButton}
             </div>
 
-            <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-1">
+            <div ref={controlRef} role="group" aria-labelledby={labelId} className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-1">
                 {control}
-                {error !== undefined && (
-                    <span className="imcrm-text-xs imcrm-text-destructive">{error}</span>
+                {shownError !== undefined && (
+                    <span id={errorId} role="alert" className="imcrm-text-xs imcrm-text-destructive">{shownError}</span>
                 )}
             </div>
         </div>
@@ -317,37 +341,19 @@ function EditingControl({
         // date/datetime no llegan aquí: son inline controls (DateCellEditor).
         case 'number':
         case 'currency':
-            return (
-                <Input
-                    id={id}
-                    ref={ref as React.Ref<HTMLInputElement>}
-                    type="number"
-                    step="any"
-                    value={value === undefined || value === null ? '' : String(value)}
-                    onChange={(e) =>
-                        onChange(e.target.value === '' ? null : Number(e.target.value))
-                    }
-                    onBlur={onBlur}
-                    onKeyDown={handleKey}
-                    className="imcrm-h-8 imcrm-text-sm imcrm-tabular-nums"
-                />
-            );
         case 'percent':
+            // v0.1.525 — con el formato de la empresa. Lo que no se entiende queda
+            // a la vista con su aviso (la fila no se cierra) y viaja tal cual: el
+            // servidor lo rechaza en vez de guardar el número de antes.
             return (
-                <Input
+                <NumberInput
                     id={id}
                     ref={ref as React.Ref<HTMLInputElement>}
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="any"
-                    value={value === undefined || value === null ? '' : String(value)}
-                    onChange={(e) =>
-                        onChange(e.target.value === '' ? null : Number(e.target.value))
-                    }
-                    onBlur={onBlur}
-                    onKeyDown={handleKey}
-                    className="imcrm-h-8 imcrm-text-sm imcrm-tabular-nums"
+                    value={value}
+                    onChange={onChange}
+                    onInvalid={onChange}
+                    onDone={onBlur}
+                    className="imcrm-h-8 imcrm-text-sm"
                 />
             );
         case 'duration':
@@ -361,6 +367,7 @@ function EditingControl({
                         onBlur();
                     }}
                     onCancel={onBlur}
+                    ariaLabel={field.label}
                     className="imcrm-h-8"
                 />
             );
@@ -370,6 +377,7 @@ function EditingControl({
                     ref={ref as React.Ref<HTMLInputElement>}
                     value={typeof value === 'string' ? value : null}
                     config={field.config}
+                    ariaLabel={field.label}
                     onChange={onChange}
                     onBlur={onBlur}
                     onKeyDown={handleKey}
@@ -657,7 +665,7 @@ function ReadButton({
                     title={link.label}
                     aria-label={link.label}
                     onClick={(e) => e.stopPropagation()}
-                    className="imcrm-inline-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-primary hover:imcrm-bg-accent"
+                    className="imcrm-tap imcrm-inline-flex imcrm-h-7 imcrm-w-7 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-primary hover:imcrm-bg-accent"
                 >
                     <link.icon className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
                 </a>

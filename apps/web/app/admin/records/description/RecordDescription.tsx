@@ -1,12 +1,15 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
-import type { RichDoc } from '@imagina-base/shared';
 import { AlignLeft, Check, Dot, Loader2 } from 'lucide-react';
 
+import { Button } from '@/components/ui/button';
 import { useListFeatures } from '@/hooks/useListFeatures';
-import { useRecordDescription, useUpdateRecordDescription } from '@/hooks/useRecordDescription';
+import { useRecordDescription } from '@/hooks/useRecordDescription';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+import { DescriptionConflictNotice } from './DescriptionConflictNotice';
+import type { DescriptionDraft } from './descriptionDraft';
 
 // El motor del editor pesa (~100 KB gz): sólo se descarga al abrir una ficha,
 // nunca al cargar la tabla.
@@ -28,113 +31,18 @@ interface RecordDescriptionProps {
      */
     heading?: 'label' | 'block';
     /**
-     * v0.1.420 — Con borrador, la descripción NO se guarda sola: cuenta como
-     * un cambio más del registro (activa «Guardar cambios», se guarda con él
-     * y «Cancelar» la descarta). Lo usan el modal y la página del registro,
-     * donde los campos también se guardan con el botón. Sin borrador (la ficha
-     * diseñada, donde todo se guarda solo) sigue el guardado automático.
+     * v0.1.420 — Lo que se escribe y todavía no se guardó (`useDescriptionDraft`).
+     * Lo crea quien guarda: el modal y la página del registro, con «Guardar
+     * cambios»; la ficha diseñada, sola. v0.1.525 — también sola, el borrador
+     * vive en la ficha y no aquí: si el guardado falla o se cambia de pestaña,
+     * lo escrito sigue estando.
      */
-    draft?: DescriptionDraft;
-}
-
-const AUTOSAVE_MS = 900;
-
-/**
- * v0.1.420 — El borrador de la descripción de un registro: lo crea quien
- * tiene el botón «Guardar cambios» y se lo pasa a `RecordDescription`.
- */
-export interface DescriptionDraft {
-    /** Hay cambios sin guardar en la descripción. */
-    readonly dirty: boolean;
-    readonly saving: boolean;
-    readonly error: boolean;
-    /** Sube al descartar: el editor vuelve a lo guardado. */
-    readonly epoch: number;
-    /** Guarda lo pendiente (si hay). Lanza si el servidor lo rechaza. */
-    commit: () => Promise<void>;
-    /** Vuelve a lo guardado. */
-    discard: () => void;
-    /** @internal lo usa `RecordDescription`. */
-    mark: (doc: JSONContent | null) => void;
-    /** @internal lo usa `RecordDescription`. */
-    clear: () => void;
-}
-
-export function useDescriptionDraft(listKey: string | number, recordId: number | null): DescriptionDraft {
-    const save = useUpdateRecordDescription(listKey, recordId ?? 0);
-    const { mutateAsync } = save;
-    const [dirty, setDirty] = useState(false);
-    const [epoch, setEpoch] = useState(0);
-    const dirtyRef = useRef(false);
-    const pending = useRef<JSONContent | null>(null);
-
-    // Otro registro: nada pendiente.
-    useEffect(() => {
-        dirtyRef.current = false;
-        pending.current = null;
-        setDirty(false);
-    }, [recordId]);
-
-    const mark = useCallback((doc: JSONContent | null) => {
-        pending.current = doc;
-        dirtyRef.current = true;
-        setDirty(true);
-    }, []);
-    const clear = useCallback(() => {
-        dirtyRef.current = false;
-        setDirty(false);
-    }, []);
-    const commit = useCallback(async () => {
-        if (!dirtyRef.current || recordId === null) return;
-        const doc = pending.current;
-        await mutateAsync((doc as RichDoc | null) ?? null);
-        // Si se siguió escribiendo mientras se guardaba, queda pendiente.
-        if (pending.current === doc) {
-            dirtyRef.current = false;
-            setDirty(false);
-        }
-    }, [mutateAsync, recordId]);
-    const discard = useCallback(() => {
-        if (!dirtyRef.current) return;
-        dirtyRef.current = false;
-        pending.current = null;
-        setDirty(false);
-        setEpoch((e) => e + 1);
-    }, []);
-
-    return useMemo(
-        () => ({ dirty, saving: save.isPending, error: save.isError, epoch, commit, discard, mark, clear }),
-        [dirty, save.isPending, save.isError, epoch, commit, discard, mark, clear],
-    );
-}
-
-/**
- * Firma comparable de un documento. Ignora los párrafos vacíos del final (el
- * editor agrega uno para poder escribir debajo del último bloque; no es
- * contenido) — si no, cada apertura de la ficha "cambiaría" el documento.
- */
-export function docKey(doc: JSONContent | null | undefined): string {
-    if (doc === null || doc === undefined) return 'null';
-    const content = [...(doc.content ?? [])];
-    while (content.length > 0) {
-        const last = content[content.length - 1];
-        const empty =
-            last !== undefined
-            && last.type === 'paragraph'
-            && (last.content === undefined || last.content.length === 0);
-        if (!empty) break;
-        content.pop();
-    }
-    if (content.length === 0) return 'null';
-    return JSON.stringify({ ...doc, content });
+    draft: DescriptionDraft;
 }
 
 /**
  * Descripción del registro (v0.1.133) — el cuerpo tipo documento de la ficha,
- * como el de una tarea de ClickUp.
- *
- * Guarda SOLO (autosave con debounce) y avisa el estado en una línea discreta:
- * nadie tiene que acordarse de apretar un botón para no perder lo escrito.
+ * como el de una tarea de ClickUp. Avisa su estado en una línea discreta.
  */
 export function RecordDescription({
     listKey,
@@ -148,119 +56,54 @@ export function RecordDescription({
     const { data, isLoading } = useRecordDescription(listKey, recordId);
     // v0.1.475 — sin subtareas en la lista, el menú «/» no ofrece crearlas.
     const features = useListFeatures(listKey);
-    const save = useUpdateRecordDescription(listKey, recordId);
-    const { mutate } = save;
-
-    const [dirty, setDirty] = useState(false);
-    /**
-     * La verdad de "hay algo sin guardar" vive en un ref: al cerrar con Esc el
-     * blur del editor y el desmontaje llaman a `flush` en el MISMO tick, y con
-     * el estado de React los dos veían `dirty=true` → la descripción se
-     * guardaba dos veces.
-     */
-    const dirtyRef = useRef(false);
-    const pending = useRef<JSONContent | null>(null);
-    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const server = data ?? null;
+    const { sync, mark, adopt, unsavedDoc, dirty, epoch, state } = draft;
 
     /**
-     * Última versión que el servidor tiene (o que ya le mandamos).
-     *
-     * Es el guard contra un borrado accidental: al montar, el editor emite un
-     * cambio propio (agrega el párrafo final, normaliza el documento) que NO
-     * es una edición del usuario. Sin esta comparación, abrir una ficha
-     * mandaba `null` y BORRABA la descripción que había.
+     * Lo que llega del servidor (la primera carga, el refresco de un dato
+     * vencido, el cambio de otra persona) se muestra SÓLO si aquí no hay nada
+     * sin guardar. Antes el editor se quedaba con la primera versión que vio
+     * —a veces la del caché, ya vieja— y el guardado siguiente borraba lo que
+     * había escrito la otra persona. (v0.1.525)
      */
-    const serverKey = docKey((data ?? null) as JSONContent | null);
-    const lastSent = useRef(serverKey);
+    const [reseed, setReseed] = useState(0);
     useEffect(() => {
-        lastSent.current = serverKey;
-    }, [serverKey, recordId]);
-
-    const send = useCallback(
-        (doc: JSONContent | null) => {
-            lastSent.current = docKey(doc);
-            mutate((doc as RichDoc | null) ?? null);
-        },
-        [mutate],
-    );
-
-    const flush = useCallback(() => {
-        // Con borrador lo guarda el botón «Guardar cambios», no el blur.
-        if (draft) return;
-        if (timer.current !== null) {
-            clearTimeout(timer.current);
-            timer.current = null;
-        }
-        if (!dirtyRef.current) return;
-        dirtyRef.current = false;
-        setDirty(false);
-        send(pending.current);
-    }, [send, draft]);
+        if (isLoading) return;
+        if (sync(server)) setReseed((n) => n + 1);
+    }, [server, isLoading, dirty, epoch, sync]);
 
     const handleChange = useCallback(
         (doc: JSONContent | null, fromUser: boolean) => {
-            if (!fromUser) {
-                // Normalización del editor al cargar (no la escribió nadie):
-                // se adopta como nueva referencia y NO se guarda.
-                lastSent.current = docKey(doc);
-                return;
-            }
-            // Mismo contenido (ruido de foco/selección) → tampoco se guarda.
-            if (docKey(doc) === lastSent.current) {
-                // Con borrador: volvió a quedar como estaba → nada pendiente.
-                draft?.clear();
-                return;
-            }
-            if (draft) {
-                draft.mark(doc);
-                return;
-            }
-            pending.current = doc;
-            dirtyRef.current = true;
-            setDirty(true);
-            if (timer.current !== null) clearTimeout(timer.current);
-            timer.current = setTimeout(() => {
-                timer.current = null;
-                if (!dirtyRef.current) return;
-                dirtyRef.current = false;
-                setDirty(false);
-                send(pending.current);
-            }, AUTOSAVE_MS);
+            // Normalización del editor al cargar (no la escribió nadie): se
+            // adopta como nueva referencia y NO se guarda — sin esto, abrir
+            // una ficha mandaba `null` y BORRABA la descripción que había.
+            if (fromUser) mark(doc);
+            else adopt(doc);
         },
-        [send, draft],
+        [mark, adopt],
     );
 
-    // Al desmontar (cerrar el modal, navegar) se guarda lo que quedó pendiente:
-    // el debounce no puede costarle al usuario los últimos segundos de escritura.
-    const flushRef = useRef(flush);
-    flushRef.current = flush;
-    useEffect(
-        () => () => {
-            flushRef.current();
-        },
-        [recordId],
-    );
+    // Sola, avisa «Guardado» recién cuando guardó algo.
+    const savedOnce = useRef(false);
+    if (state === 'saving') savedOnce.current = true;
 
-    const status = draft
-        ? draft.saving
+    const pending = unsavedDoc();
+    const status =
+        draft.saving
             ? { icon: Loader2, text: __('Guardando…'), spin: true }
-            : draft.dirty
+            : state === 'unsaved'
                 ? { icon: Dot, text: __('Sin guardar'), spin: false }
-                : null
-        : dirty || save.isPending
-            ? { icon: Loader2, text: __('Guardando…'), spin: true }
-            : save.isSuccess
-                ? { icon: Check, text: __('Guardado'), spin: false }
-                : null;
-    const failed = draft ? draft.error : save.isError;
+                : draft.auto && savedOnce.current
+                    ? { icon: Check, text: __('Guardado'), spin: false }
+                    : null;
 
     // Quien sólo puede mirar no necesita un «Descripción» con nada debajo (el
     // bloque de la ficha diseñada sí se queda: el editor lo muestra para ubicarlo).
-    if (!editable && heading !== 'block' && !isLoading && (data ?? null) === null) return <></>;
+    if (!editable && heading !== 'block' && !isLoading && server === null) return <></>;
 
     return (
         <section className={cn('imcrm-relative', className)} data-imcrm-description>
-            <div className="imcrm-mb-1 imcrm-flex imcrm-items-center imcrm-gap-2">
+            <div className="imcrm-mb-1 imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-2 imcrm-gap-y-1">
                 {heading === 'block' ? (
                     <h3 className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-[13px] imcrm-font-semibold imcrm-tracking-tight imcrm-text-foreground">
                         <AlignLeft className="imcrm-h-3.5 imcrm-w-3.5 imcrm-text-muted-foreground" aria-hidden />
@@ -272,7 +115,7 @@ export function RecordDescription({
                     </h3>
                 )}
                 {status !== null && (
-                    <span className="imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-text-[11px] imcrm-text-muted-foreground">
+                    <span className="imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-text-[11px] imcrm-text-muted-foreground" data-testid="imcrm-description-status">
                         <status.icon
                             className={cn('imcrm-h-3 imcrm-w-3', status.spin && 'imcrm-animate-spin')}
                             aria-hidden
@@ -280,27 +123,35 @@ export function RecordDescription({
                         {status.text}
                     </span>
                 )}
-                {failed && (
-                    <span className="imcrm-text-[11px] imcrm-text-destructive">
-                        {__('No se pudo guardar')}
+                {draft.error !== null && draft.conflict === null && (
+                    <span className="imcrm-text-[11px] imcrm-text-destructive" role="alert">
+                        {__('No se pudo guardar')}: {draft.error}
                     </span>
                 )}
+                {draft.auto && state === 'unsaved' && draft.conflict === null && (
+                    <Button variant="outline" size="sm" className="imcrm-h-7 imcrm-px-2 imcrm-text-xs" onClick={() => void draft.retry()}>
+                        {__('Reintentar')}
+                    </Button>
+                )}
             </div>
+
+            {draft.conflict !== null && <DescriptionConflictNotice draft={draft} conflict={draft.conflict} recordId={recordId} />}
 
             {isLoading ? (
                 <div className="imcrm-h-16 imcrm-animate-pulse imcrm-rounded-md imcrm-bg-muted/60" />
             ) : (
                 <Suspense fallback={<div className="imcrm-h-16" />}>
                     <DescriptionEditor
-                        key={draft ? `${recordId}:${draft.epoch}` : recordId}
-                        value={(data ?? null) as JSONContent | null}
+                        key={`${recordId}:${epoch}`}
+                        value={pending !== undefined ? pending : (server as JSONContent | null)}
+                        reseed={reseed}
                         editable={editable}
                         listSlug={listSlug ?? (typeof listKey === 'string' ? listKey : undefined)}
                         recordId={recordId}
                         aiListKey={listKey}
                         allowSubtasks={features?.subtasks ?? true}
                         onChange={handleChange}
-                        onBlurFlush={draft ? undefined : flush}
+                        onBlurFlush={draft.auto ? () => void draft.flush() : undefined}
                     />
                 </Suspense>
             )}

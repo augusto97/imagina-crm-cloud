@@ -120,7 +120,7 @@ export const guardianStatusSchema = z.object({
 });
 export type GuardianStatus = z.infer<typeof guardianStatusSchema>;
 
-export const PLATFORM_ALERT_SOURCES = ['guardian', 'backups', 'drive', 'update', 'certificate', 'disk', 'database', 'front', 'monitoring', 'workers'] as const;
+export const PLATFORM_ALERT_SOURCES = ['guardian', 'backups', 'drive', 'update', 'certificate', 'disk', 'database', 'front', 'monitoring', 'workers', 'queue'] as const;
 export type PlatformAlertSource = (typeof PLATFORM_ALERT_SOURCES)[number];
 export const PLATFORM_ALERT_SEVERITIES = ['critical', 'warning', 'info'] as const;
 export type PlatformAlertSeverity = (typeof PLATFORM_ALERT_SEVERITIES)[number];

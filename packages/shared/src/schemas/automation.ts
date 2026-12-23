@@ -274,6 +274,8 @@ export const updateAutomationSchema = z
          * nota del historial de versiones: «Restauró la versión del …»).
          */
         restored_from: idSchema,
+        /** v0.1.525 — la versión (`updated_at`) que se estaba editando: si otra persona guardó después, 409 `stale_version`. */
+        expected_updated_at: isoDateTimeSchema,
     })
     .partial()
     .refine((p) => Object.keys(p).length > 0, { message: 'El patch no puede estar vacío' });

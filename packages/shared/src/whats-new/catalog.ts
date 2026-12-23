@@ -26,37 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.493-tablero-como-informe',
-        version: '0.1.493',
-        date: '2026-12-05',
-        kind: 'improvement',
-        title: 'Tu tablero, un informe completo: por correo, con textos y con su período',
-        summary:
-            'El PDF del tablero ahora lleva sus títulos de sección y sus textos; el texto acepta negritas, viñetas, subtítulos y enlaces; puedes fijar el período del tablero para el PDF, el enlace y los correos; y el envío programado está a un toque en el menú «…».',
-        media: { illustration: 'tab-hero' },
-        body: [
-            '- **«…» → Programar envío por correo**: cada día, semana o mes, con el PDF adjunto.',
-            '- En el bloque de texto: subtítulos (el renglón empieza con ##), viñetas (con un guion), negritas (entre dos asteriscos) y enlaces (el texto entre corchetes y la dirección entre paréntesis).',
-            '- En el selector de período, **Fijar en el tablero** deja ese período para el PDF, el enlace público y los correos.',
-        ].join('\n'),
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
-        key: 'v0.1.494-widget-medicion',
-        version: '0.1.494',
-        date: '2026-12-09',
-        kind: 'feature',
-        title: 'Mide en Google Ads y Meta los clics de tu widget de contacto',
-        summary:
-            'Cada clic en WhatsApp, llamar, correo o un enlace de tu widget puede contar como conversión: Tag Manager lo recibe solo y, en la nueva sección «Medición», sumas tu etiqueta de Google Ads y el evento «Contact» del píxel de Meta.',
-        media: { illustration: 'widget-contacto' },
-        body: [
-            '- En cada botón eliges si su clic cuenta como conversión, y puedes usar una etiqueta distinta por página.',
-            '- Los botones que abren un formulario, tu agenda o tu tienda miden con lo suyo: el botón trae el enlace a esa medición.',
-        ].join('\n'),
-        action: { label: 'Editar mi widget', href: '/settings?s=widgets' },
-    },
-    {
         key: 'v0.1.495-widget-arreglos',
         version: '0.1.495',
         date: '2026-12-09',
@@ -568,5 +537,43 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             'Tus automatizaciones y tus correos son los mismos: se envían igual que antes.',
         ].join('\n'),
         action: { label: 'Ver las automatizaciones', href: '/automations' },
+    },
+    {
+        key: 'v0.1.525-nada-se-pierde',
+        version: '0.1.525',
+        date: '2026-12-23',
+        kind: 'improvement',
+        title: 'Lo que escribes ya no se pierde',
+        summary:
+            'Si se va el internet, se cierra tu sesión o dos personas cambian lo mismo a la vez, tu trabajo sigue en pantalla y la app te dice qué hacer.',
+        media: { illustration: 'ficha-hero' },
+        body: [
+            '- **Sesión cerrada**: vuelves a entrar sin salir de donde estabas y se guarda lo que quedó pendiente.',
+            '- **Sin internet**: una barra te avisa y lo que ya estaba cargado sigue a la vista. Al volver la conexión, se actualiza solo.',
+            '- **Dos personas a la vez**: en un tablero se juntan los cambios de las dos; en una descripción o una automatización, te avisa antes de reemplazar lo de la otra persona.',
+            '- **Comentarios a medias**: si cierras el registro sin enviar, lo escrito te espera al volver.',
+            '- **Formularios, documentos y ajustes** preguntan antes de cerrar con cambios sin guardar.',
+        ].join('\n'),
+        action: { label: 'Ver mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.525-encuentra-y-cambia',
+        version: '0.1.525',
+        date: '2026-12-23',
+        kind: 'improvement',
+        title: 'Encuentra más rápido y cambia con confianza',
+        summary:
+            'El buscador encuentra por correo o teléfono, importar y exportar están a un toque, y antes de cambiar el tipo de un campo ves qué pasará con tus datos.',
+        media: { illustration: 'pp-buscar' },
+        body: [
+            '- **Buscador de arriba**: escribe un correo, un teléfono o las palabras en cualquier orden, con o sin tildes.',
+            '- **«⋯ Más» en cada lista**: importar, exportar, editar en bloque, buscar duplicados y la papelera.',
+            '- **Cambiar el tipo de un campo**: te dice cuántos datos se conservan y cuáles quedarían vacíos, antes de guardar.',
+            '- **Renombrar una opción** ya no desconecta los registros que la usaban.',
+            '- **Montos como los escribes**: con puntos y comas, en cualquier parte.',
+            '- **Formularios**: elige a quién del equipo avisarle de cada respuesta, en **Ajustes → General**.',
+            '- **Tableros**: **Compartir** empieza por tu equipo: quién lo ve y el enlace para copiar.',
+        ].join('\n'),
+        action: { label: 'Ver mis listas', href: '/lists' },
     },
 ];

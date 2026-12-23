@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ChevronDown, Filter, Plus } from 'lucide-react';
 
 import {
@@ -17,6 +18,7 @@ import type {
     FilterTree,
 } from '@/types/record';
 
+import { blankFilterValue } from './activeFilters';
 import { DateRangePresetButtons } from './DateRangePresetButtons';
 import { FilterRow } from './FilterRow';
 import {
@@ -40,6 +42,8 @@ interface FilterGroupViewProps {
     onRootChange: (next: FilterTree) => void;
     /** Profundidad de anidación (controla la indentación visual). */
     depth?: number;
+    /** v0.1.525 — ver `FiltersPanel`: lo que está a medio armar no se aplica. */
+    skipsIncomplete?: boolean;
 }
 
 /**
@@ -60,8 +64,22 @@ export function FilterGroupView({
     listId,
     onRootChange,
     depth = 0,
+    skipsIncomplete = false,
 }: FilterGroupViewProps): JSX.Element {
     const group = resolveGroup(root, path);
+    // v0.1.525 — al agregar o quitar una condición, el botón que tenía el foco
+    // desaparece: el foco sigue a la condición nueva (o vuelve a «Agregar
+    // filtro»), para poder armar el filtro entero con teclado.
+    const boxRef = useRef<HTMLDivElement>(null);
+    const focusNext = useRef<string | null>(null);
+    const count = group?.children.length ?? 0;
+    useEffect(() => {
+        if (focusNext.current === null) return;
+        const all = boxRef.current?.querySelectorAll<HTMLElement>(focusNext.current);
+        focusNext.current = null;
+        all?.[all.length - 1]?.focus({ preventScroll: true });
+    }, [count]);
+
     if (group === null) {
         return <div />;
     }
@@ -78,17 +96,19 @@ export function FilterGroupView({
     };
 
     const removeChild = (childIdx: number): void => {
+        focusNext.current = '[data-filter-add]';
         onRootChange(removeNodeAt(root, [...path, childIdx]));
     };
 
     const addCondition = (): void => {
         const firstField = fields.find((f) => f.type !== 'relation' && f.type !== 'button');
         const defaultOp = firstField ? defaultOpFor(firstField.type) : 'eq';
+        focusNext.current = '[data-filter-field]';
         onRootChange(
             addNode(
                 root,
                 path,
-                makeCondition(firstField?.id ?? 0, defaultOp, ''),
+                makeCondition(firstField?.id ?? 0, defaultOp, blankFilterValue(firstField)),
             ),
         );
     };
@@ -96,7 +116,7 @@ export function FilterGroupView({
     const addNestedGroupAfter = (afterIdx: number): void => {
         const firstField = fields.find((f) => f.type !== 'relation' && f.type !== 'button');
         const defaultOp  = firstField ? defaultOpFor(firstField.type) : 'eq';
-        const nested     = makeGroup('and', [makeCondition(firstField?.id ?? 0, defaultOp, '')]);
+        const nested     = makeGroup('and', [makeCondition(firstField?.id ?? 0, defaultOp, blankFilterValue(firstField))]);
         const nextChildren = [...group.children];
         nextChildren.splice(afterIdx + 1, 0, nested);
         const newGroup: FilterGroup = { ...group, children: nextChildren };
@@ -137,7 +157,7 @@ export function FilterGroupView({
     // padre los maneja eliminando el grupo en `removeNodeAt`.
     if (isRoot && isEmpty) {
         return (
-            <div className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-justify-center imcrm-gap-3 imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-bg-muted/20 imcrm-px-4 imcrm-py-8 imcrm-text-center">
+            <div ref={boxRef} className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-justify-center imcrm-gap-3 imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-bg-muted/20 imcrm-px-4 imcrm-py-8 imcrm-text-center">
                 <div className="imcrm-flex imcrm-h-10 imcrm-w-10 imcrm-items-center imcrm-justify-center imcrm-rounded-full imcrm-bg-card imcrm-text-muted-foreground">
                     <Filter className="imcrm-h-5 imcrm-w-5" />
                 </div>
@@ -152,6 +172,7 @@ export function FilterGroupView({
                 <button
                     type="button"
                     onClick={addCondition}
+                    data-filter-add=""
                     className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-rounded-md imcrm-bg-primary imcrm-px-3 imcrm-py-1.5 imcrm-text-xs imcrm-font-medium imcrm-text-primary-foreground hover:imcrm-bg-primary/90"
                 >
                     <Plus className="imcrm-h-3.5 imcrm-w-3.5" />
@@ -163,6 +184,7 @@ export function FilterGroupView({
 
     return (
         <div
+            ref={boxRef}
             className={cn(
                 'imcrm-flex imcrm-flex-col imcrm-gap-2',
                 depth > 0 && 'imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-bg-muted/10 imcrm-p-2',
@@ -189,6 +211,7 @@ export function FilterGroupView({
                                             condition={child}
                                             onChange={(next) => updateChild(idx, next)}
                                             onRemove={() => removeChild(idx)}
+                                            skipsIncomplete={skipsIncomplete}
                                         />
                                         {isDateField(fields, child.field_id) && (
                                             <DateRangePresetButtons
@@ -213,6 +236,7 @@ export function FilterGroupView({
                                         listId={listId}
                                         onRootChange={onRootChange}
                                         depth={depth + 1}
+                                        skipsIncomplete={skipsIncomplete}
                                     />
                                 ) : null}
                             </div>
@@ -225,6 +249,7 @@ export function FilterGroupView({
                 <button
                     type="button"
                     onClick={addCondition}
+                    data-filter-add=""
                     className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-bg-card imcrm-px-2.5 imcrm-py-1 imcrm-text-xs imcrm-font-medium imcrm-text-foreground/70 hover:imcrm-border-primary/50 hover:imcrm-text-primary"
                 >
                     <Plus className="imcrm-h-3 imcrm-w-3" />

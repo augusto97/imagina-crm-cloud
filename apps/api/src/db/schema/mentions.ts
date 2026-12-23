@@ -8,7 +8,7 @@ import { users } from './users';
 /**
  * Menciones (@usuario en comentarios). Se extraen al crear el comment
  * (tokens `@login` que matchean emails de miembros del workspace) y las
- * consume la campana (`GET /me/mentions`). El "no leído" es client-side
+ * consumía la campana (hoy lee `notifications`). El "no leído" es client-side
  * (localStorage del bell) — no hay read_at. Tenant-scoped con RLS.
  */
 export const mentions = pgTable('mentions', {

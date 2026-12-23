@@ -19,7 +19,6 @@ import {
     type CreateReminderInput,
     type Field,
     type FollowStateDto,
-    type GuestLevel,
     type List,
     type ListNotificationsQuery,
     type MarkNotificationsInput,
@@ -54,7 +53,6 @@ import {
     recordChecklists,
     records,
     recordFollows,
-    recordShares,
     reminders,
     tenants,
     users,
@@ -65,7 +63,9 @@ import { ListsService } from '../lists/lists.service';
 import { MailService } from '../mail/mail.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { RecordChangeHub, type RecordChange } from '../records/record-change-hub';
-import { assignmentKeys, type AclSubject, effectivePermissions, guestExtraHidden, scopeWhere, withDependentComputed } from '../lists/list-acl';
+import { assignmentKeys, type AclSubject, type GuestShare, effectivePermissions, guestExtraHidden, scopeWhere, withDependentComputed } from '../lists/list-acl';
+import { commentsVisibleTo } from '../comments/comment-visibility';
+import { loadGuestShares } from '../guests/guest-shares';
 import { compileFilterTree, type FilterableField } from '../records/query-builder';
 import { RecordsService } from '../records/records.service';
 import { REDIS } from '../redis/redis.module';
@@ -176,18 +176,33 @@ export class NotificationsService implements OnModuleInit {
         if (e.type === 'booking') {
             // D5 — quien atiende sigue su cita (le llegan los cambios del equipo).
             if (e.kind === 'assigned') await this.follow(e.tenantId, e.listId, e.recordId, e.userIds);
-            await this.deliver(e.tenantId, e.kind, e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body });
+            await this.deliver(e.tenantId, e.kind, e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body, excludeGuests: true });
             return;
         }
         if (e.type === 'shop') {
             // v0.1.412 — a quienes eligió la tienda; quedan siguiendo el pedido.
             await this.follow(e.tenantId, e.listId, e.recordId, e.userIds);
-            await this.deliver(e.tenantId, 'shop', e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body });
+            await this.deliver(e.tenantId, 'shop', e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body, excludeGuests: true });
             return;
         }
         if (e.type === 'signature') {
             // D6 — a quien pidió la firma (con el ACL de siempre en `deliver`).
-            await this.deliver(e.tenantId, 'signature', e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body });
+            await this.deliver(e.tenantId, 'signature', e.userIds, { listId: e.listId, recordId: e.recordId, actorId: null, title: e.title, body: e.body, excludeGuests: true });
+            return;
+        }
+        if (e.type === 'form') {
+            // v0.1.525 — el título del registro va como lo ve cada persona.
+            const ctx = await this.recordCtx(e.tenantId, e.listId, e.recordId);
+            if (!ctx) return;
+            await this.deliver(e.tenantId, 'form', e.userIds, {
+                listId: e.listId,
+                recordId: e.recordId,
+                actorId: null,
+                ctx,
+                title: (record) => `Respuesta nueva en «${e.formName}»: ${record}`.slice(0, 280),
+                body: '',
+                excludeGuests: true,
+            });
             return;
         }
         if (e.type === 'timesheet') {
@@ -204,6 +219,7 @@ export class NotificationsService implements OnModuleInit {
                 actorId: null,
                 title: e.title,
                 body: e.body,
+                excludeGuests: true,
             });
             return;
         }
@@ -212,12 +228,17 @@ export class NotificationsService implements OnModuleInit {
             // registro (no hay seguidores en uno recién creado).
             const followers = await this.followerIds(e.tenantId, e.parentRecordId);
             await this.follow(e.tenantId, e.listId, e.recordId, followers);
+            // v0.1.525 — el título, tal como lo ve cada persona (con `ctx`).
+            const created = await this.recordCtx(e.tenantId, e.listId, e.recordId);
+            if (!created) return;
             await this.deliver(e.tenantId, 'update', followers, {
                 listId: e.listId,
                 recordId: e.recordId,
                 actorId: e.actorId,
-                title: `${clientLabel(e.clientName)} creó «${(e.title || 'Sin título').slice(0, 80)}» en «${e.listName}»`,
+                title: (recordTitle: string) => `${clientLabel(e.clientName)} creó «${recordTitle.slice(0, 80)}» en «${e.listName}»`,
                 body: 'Lo abrió desde su portal.',
+                ctx: created,
+                excludeGuests: true,
             });
             return;
         }
@@ -239,6 +260,9 @@ export class NotificationsService implements OnModuleInit {
             // Al cliente no se lo pone a seguir: no es del equipo, no recibe avisos.
             if (!e.fromClient) await this.follow(e.tenantId, e.listId, e.recordId, [e.actorId]);
             const snippet = e.body.replace(/\s+/g, ' ').trim().slice(0, 240);
+            const followers = await this.followerIds(e.tenantId, e.recordId);
+            const participants = e.parentId !== undefined ? await this.threadParticipants(e.tenantId, e.parentId) : [];
+            const guests = await this.guestsWhoSee(e.tenantId, e.commentId, [...e.mentioned, ...participants, ...followers]);
             await this.deliver(e.tenantId, 'mention', e.mentioned, {
                 listId: e.listId,
                 recordId: e.recordId,
@@ -246,6 +270,8 @@ export class NotificationsService implements OnModuleInit {
                 title: (recordTitle: string) => notificationTitle('mention', { actorName, recordTitle, source: 'comment' }),
                 ctx,
                 body: snippet,
+                commentId: e.commentId,
+                guests,
             });
             // C1 — @equipo: sus personas (que pueden ver el registro; nunca
             // quien escribió ni quien ya recibió la mención directa).
@@ -260,6 +286,8 @@ export class NotificationsService implements OnModuleInit {
                     title: (recordTitle: string) => teamMentionTitle(actorName, recordTitle, t.name, 'comment'),
                     ctx,
                     body: snippet,
+                    commentId: e.commentId,
+                    guests,
                 });
             }
             // v0.1.291 — una RESPUESTA: quienes escribieron en ese hilo (el
@@ -267,7 +295,7 @@ export class NotificationsService implements OnModuleInit {
             // directo que el aviso genérico a los seguidores.
             let replied: number[] = [];
             if (e.parentId !== undefined) {
-                replied = (await this.threadParticipants(e.tenantId, e.parentId)).filter((u) => !e.mentioned.includes(u));
+                replied = participants.filter((u) => !e.mentioned.includes(u));
                 await this.deliver(e.tenantId, 'reply', replied, {
                     listId: e.listId,
                     recordId: e.recordId,
@@ -275,9 +303,10 @@ export class NotificationsService implements OnModuleInit {
                     title: (recordTitle: string) => notificationTitle('reply', { actorName, recordTitle }),
                     ctx,
                     body: snippet,
+                    commentId: e.commentId,
+                    guests,
                 });
             }
-            const followers = await this.followerIds(e.tenantId, e.recordId);
             await this.deliver(
                 e.tenantId,
                 'comment',
@@ -289,6 +318,8 @@ export class NotificationsService implements OnModuleInit {
                     title: (recordTitle: string) => notificationTitle('comment', { actorName, recordTitle }),
                     ctx,
                     body: snippet,
+                    commentId: e.commentId,
+                    guests,
                 },
             );
             return;
@@ -493,6 +524,8 @@ export class NotificationsService implements OnModuleInit {
             /** La lista y los campos del registro: para armar el aviso por destinatario. */
             ctx?: RecordCtx;
             coalesce?: boolean;
+            /** v0.1.525 — el comentario del que habla: el push y el correo llevan a él, no al tope de la ficha. */
+            commentId?: number;
             /**
              * C5 — el correo con botones propios (Aprobar / Rechazar / Abrir):
              * rutas de la app (`/approvals/12?d=approve`) que se arman sobre el
@@ -503,16 +536,20 @@ export class NotificationsService implements OnModuleInit {
             onDelivered?: (userIds: number[]) => void;
             /** v0.1.455 — sin invitados (un aviso de automatización es del equipo). */
             excludeGuests?: boolean;
+            /** v0.1.525 — de los invitados, sólo éstos (los que ven el comentario que se avisa). */
+            guests?: ReadonlySet<number>;
         },
     ): Promise<number> {
         const ids = [...new Set(rawRecipients)].filter((u) => Number.isInteger(u) && u > 0 && u !== n.actorId).slice(0, MAX_RECIPIENTS);
         if (ids.length === 0) return 0;
-        const recipients = (await this.recipients(tenantId, ids)).filter((r) => !n.excludeGuests || r.role !== 'guest');
+        const recipients = (await this.recipients(tenantId, ids)).filter(
+            (r) => r.role !== 'guest' || (!n.excludeGuests && (n.guests === undefined || n.guests.has(r.userId))),
+        );
         // C3 — a un invitado le cuenta el registro suelto que le compartieron.
         const guestShares =
             n.recordId !== null && recipients.some((r) => r.role === 'guest')
                 ? await this.guestSharesOf(tenantId, n.recordId, recipients.filter((r) => r.role === 'guest').map((r) => r.userId))
-                : new Map<number, { listId: number; level: GuestLevel }>();
+                : new Map<number, GuestShare>();
         // El ACL del registro para TODOS los destinatarios en una sola lectura
         // (antes un `records.get` completo por persona).
         const viewers =
@@ -613,7 +650,7 @@ export class NotificationsService implements OnModuleInit {
             for (const group of groups.values()) {
                 const text = texts.get(group[0]!.userId)!;
                 await this.push
-                    .deliver(tenantId, group, { kind, listId: n.listId, recordId: n.recordId, title: text.title, body: text.body })
+                    .deliver(tenantId, group, { kind, listId: n.listId, recordId: n.recordId, commentId: n.commentId, title: text.title, body: text.body })
                     .catch((err) => this.logger.warn(`Push de aviso: ${String(err)}`));
             }
         }
@@ -632,7 +669,7 @@ export class NotificationsService implements OnModuleInit {
                         kind === 'failure'
                             ? `${links.base}/#/settings?s=problemas`
                             : n.recordId !== null && links.listSlug
-                              ? `${links.base}/#/lists/${links.listSlug}/records/${n.recordId}`
+                              ? `${links.base}/#/lists/${links.listSlug}/records/${n.recordId}${n.commentId ? `?comment=${n.commentId}` : ''}`
                               : `${links.base}/#/my-work`,
                     settingsLink: links.settings,
                     ...(kind === 'failure' ? { cta: 'Ver el problema' } : {}),
@@ -711,7 +748,7 @@ export class NotificationsService implements OnModuleInit {
     private hiddenFor(
         ctx: RecordCtx,
         r: Recipient,
-        share: { listId: number; level: GuestLevel } | undefined,
+        share: GuestShare | undefined,
         recordId: number | null,
     ): ReadonlySet<number> {
         const settings = ctx.list.settings as Record<string, unknown>;
@@ -723,7 +760,7 @@ export class NotificationsService implements OnModuleInit {
             ...(share && recordId !== null ? { shares: new Map([[recordId, share]]) } : {}),
         };
         const slugs = effectivePermissions(settings, subject).fields_hidden;
-        const ids = new Set<number>(guestExtraHidden(ctx.fields, { role: r.role }));
+        const ids = new Set<number>(guestExtraHidden(ctx.fields, subject));
         if (slugs.length > 0) for (const f of ctx.fields) if (slugs.includes(f.slug)) ids.add(f.id);
         return ids.size === 0 ? NO_HIDDEN : withDependentComputed(ctx.fields, ids);
     }
@@ -738,20 +775,44 @@ export class NotificationsService implements OnModuleInit {
         }
     }
 
-    /** C3 — el acceso de cada invitado a ESTE registro (si se lo compartieron suelto). */
-    private async guestSharesOf(
-        tenantId: number,
-        recordId: number,
-        userIds: number[],
-    ): Promise<Map<number, { listId: number; level: GuestLevel }>> {
-        if (userIds.length === 0) return new Map();
-        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
-            tx
-                .select({ userId: recordShares.userId, listId: recordShares.listId, level: recordShares.level })
-                .from(recordShares)
-                .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.recordId, recordId), inArray(recordShares.userId, userIds))),
-        );
-        return new Map(rows.map((r) => [r.userId, { listId: r.listId, level: r.level as GuestLevel }]));
+    /**
+     * C3 — el acceso de cada invitado a ESTE registro (si se lo compartieron
+     * suelto), recortado a lo que hoy puede quien lo compartió (v0.1.525).
+     */
+    private async guestSharesOf(tenantId: number, recordId: number, userIds: number[]): Promise<Map<number, GuestShare>> {
+        const byUser = await this.tenantDb.withTenant(tenantId, (tx) => loadGuestShares(tx, tenantId, userIds, recordId));
+        const out = new Map<number, GuestShare>();
+        for (const [userId, shares] of byUser) {
+            const share = shares.get(recordId);
+            if (share) out.set(userId, share);
+        }
+        return out;
+    }
+
+    /**
+     * v0.1.525 — De estas personas, los INVITADOS que ven este comentario: a un
+     * invitado no le llega el aviso (ni el correo) de uno interno. Sin saber qué
+     * comentario es, ninguno.
+     */
+    private async guestsWhoSee(tenantId: number, commentId: number | undefined, userIds: readonly number[]): Promise<Set<number>> {
+        const ids = [...new Set(userIds)].filter((n) => Number.isInteger(n) && n > 0);
+        if (commentId === undefined || ids.length === 0) return new Set();
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const guests = await tx
+                .select({ userId: memberships.userId })
+                .from(memberships)
+                .where(and(eq(memberships.tenantId, tenantId), eq(memberships.role, 'guest'), inArray(memberships.userId, ids)));
+            const out = new Set<number>();
+            for (const g of guests) {
+                const [hit] = await tx
+                    .select({ id: comments.id })
+                    .from(comments)
+                    .where(and(eq(comments.tenantId, tenantId), eq(comments.id, commentId), commentsVisibleTo({ userId: g.userId, role: 'guest' })))
+                    .limit(1);
+                if (hit) out.add(g.userId);
+            }
+            return out;
+        });
     }
 
     private async recipients(tenantId: number, ids: number[]): Promise<Recipient[]> {

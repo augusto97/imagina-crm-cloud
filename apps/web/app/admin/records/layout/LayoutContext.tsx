@@ -8,6 +8,7 @@ import type { FieldEntity } from '@/types/field';
 import type { ListSummary } from '@/types/list';
 import type { RecordEntity } from '@/types/record';
 
+import type { DescriptionDraft } from '../description/descriptionDraft';
 import type { ResolvedTheme } from './layoutTheme';
 
 /**
@@ -45,6 +46,8 @@ export interface LayoutCtx {
     blockLists?: Record<string, number>;
     /** v0.1.289 — portal: los datos de cada bloque «Pagos» (por id de bloque). */
     portalPayments?: Record<string, PortalPaymentsBlockData>;
+    /** v0.1.525 — lo escrito en la descripción (vive en la ficha: cambiar de pestaña no lo pierde). */
+    description?: DescriptionDraft;
 }
 
 export const LayoutContext = createContext<LayoutCtx | null>(null);

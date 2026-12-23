@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { useFields } from '@/hooks/useFields';
 import { useListPermissions, useUpdateListPermissions } from '@/hooks/usePermissions';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import { fieldAccessLevel, withFieldAccessLevel, type FieldAccessLevel, type RolePermissions, type Scope } from '@imagina-base/shared';
 
@@ -41,17 +43,21 @@ export function PermissionsPanel({ listId }: Props): JSX.Element {
     const [assignmentFieldId, setAssignmentFieldId] = useState<number | null>(null);
     const [assignmentTeamFieldId, setAssignmentTeamFieldId] = useState<number | null>(null);
     const [dirty, setDirty] = useState(false);
+    // v0.1.525 — cambiar de sección o salir con permisos sin guardar pregunta.
+    useUnsavedChangesGuard(dirty, __('Los permisos que cambiaste no están guardados. Si sales ahora, se pierden.'));
+    const dirtyRef = useRef(dirty);
+    dirtyRef.current = dirty;
     const [submitError, setSubmitError] = useState<string | null>(null);
     // C2 — filas de roles PROPIOS que heredan la de su rol base (no se guardan).
     const [inherit, setInherit] = useState<Record<string, boolean>>({});
 
     useEffect(() => {
-        if (query.data) {
+        // Una lectura nueva (alguien cambió algo) no borra lo que se está armando.
+        if (query.data && !dirtyRef.current) {
             setPerms(query.data.permissions);
             setAssignmentFieldId(query.data.assignment_field_id);
             setAssignmentTeamFieldId(query.data.assignment_team_field_id ?? null);
             setInherit(Object.fromEntries(query.data.roles.filter((r) => r.custom_role_id).map((r) => [r.slug, r.inherited === true])));
-            setDirty(false);
         }
     }, [query.data]);
 
@@ -139,7 +145,7 @@ export function PermissionsPanel({ listId }: Props): JSX.Element {
         );
     }
 
-    if (query.isError) {
+    if (loadFailed(query)) {
         return (
             <p className="imcrm-py-6 imcrm-text-sm imcrm-text-destructive">
                 {__('No se pudieron cargar los permisos.')}

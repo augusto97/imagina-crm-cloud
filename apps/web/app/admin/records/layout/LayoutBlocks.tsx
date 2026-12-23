@@ -52,6 +52,7 @@ import { PortalAccessButton } from '@/admin/records/crm/PortalAccessButton';
 import { PortalPaymentsBlockView, PortalPaymentsPreview } from './PortalPaymentsBlock';
 import { renderMarkdown } from '@/admin/records/crm/blocks/SimpleBlockViews';
 import { RecordDescription } from '@/admin/records/description/RecordDescription';
+import { useDescriptionDraft } from '@/admin/records/description/descriptionDraft';
 import { RecordSubtasks } from '@/admin/records/RecordSubtasks';
 import { RecordDependencies } from '@/admin/records/dependencies/RecordDependencies';
 import { RecordApprovals } from '@/admin/approvals/RecordApprovals';
@@ -79,7 +80,7 @@ import { ButtonFieldControl, usePortalButtonHidden } from '@/admin/records/butto
 import { ActivityFeed } from './ActivityFeed';
 import { RecordAiSummaryCard } from '../ai/RecordAi';
 import { FieldDisplay, optionsOf } from './FieldDisplay';
-import { fieldEditable, useConditionHiddenIds, useLayoutCtx, useLayoutFeatures } from './LayoutContext';
+import { fieldEditable, useConditionHiddenIds, useLayoutCtx, useLayoutFeatures, type LayoutCtx } from './LayoutContext';
 import { surfaceClass, tint } from './layoutTheme';
 import { RecordStatsView } from './RecordStatsView';
 import { RelatedBlockView } from './RelatedBlockView';
@@ -397,15 +398,7 @@ function BlockBody({ block }: { block: LayoutBlock }): JSX.Element | null {
             return <StagesBlock fieldId={Number(c.field_id)} />;
         case 'description':
             if (ctx.mode === 'portal') return null;
-            return (
-                <RecordDescription
-                    listKey={ctx.list.slug}
-                    listSlug={ctx.list.slug}
-                    recordId={ctx.record.id}
-                    editable={ctx.canEdit && !ctx.preview}
-                    heading="block"
-                />
-            );
+            return <DescriptionBlock ctx={ctx} />;
         case 'record_stats':
             if (ctx.mode === 'portal') return null;
             return (
@@ -1175,5 +1168,20 @@ function EmbedBlock({ block }: { block: LayoutBlock }): JSX.Element {
                 className="imcrm-absolute imcrm-inset-0 imcrm-h-full imcrm-w-full imcrm-border-0"
             />
         </div>
+    );
+}
+
+/** El borrador vive en la ficha; en la vista previa del editor no hay nada que guardar. */
+function DescriptionBlock({ ctx }: { ctx: LayoutCtx }): JSX.Element {
+    const idle = useDescriptionDraft(ctx.list.slug, ctx.record.id);
+    return (
+        <RecordDescription
+            listKey={ctx.list.slug}
+            listSlug={ctx.list.slug}
+            recordId={ctx.record.id}
+            editable={ctx.canEdit && !ctx.preview}
+            heading="block"
+            draft={ctx.description ?? idle}
+        />
     );
 }

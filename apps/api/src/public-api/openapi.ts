@@ -200,7 +200,10 @@ export function buildOpenApiDocument(input: OpenApiInput): Json {
             }),
             patch: op('Registros', 'Cambiar la descripción', {
                 parameters: [P.list, P.id],
-                requestBody: body({ type: 'object', required: ['description'], properties: { description: { type: ['object', 'null'], description: 'Documento ProseMirror (ver la guía).' } } }),
+                requestBody: body({ type: 'object', required: ['description'], properties: {
+                    description: { type: ['object', 'null'], description: 'Documento ProseMirror (ver la guía).' },
+                    base_version: { type: 'string', description: 'Opcional, lo usa la app: la versión que se estaba editando. Si ya no es la actual, responde 409 (`description_conflict`) y no guarda.' },
+                } }),
             }, {
                 '200': ok('La descripción guardada.', { type: 'object', properties: { description: { type: ['object', 'null'] } } }),
             }),

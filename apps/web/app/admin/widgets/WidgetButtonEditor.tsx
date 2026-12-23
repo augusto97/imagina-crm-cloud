@@ -97,7 +97,7 @@ export function WidgetButtonEditor({
                         </span>
                     </span>
                     {problems.length > 0 && (
-                        <span className="imcrm-inline-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-rounded-full imcrm-bg-warning/15 imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10.5px] imcrm-font-medium imcrm-text-warning-foreground" aria-label={__('Le falta algo')}>
+                        <span className="imcrm-inline-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-rounded-full imcrm-bg-warning/15 imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10.5px] imcrm-font-medium imcrm-text-warning" aria-label={__('Le falta algo')}>
                             <AlertTriangle className="imcrm-h-3 imcrm-w-3 imcrm-text-warning" />
                             {__('Falta algo')}
                         </span>

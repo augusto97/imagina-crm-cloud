@@ -3,6 +3,7 @@ import { Check, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { focusInPanel } from '@/lib/focusPanel';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -80,7 +81,7 @@ export function ActionTypeMenu({
                 )}
                 onOpenAutoFocus={(e) => {
                     // En una pantalla táctil, abrir el teclado de una taparía la lista.
-                    if (window.matchMedia?.('(pointer: coarse)').matches) e.preventDefault();
+                    if (window.matchMedia?.('(pointer: coarse)').matches) focusInPanel(e);
                 }}
             >
                 <PickerBody

@@ -24,6 +24,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select } from '@/components/ui/select';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateStr, getTenantFormat } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -111,7 +112,7 @@ export function CompanyHoursPanel({ canEdit }: { canEdit: boolean }): JSX.Elemen
     if (q.isLoading || !draft) {
         return <Card className="imcrm-h-40 imcrm-animate-pulse" />;
     }
-    if (q.isError) {
+    if (loadFailed(q)) {
         return <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar el horario laboral.')}</p>;
     }
 

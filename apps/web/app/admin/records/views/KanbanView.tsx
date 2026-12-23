@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     ChevronDown,
     ChevronRight,
@@ -13,6 +13,7 @@ import {
     Settings2,
 } from 'lucide-react';
 import {
+    KANBAN_MAX_PER_CELL,
     KANBAN_PAGE_SIZE,
     formatElapsed,
     parseTeamGroupKey,
@@ -24,7 +25,6 @@ import {
 import { Avatar } from '@/components/ui/avatar';
 import { LoadError } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
-import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { chipSoftStyle, colorVar, type OptionColor } from '@/components/ui/color-picker';
 import {
     DropdownMenu,
@@ -78,10 +78,12 @@ import {
     type BoardColumn,
     type BoardLane,
 } from './kanban/kanbanModel';
+import { RecordsEmpty } from './RecordsEmpty';
 import { StickyHScrollbar } from './StickyHScrollbar';
 import { usePageStickyTop } from './stickyTop';
 import { managedReason, useManagedFields } from '@/admin/records/managedFields';
 import { readonlyReason, useReadonlyFieldIds } from '@/admin/records/fieldAccess';
+import { recordEditReason, useRecordReachFn } from '@/admin/records/listAccess';
 
 /**
  * Vista Kanban — v0.1.297 «Kanban para ventas» (B5).
@@ -336,11 +338,13 @@ export function KanbanView({
     const managedLocks = useManagedFields();
     // C4 — ni por lo que quien mira sólo puede ver.
     const readonlyIds = useReadonlyFieldIds();
+    const reachOf = useRecordReachFn();
     const lockedReason = useEventCallback((field: FieldEntity, record: RecordEntity): string | null => {
         const managed = managedReason(managedLocks, field.id);
         if (managed) return managed;
         const ro = readonlyReason(readonlyIds, field.id);
         if (ro) return ro;
+        if (!reachOf(record).edit) return recordEditReason();
         const access = storeAccessFor(storeRules, field, record);
         return access?.access === 'locked' ? access.reason : null;
     });
@@ -350,6 +354,18 @@ export function KanbanView({
     };
     const columnLabel = (key: string): string => board.columns.find((c) => c.key === key)?.label ?? key;
     const laneLabel = (key: string | null): string => board.lanes?.find((l) => l.key === key)?.label ?? '';
+
+    // v0.1.525 — Al moverla desde su menú, la tarjeta se vuelve a crear en la
+    // otra columna y el foco se perdía: se le devuelve al «…» en su lugar nuevo.
+    const refocus = useRef<{ id: number; until: number } | null>(null);
+    useLayoutEffect(() => {
+        const want = refocus.current;
+        if (!want) return;
+        if (Date.now() > want.until) refocus.current = null;
+        else if (document.activeElement === null || document.activeElement === document.body) {
+            document.querySelector<HTMLElement>(`[data-testid="imcrm-kanban-card"][data-record-id="${want.id}"] [data-testid="imcrm-kanban-card-menu"]`)?.focus();
+        }
+    });
 
     const commit = async (record: RecordEntity, values: Record<string, unknown>): Promise<boolean> => {
         setMoveError(null);
@@ -392,6 +408,7 @@ export function KanbanView({
             setPending({ record, title: titleOf(record), values: plan.values, required: plan.required, targetLabel: target });
             return;
         }
+        if (via === 'menu') refocus.current = { id: record.id, until: Date.now() + 4000 };
         void commit(record, plan.values).then((ok) => {
             // En el teléfono la columna destino puede quedar fuera de pantalla.
             if (ok && via === 'menu') toast.success(sprintf(__('«%1$s» pasó a «%2$s»'), titleOf(record), target));
@@ -402,6 +419,7 @@ export function KanbanView({
         if (!pending) return;
         setPendingSaving(true);
         setPendingError(null);
+        refocus.current = { id: pending.record.id, until: Date.now() + 4000 };
         try {
             await update.mutateAsync({ id: pending.record.id, values });
             setPending(null);
@@ -539,7 +557,16 @@ export function KanbanView({
                     />
                 );
             })}
-            {cell.hasMore && (
+            {cell.hasMore && (cell.records?.length ?? 0) >= KANBAN_MAX_PER_CELL ? (
+                <p className="imcrm-m-0 imcrm-px-1 imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-kanban-cap">
+                    {sprintf(
+                        /* translators: 1: shown cards, 2: total */
+                        __('Se ven %1$s de %2$s. Usa un filtro o la vista de tabla para llegar a las demás.'),
+                        formatNumber(KANBAN_MAX_PER_CELL, { maxFrac: 0 }),
+                        formatNumber(cell.count, { maxFrac: 0 }),
+                    )}
+                </p>
+            ) : cell.hasMore && (
                 <button
                     type="button"
                     onClick={() => showMore(cell)}
@@ -547,9 +574,9 @@ export function KanbanView({
                     data-testid="imcrm-kanban-show-more"
                 >
                     {sprintf(
-                        /* translators: %d: remaining cards */
-                        __('Mostrar más (%d)'),
-                        Math.max(0, cell.count - (cell.records?.length ?? 0)),
+                        /* translators: %s: remaining cards */
+                        __('Mostrar más (%s)'),
+                        formatNumber(Math.max(0, cell.count - (cell.records?.length ?? 0)), { maxFrac: 0 }),
                     )}
                 </button>
             )}
@@ -680,12 +707,7 @@ export function KanbanView({
                 // v0.1.503 (K1) — columnas con tarjetas, con la forma del tablero.
                 <KanbanSkeleton />
             ) : board.columns.length === 0 ? (
-                <EmptyState
-                    icon={Columns3}
-                    title={__('No hay registros para mostrar')}
-                    description={__('Crea el primero y aparece en su columna; después lo mueves arrastrándolo.')}
-                    action={onAddRecord ? <NewRecordAction onClick={() => onAddRecord({})} /> : undefined}
-                />
+                <RecordsEmpty icon={Columns3} variant="card" onAddRecord={onAddRecord ? () => onAddRecord({}) : undefined} />
             ) : (
                 <div className={cn('imcrm-flex imcrm-flex-col', bundle.isFetching && bundle.isPlaceholderData && 'imcrm-opacity-70')}>
                     {/* Cabecera de columnas FIJA al scrollear (sticky nativo, fuera del scroller horizontal). */}
@@ -903,7 +925,7 @@ function ColumnHeader({ column, field, valueField, metric, lanesOn, canEditView,
                 data-collapsed="true"
             >
                 <ChevronsLeftRight className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
-                {column.count}
+                {formatNumber(column.count, { maxFrac: 0 })}
             </button>
         );
     }
@@ -935,7 +957,7 @@ function ColumnHeader({ column, field, valueField, metric, lanesOn, canEditView,
                         title={column.wip !== null ? sprintf(__('Límite: %d tarjetas'), column.wip) : undefined}
                         data-testid="imcrm-kanban-column-count"
                     >
-                        {column.wip !== null ? `${column.count}/${column.wip}` : column.count}
+                        {column.wip !== null ? `${formatNumber(column.count, { maxFrac: 0 })}/${column.wip}` : formatNumber(column.count, { maxFrac: 0 })}
                     </span>
                 </div>
                 <DropdownMenu>
@@ -1084,7 +1106,7 @@ function LaneHeader({ lane, field, valueField, onToggle }: { lane: BoardLane; fi
             </button>
             <GroupLabel field={field} raw={lane.raw} label={lane.label} color={lane.color} />
             <span className="imcrm-rounded-full imcrm-bg-muted imcrm-px-2 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-semibold imcrm-tabular-nums imcrm-text-muted-foreground" data-testid="imcrm-kanban-lane-count">
-                {lane.count}
+                {formatNumber(lane.count, { maxFrac: 0 })}
             </span>
             {valueField && lane.total !== null && (
                 <span className="imcrm-text-xs imcrm-font-semibold imcrm-tabular-nums imcrm-text-foreground" data-testid="imcrm-kanban-lane-total">

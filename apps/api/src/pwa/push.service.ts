@@ -58,6 +58,8 @@ export interface PushNotice {
     kind: NotificationKind;
     listId: number | null;
     recordId: number | null;
+    /** v0.1.525 — el aviso es de un comentario: el enlace lleva a él. */
+    commentId?: number;
     title: string;
     body: string;
 }
@@ -315,7 +317,7 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
         let url = n.kind === 'failure' ? '/#/settings?s=problemas' : '/#/my-work';
         if (n.listId !== null && n.recordId !== null && n.kind !== 'failure') {
             const slug = await this.listSlug(tenantId, n.listId);
-            if (slug) url = `/#/lists/${slug}/records/${n.recordId}`;
+            if (slug) url = `/#/lists/${slug}/records/${n.recordId}${n.commentId ? `?comment=${n.commentId}` : ''}`;
         }
         return {
             v: 1,

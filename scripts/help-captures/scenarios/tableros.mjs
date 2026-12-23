@@ -220,7 +220,9 @@ export default [
         steps: [
             { run: openVentas },
             { click: '[data-tour="dashboard-share"]', caption: 'Toca «Compartir».', then: dialog },
-            { wait: 1500 },
+            { wait: 800 },
+            { click: `${dialog} button:has-text("Enlace público")`, caption: 'Elige «Enlace público».' },
+            { wait: 1200 },
             { click: '[data-testid="imcrm-public-link-publish"]', caption: 'En «Enlace público», toca «Publicar enlace».', then: '[data-testid="imcrm-public-link-url"]' },
             { wait: 1200 },
             { shot: dialog, caption: 'Ya tienes la dirección para copiar, la fecha en que vence, si quien mira puede cambiar el período, dónde se puede insertar y el código para tu sitio web.' },
