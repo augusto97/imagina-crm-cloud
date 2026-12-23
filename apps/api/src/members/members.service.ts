@@ -14,6 +14,7 @@ import { recordShares, tenants } from '../db/schema';
 import { RealtimeService } from '../realtime/realtime.service';
 import { CustomRolesService } from '../roles/custom-roles.service';
 import { TeamsService } from '../teams/teams.service';
+import { dropPersonListAccess } from '../guests/guest-access-tx';
 import { TenantDb } from '../tenancy/tenant-db.service';
 import { MembersRepository, type MemberRow } from './members.repository';
 
@@ -193,6 +194,9 @@ export class MembersService {
             await tx
                 .delete(recordShares)
                 .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.userId, targetUserId)));
+            // Y su acceso propio a cada lista: si no, al volver a la empresa (aunque
+            // fuera de invitado, por un solo registro) lo recuperaba entero.
+            await dropPersonListAccess(tx, tenantId, targetUserId);
             // C1 — deja de ser del equipo de trabajo: sale de sus equipos.
             await this.teams?.removeUserEverywhere(tx, tenantId, targetUserId);
             return toMember(member);

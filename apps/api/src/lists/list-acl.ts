@@ -139,15 +139,45 @@ export function effectivePermissions(
     who: AclSubject | Role,
     userId?: number,
 ): RolePermissions {
-    const subject = subjectOf(who, userId);
+    return explainPermissions(settings, subjectOf(who, userId)).perms;
+}
+
+/**
+ * De dónde sale el acceso de alguien a una lista (la «Revisión de accesos» lo
+ * cuenta con palabras): una excepción para esa persona, sus equipos, su rol
+ * propio, su rol base (`configured`: la lista lo cambió; si no, lo que ese rol
+ * hace en cualquier lista) o, para un invitado, que le compartieron la lista.
+ */
+export type AccessSource =
+    | { kind: 'admin' }
+    | { kind: 'client' }
+    | { kind: 'person' }
+    | { kind: 'teams'; team_ids: number[] }
+    | { kind: 'custom_role'; custom_role_id: number }
+    | { kind: 'role'; role: ConfigurableRole; configured: boolean }
+    | { kind: 'shared_list' }
+    | { kind: 'not_shared' };
+
+/**
+ * El acceso y su porqué, resueltos JUNTOS: `effectivePermissions` es esta misma
+ * función sin la explicación, así lo que se le muestra a quien administra no se
+ * puede separar de lo que el servidor deja hacer. `doc`: los permisos de la
+ * lista ya leídos (quien evalúa la misma lista para cientos de personas no los
+ * valida de nuevo en cada una).
+ */
+export function explainPermissions(
+    settings: Record<string, unknown>,
+    subject: AclSubject,
+    given?: ListPermissions,
+): { perms: RolePermissions; source: AccessSource } {
     const role = subject.role;
     if (role === 'admin') {
-        return { view: 'all', create: true, edit: 'all', delete: 'all', fields_hidden: [] };
+        return { perms: { view: 'all', create: true, edit: 'all', delete: 'all', fields_hidden: [] }, source: { kind: 'admin' } };
     }
     if (role === 'client') {
-        return NO_ACCESS;
+        return { perms: NO_ACCESS, source: { kind: 'client' } };
     }
-    const doc = resolvePermissions(settings);
+    const doc = given ?? resolvePermissions(settings);
     // C3 — un INVITADO entra a una lista SÓLO si se la compartieron (acceso por
     // persona). Sin eso no ve nada de la lista (los registros sueltos que le
     // compartieron se suman aparte, en `scopeWhere`/`rowInScope`) y ve los
@@ -159,32 +189,37 @@ export function effectivePermissions(
         // oculto y lo de sólo lectura de ESA persona también valen para él. Si
         // le compartieron la lista entera para editar, los sueltos no suman
         // nada y manda el acceso de la lista.
-        const by = own && own.edit !== 'none' ? [] : sharersOf(subject).map((s) => effectivePermissions(settings, s));
+        const by = own && own.edit !== 'none' ? [] : sharersOf(subject).map((s) => explainPermissions(settings, s, doc).perms);
         const hidden = new Set([...(own?.fields_hidden ?? []), ...viewerHidden, ...by.flatMap((p) => p.fields_hidden)]);
         const readonly = new Set([...readonlyFieldIdsOf(own), ...by.flatMap((p) => readonlyFieldIdsOf(p))]);
         return {
-            ...(own ?? NO_ACCESS),
-            delete: 'none',
-            fields_hidden: [...hidden],
-            ...(readonly.size > 0 ? { readonly_field_ids: [...readonly] } : {}),
+            perms: {
+                ...(own ?? NO_ACCESS),
+                delete: 'none',
+                fields_hidden: [...hidden],
+                ...(readonly.size > 0 ? { readonly_field_ids: [...readonly] } : {}),
+            },
+            source: { kind: own ? 'shared_list' : 'not_shared' },
         };
     }
     if (subject.userId > 0) {
         const own = doc.users[String(subject.userId)];
-        if (own) return creatorSeesOwn(own);
+        if (own) return { perms: creatorSeesOwn(own), source: { kind: 'person' } };
     }
-    const byTeam = mostPermissive(
-        (subject.teamIds ?? [])
-            .map((t) => doc.teams[String(t)])
-            .filter((p): p is RolePermissions => p !== undefined),
-    );
-    if (byTeam) return creatorSeesOwn(byTeam);
+    const teamIds = (subject.teamIds ?? []).filter((t) => doc.teams[String(t)] !== undefined);
+    const byTeam = mostPermissive(teamIds.map((t) => doc.teams[String(t)]!));
+    if (byTeam) return { perms: creatorSeesOwn(byTeam), source: { kind: 'teams', team_ids: teamIds } };
     // C2 — rol PROPIO: su fila en la lista si la tiene; si no, hereda la de su base.
     if (subject.customRoleId) {
         const own = doc.permissions[customRoleKey(subject.customRoleId)];
-        if (own) return creatorSeesOwn(own);
+        if (own) return { perms: creatorSeesOwn(own), source: { kind: 'custom_role', custom_role_id: subject.customRoleId } };
     }
-    return creatorSeesOwn(doc.permissions[role] ?? defaultRolePermissions(role as ConfigurableRole));
+    const base = role as ConfigurableRole;
+    const saved = (settings.permissions as { permissions?: Record<string, unknown> } | null | undefined)?.permissions;
+    return {
+        perms: creatorSeesOwn(doc.permissions[role] ?? defaultRolePermissions(base)),
+        source: { kind: 'role', role: base, configured: !!saved && typeof saved === 'object' && base in saved },
+    };
 }
 
 /** v0.1.525 — Quienes le compartieron registros sueltos a este invitado, sin repetir. */
@@ -257,6 +292,26 @@ export const GUEST_BLOCKED_FIELD_TYPES: readonly string[] = [
 
 export function guestExtraHidden(fields: ReadonlyArray<{ id: number; type: string }>, who: { role: Role }): number[] {
     return who.role === 'guest' ? fields.filter((f) => GUEST_BLOCKED_FIELD_TYPES.includes(f.type)).map((f) => f.id) : [];
+}
+
+/**
+ * Los campos que alguien NO ve en una lista (ids): los ocultos para su acceso
+ * (`perms`), los que un invitado nunca ve, los que traen datos de listas que no
+ * alcanza (`restricted`, SEC-36) y los calculados a partir de cualquiera de
+ * ellos. Es la regla del listado de registros, con todo ya leído.
+ */
+export function hiddenFieldIds(
+    fields: ReadonlyArray<{ id: number; slug: string; type: string; config?: Record<string, unknown> | null }>,
+    perms: Pick<RolePermissions, 'fields_hidden'>,
+    who: { role: Role },
+    restricted: ReadonlySet<number>,
+): Set<number> {
+    const ids = new Set<number>([
+        ...fields.filter((f) => perms.fields_hidden.includes(f.slug)).map((f) => f.id),
+        ...guestExtraHidden(fields, who),
+        ...restricted,
+    ]);
+    return withDependentComputed(fields, ids);
 }
 
 /**
@@ -347,6 +402,22 @@ function scopeWith(who: AclSubject, scope: Scope, caps: readonly Capability[]): 
 }
 
 /**
+ * Lo que alguien puede hacer de verdad con los registros de una lista: el
+ * acceso de la lista Y las capacidades de su rol (el API pide las dos).
+ */
+export function actionsWithCapabilities(
+    who: AclSubject,
+    perms: RolePermissions,
+): { view: Scope; create: boolean; edit: Scope; delete: Scope } {
+    return {
+        view: scopeWith(who, perms.view, ['view_records', 'view_own_records']),
+        create: perms.create && canAny(who, ['create_records']),
+        edit: scopeWith(who, perms.edit, ['edit_records', 'edit_own_records']),
+        delete: scopeWith(who, perms.delete, ['delete_records', 'delete_own_records']),
+    };
+}
+
+/**
  * `my_access` de una lista para quien pregunta: lo que ve pero no puede
  * cambiar (C4), lo que no ve (v0.1.470: la ficha no lo cuenta en «Otros
  * campos») y, desde v0.1.525, qué registros ve, crea, cambia y borra: antes
@@ -366,13 +437,12 @@ export function myListAccess(
         hidden_field_slugs: [...new Set(perms.fields_hidden)],
     };
     if (who.role === 'guest') return fields;
-    const edit = scopeWith(who, perms.edit, ['edit_records', 'edit_own_records']);
-    const del = scopeWith(who, perms.delete, ['delete_records', 'delete_own_records']);
+    const { view, create, edit, delete: del } = actionsWithCapabilities(who, perms);
     const doc = edit === 'assigned' || del === 'assigned' ? resolvePermissions(settings) : null;
     return {
         ...fields,
-        view: scopeWith(who, perms.view, ['view_records', 'view_own_records']),
-        create: perms.create && canAny(who, ['create_records']),
+        view,
+        create,
         edit,
         delete: del,
         ...(doc

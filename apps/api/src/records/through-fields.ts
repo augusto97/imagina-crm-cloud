@@ -15,10 +15,9 @@ import { latestApprovalStatuses } from '../approvals/approval-sql';
 import type { Tx } from '../db/client';
 import { lists, records, tenants } from '../db/schema';
 import { parseTenantTimeZone } from '../tenancy/tenant-time-zone.service';
-import { effectivePermissions } from '../lists/list-acl';
-import type { Role } from '@imagina-base/shared';
+import type { ListPermissions, Role } from '@imagina-base/shared';
 import { compileFilterTree, fieldTypedExpr, type FilterableField } from './query-builder';
-import { aclExtras, type AclExtras } from '../lists/list-acl';
+import { aclExtras, explainPermissions, type AclExtras, type AclSubject } from '../lists/list-acl';
 
 /**
  * Campos "a través de una relación" — lookup / rollup (v0.1.170, ADR-S19).
@@ -121,6 +120,32 @@ export function withSystemValues<T extends RowLike>(fields: ReadonlyArray<Pick<F
         for (const f of sys) data[jsonbKeyForField(f.id)] = systemFieldValue(f.type as SystemFieldType, r);
         return { ...r, data };
     });
+}
+
+/**
+ * SEC-36 — La regla de `restrictedFor` con los ajustes de las otras listas ya
+ * leídos (la revisión de accesos la aplica a todas las listas de una vez).
+ */
+export function restrictedThroughFields(
+    plans: readonly ThroughPlan[],
+    settingsById: ReadonlyMap<number, Record<string, unknown>>,
+    viewer: AclSubject,
+    docs?: ReadonlyMap<number, ListPermissions>,
+): Set<number> {
+    const out = new Set<number>();
+    if (viewer.role === 'admin') return out;
+    for (const p of plans) {
+        const settings = settingsById.get(p.otherListId);
+        if (!settings) {
+            out.add(p.field.id);
+            continue;
+        }
+        const { perms } = explainPermissions(settings, viewer, docs?.get(p.otherListId));
+        if (perms.view !== 'all' || (p.targetField && perms.fields_hidden.includes(p.targetField.slug))) {
+            out.add(p.field.id);
+        }
+    }
+    return out;
 }
 
 export class ThroughEngine {
@@ -317,18 +342,7 @@ export class ThroughEngine {
             .from(lists)
             .where(and(eq(lists.tenantId, tenantId), inArray(lists.id, otherIds)));
         const settingsById = new Map(rows.map((r) => [r.id, (r.settings ?? {}) as Record<string, unknown>]));
-        for (const p of plans) {
-            const settings = settingsById.get(p.otherListId);
-            if (!settings) {
-                out.add(p.field.id);
-                continue;
-            }
-            const perms = effectivePermissions(settings, { ...aclExtras(viewer), role: viewer.role, userId: viewer.userId ?? 0 });
-            if (perms.view !== 'all' || (p.targetField && perms.fields_hidden.includes(p.targetField.slug))) {
-                out.add(p.field.id);
-            }
-        }
-        return out;
+        return restrictedThroughFields(plans, settingsById, { ...aclExtras(viewer), role: viewer.role, userId: viewer.userId ?? 0 });
     }
 
     /**

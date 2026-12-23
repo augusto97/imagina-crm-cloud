@@ -1079,6 +1079,13 @@
       "when": 1784486610000,
       "tag": "0153_background_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1784486620000,
+      "tag": "0154_membership_last_seen",
+      "breakpoints": true
     }
   ]
 }

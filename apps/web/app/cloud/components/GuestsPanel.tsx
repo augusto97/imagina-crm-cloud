@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { ArrowUpCircle, FileText, List as ListIcon, Loader2, RotateCw, UserRoundPlus, X } from 'lucide-react';
+import { Link } from 'react-router';
+import { FileText, List as ListIcon, Loader2, RotateCw, ScanEye, UserRoundPlus, X } from 'lucide-react';
 import { GUEST_LEVELS, GUEST_LEVEL_LABELS, type GuestLevel, type GuestSummary, type StaffRole } from '@imagina-base/shared';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { accessReviewHref } from '@/admin/access-review/accessView';
 import { ShareReduced } from '@/admin/guests/GuestAccess';
 import { api as cloudApi, useSession } from '@/cloud/session';
+import { LoadError } from '@/components/LoadError';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +16,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
 import { useRemoveGuest, useResendGuestInvite, useSetListGuestLevel, useSetRecordShareLevel, useWorkspaceGuests } from '@/hooks/useGuests';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 import { ROLE_LABELS } from './MemberControls';
 
@@ -43,11 +47,23 @@ export function GuestsPanel(): JSX.Element {
                 </div>
             </CardHeader>
             <CardContent className="imcrm-space-y-2 imcrm-pt-0">
+                {data.length > 0 && (
+                    <Button asChild variant="outline" size="sm" className="imcrm-gap-1.5 max-sm:imcrm-h-10">
+                        <Link to={accessReviewHref({ tab: 'guests' })} data-testid="guests-review" data-tour="guests-review">
+                            <ScanEye className="imcrm-h-4 imcrm-w-4" aria-hidden />
+                            {__('Revisar accesos')}
+                        </Link>
+                    </Button>
+                )}
                 {guests.isLoading && <div className="imcrm-h-16 imcrm-animate-pulse imcrm-rounded-lg imcrm-bg-muted/40" />}
-                {!guests.isLoading && data.length === 0 && (
-                    <p className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-4 imcrm-py-5 imcrm-text-center imcrm-text-sm imcrm-text-muted-foreground">
-                        {__('Todavía no compartiste nada con personas de afuera.')}
-                    </p>
+                {loadFailed(guests) && <LoadError query={guests} title={__('No se pudieron cargar los invitados')} variant="bare" />}
+                {guests.isSuccess && data.length === 0 && (
+                    <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-4 imcrm-py-5 imcrm-text-center">
+                        <p className="imcrm-text-sm imcrm-font-medium">{__('Todavía no compartiste nada con personas de afuera')}</p>
+                        <p className="imcrm-mx-auto imcrm-mt-1 imcrm-max-w-md imcrm-text-xs imcrm-text-muted-foreground">
+                            {__('Abre una lista o un registro, toca «Compartir» y escribe el correo de la persona.')}
+                        </p>
+                    </div>
                 )}
                 {data.length > 0 && (
                     <ul className="imcrm-space-y-2">
@@ -68,7 +84,7 @@ function LevelSelect({ value, onChange, label, disabled }: { value: GuestLevel; 
             value={value}
             disabled={disabled}
             onChange={(e) => onChange(e.target.value as GuestLevel)}
-            className="imcrm-h-7 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-1.5 imcrm-text-xs"
+            className="imcrm-h-8 imcrm-shrink-0 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-pl-2 imcrm-pr-7 imcrm-text-xs max-sm:imcrm-h-10"
             data-testid="guest-level-select"
         >
             {GUEST_LEVELS.map((l) => (
@@ -93,6 +109,17 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
 
     const fail = (err: unknown, fallback: string): void => {
         toast.error(fallback, err instanceof Error ? err.message : undefined);
+    };
+
+    const unshareRecord = async (r: GuestSummary['records'][number]): Promise<void> => {
+        if (!(await confirm(unshareQuestion(guest.name, r.title)))) return;
+        setRecordLevel.mutate(
+            { list: r.list_id, recordId: r.record_id, shareId: r.share_id, level: null },
+            {
+                onSuccess: () => toast.success(sprintf(__('%1$s ya no ve «%2$s».'), guest.name, r.title)),
+                onError: (e) => fail(e, __('No se pudo quitar.')),
+            },
+        );
     };
 
     const removeAll = async (): Promise<void> => {
@@ -143,7 +170,7 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
         <li data-testid="guest-row" data-email={guest.email} className="imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-p-3">
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2.5">
                 <Avatar name={guest.name} />
-                <div className="imcrm-min-w-0 imcrm-flex-1">
+                <div className="imcrm-min-w-0 imcrm-flex-1 imcrm-basis-44">
                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5 imcrm-text-sm imcrm-font-medium">
                         <span className="imcrm-truncate">{guest.name}</span>
                         <Badge variant="secondary" className="imcrm-px-1.5 imcrm-py-0 imcrm-text-[10px]">
@@ -157,7 +184,7 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
                     </div>
                     <div className="imcrm-truncate imcrm-text-xs imcrm-text-muted-foreground">{guest.email}</div>
                 </div>
-                <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
+                <div className="imcrm-ml-auto imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-justify-end imcrm-gap-1.5">
                     {guest.pending && (
                         <Button
                             variant="ghost"
@@ -170,8 +197,7 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
                             {resend.isSuccess ? __('Reenviada') : __('Reenviar')}
                         </Button>
                     )}
-                    <label className="imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-text-muted-foreground" title={__('Ocupa un usuario de tu plan')}>
-                        <ArrowUpCircle className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
+                    <label className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-text-muted-foreground" title={__('Ocupa un usuario de tu plan')}>
                         <select
                             aria-label={sprintf(__('Pasar a %s a miembro'), guest.name)}
                             value={promoteRole}
@@ -182,7 +208,7 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
                                 setPromoteRole(r);
                                 if (r) void promote(r);
                             }}
-                            className="imcrm-h-8 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-px-1.5 imcrm-text-xs"
+                            className="imcrm-h-8 imcrm-w-full imcrm-min-w-0 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-background imcrm-pl-2 imcrm-pr-7 imcrm-text-xs max-sm:imcrm-h-10"
                         >
                             <option value="">{__('Pasar a miembro…')}</option>
                             {(['viewer', 'agent', 'manager'] as StaffRole[]).map((r) => (
@@ -196,28 +222,31 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
                         type="button"
                         onClick={() => void removeAll()}
                         aria-label={sprintf(__('Quitar a %s'), guest.name)}
-                        className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-destructive/10 hover:imcrm-text-destructive"
+                        title={__('Quitar con todo lo compartido')}
+                        className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-destructive/10 hover:imcrm-text-destructive max-sm:imcrm-h-10 max-sm:imcrm-w-10"
                     >
                         {remove.isPending ? <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> : <X className="imcrm-h-4 imcrm-w-4" />}
                     </button>
                 </div>
             </div>
             <p className="imcrm-mt-2 imcrm-text-xs imcrm-text-muted-foreground">
-                {sprintf(
-                    __('%1$s y %2$s compartidos'),
-                    sprintf(_n('%d lista', '%d listas', guest.lists.length), guest.lists.length),
-                    sprintf(_n('%d registro', '%d registros', guest.records.length), guest.records.length),
-                )}
+                {guest.lists.length + guest.records.length === 0
+                    ? __('Hoy no tiene nada compartido.')
+                    : sprintf(
+                          __('%1$s y %2$s compartidos'),
+                          sprintf(_n('%d lista', '%d listas', guest.lists.length), guest.lists.length),
+                          sprintf(_n('%d registro', '%d registros', guest.records.length), guest.records.length),
+                      )}
             </p>
             {(guest.lists.length > 0 || guest.records.length > 0) && (
                 <ul className="imcrm-mt-1.5 imcrm-space-y-1">
                     {guest.lists.map((l) => (
-                        <GuestListShareRow key={`l-${l.list_id}`} guestId={guest.user_id} share={l} />
+                        <GuestListShareRow key={`l-${l.list_id}`} guestId={guest.user_id} guestName={guest.name} share={l} />
                     ))}
                     {guest.records.map((r) => (
-                        <li key={`r-${r.share_id}`} className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm" data-testid="guest-record-share">
+                        <li key={`r-${r.share_id}`} className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-end imcrm-gap-x-2 imcrm-gap-y-1 imcrm-text-sm" data-testid="guest-record-share">
                             <FileText className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
-                            <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">
+                            <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-basis-40 imcrm-truncate">
                                 <a href={`#/lists/${r.list_slug}/records/${r.record_id}`} className="hover:imcrm-underline">
                                     {r.title}
                                 </a>
@@ -237,13 +266,8 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
                             <button
                                 type="button"
                                 aria-label={sprintf(__('Dejar de compartir «%s»'), r.title)}
-                                onClick={() =>
-                                    setRecordLevel.mutate(
-                                        { list: r.list_id, recordId: r.record_id, shareId: r.share_id, level: null },
-                                        { onError: (e) => fail(e, __('No se pudo quitar.')) },
-                                    )
-                                }
-                                className="imcrm-inline-flex imcrm-h-7 imcrm-w-7 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-text-destructive"
+                                onClick={() => void unshareRecord(r)}
+                                className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-destructive/10 hover:imcrm-text-destructive max-sm:imcrm-h-10 max-sm:imcrm-w-10"
                             >
                                 <X className="imcrm-h-3.5 imcrm-w-3.5" />
                             </button>
@@ -255,22 +279,39 @@ function GuestRow({ guest }: { guest: GuestSummary }): JSX.Element {
     );
 }
 
+/** La pregunta antes de dejar de compartir algo con alguien de afuera. */
+function unshareQuestion(who: string, what: string): Parameters<ReturnType<typeof useConfirm>>[0] {
+    return {
+        title: sprintf(__('¿Dejar de compartir «%1$s» con %2$s?'), what, who),
+        description: __('Deja de verlo al instante. Puedes volver a compartirlo cuando quieras.'),
+        confirmLabel: __('Dejar de compartir'),
+        destructive: true,
+    };
+}
+
 function GuestListShareRow({
     guestId,
+    guestName,
     share,
 }: {
     guestId: number;
+    guestName: string;
     share: GuestSummary['lists'][number];
 }): JSX.Element {
     const setLevel = useSetListGuestLevel(share.list_id);
+    const confirm = useConfirm();
     const toast = useToast();
+    const unshare = async (): Promise<void> => {
+        if (!(await confirm(unshareQuestion(guestName, share.list_name)))) return;
+        setLevel.mutate({ userId: guestId, level: null }, { onError: fail, onSuccess: () => toast.success(sprintf(__('%1$s ya no ve «%2$s».'), guestName, share.list_name)) });
+    };
     const fail = (err: unknown): void => {
         toast.error(__('No se pudo cambiar el acceso.'), err instanceof Error ? err.message : undefined);
     };
     return (
-        <li className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm" data-testid="guest-list-share">
+        <li className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-end imcrm-gap-x-2 imcrm-gap-y-1 imcrm-text-sm" data-testid="guest-list-share">
             <ListIcon className="imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-muted-foreground" aria-hidden />
-            <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-truncate">
+            <span className="imcrm-min-w-0 imcrm-flex-1 imcrm-basis-40 imcrm-truncate">
                 <a href={`#/lists/${share.list_slug}/records`} className="hover:imcrm-underline">
                     {share.list_name}
                 </a>
@@ -284,8 +325,8 @@ function GuestListShareRow({
             <button
                 type="button"
                 aria-label={sprintf(__('Dejar de compartir «%s»'), share.list_name)}
-                onClick={() => setLevel.mutate({ userId: guestId, level: null }, { onError: fail })}
-                className="imcrm-inline-flex imcrm-h-7 imcrm-w-7 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-text-destructive"
+                onClick={() => void unshare()}
+                className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-md imcrm-text-muted-foreground hover:imcrm-bg-destructive/10 hover:imcrm-text-destructive max-sm:imcrm-h-10 max-sm:imcrm-w-10"
             >
                 <X className="imcrm-h-3.5 imcrm-w-3.5" />
             </button>

@@ -4,6 +4,7 @@ import type { Team, TeamMember } from '@imagina-base/shared';
 
 import { IconCatalogPicker } from '@/admin/lists/IconCatalogPicker';
 import { TeamGlyph } from '@/components/fields/TeamChip';
+import { LoadError } from '@/components/LoadError';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,6 +19,7 @@ import { useCreateTeam, useDeleteTeam, useTeams, useUpdateTeam } from '@/hooks/u
 import { useWpUsersSearch } from '@/hooks/useWpUsers';
 import { ApiError } from '@/lib/api';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 /**
@@ -98,7 +100,9 @@ export function TeamsPanel(): JSX.Element {
 
                 {teams.isLoading && <div className="imcrm-h-24 imcrm-animate-pulse imcrm-rounded-lg imcrm-bg-muted/40" />}
 
-                {!teams.isLoading && list.length === 0 && (
+                {loadFailed(teams) && <LoadError query={teams} title={__('No se pudieron cargar los equipos')} variant="bare" />}
+
+                {teams.isSuccess && list.length === 0 && (
                     <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-4 imcrm-py-8 imcrm-text-center">
                         <p className="imcrm-text-sm imcrm-font-medium">{__('Todavía no hay equipos')}</p>
                         <p className="imcrm-mx-auto imcrm-mt-1 imcrm-max-w-md imcrm-text-xs imcrm-text-muted-foreground">
@@ -304,7 +308,7 @@ function TeamEditor({ team, onClose }: { team: Team | null; onClose: () => void 
                                                 setMembers((prev) => prev.map((x) => (x.user_id === m.user_id ? { ...x, is_lead: !x.is_lead } : x)))
                                             }
                                             className={cn(
-                                                'imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[11px]',
+                                                'imcrm-inline-flex imcrm-h-8 imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-rounded imcrm-px-1.5 imcrm-text-[11px] max-sm:imcrm-h-10',
                                                 m.is_lead
                                                     ? 'imcrm-bg-warning/15 imcrm-font-medium imcrm-text-foreground'
                                                     : 'imcrm-text-muted-foreground hover:imcrm-bg-accent',
@@ -318,7 +322,7 @@ function TeamEditor({ team, onClose }: { team: Team | null; onClose: () => void 
                                         <button
                                             type="button"
                                             onClick={() => setMembers((prev) => prev.filter((x) => x.user_id !== m.user_id))}
-                                            className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                                            className="imcrm-inline-flex imcrm-h-8 imcrm-w-8 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground max-sm:imcrm-h-10 max-sm:imcrm-w-10"
                                             aria-label={sprintf(__('Quitar a %s'), m.name)}
                                             title={__('Quitar del equipo')}
                                         >

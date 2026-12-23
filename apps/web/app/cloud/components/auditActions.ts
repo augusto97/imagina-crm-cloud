@@ -124,6 +124,9 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'guest.unshare': { text: 'le quitó el acceso al invitado' },
     'guest.remove': { text: 'quitó al invitado', danger: true },
     'guest.promote': { text: 'pasó a miembro al invitado' },
+    // Revisión de accesos.
+    'access.person_change': { text: 'cambió el acceso de una persona a la lista' },
+    'access.export': { text: 'descargó la revisión de accesos' },
     'member.invite_resend': { text: 'reenvió la invitación a' },
     // SEC-46 — el operador de la plataforma (soporte) quitó el segundo factor.
     'user.two_factor_reset': { text: 'quitó la verificación en dos pasos de', danger: true },

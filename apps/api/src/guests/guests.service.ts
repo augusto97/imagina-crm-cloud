@@ -24,6 +24,7 @@ import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { RecordsService, type Actor } from '../records/records.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
+import { dropPersonListAccess, removeGuestIfNoAccess } from './guest-access-tx';
 import { resolveShares } from './guest-shares';
 
 /**
@@ -335,7 +336,7 @@ export class GuestsService {
                 .limit(1);
             if (!m || m.role !== 'guest') throw guestNotFound();
             await tx.delete(recordShares).where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.userId, guestId)));
-            await this.dropListAccessInTx(tx, tenantId, guestId);
+            await dropPersonListAccess(tx, tenantId, guestId);
             await tx.delete(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, guestId)));
             return m.email;
         });
@@ -490,48 +491,9 @@ export class GuestsService {
         });
     }
 
-    /** Saca al invitado de todas las listas que tenía compartidas (dentro del tx). */
-    private async dropListAccessInTx(tx: Tx, tenantId: number, guestId: number): Promise<void> {
-        const key = String(guestId);
-        const rows = await tx
-            .select({ id: lists.id, settings: lists.settings })
-            .from(lists)
-            .where(and(eq(lists.tenantId, tenantId), sql`${lists.settings} -> 'permissions' -> 'users' ? ${key}`));
-        for (const l of rows) {
-            const settings = (l.settings ?? {}) as Record<string, unknown>;
-            const doc = resolvePermissions(settings);
-            const users = { ...doc.users };
-            delete users[key];
-            await tx
-                .update(lists)
-                .set({ settings: { ...settings, permissions: { ...doc, users } }, updatedAt: new Date() })
-                .where(and(eq(lists.tenantId, tenantId), eq(lists.id, l.id)));
-        }
-    }
-
     /** Sin ninguna lista ni registro compartido, el invitado sale de la empresa. */
     private async cleanupIfNoAccess(tenantId: number, guestId: number): Promise<void> {
-        await this.tenantDb.withTenant(tenantId, async (tx) => {
-            const [m] = await tx
-                .select({ role: memberships.role })
-                .from(memberships)
-                .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, guestId)))
-                .limit(1);
-            if (m?.role !== 'guest') return;
-            const [{ n } = { n: 0 }] = await tx
-                .select({ n: sql<number>`count(*)::int` })
-                .from(recordShares)
-                .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.userId, guestId)));
-            if (n > 0) return;
-            const key = String(guestId);
-            const [withList] = await tx
-                .select({ id: lists.id })
-                .from(lists)
-                .where(and(eq(lists.tenantId, tenantId), sql`${lists.settings} -> 'permissions' -> 'users' ? ${key}`))
-                .limit(1);
-            if (withList) return;
-            await tx.delete(memberships).where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, guestId)));
-        });
+        await this.tenantDb.withTenant(tenantId, (tx) => removeGuestIfNoAccess(tx, tenantId, guestId));
     }
 
     private async assertGuest(tenantId: number, userId: number): Promise<void> {

@@ -203,6 +203,7 @@ export * from './zip-files';
 export * from './schemas/team';
 export * from './schemas/custom-role';
 export * from './schemas/guest';
+export * from './schemas/access-review';
 export * from './schemas/booking';
 export * from './schemas/booking-slots';
 export * from './schemas/disposable-email';

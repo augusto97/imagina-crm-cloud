@@ -79,6 +79,7 @@ import {
     effectivePermissions,
     guestExtraHidden,
     sharesInList,
+    hiddenFieldIds,
     hiddenFieldsFor,
     listRowInScope,
     scopeWhere,
@@ -3417,14 +3418,7 @@ function hiddenKeysWithDerived(
     actor: Actor,
     restricted: ReadonlySet<number>,
 ): Set<string> {
-    const slugs = hiddenFieldsFor(settings, actor);
-    const ids = new Set([
-        ...fields.filter((f) => slugs.has(f.slug)).map((f) => f.id),
-        ...restricted,
-        // C3 — un invitado no ve las relaciones.
-        ...guestExtraHidden(fields, actor),
-    ]);
-    return new Set([...withDependentComputed(fields, ids)].map((id) => jsonbKeyForField(id)));
+    return new Set([...hiddenFieldIds(fields, effectivePermissions(settings, actor), actor, restricted)].map((id) => jsonbKeyForField(id)));
 }
 
 /** Devuelve el record sin las claves de datos ocultas para el rol. */
