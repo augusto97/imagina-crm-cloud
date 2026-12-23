@@ -43,11 +43,12 @@ kill_group() {
     f="$LOGS/$1.pid"
     [ -f "$f" ] || return 0
     pid=$(cat "$f")
-    kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+    # Sin `--`: el `kill` de sh (dash) no lo entiende y no mataba al grupo.
+    kill -TERM "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
     # Vite puede quedar vivo tras el TERM (espera a que cierren sus conexiones):
     # seguía sirviendo el front de la copia anterior en el mismo puerto.
-    for _ in 1 2 3 4 5 6; do kill -0 -- "-$pid" 2>/dev/null || break; sleep 0.5; done
-    kill -KILL -- "-$pid" 2>/dev/null || true
+    for _ in 1 2 3 4 5 6; do kill -0 "-$pid" 2>/dev/null || break; sleep 0.5; done
+    kill -KILL "-$pid" 2>/dev/null || true
     rm -f "$f"
 }
 
