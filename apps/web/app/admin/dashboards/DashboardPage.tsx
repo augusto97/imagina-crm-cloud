@@ -9,6 +9,8 @@ import { dashboardDefaultScope, dashboardStyleOf, dashboardStyleOptionsOf, type 
 import { WidgetExportMenu } from '@/admin/dashboards/widgets/WidgetExportMenu';
 import { WidgetRenderer } from '@/admin/dashboards/widgets/WidgetRenderer';
 import { isReadyCompare, widgetCompareOf } from '@/admin/dashboards/widgets/compareView';
+import { PresenceAvatars } from '@/admin/presence/PresenceAvatars';
+import { namesText } from '@/admin/presence/presenceText';
 import { DATE_RANGE_PRESETS } from '@/admin/records/dateRangePresets';
 import { PortalPageSettingsButton } from '@/admin/lists/portal-template-editor/PortalPageSettings';
 
@@ -52,6 +54,7 @@ import {
     readPageSettings,
     type PortalPageSettings,
 } from '@/lib/blockStyle';
+import { EDITING_CONTENT, usePresence } from '@/lib/presence/usePresence';
 import { useTheme } from '@/lib/theme';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -239,6 +242,9 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     // tiene (manda sobre el tema), y si no el tema activo.
     const themeDark = useTheme().resolved === 'dark';
     const [tvMode, setTvMode] = useState(false);
+    // ADR-S128 — entre quienes pueden cambiarlo: quién más lo tiene abierto y quién lo está editando.
+    const others = usePresence(canEdit && !tvMode ? { type: 'dashboard', dashboard_id: id } : null, editMode ? EDITING_CONTENT : undefined);
+    const alsoEditing = others.filter((p) => p.editing.length > 0);
     useEffect(() => {
         const onChange = (): void => setTvMode(document.fullscreenElement === rootRef.current);
         document.addEventListener('fullscreenchange', onChange);
@@ -576,6 +582,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                         </Button>
                     ) : (
                         <>
+                            <PresenceAvatars people={others} />
                             {!editing && canManage && (
                                 <Button
                                     variant="outline"
@@ -732,6 +739,16 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                     <Move className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-primary" />
                     <span className="imcrm-min-w-0 imcrm-flex-1">
                         {__('Estás editando: arrastra un widget por su título para moverlo, agrándalo desde la esquina y pasa el mouse para editarlo o quitarlo. Los cambios se guardan solos.')}
+                        {alsoEditing.length > 0 && (
+                            <span className="imcrm-block imcrm-font-medium imcrm-text-foreground" data-testid="presence-dashboard-note">
+                                {sprintf(
+                                    alsoEditing.length === 1
+                                        ? /* translators: %s: nombre */ __('%s también lo está editando ahora: sus cambios se juntan con los tuyos.')
+                                        : /* translators: %s: nombres */ __('%s también lo están editando ahora: sus cambios se juntan con los tuyos.'),
+                                    namesText(alsoEditing),
+                                )}
+                            </span>
+                        )}
                     </span>
                 </div>
             )}

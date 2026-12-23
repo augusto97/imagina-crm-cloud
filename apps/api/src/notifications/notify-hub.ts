@@ -54,6 +54,22 @@ export type NotifyEvent =
       }
     | {
           /**
+           * ADR-S128 — al EDITAR un comentario se nombró a alguien más: les
+           * llega la mención sólo a los que se sumaron. No es un comentario
+           * nuevo (ni para quien sigue el registro ni para lo automático).
+           */
+          type: 'comment_mention';
+          tenantId: number;
+          listId: number;
+          recordId: number;
+          actorId: number;
+          body: string;
+          commentId: number;
+          mentioned: number[];
+          mentionedTeams: Array<{ teamId: number; name: string; userIds: number[] }>;
+      }
+    | {
+          /**
            * El CLIENTE creó un registro desde su portal (abrió un ticket): se
            * avisa a quienes siguen SU registro (el del portal).
            */

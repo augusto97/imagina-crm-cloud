@@ -73,6 +73,7 @@ import { RetentionModule } from './retention/retention.module';
 import { DocumentsModule } from './documents/documents.module';
 import { SignaturesModule } from './signatures/signatures.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { PresenceModule } from './realtime/presence/presence.module';
 import { RecordChangeHubModule } from './records/record-change-hub';
 import { EventWebhookHubModule } from './event-webhooks/event-hub';
 import { EventWebhooksModule } from './event-webhooks/event-webhooks.module';
@@ -118,6 +119,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         MailModule,
         ObservabilityModule,
         RealtimeModule,
+        PresenceModule,
         AuditModule,
         // C1 — equipos (global: ACL, avisos, «Mi trabajo», import/export).
         TeamsModule,

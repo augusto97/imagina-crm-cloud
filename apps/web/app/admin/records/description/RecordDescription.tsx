@@ -1,13 +1,17 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { JSONContent } from '@tiptap/react';
 import { AlignLeft, Check, Dot, Loader2 } from 'lucide-react';
+import { PRESENCE_DESCRIPTION, type RichDoc } from '@imagina-base/shared';
 
+import { useDescriptionMentions } from '@/admin/comments/useMissedMentions';
 import { Button } from '@/components/ui/button';
 import { useListFeatures } from '@/hooks/useListFeatures';
 import { useRecordDescription } from '@/hooks/useRecordDescription';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
+import { DescriptionBusyNotice } from '../presence/PresenceMark';
+import { useEditPresence, useOpenRecord } from '../presence/RecordPresence';
 import { DescriptionConflictNotice } from './DescriptionConflictNotice';
 import type { DescriptionDraft } from './descriptionDraft';
 
@@ -58,6 +62,9 @@ export function RecordDescription({
     const features = useListFeatures(listKey);
     const server = data ?? null;
     const { sync, mark, adopt, unsavedDoc, dirty, epoch, state } = draft;
+    // ADR-S128 — quién más la está editando: se dice ANTES de escribir encima.
+    const presence = useEditPresence(PRESENCE_DESCRIPTION);
+    const [focused, setFocused] = useState(false);
 
     /**
      * Lo que llega del servidor (la primera carga, el refresco de un dato
@@ -72,15 +79,22 @@ export function RecordDescription({
         if (sync(server)) setReseed((n) => n + 1);
     }, [server, isLoading, dirty, epoch, sync]);
 
+    // ADR-S128 — mencionó a alguien que no puede ver el registro: se dice al escribirlo.
+    const checkMentions = useDescriptionMentions(useOpenRecord()?.listId, recordId);
+    const savedDoc = useRef(server);
+    savedDoc.current = server;
+
     const handleChange = useCallback(
         (doc: JSONContent | null, fromUser: boolean) => {
             // Normalización del editor al cargar (no la escribió nadie): se
             // adopta como nueva referencia y NO se guarda — sin esto, abrir
             // una ficha mandaba `null` y BORRABA la descripción que había.
-            if (fromUser) mark(doc);
-            else adopt(doc);
+            if (fromUser) {
+                mark(doc);
+                checkMentions(doc as RichDoc | null, savedDoc.current);
+            } else adopt(doc);
         },
-        [mark, adopt],
+        [mark, adopt, checkMentions],
     );
 
     // Sola, avisa «Guardado» recién cuando guardó algo.
@@ -123,6 +137,7 @@ export function RecordDescription({
                         {status.text}
                     </span>
                 )}
+                {editable && draft.conflict === null && <DescriptionBusyNotice people={presence.others} mine={focused || dirty} />}
                 {draft.error !== null && draft.conflict === null && (
                     <span className="imcrm-text-[11px] imcrm-text-destructive" role="alert">
                         {__('No se pudo guardar')}: {draft.error}
@@ -141,18 +156,29 @@ export function RecordDescription({
                 <div className="imcrm-h-16 imcrm-animate-pulse imcrm-rounded-md imcrm-bg-muted/60" />
             ) : (
                 <Suspense fallback={<div className="imcrm-h-16" />}>
-                    <DescriptionEditor
-                        key={`${recordId}:${epoch}`}
-                        value={pending !== undefined ? pending : (server as JSONContent | null)}
-                        reseed={reseed}
-                        editable={editable}
-                        listSlug={listSlug ?? (typeof listKey === 'string' ? listKey : undefined)}
-                        recordId={recordId}
-                        aiListKey={listKey}
-                        allowSubtasks={features?.subtasks ?? true}
-                        onChange={handleChange}
-                        onBlurFlush={draft.auto ? () => void draft.flush() : undefined}
-                    />
+                    <div
+                        onFocus={(e) => {
+                            presence.bind.onFocus?.(e);
+                            setFocused(true);
+                        }}
+                        onBlur={() => {
+                            presence.bind.onBlur?.();
+                            setFocused(false);
+                        }}
+                    >
+                        <DescriptionEditor
+                            key={`${recordId}:${epoch}`}
+                            value={pending !== undefined ? pending : (server as JSONContent | null)}
+                            reseed={reseed}
+                            editable={editable}
+                            listSlug={listSlug ?? (typeof listKey === 'string' ? listKey : undefined)}
+                            recordId={recordId}
+                            aiListKey={listKey}
+                            allowSubtasks={features?.subtasks ?? true}
+                            onChange={handleChange}
+                            onBlurFlush={draft.auto ? () => void draft.flush() : undefined}
+                        />
+                    </div>
                 </Suspense>
             )}
         </section>

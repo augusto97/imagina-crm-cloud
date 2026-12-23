@@ -60,6 +60,21 @@ export const commentNotNotifiedSchema = z.object({
 });
 export type CommentNotNotified = z.infer<typeof commentNotNotifiedSchema>;
 
+/**
+ * ADR-S128 — A quién no le llegaría una mención en ESTE registro, para decirlo
+ * en las sugerencias de «@» antes de elegir (y al escribir en la descripción).
+ * Sólo lo pide el equipo: a una persona invitada no se le cuentan los permisos.
+ */
+export const mentionAccessSchema = z.object({
+    /** Personas de la empresa (o invitadas) que no pueden ver el registro. */
+    blocked_user_ids: z.array(idSchema),
+    /** Las personas invitadas (lo vean o no): lo interno del equipo no les llega. */
+    guest_ids: z.array(idSchema),
+    /** De cada equipo con alguien que no lo ve, cuántas personas (sin contarte). */
+    teams: z.array(z.object({ id: idSchema, missing: z.number().int().positive(), total: z.number().int().positive() })),
+});
+export type MentionAccess = z.infer<typeof mentionAccessSchema>;
+
 export const commentSchema = z.object({
     id: idSchema,
     list_id: idSchema,
@@ -100,7 +115,7 @@ export const commentSchema = z.object({
     assigned_to: idSchema.nullable().default(null),
     resolved_at: isoDateTimeSchema.nullable().default(null),
     resolved_by: z.number().int().nonnegative().nullable().default(null),
-    /** v0.1.525 — sólo en la respuesta de PUBLICAR, para quien lo escribió (nunca en el listado). */
+    /** v0.1.525 — sólo en la respuesta de publicar o editar, para quien lo escribió (nunca en el listado). */
     not_notified: z.array(commentNotNotifiedSchema).optional(),
 });
 export type CommentDto = z.infer<typeof commentSchema>;

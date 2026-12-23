@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { COMMENT_PARAM } from '@/admin/comments/commentFocus';
 import { ArrowLeft, Loader2, Paintbrush, Trash2 } from 'lucide-react';
-import { readRecordStyle, readUnplacedFieldsOpen, unplacedLayoutFields, type AutoLayoutFlavor, type LayoutSection, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
+import { PRESENCE_DESCRIPTION, readRecordStyle, readUnplacedFieldsOpen, unplacedLayoutFields, type AutoLayoutFlavor, type LayoutSection, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
 
 import { useContainerWidth } from '@/admin/dashboards/widgets/useContainerWidth';
 import { Button } from '@/components/ui/button';
@@ -33,6 +33,7 @@ import { RecordAgentRuns, RecordAiSummaryCard } from '@/admin/records/ai/RecordA
 import { useDescriptionDraft } from '../description/descriptionDraft';
 import { RecordDuplicateBanner } from '../duplicates/DuplicateHints';
 import { PendingUploadsProvider, usePendingUploads } from '../pendingUploads';
+import { usePendingPresence } from '../presence/RecordPresence';
 import type { SaveState } from '../saveQueue';
 import { lockedReasonsFor, recordGoneInSource, useStoreRules } from '../storeRules';
 import { LayoutBlockView } from './LayoutBlocks';
@@ -130,6 +131,8 @@ export function RecordLayoutView({
     const recordTitle = recordTitleFor(fields, record.fields) ?? sprintf(__('Registro #%d'), record.id);
     const save = useRecordAutosave(list.id, record, recordTitle, fields);
     const description = useDescriptionDraft(list.slug, record.id, { auto: true, title: recordTitle });
+    // ADR-S128 — lo que todavía no terminó de guardarse cuenta como «editando».
+    usePendingPresence(description.dirty ? [PRESENCE_DESCRIPTION] : []);
     const uploads = usePendingUploads();
     const confirm = useConfirm();
     const toast = useToast();

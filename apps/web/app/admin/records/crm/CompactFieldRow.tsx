@@ -32,6 +32,8 @@ import { isUnreadNumber } from '@/lib/numberText';
 
 import { FieldValueDisplay } from './FieldValueDisplay';
 import { ButtonFieldControl } from '../buttons/ButtonFieldControl';
+import { PresenceMark } from '../presence/PresenceMark';
+import { useEditPresence } from '../presence/RecordPresence';
 import { isCheckedValue } from '../renderCellValue';
 
 interface CompactFieldRowProps {
@@ -117,6 +119,8 @@ export function CompactFieldRow({
     const shownError = editing && isUnreadNumber(field.type, value) ? undefined : error;
     const { ref: controlRef, errorId } = useFieldError<HTMLDivElement>(shownError);
     const labelId = `${errorId}-label`;
+    // ADR-S128 — quién más está editando este campo (sólo en un registro abierto).
+    const presence = useEditPresence(recordId === undefined ? undefined : field.id);
     // v0.1.525 — El cuadro se desmonta en el tick SIGUIENTE: hacerlo en medio
     // del `blur` borraba el punto de partida del Tab y el foco saltaba al
     // principio del panel («Cerrar») en vez de ir al campo que sigue. Con Enter
@@ -215,14 +219,17 @@ export function CompactFieldRow({
                 currentValue={value}
                 canRestore={history.canRestore && !isReadOnly}
                 onRestored={history.onRestored}
+                // Con mouse flota sobre el final de la etiqueta: su hueco
+                // vacío partía nombres cortos («Estima-ción»).
+                className={property ? '[@media(hover:hover)]:imcrm-absolute [@media(hover:hover)]:imcrm-right-0 [@media(hover:hover)]:imcrm-top-0 [@media(hover:hover)]:imcrm-bg-accent' : undefined}
             />
         ) : null;
 
     if (property) {
         return (
             <div className="imcrm-prop" data-prop={field.slug} data-type={field.type}>
-                <div className={cn('imcrm-prop-row imcrm-group imcrm-rounded-md imcrm-px-2 imcrm-py-1.5 imcrm-transition-colors hover:imcrm-bg-accent/50', editing && 'imcrm-bg-accent/40')}>
-                    <div className="imcrm-flex imcrm-min-w-0 imcrm-items-start imcrm-gap-1">
+                <div className={cn('imcrm-prop-row imcrm-group imcrm-rounded-md imcrm-px-2 imcrm-py-1.5 imcrm-transition-colors hover:imcrm-bg-accent/50', editing && 'imcrm-bg-accent/40', presence.others.length > 0 && 'imcrm-ring-1 imcrm-ring-inset imcrm-ring-primary/40')}>
+                    <div className="imcrm-relative imcrm-flex imcrm-min-w-0 imcrm-items-start imcrm-gap-1">
                         <label
                             id={labelId}
                             htmlFor={`field-${field.id}`}
@@ -233,9 +240,10 @@ export function CompactFieldRow({
                             <span className="imcrm-truncate">{field.label}</span>
                             {field.is_required && <span className="imcrm-text-destructive">*</span>}
                         </label>
+                        <PresenceMark people={presence.others} className="imcrm-pt-[3px]" />
                         {historyButton}
                     </div>
-                    <div ref={controlRef} role="group" aria-labelledby={labelId} className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
+                    <div ref={controlRef} {...presence.bind} role="group" aria-labelledby={labelId} className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-1">
                         {control}
                         {shownError !== undefined && <span id={errorId} role="alert" className="imcrm-text-xs imcrm-text-destructive">{shownError}</span>}
                     </div>
@@ -254,6 +262,7 @@ export function CompactFieldRow({
                 'sm:imcrm-flex-row sm:imcrm-items-start sm:imcrm-gap-3',
                 'hover:imcrm-bg-accent/30 imcrm-transition-colors',
                 editing && 'imcrm-bg-accent/20',
+                presence.others.length > 0 && 'imcrm-rounded-md imcrm-ring-1 imcrm-ring-inset imcrm-ring-primary/40',
             )}
         >
             <div
@@ -281,10 +290,11 @@ export function CompactFieldRow({
                     <span className="imcrm-truncate">{field.label}</span>
                     {field.is_required && <span className="imcrm-text-destructive">*</span>}
                 </label>
+                <PresenceMark people={presence.others} />
                 {historyButton}
             </div>
 
-            <div ref={controlRef} role="group" aria-labelledby={labelId} className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-1">
+            <div ref={controlRef} {...presence.bind} role="group" aria-labelledby={labelId} className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col imcrm-gap-1">
                 {control}
                 {shownError !== undefined && (
                     <span id={errorId} role="alert" className="imcrm-text-xs imcrm-text-destructive">{shownError}</span>

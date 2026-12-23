@@ -53,6 +53,7 @@ export * from './schemas/view';
 export * from './schemas/bootstrap';
 export * from './schemas/slug-check';
 export * from './schemas/realtime';
+export * from './schemas/presence';
 export * from './schemas/comment';
 export * from './schemas/activity';
 export * from './schemas/aggregate';

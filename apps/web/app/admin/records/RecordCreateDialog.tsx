@@ -377,7 +377,6 @@ export function RecordCreateDialog({
                                             fallback={__('Nuevo registro')}
                                             editable={!titleReadonly}
                                             autoFocus={!titleReadonly}
-                                            className="imcrm--ml-1.5"
                                         />
                                     </div>
                                 </SheetTitle>

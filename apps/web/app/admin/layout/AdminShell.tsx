@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { AccessDialogHost } from '@/admin/comments/AccessDialogHost';
 import { AssistantPanelHost } from '@/admin/assistant/AssistantPanelHost';
 import { AccessBanner } from '@/admin/layout/AccessBanner';
 import { EmailVerifyBanner } from '@/admin/layout/EmailVerifyBanner';
@@ -179,6 +180,7 @@ export function AdminShell(): JSX.Element {
             <WhatsNewHost />
             {/* v0.1.505 (I13) — «Mejorar plan» en el momento (se carga a pedido). */}
             <UpgradeHost />
+            <AccessDialogHost />
             <Suspense fallback={null}>
                 <HelpCenter onShowShortcuts={openShortcuts} />
             </Suspense>

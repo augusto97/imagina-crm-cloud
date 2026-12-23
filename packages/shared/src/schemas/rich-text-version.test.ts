@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { richDocVersion, updateRecordDescriptionSchema, type RichDoc } from './rich-text';
+import { richDocToPlainText, richDocVersion, updateRecordDescriptionSchema, type RichDoc } from './rich-text';
 
 const doc = (text: string): RichDoc => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 
@@ -22,5 +22,17 @@ describe('richDocVersion (v0.1.525)', () => {
     it('viaja en el cuerpo del guardado (opcional)', () => {
         expect(updateRecordDescriptionSchema.parse({ description: null })).toEqual({ description: null });
         expect(updateRecordDescriptionSchema.parse({ description: null, base_version: 'empty' }).base_version).toBe('empty');
+    });
+});
+
+describe('richDocToPlainText', () => {
+    it('las menciones salen con su nombre (el resumen decía «Coordinar con y con»)', () => {
+        const text = (t: string): RichDoc => ({ type: 'text', text: t }) as RichDoc;
+        const node = (type: string, label?: string): RichDoc => ({ type, attrs: { id: 5, ...(label !== undefined ? { label } : {}) } }) as RichDoc;
+        const d = {
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [text('Con '), node('mentionUser', 'Ana Ruiz'), text(' y '), node('mentionTeam', '@Ventas'), text(' por '), node('mentionRecord', 'Pedido 12'), node('mentionUser')] }],
+        } as RichDoc;
+        expect(richDocToPlainText(d)).toBe('Con @Ana Ruiz y @Ventas por Pedido 12');
     });
 });

@@ -1,4 +1,4 @@
-import { withoutAgentMark } from '../src/comments/comments.controller';
+import { CommentAssignController, withoutAgentMark } from '../src/comments/comments.controller';
 import { stripReservedCommentMetadata } from '../src/comments/comments.service';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
@@ -19,7 +19,9 @@ import { RecordsService, type Actor } from '../src/records/records.service';
 import { RealtimeService } from '../src/realtime/realtime.service';
 import { AutomationDispatcher } from '../src/automations/automation-dispatcher.service';
 import { AuditService } from '../src/audit/audit.service';
+import { NotifyHub, type NotifyEvent } from '../src/notifications/notify-hub';
 import { loadGuestShares } from '../src/guests/guest-shares';
+import { ALLOW_GUEST } from '../src/tenancy/allow-guest.decorator';
 import { TeamsService } from '../src/teams/teams.service';
 import { TenantDb } from '../src/tenancy/tenant-db.service';
 import { startPostgres, type TestPg } from './helpers/containers';
@@ -268,6 +270,93 @@ describe('Comments + Activity (Postgres real + RLS)', () => {
         // A un invitado no se le cuenta qué puede ver el equipo.
         const asGuest: Actor = { ...iris, shares: await sharesOf(iris.userId) };
         expect((await say(asGuest, '@mateo@acme.test')).not_notified).toBeUndefined();
+    });
+
+    it('ADR-S128 — editar un comentario: avisa sólo a quien se sumó, y dice a quién no le llega', async () => {
+        const tenantDb = new TenantDb(pg.db);
+        const events: NotifyEvent[] = [];
+        const hub = new NotifyHub();
+        hub.subscribe((e) => void events.push(e));
+        const svc = new CommentsService(tenantDb, new CommentsRepository(), listsService, recordsService, rt, hub, new TeamsService(tenantDb, rt, new AuditService(tenantDb)));
+        const person = async (name: string, role: 'agent' | 'viewer' | 'guest') => {
+            const [u] = await pg.db.insert(users).values({ email: `${name.toLowerCase()}@edita.test`, passwordHash: 'x', name }).returning();
+            await withTenant(pg.db, tenantA, (tx) => tx.insert(memberships).values({ userId: u!.id, tenantId: tenantA, role }));
+            return { userId: u!.id, role } as Actor;
+        };
+        const mateo = await person('Teo', 'agent');
+        const lola = await person('Lia', 'viewer');
+        const iris = await person('Isa', 'guest');
+        const list = await listsService.get(tenantA, 'clientes');
+        await listsService.update(tenantA, 'clientes', {
+            settings: {
+                permissions: {
+                    permissions: {
+                        agent: { view: 'own', create: true, edit: 'own', delete: 'own', fields_hidden: [] },
+                        viewer: { view: 'all', create: false, edit: 'none', delete: 'none', fields_hidden: [] },
+                    },
+                },
+            },
+        } as never);
+        const [soporte] = await withTenant(pg.db, tenantA, (tx) => tx.insert(teams).values({ tenantId: tenantA, name: 'Soporte' }).returning());
+        await withTenant(pg.db, tenantA, (tx) => tx.insert(teamMembers).values([mateo, lola].map((p) => ({ tenantId: tenantA, teamId: soporte!.id, userId: p.userId }))));
+        const rec = await recordsService.create(tenantA, ana, 'clientes', { data: { [key()]: 'ACME' } });
+        const edit = (id: number, body: string, actor: Actor = ana) => svc.update(tenantA, actor, 'clientes', rec.id, id, { body });
+        const rows = async (id: number) =>
+            (await withTenant(pg.db, tenantA, (tx) => tx.select().from(mentions).where(eq(mentions.commentId, id)))).map((m) => [m.mentionedUserId, m.snippet]);
+
+        const c = await svc.create(tenantA, ana, 'clientes', rec.id, { kind: 'note', body: 'Hola @beto@acme.test' });
+        events.length = 0;
+
+        // Corregir una letra no vuelve a avisarle a nadie.
+        const fixed = await edit(c.id, 'Hola, @beto@acme.test');
+        expect(fixed.not_notified).toBeUndefined();
+        expect(events).toEqual([]);
+        expect(await rows(c.id)).toEqual([[beto.userId, 'Hola, @beto@acme.test']]);
+
+        // Sumar a dos: el aviso sale sólo por ellos (no como un comentario nuevo)
+        // y se dice que uno no lo puede ver.
+        const more = await edit(c.id, 'Hola, @beto@acme.test @lia@edita.test @teo@edita.test');
+        expect(more.not_notified).toEqual([{ name: 'Teo', kind: 'user', missing: 1, total: 1 }]);
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({ type: 'comment_mention', commentId: c.id, recordId: rec.id, mentionedTeams: [] });
+        expect([...(events[0] as { mentioned: number[] }).mentioned].sort()).toEqual([mateo.userId, lola.userId].sort());
+
+        // Guardar otra vez no lo repite; un equipo que se suma, sí se dice.
+        events.length = 0;
+        expect((await edit(c.id, 'Hola: @beto@acme.test @lia@edita.test @teo@edita.test')).not_notified).toBeUndefined();
+        expect(events).toEqual([]);
+        expect((await edit(c.id, 'Hola: @soporte')).not_notified).toEqual([{ name: 'Soporte', kind: 'team', missing: 1, total: 2 }]);
+        expect(events).toMatchObject([{ type: 'comment_mention', mentioned: [], mentionedTeams: [{ teamId: soporte!.id, name: 'Soporte' }] }]);
+        // A quien se quitó del texto se le quita la mención.
+        expect(await rows(c.id)).toEqual([]);
+
+        // La invitada: sólo si el comentario es para ella; al compartírselo, le llega.
+        await withTenant(pg.db, tenantA, (tx) => tx.insert(recordShares).values({ tenantId: tenantA, listId: list.id, recordId: rec.id, userId: iris.userId, level: 'comment', createdBy: ana.userId }));
+        events.length = 0;
+        expect((await edit(c.id, 'Para @isa@edita.test')).not_notified).toEqual([{ name: 'Isa', kind: 'guest', missing: 1, total: 1 }]);
+        expect(events).toEqual([]);
+        const opened = await svc.update(tenantA, ana, 'clientes', rec.id, c.id, { visibility: 'guest' });
+        expect(opened.not_notified).toBeUndefined();
+        expect(events).toMatchObject([{ type: 'comment_mention', mentioned: [iris.userId] }]);
+
+        // Una invitada que edita lo suyo no se entera de qué ve el equipo.
+        const shares = (await withTenant(pg.db, tenantA, (tx) => loadGuestShares(tx, tenantA, [iris.userId]))).get(iris.userId);
+        const hers = await svc.create(tenantA, { ...iris, shares }, 'clientes', rec.id, { kind: 'note', body: 'Listo' });
+        expect((await edit(hers.id, 'Listo @teo@edita.test', { ...iris, shares })).not_notified).toBeUndefined();
+
+        // Lo que marcan las sugerencias de «@». Una invitada sin acceso va en las
+        // dos listas: no lo ve, y se le comparte el registro (no la lista).
+        const nora = await person('Noa', 'guest');
+        const access = await svc.mentionAccess(tenantA, ana, 'clientes', rec.id);
+        expect(access.blocked_user_ids).toContain(mateo.userId);
+        for (const u of [ana, beto, lola, iris]) expect(access.blocked_user_ids).not.toContain(u.userId);
+        for (const u of [iris, nora]) expect(access.guest_ids).toContain(u.userId);
+        for (const u of [ana, beto, lola, mateo]) expect(access.guest_ids).not.toContain(u.userId);
+        expect(access.blocked_user_ids).toContain(nora.userId);
+        expect(access.teams).toContainEqual({ id: soporte!.id, missing: 1, total: 2 });
+        // Quien no ve el registro no lo pregunta.
+        await expect(svc.mentionAccess(tenantA, mateo, 'clientes', rec.id)).rejects.toBeInstanceOf(NotFoundException);
+        expect(Reflect.getMetadata(ALLOW_GUEST, CommentAssignController.prototype.mentionAccess) ?? Reflect.getMetadata(ALLOW_GUEST, CommentAssignController)).toBeUndefined();
     });
 
     it('comentar te pone a seguir el registro EN EL MISMO tx (el botón «Seguir» lo ve al toque)', async () => {

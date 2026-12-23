@@ -17,7 +17,8 @@
 export const FLOATING_MENU_ATTR = 'data-imcrm-floating-menu';
 /**
  * Marca de una barra flotante que vive montada aunque no se vea (la de formato
- * del editor): no cuenta para Esc, pero un click en ella no es "afuera".
+ * del editor, la de avisos): no cuenta para Esc, pero un click en ella no es
+ * "afuera".
  */
 export const POPUP_ATTR = 'data-imcrm-popup';
 

@@ -1,7 +1,10 @@
-import { forwardRef, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { CommentVisibility } from '@imagina-base/shared';
 
 import { MentionAutocomplete } from '@/admin/comments/MentionAutocomplete';
 import { Textarea, type TextareaProps } from '@/components/ui/textarea';
+import { useIsGuest } from '@/lib/guest';
+import { cn } from '@/lib/utils';
 
 import { mentionTokenAt } from './mentionToken';
 
@@ -14,6 +17,8 @@ interface MentionTextareaProps extends Omit<TextareaProps, 'value' | 'onChange' 
     onEscape?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
     /** Dónde se abre el menú de menciones respecto de la caja. */
     menu?: 'above' | 'below';
+    /** Quién leerá el comentario: las sugerencias avisan a quién no le llega. */
+    audience?: CommentVisibility;
 }
 
 /**
@@ -24,7 +29,7 @@ interface MentionTextareaProps extends Omit<TextareaProps, 'value' | 'onChange' 
  * «@Ana» no aparecía nadie para elegir y el aviso nunca salía.
  */
 export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaProps>(function MentionTextarea(
-    { value, onChange, onSubmit, onEscape, menu = 'below', ...rest },
+    { value, onChange, onSubmit, onEscape, menu = 'below', audience = 'internal', ...rest },
     ref,
 ) {
     const area = useRef<HTMLTextAreaElement>(null);
@@ -33,10 +38,22 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
     /** El «@» que se descartó con Esc: no se vuelve a ofrecer en ese mismo lugar. */
     const [dismissed, setDismissed] = useState<number | null>(null);
 
+    // Una persona invitada no busca en el directorio del equipo: ofrecerle el
+    // menú era mostrarle siempre «Sin resultados».
+    const guest = useIsGuest();
     const token = useMemo(() => {
+        if (guest) return null;
         const t = mentionTokenAt(value, cursor);
         return t !== null && t.start !== dismissed ? t : null;
-    }, [value, cursor, dismissed]);
+    }, [value, cursor, dismissed, guest]);
+
+    // Al abrirse para escribir (editar el último comentario, por ejemplo) quedaba
+    // cortada por el borde de la ventana, con «Guardar» fuera de la vista.
+    const { autoFocus } = rest;
+    useEffect(() => {
+        if (autoFocus) area.current?.scrollIntoView?.({ block: 'nearest' });
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- sólo al montar
+    }, []);
 
     const track = (el: HTMLTextAreaElement): void => setCursor(el.selectionStart ?? el.value.length);
 
@@ -45,6 +62,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
             <Textarea
                 {...rest}
                 ref={area}
+                className={cn('imcrm-scroll-mb-16 imcrm-scroll-mt-16', rest.className)}
                 value={value}
                 onChange={(e) => {
                     onChange(e.target.value);
@@ -64,6 +82,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, MentionTextareaPr
             />
             <MentionAutocomplete
                 query={token?.query ?? ''}
+                place={audience}
                 anchor={token !== null ? { top: menu === 'above' ? 'bottom' : 'top', left: 8 } : null}
                 onSelect={(user) => {
                     if (token === null) return;

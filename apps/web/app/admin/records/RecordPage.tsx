@@ -67,6 +67,7 @@ import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { ManagedFieldsContext, managedLockedReasons, useManagedFieldLocks } from '@/admin/records/managedFields';
+import { PendingPresence, RecordPresence, RecordPresenceAvatars, pendingEdits } from './presence/RecordPresence';
 import { UnsavedChangesBar } from './UnsavedChangesBar';
 import { readonlyLockedReasons, useReadonlyFieldIds } from '@/admin/records/fieldAccess';
 import { ListAccessById, useRecordReach } from '@/admin/records/listAccess';
@@ -293,6 +294,7 @@ function RecordPageBody(): JSX.Element {
     if (useCrmLayout && fields.data) {
         return (
             <StoreRulesContext.Provider value={storeRules}>
+            <RecordPresence listId={list.data.id} recordId={record.data.id} fields={fields.data}>
             <h1 className="imcrm-sr-only">{recordTitleFor(fields.data, record.data.fields) ?? list.data.name}</h1>
             <ManagedFieldsContext.Provider value={managedLocks}>
                 {goneNotice}
@@ -309,6 +311,7 @@ function RecordPageBody(): JSX.Element {
                     actions={
                         // v0.1.471 — «Seguir» y «Recordarme» a la vista; el resto, en «Acciones» con su nombre.
                         <div className="imcrm-flex imcrm-items-center imcrm-gap-0.5" data-tour="record-toolbar">
+                            <RecordPresenceAvatars className="imcrm-mr-1" />
                             {!isGuest && <RecordFollowControls listId={list.data.id} recordId={record.data.id} compact />}
                             <RecordActionsMenu open={actionsOpen} onOpenChange={setActionsOpen} deferKey={isGuest ? undefined : record.data.id}>
                                 <RecordActionItems
@@ -326,6 +329,7 @@ function RecordPageBody(): JSX.Element {
                     }
                 />
             </ManagedFieldsContext.Provider>
+            </RecordPresence>
             </StoreRulesContext.Provider>
         );
     }
@@ -394,6 +398,8 @@ function RecordPageBody(): JSX.Element {
 
     return (
         <PendingUploadsProvider tracker={uploads.tracker}>
+        <RecordPresence listId={listInfo.id} recordId={rec.id} fields={fields.data ?? []}>
+        <PendingPresence edits={pendingEdits(fields.data ?? [], draft.patch(), descDraft.dirty)} />
         <div ref={rootRef} className="imcrm-flex imcrm-flex-col imcrm-gap-4">
             {/* Dos filas: navegación + acciones arriba y el título abajo, a todo
                 el ancho. En una sola fila, a 1440px «Guardar cambios» se caía
@@ -414,6 +420,7 @@ function RecordPageBody(): JSX.Element {
                     </Button>
                     <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-end imcrm-gap-1.5">
                         <div className="imcrm-flex imcrm-items-center imcrm-gap-0.5" data-tour="record-toolbar">
+                            <RecordPresenceAvatars className="imcrm-mr-1" />
                             {!isGuest && <RecordFollowControls listId={listInfo.id} recordId={rec.id} compact />}
                             {/* v0.1.471 — el resto de las acciones, en «Acciones» con su nombre. */}
                             <RecordActionsMenu open={actionsOpen} onOpenChange={setActionsOpen} deferKey={isGuest ? undefined : rec.id}>
@@ -463,7 +470,7 @@ function RecordPageBody(): JSX.Element {
                         }
                         fallback={title}
                         editable={canEditRecords && !(titleField && lockedReasons[titleField.slug])}
-                        className="imcrm--ml-1.5 imcrm-min-w-0 imcrm-flex-1"
+                        className="imcrm-min-w-0 imcrm-flex-1"
                     />
                     <Badge variant="outline" className="imcrm-shrink-0 imcrm-font-mono imcrm-text-xs">
                         #{rec.id}
@@ -666,6 +673,7 @@ function RecordPageBody(): JSX.Element {
                 onDiscard={() => void handleDiscard()}
             />
         </div>
+        </RecordPresence>
         </PendingUploadsProvider>
     );
 }

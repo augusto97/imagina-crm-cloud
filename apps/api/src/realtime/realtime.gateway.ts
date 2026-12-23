@@ -68,12 +68,19 @@ export function socketHandshakeAllowed(headers: IncomingHttpHeaders, opts: { all
     return hosts.some((host) => isAllowedSocketOrigin({ host, origin, allowedOrigins: opts.allowedOrigins, appOrigin: opts.appOrigin }));
 }
 
-@WebSocketGateway({
+/**
+ * Opciones del socket. TODOS los gateways las usan: Nest arma un solo servidor
+ * con las del primero que registra, así que uno que no las llevara podría
+ * dejar el socket sin la comprobación del origen.
+ */
+export const WS_GATEWAY_OPTIONS = {
     ...(wsAllowedOrigins.length > 0 ? { cors: { origin: wsAllowedOrigins, credentials: true } } : {}),
     allowRequest: (req: IncomingMessage, callback: (err: string | null | undefined, success: boolean) => void) => {
         callback(null, socketHandshakeAllowed(req.headers, { allowedOrigins: wsAllowedOrigins, appOrigin: wsAppOrigin }));
     },
-})
+};
+
+@WebSocketGateway(WS_GATEWAY_OPTIONS)
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnApplicationShutdown {
     private readonly logger = new Logger(RealtimeGateway.name);
     private sweeper: NodeJS.Timeout | null = null;
@@ -108,6 +115,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnAp
         client.data.userId = auth.userId;
         client.data.token = auth.token;
         if (auth.boundTenantId !== undefined) client.data.boundTenantId = auth.boundTenantId;
+        // ADR-S128 — soporte dentro de la cuenta de alguien: no se anuncia como esa persona.
+        if (auth.impersonated) client.data.impersonated = true;
     }
 
     /** Sockets de ESTE nodo (cada nodo revisa los suyos). */
@@ -233,7 +242,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnAp
         return { ok: true };
     }
 
-    private async authenticate(client: Socket): Promise<{ userId: number; token: string; boundTenantId?: number } | null> {
+    private async authenticate(client: Socket): Promise<{ userId: number; token: string; boundTenantId?: number; impersonated?: boolean } | null> {
         const raw = client.handshake.headers.cookie;
         if (!raw) return null;
         const token = readCookie(raw, SESSION_COOKIE);
@@ -241,7 +250,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnAp
         const session = await this.sessions.get(token).catch(() => null);
         // SEC-24/25: una sesión del portal no abre el socket de la app.
         if (!session || session.portalTenantId !== undefined) return null;
-        return { userId: session.userId, token, ...(session.boundTenantId !== undefined ? { boundTenantId: session.boundTenantId } : {}) };
+        return {
+            userId: session.userId,
+            token,
+            ...(session.boundTenantId !== undefined ? { boundTenantId: session.boundTenantId } : {}),
+            ...(session.impersonatedBy !== undefined ? { impersonated: true } : {}),
+        };
     }
 }
 
