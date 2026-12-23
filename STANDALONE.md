@@ -8964,7 +8964,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.186.0 (Lo que se escribe no se pierde — ADR-S127)
+**Versión del documento:** 1.187.0 (Trabajos en segundo plano, búsqueda por lo que se ve, revisión de accesos, presencia y tabla por ventanas — ADR-S128 a S132)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11977,3 +11977,80 @@ venció, porque se cortó internet o porque se cerró una ventana.
 8. **Preparar las columnas de cobro va de a uno por lista** (`serialize-by-key.ts`, en
    memoria): con dos clics seguidos, o dos personas a la vez, se creaban dos veces.
    Alcanza con que sea por proceso porque uno solo atiende la app (ADR-S05).
+
+### ADR-S128 — Trabajos largos en segundo plano (v0.1.526)
+
+**Pedido** (2026-12-23): «sí, haz todo». Importar, editar en bloque y exportar
+dependían de una ventana abierta: cerrarla a mitad dejaba el trabajo a medias.
+
+**Decisión.**
+1. **La verdad está en la tabla `background_jobs`** (RLS; migración 0153): qué se
+   pidió, por dónde va, el resultado y el archivo. La cola de BullMQ
+   (`background-jobs`) sólo despierta al que trabaja: si se pierde un aviso, un
+   barrido cada 2 minutos retoma lo pendiente.
+2. **Por turnos de unos 20 segundos**, con un arriendo en la base y latido: un
+   trabajo grande no acapara al trabajador ni bloquea a las demás empresas. Si el
+   proceso se cae, otro turno lo retoma; a la cuarta caída seguida se da por fallido.
+3. **Importar no repite ni pierde filas**: cada bloque se guarda junto con el avance,
+   en la misma transacción. En una edición «+10 %» interrumpida, lo dudoso se informa
+   en vez de aplicarse otra vez.
+4. **El permiso se vuelve a leer en cada turno**: quien dejó el equipo o perdió el
+   acceso no sigue trabajando. En sólo lectura no se importa, pero sí se exporta
+   (ADR-S09).
+5. **Lo chico no pasa por aquí** (`BACKGROUND_FROM` 300, exportar desde 5.000): el
+   resultado inmediato es mejor que una bandeja. Topes: importar 50.000 filas,
+   actualizar desde un archivo y editar en bloque 20.000 registros.
+6. **Antes de importar se revisa por celda** qué no se puede leer y se elige: entrar
+   sin ese dato o dejar la fila afuera. Las filas de afuera se bajan en un archivo con
+   el motivo (hasta 5.000 filas; el conteo es siempre el real).
+7. **Deshacer es UNA línea en la auditoría** aunque vaya por bloques: los bloques
+   seguidos de la misma persona sobre la misma edición se suman (15 minutos).
+
+### ADR-S129 — Buscar por lo que se ve (v0.1.526)
+
+**Decisión.** Lo escrito se interpreta una sola vez en `packages/shared`
+(`parseSearch` → `planSearch`) con el formato de la empresa, y se evalúa con la misma
+regla en SQL o en memoria: opciones por su etiqueta, personas y equipos por su nombre,
+números, fechas («15/03/2026», «marzo 2026») e IDs («#28»). Con varias palabras, cada
+una tiene que aparecer en algún campo.
+- Lo tipado va en un `jsonpath` por parte (+15 a 30 ms con 60.000 filas; una condición
+  por campo costaba +90). Los patrones viajan siempre como parámetros y las claves
+  salen de los ids de campo (regla 4).
+- Sólo participan campos y nombres que la persona puede ver, y el resultado dice en
+  cuál coincidió. No busca dentro de los registros vinculados.
+- `scope.where()` pasó a ser asíncrono: quien lo use tiene que esperarlo.
+
+### ADR-S130 — Revisión de accesos (v0.1.526)
+
+**Decisión.** Una pantalla para quien administra reúne lo que puede cada persona,
+equipo, rol e invitado, y lo que está abierto hacia afuera. Se calcula con las MISMAS
+funciones que deciden cada pedido (`explainPermissions` devuelve los permisos y el
+porqué; `effectivePermissions` es esa función), nunca con una copia de las reglas.
+«Ver como» es una lectura con los permisos de la otra persona: no se inicia sesión por
+ella. Cambiar un nivel conserva los campos ocultos, y todo recorte queda en la
+auditoría. La última entrada por empresa se guarda en la membresía (migración 0154).
+
+### ADR-S131 — Presencia efímera y alcance de las menciones (v0.1.526)
+
+**Decisión.** Quién está en un registro, un tablero o una automatización, y qué campo
+edita, vive en Redis con vencimiento, nunca en la base. El servidor comprueba el
+permiso al entrar y cada 2 minutos, y filtra por persona: sin valores, sin campos
+ocultos, y una persona invitada sólo ve a quien le compartió. **Avisa, no bloquea**:
+los choques los sigue resolviendo ADR-S127. Al mencionar, se dice antes de enviar si a
+esa persona no le llega (no ve el registro) y se ofrece darle acceso; editar un
+comentario sólo avisa a quien se suma.
+
+### ADR-S132 — La tabla dibuja una ventana de columnas y de filas (v0.1.526)
+
+**Decisión.** `RecordsGrid` es la única tabla (plana y cada grupo) y `useGridFrame`
+define columnas, anchos y ventana para todos los grupos. Hay ventana de columnas con
+más de 20 (si sobran más de 960 px), de filas con más de 100 (30 si es muy ancha o
+dentro de un grupo), y un grupo lejos de la pantalla queda como un hueco de su alto.
+Lo que está en uso (celda activa, la que se edita, una columna con foco o menú) nunca
+se desmonta. El papel va aparte (`GridPrint`): imprime todo lo cargado, en claro, con
+el encabezado en cada hoja. Se retira TanStack Table: sólo aportaba orden y ancho, y
+obligaba a redibujar todo.
+- Medido con 60 columnas: de 9.052 a 2.449 nodos (plana) y de 25.451 a 2.503
+  (agrupada); agrupada en 40 grupos, de 32.936 a 6.297.
+- Límites: con «Ajustar texto» se dibujan todas las columnas (el alto de la fila
+  depende de todas) y Ctrl+F del navegador sólo encuentra lo dibujado.

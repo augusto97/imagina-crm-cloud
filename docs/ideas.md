@@ -92,21 +92,6 @@ armo», salió en v0.1.463)
 
 ---
 
-**De la auditoría del 2026-12-23 (v0.1.525)** — lo que se encontró y no se hizo
-por ser más grande. Propuesto al usuario, sin respuesta todavía. En orden:
-
-| Idea | Valor · esfuerzo | Nota |
-|---|---|---|
-| L1 · Importaciones, ediciones masivas y exportaciones grandes en segundo plano | alto · M-L | Hoy la importación y la edición masiva dependen de que la ventana siga abierta. Con la cola del servidor: se cierra, se sigue trabajando, avisa la campana al terminar y se puede cancelar. Las copias y Airtable ya funcionan así. |
-| L2 · Errores de importación por celda | alto · M | Antes de importar: qué valor se rechaza, en qué fila de Excel y qué pasa con ella (vaciar la celda o saltar la fila); bajar sólo las filas con problema para corregirlas. |
-| L3 · Buscar también en números, fechas, opciones y personas | alto · M | El buscador mira texto, correo y teléfono (v0.1.525). Pide medir contra 100k (§13 de STANDALONE). |
-| L4 · Tablas con muchísimas columnas o grupos abiertos más rápidas | medio · M | Dibujar sólo lo visible también a lo ancho y dentro de los grupos. Sin agrupar ya se hace con las filas. |
-| L5 · Quién está viendo o editando la ficha | medio · S-M | Es C14: los choques ya no pisan nada, pero verlo antes los evita. |
-| L6 · Menciones en la descripción y al editar un comentario: decir si no le llega a alguien | medio · S | Al publicar un comentario ya se avisa (v0.1.525). |
-| L7 · Revisión de accesos: qué ve cada persona o invitado, en una pantalla | medio-alto · M | Con «Ver como…». Hoy hay que abrir lista por lista. |
-
----
-
 ## 3. Todas las ideas pendientes, por área
 
 Valor y esfuerzo según el estudio (S < M < L < XL).
@@ -141,7 +126,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | C10 · Metas con avance automático desde los registros | medio · M | Existe la plantilla OKR. |
 | C12 · Avisos con «Más tarde» (posponer) y «Borrados»; menciones aparte de lo automático | medio · S-M | De ClickUp. Hoy la campana tiene Todos y Sin leer. |
 | C13 · Historial de la descripción (versiones y restaurar) | medio · S-M | De ClickUp. |
-| C14 · Quién está viendo la ficha (avatares en la barra) | medio · S-M | De ClickUp. El tiempo real ya existe. |
 
 ### D. Clientes y canales
 | Idea | Valor · esfuerzo | Nota |
