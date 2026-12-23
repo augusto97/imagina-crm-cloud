@@ -72,8 +72,8 @@ const AGENCY_ACCESS_LOG_SECONDS = 60 * 60;
 /** Cada cuánto se vuelve a anotar que alguien entró a la empresa. */
 const SEEN_EVERY_MS = 60 * 60 * 1000;
 
-function isStale(seen: Date | null): boolean {
-    return seen === null || Date.now() - seen.getTime() > SEEN_EVERY_MS;
+function isStale(seen: Date | null | undefined): boolean {
+    return !seen || Date.now() - seen.getTime() > SEEN_EVERY_MS;
 }
 
 /** Los magic-link / consumo del portal no pasan por aquí; sí las mutaciones. */
@@ -312,20 +312,17 @@ export class TenantGuard implements CanActivate {
      * pedidos escribe una vez), sin frenar el pedido.
      */
     private async noteSeen(tenantId: number, userId: number): Promise<void> {
-        await this.tenantDb
-            .withTenant(tenantId, (tx) =>
+        const due = or(isNull(memberships.lastSeenAt), lt(memberships.lastSeenAt, new Date(Date.now() - SEEN_EVERY_MS)));
+        try {
+            await this.tenantDb.withTenant(tenantId, (tx) =>
                 tx
                     .update(memberships)
                     .set({ lastSeenAt: new Date() })
-                    .where(
-                        and(
-                            eq(memberships.tenantId, tenantId),
-                            eq(memberships.userId, userId),
-                            or(isNull(memberships.lastSeenAt), lt(memberships.lastSeenAt, new Date(Date.now() - SEEN_EVERY_MS))),
-                        ),
-                    ),
-            )
-            .catch(() => undefined);
+                    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId), due)),
+            );
+        } catch {
+            // Es sólo un dato para la revisión de accesos: nunca frena un pedido.
+        }
     }
 
     /**

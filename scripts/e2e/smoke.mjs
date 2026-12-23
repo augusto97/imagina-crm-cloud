@@ -208,7 +208,7 @@ async function login(page, email, password) {
 }
 
 const LIST_SECTIONS = ['campos', 'general', 'funciones', 'apariencia', 'permisos', 'compartir', 'formularios', 'agenda', 'tienda', 'correo', 'plantillas', 'aprobaciones', 'documentos', 'sla'];
-const SETTINGS_SECTIONS = ['plan', 'suscripcion', 'marca', 'formato', 'horario', 'miembros', 'equipos', 'roles', 'conectores', 'correo', 'almacenamiento', 'asistente', 'portal', 'widgets', 'privacidad', 'problemas', 'auditoria', 'papelera', 'seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia'];
+const SETTINGS_SECTIONS = ['plan', 'suscripcion', 'marca', 'formato', 'horario', 'miembros', 'equipos', 'roles', 'accesos', 'conectores', 'correo', 'almacenamiento', 'asistente', 'portal', 'widgets', 'privacidad', 'problemas', 'auditoria', 'papelera', 'seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia'];
 const PLATFORM_TABS = ['tenants', 'users', 'plans', 'uso', 'cobros', 'audit', 'transfers', 'marca', 'novedades', 'ayuda', 'integraciones', 'ai', 'correo', 'dominios', 'updates', 'backups', 'diagnostico'];
 
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
@@ -232,7 +232,7 @@ try {
     await login(page, EMAIL, PASSWORD);
     check('[escritorio] entrar', true);
 
-    for (const r of ['/lists', '/my-work', '/favorites', '/dashboards', '/agents', '/aprende', '/ideas', '/novedades', '/avisos']) await visit(page, desk, r);
+    for (const r of ['/lists', '/my-work', '/favorites', '/dashboards', '/agents', '/aprende', '/ideas', '/novedades', '/avisos', '/jobs']) await visit(page, desk, r);
     for (const id of data.dashboards) await visit(page, desk, `/dashboards/${id}`);
     for (const l of data.lists) {
         await visit(page, desk, `/lists/${l.slug}/records`);
@@ -257,7 +257,8 @@ try {
         await page.locator('[data-tour="records-new"]').first().click();
         const dialog = page.getByRole('dialog').last();
         await dialog.waitFor({ timeout: 10_000 });
-        const title = dialog.locator('input').first();
+        // El título es un cuadro de varias líneas (v0.1.526): en el celular no se corta.
+        const title = dialog.locator('input, textarea').first();
         await title.fill(`Registro de prueba ${RUN}`);
         await dialog.getByRole('button', { name: /^(Crear|Guardar|Crear registro)$/ }).last().click();
         await page.waitForTimeout(1500);
