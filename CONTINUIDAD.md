@@ -1939,7 +1939,9 @@ aquí, en el apéndice de `docs/historial.md`.
   por persona y no por oficina; una lista que no cargaba quedaba pidiendo sin fin;
   preparar cobros dos veces duplicaba columnas; una fecha imposible (31/02) se
   aceptaba; el export y las vistas agrupadas aguantan listas grandes; la vigilancia de
-  la plataforma avisa si la cola de automatizaciones se atrasa.
+  la plataforma avisa si la cola de automatizaciones se atrasa. El instalador del
+  guardián podía cerrarse a medias sin decir nada (`pipefail` + `awk … exit`; lo
+  encontró el CI).
   **Campos**: cambiar el tipo muestra antes cuántos datos se conservan
   (`POST /lists/:list/fields/:field/convert-preview`) y ya no «adivina» un número
   dentro de un texto; renombrar una opción no desconecta los registros.

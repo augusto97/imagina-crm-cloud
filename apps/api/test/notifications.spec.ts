@@ -225,6 +225,9 @@ describe('v0.1.276 — avisos (Postgres + Redis reales)', () => {
     });
 
     beforeEach(async () => {
+        // Lo que el test anterior dejó avisando en segundo plano termina ANTES de
+        // borrar sus registros (si no, seguía escribiendo sobre uno que ya no está).
+        await settle();
         sent.length = 0;
         await redis.flushall();
         await withTenant(pg.db, tenantId, async (tx) => {
