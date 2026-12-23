@@ -1,4 +1,4 @@
-import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { guardClose } from '@/admin/records/dependencies/closeGuard';
 import { useOptionalConfirm } from '@/components/ui/confirm-dialog';
@@ -372,6 +372,14 @@ export function useRecordsGroupedBundle({
     });
 }
 
+/** Una página del listado: `{ data, meta }` tal cual (sin envolver en `.data`). */
+async function fetchRecordPage(listId: string | number | undefined, query: RecordsQuery): Promise<RecordListResponse> {
+    const res = await api.get<RecordEntity[]>(`/lists/${listId}/records`, {
+        query: query as Record<string, unknown>,
+    });
+    return { data: res.data, meta: res.meta } as unknown as RecordListResponse;
+}
+
 export function useRecords(listId: string | number | undefined, query: RecordsQuery) {
     const qc = useQueryClient();
     // Key por id numérico canónico (PERF-06); la URL usa el identificador
@@ -379,13 +387,7 @@ export function useRecords(listId: string | number | undefined, query: RecordsQu
     const keyId = canonicalListId(qc, listId ?? '');
     const result = useQuery({
         queryKey: recordsKeys.list(keyId, query),
-        queryFn: async () => {
-            const res = await api.get<RecordEntity[]>(`/lists/${listId}/records`, {
-                query: query as Record<string, unknown>,
-            });
-            // El endpoint devuelve { data, meta } sin envolver en .data extra.
-            return { data: res.data, meta: res.meta } as unknown as RecordListResponse;
-        },
+        queryFn: () => fetchRecordPage(listId, query),
         enabled: listId !== undefined && listId !== '',
         placeholderData: keepPreviousForList<RecordListResponse>(qc, keyId),
     });
@@ -395,6 +397,48 @@ export function useRecords(listId: string | number | undefined, query: RecordsQu
     // tarjetas, que no paginan) — 200 filas más por visita que casi nadie
     // usa. `keepPreviousData` ya evita el parpadeo al pasar de página.
     return result;
+}
+
+/** Las primeras páginas de un listado, unidas (ver `useRecordPages`). */
+export interface RecordPages {
+    rows: RecordEntity[];
+    total: number;
+    loading: boolean;
+    /** La página que no se pudo traer (`null` = todo bien). */
+    failed: { error: unknown; isFetching: boolean; refetch: () => unknown } | null;
+}
+
+/**
+ * Las páginas 1 a `pages` del listado, una detrás de otra: «Ver más» suma filas
+ * en vez de reemplazar las que se estaban mirando. Son las MISMAS consultas que
+ * `useRecords`, así que una edición o el tiempo real las ponen al día igual.
+ */
+export function useRecordPages(listId: number, query: Omit<RecordsQuery, 'page'>, pages: number): RecordPages {
+    const qc = useQueryClient();
+    const keyId = canonicalListId(qc, listId);
+    return useQueries({
+        queries: Array.from({ length: pages }, (_, i) => {
+            const q: RecordsQuery = { ...query, page: i + 1 };
+            return { queryKey: recordsKeys.list(keyId, q), queryFn: () => fetchRecordPage(listId, q) };
+        }),
+        combine: joinPages,
+    });
+}
+
+export function joinPages(
+    results: ReadonlyArray<{ data?: RecordListResponse; isLoading: boolean; isFetching: boolean; isError: boolean; error?: unknown; refetch: () => unknown }>,
+): RecordPages {
+    // Entre una página y otra alguien pudo crear o borrar un registro: el que se
+    // corrió de lugar vendría dos veces.
+    const byId = new Map<number, RecordEntity>();
+    let total = 0;
+    for (const r of results) {
+        if (!r.data) break;
+        for (const row of r.data.data) if (!byId.has(row.id)) byId.set(row.id, row);
+        total = r.data.meta.total;
+    }
+    const failed = results.find((r) => r.isError && !r.data);
+    return { rows: [...byId.values()], total, loading: results.some((r) => r.isLoading), failed: failed ? { error: failed.error, isFetching: failed.isFetching, refetch: failed.refetch } : null };
 }
 
 /**

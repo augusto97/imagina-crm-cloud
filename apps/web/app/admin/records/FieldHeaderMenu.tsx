@@ -230,10 +230,12 @@ export function FieldHeaderMenu({
                     )}
                     title={__('Opciones del campo')}
                     className={cn(
-                        'imcrm-flex imcrm-h-5 imcrm-w-5 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded imcrm-text-muted-foreground/60 imcrm-transition-opacity',
-                        // Visible solo on-hover del th (o con el menú
-                        // abierto / foco por teclado).
-                        'imcrm-opacity-0 group-hover/th:imcrm-opacity-100 focus-visible:imcrm-opacity-100 data-[state=open]:imcrm-opacity-100',
+                        'imcrm-flex imcrm-h-5 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-overflow-hidden imcrm-rounded imcrm-text-muted-foreground/60 imcrm-transition-opacity',
+                        // Visible solo on-hover del th (o con el menú abierto /
+                        // foco por teclado); con el dedo no hay hover: siempre, tenue.
+                        // En reposo no ocupa lugar: recortaba el título de las angostas.
+                        'imcrm-w-0 [@media(hover:none)]:imcrm-w-5 group-hover/th:imcrm-w-5 focus-visible:imcrm-w-5 data-[state=open]:imcrm-w-5',
+                        'imcrm-opacity-0 [@media(hover:none)]:imcrm-opacity-60 group-hover/th:imcrm-opacity-100 focus-visible:imcrm-opacity-100 data-[state=open]:imcrm-opacity-100',
                         'hover:imcrm-bg-muted hover:imcrm-text-foreground',
                         'focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-primary/40',
                     )}

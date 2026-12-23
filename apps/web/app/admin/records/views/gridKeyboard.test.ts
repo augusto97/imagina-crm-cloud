@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { moveActiveCell } from './gridKeyboard';
+import { jumpToEdge, moveActiveCell } from './gridKeyboard';
 
 describe('navegación con teclado en la tabla (v0.1.286)', () => {
     it('las flechas mueven la celda activa sin salirse de la tabla', () => {
@@ -25,5 +25,17 @@ describe('navegación con teclado en la tabla (v0.1.286)', () => {
         expect(moveActiveCell({ row: 0, col: 0 }, 'a', false, 2, 3)).toBeUndefined();
         expect(moveActiveCell(null, 'ArrowDown', false, 0, 3)).toBeUndefined();
         expect(moveActiveCell({ row: 9, col: 9 }, 'ArrowUp', false, 3, 2)).toEqual({ row: 1, col: 1 });
+    });
+
+    it('con Ctrl, a la primera o última celda y a los bordes', () => {
+        const at = { row: 2, col: 1 };
+        expect(jumpToEdge(at, 'Home', 5, 3)).toEqual({ row: 0, col: 0 });
+        expect(jumpToEdge(at, 'End', 5, 3)).toEqual({ row: 4, col: 2 });
+        expect(jumpToEdge(at, 'ArrowUp', 5, 3)).toEqual({ row: 0, col: 1 });
+        expect(jumpToEdge(at, 'ArrowDown', 5, 3)).toEqual({ row: 4, col: 1 });
+        expect(jumpToEdge(at, 'ArrowRight', 5, 3)).toEqual({ row: 2, col: 2 });
+        expect(jumpToEdge(at, 'ArrowLeft', 5, 3)).toEqual({ row: 2, col: 0 });
+        expect(jumpToEdge(at, 'b', 5, 3)).toBeUndefined();
+        expect(jumpToEdge(null, 'End', 0, 3)).toBeUndefined();
     });
 });

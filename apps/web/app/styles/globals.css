@@ -1084,6 +1084,20 @@ body.imcrm-template-editor-fullscreen .imcrm-template-editor-root {
 /* El pie NO agrega su propia raya: la última fila ya trae la suya y las
    dos juntas se veían como una línea doble al final de la tabla
    (reporte del usuario, v0.1.140). */
+/* Con el foco en la tabla (no en el pie ni en un botón de adentro) y ninguna
+   celda elegida: el borde dice dónde está. */
+.imcrm-table-body[data-no-cell]:focus {
+    outline: 2px solid hsl(var(--imcrm-ring));
+}
+/* Con filas elegidas las casillas de todas quedan a la vista (si no, se ven al
+   pasar el mouse y en su lugar va el número). Va aquí y no en cada fila: elegir
+   la primera volvía a dibujar toda la tabla. */
+.imcrm-selecting .imcrm-records-table .imcrm-row-check {
+    opacity: 1;
+}
+.imcrm-selecting .imcrm-records-table .imcrm-row-number {
+    visibility: hidden;
+}
 /* Las filas de relleno del virtualizador no son filas: no llevan línea. */
 .imcrm-records-table tbody tr[aria-hidden='true'] td {
     border-bottom: 0;
@@ -1192,7 +1206,8 @@ body.imcrm-template-editor-fullscreen .imcrm-template-editor-root {
     font-size: 11px;
     letter-spacing: 0.02em;
     text-transform: none;
-    background: hsl(var(--imcrm-muted) / 0.5);
+    /* Opaco: el de una columna fija tapa los títulos que pasan por detrás. */
+    background: color-mix(in srgb, hsl(var(--imcrm-muted)) 50%, hsl(var(--imcrm-background)));
 }
 /* En la grilla las celdas son de UNA línea (el `min-h-[1.5rem]` de los
    editores inline mandaría el alto de fila). En densidades más holgadas
@@ -2104,6 +2119,55 @@ body.imcrm-grid-selecting {
     outline: 2px solid hsl(var(--imcrm-primary));
     outline-offset: -2px;
     background-color: hsl(var(--imcrm-primary) / 0.06);
+}
+
+/*
+ * Imprimir una tabla de registros (`usePrinting`): sale todo lo que hay cargado,
+ * sin el marco de la app. La app mide lo que la ventana y se desplaza por
+ * dentro; en papel eso era UNA hoja con lo que se veía.
+ */
+.imcrm-table-print {
+    display: none;
+}
+@media print {
+    html[data-imcrm-print-table],
+    html[data-imcrm-print-table] body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #fff !important;
+    }
+    /* Sólo el camino hasta la tabla: lo demás no va en la hoja. */
+    html[data-imcrm-print-table] *:has(#imcrm-main) > *:not(#imcrm-main):not(:has(#imcrm-main)),
+    html[data-imcrm-print-table] .imcrm-no-print {
+        display: none !important;
+    }
+    html[data-imcrm-print-table] *:has(#imcrm-main),
+    html[data-imcrm-print-table] #imcrm-main {
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+    }
+    html[data-imcrm-print-table] #imcrm-main .imcrm-sticky {
+        position: static !important;
+        box-shadow: none !important;
+    }
+    /* Las tablas de papel (`GridPrint`): las que se usan quedan fuera. */
+    html[data-imcrm-print-table] .imcrm-table-print {
+        display: block;
+    }
+    .imcrm-table-print table + table {
+        margin-top: 24px;
+    }
+    .imcrm-table-print tr {
+        break-inside: avoid;
+    }
+    /* Los colores de los grupos, las opciones y las filas salen aunque el navegador no imprima fondos. */
+    html[data-imcrm-print-table] #imcrm-main * {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
 }
 
 /* v0.1.521 — La hoja de los pedidos (`ShopOrderPrint`): mientras se imprime,

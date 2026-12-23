@@ -57,7 +57,7 @@ import { useListAgents } from '@/hooks/useRecordAi';
 import { CAP, useCan, useCanAny } from '@/lib/permissions';
 import { useGuestAccess } from '@/hooks/useGuests';
 import type { FieldEntity } from '@/types/field';
-import type { RecordEntity } from '@/types/record';
+import type { FilterTree, RecordEntity } from '@/types/record';
 import type { SavedViewEntity } from '@/types/view';
 
 import { BulkActionsToolbar } from './BulkActionsToolbar';
@@ -174,6 +174,9 @@ const SaveViewDialog = lazyDialog(() => import('./views/SaveViewDialog').then((m
 const ListScanDialog = lazyWithReload(() => import('@/admin/scan/ListScanDialog'));
 
 
+
+/** Mientras no llegan: siempre el mismo, para no volver a dibujar la tabla. */
+const NO_RECORDS: RecordEntity[] = [];
 
 /** Tipos que no aportan en el cuerpo de una tarjeta (texto largo, archivos, vínculos). */
 const CARD_SKIP_TYPES = new Set<string>(['long_text', 'file', 'relation', 'lookup', 'computed']);
@@ -639,9 +642,9 @@ function RecordsPageBody(): JSX.Element {
         setFieldDialogOpen(true);
     };
 
-    // v0.1.224 — callbacks de IDENTIDAD ESTABLE para la tabla agrupada (que va
-    // memoizada): con funciones inline cada letra del buscador re-dibujaba
-    // todas las filas de todos los grupos.
+    // v0.1.224 — callbacks de IDENTIDAD ESTABLE para la tabla (que va memoizada,
+    // agrupada o no): con funciones inline cada letra del buscador re-dibujaba
+    // todas las filas.
     type GroupedProps = ComponentProps<typeof GroupedTableView>;
     const onGroupedRowClick = useEventCallback((record: RecordEntity) => setDrawerRecordId(record.id));
     const onGroupedColumnVisibility = useEventCallback((next: GroupedProps['columnVisibility']) =>
@@ -650,6 +653,7 @@ function RecordsPageBody(): JSX.Element {
     const onGroupedColumnSizing = useEventCallback((next: NonNullable<GroupedProps['columnSizing']>) =>
         setState((s) => ({ ...s, columnSizing: next })),
     );
+    const onTableColumnOrder = useEventCallback((next: string[]) => setState((s) => ({ ...s, columnOrder: next })));
     const onGroupedCollapsed = useEventCallback((next: string[]) =>
         setState((s) => ({ ...s, collapsedGroups: next })),
     );
@@ -666,11 +670,20 @@ function RecordsPageBody(): JSX.Element {
         setCreateDefaults(first || second ? { ...(first ?? {}), ...(second ?? {}) } : undefined);
         setCreateOpen(true);
     });
+    const onTableAddRecord = useEventCallback(() => {
+        setCreateDefaults(undefined);
+        setCreateOpen(true);
+    });
     // v0.1.297 — kanban: crear una tarjeta dentro de una columna (y carril).
     const onKanbanAddRecord = useEventCallback((prefill: Record<string, unknown>) => {
         setCreateDefaults(Object.keys(prefill).length > 0 ? prefill : undefined);
         setCreateParentId(null);
         setCreateOpen(true);
+    });
+    // Una columna del kanban con más tarjetas de las que muestra: todas, en la tabla de «Todos».
+    const onOpenInTable = useEventCallback((filterTree: FilterTree) => {
+        setActiveViewId(null);
+        setState({ ...INITIAL_STATE, filterTree });
     });
     const [kanbanSettingsOpen, setKanbanSettingsOpen] = useState(false);
     // H3 — escáner de códigos de la lista (barra).
@@ -723,6 +736,8 @@ function RecordsPageBody(): JSX.Element {
     }, [list.data?.id]);
 
 const applyView = (view: SavedViewEntity | null): void => {
+        // Otra vista empieza arriba: abrirla a la altura en que se dejó la anterior confunde.
+        document.getElementById(MAIN_SCROLLER_ID)?.scrollTo({ top: 0 });
         if (view === null) {
             setActiveViewId(null);
             setState(INITIAL_STATE);
@@ -1181,7 +1196,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                     </h1>
                 </nav>
 
-                <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5">
+                <div className="imcrm-no-print imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5">
                     {/* v0.1.341 — aviso discreto de sugerencias nuevas (se oculta por persona). */}
                     {suggestionsNew > 0 && (
                         <Button
@@ -1335,7 +1350,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                       (sm, h-8); a la derecha la búsqueda angosta y la
                       acción primaria "+ Nuevo registro" (sm).
                     */}
-                    <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1 sm:imcrm-flex-wrap">
+                    <div className="imcrm-no-print imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1 sm:imcrm-flex-wrap">
                         <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                             <FiltersPanel
                                 listId={list.data?.id}
@@ -1953,6 +1968,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     filterTree={activeTree}
                                     search={debouncedSearch}
                                     onAddRecord={canCreateRecords ? onKanbanAddRecord : undefined}
+                                    onOpenInTable={onOpenInTable}
                                     onStatusChange={setKanbanStatus}
                                     canEditView={canManageViews && canWriteView(activeView)}
                                     settingsOpen={kanbanSettingsOpen}
@@ -2007,6 +2023,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     columnSizing={state.columnSizing}
                                     onColumnSizingChange={onGroupedColumnSizing}
                                     columnOrder={state.columnOrder}
+                                    onColumnOrderChange={onTableColumnOrder}
                                     collapsedGroups={state.collapsedGroups}
                                     onCollapsedGroupsChange={onGroupedCollapsed}
                                     onAddColumn={canAddColumn ? onGroupedAddColumn : undefined}
@@ -2038,48 +2055,33 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     listId={list.data.id}
                                     listSlug={list.data.slug}
                                     fields={fields.data}
-                                    records={records.data?.data ?? []}
+                                    records={records.data?.data ?? NO_RECORDS}
                                     sort={state.sort}
-                                    onSortChange={handleSortChange}
-                                    onSortSet={handleSortSet}
+                                    onSortChange={onGroupedSortChange}
+                                    onSortSet={onGroupedSortSet}
                                     selectedIds={selectedIds}
                                     onSelectionChange={setSelectedIds}
-                                    onRowClick={(record) => setDrawerRecordId(record.id)}
+                                    onRowClick={onGroupedRowClick}
                                     columnVisibility={state.columnVisibility}
-                                    onColumnVisibilityChange={(next) =>
-                                        setState((s) => ({ ...s, columnVisibility: next }))
-                                    }
+                                    onColumnVisibilityChange={onGroupedColumnVisibility}
                                     columnSizing={state.columnSizing}
-                                    onColumnSizingChange={(next) =>
-                                        setState((s) => ({ ...s, columnSizing: next }))
-                                    }
+                                    onColumnSizingChange={onGroupedColumnSizing}
                                     columnOrder={state.columnOrder}
-                                    onColumnOrderChange={(next) =>
-                                        setState((s) => ({ ...s, columnOrder: next }))
-                                    }
+                                    onColumnOrderChange={onTableColumnOrder}
                                     filterTree={activeTree}
                                     search={debouncedSearch}
-                                    onAddRecord={!canCreateRecords ? undefined : () => {
-                                        setCreateDefaults(undefined);
-                                        setCreateOpen(true);
-                                    }}
-                                    onAddColumn={canAddColumn ? openFieldCreate : undefined}
-                                    onEditField={canManageList ? openFieldEdit : undefined}
+                                    onAddRecord={canCreateRecords ? onTableAddRecord : undefined}
+                                    onAddColumn={canAddColumn ? onGroupedAddColumn : undefined}
+                                    onEditField={canManageList ? onGroupedEditField : undefined}
                                     wrapText={state.wrapText}
                                     spreadsheet={state.spreadsheet}
                                     density={state.density}
                                     fontSize={state.fontSize}
                                     singleClickEdit={state.singleClickEdit}
                                     rowNumberOffset={(state.page - 1) * state.perPage}
-                                    onCreateSubtask={!canCreateRecords || !listFeatures.subtasks ? undefined : (record) => {
-                                        setCreateDefaults(undefined);
-                                        setCreateParentId(record.id);
-                                        setCreateOpen(true);
-                                    }}
+                                    onCreateSubtask={canCreateRecords && listFeatures.subtasks ? onGroupedCreateSubtask : undefined}
                                     footerAggregates={state.footerAggregates}
-                                    onFooterAggregatesChange={(next) =>
-                                        setState((s) => ({ ...s, footerAggregates: next }))
-                                    }
+                                    onFooterAggregatesChange={onGroupedFooterAggregates}
                                     totalCount={records.data?.meta.total ?? 0}
                                     frozenColumns={state.frozenColumns}
                                     onFrozenColumnsChange={onFrozenColumnsChange}
