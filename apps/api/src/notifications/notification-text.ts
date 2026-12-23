@@ -101,6 +101,10 @@ export function notificationTitle(
             // v0.1.525 — la respuesta de un formulario arma su propio título.
             out = `Respuesta nueva: ${rec}`;
             break;
+        case 'job':
+            // v0.1.526 — los trabajos en segundo plano arman su propio título.
+            out = `Terminó una tarea`;
+            break;
     }
     return out.length > MAX_TITLE ? `${out.slice(0, MAX_TITLE - 1)}…` : out;
 }

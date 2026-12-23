@@ -47,6 +47,8 @@ export interface ViewExportOptions {
      * las columnas de jerarquía.
      */
     includeSubtasks?: boolean;
+    /** v0.1.526 — avance (registros escritos, total). Si lanza, la exportación se corta. */
+    onRows?: (done: number, total: number) => void | Promise<void>;
 }
 
 export interface CsvExportOptions extends ViewExportOptions {
@@ -161,9 +163,22 @@ export class ExportService {
         tenantId: number,
         actor: Actor,
         listId: number,
-        opts: { filterTree?: FilterGroup; search?: string; sort?: string; includeSubtasks: boolean },
+        opts: { filterTree?: FilterGroup; search?: string; sort?: string; includeSubtasks: boolean; onRows?: ViewExportOptions['onRows'] },
         limit = 200,
     ): AsyncGenerator<{ data: RecordDto[]; total?: number }> {
+        if (opts.onRows) {
+            // El avance se cuenta al ENTREGAR cada página: cuando se pide la siguiente, la anterior ya se escribió.
+            const { onRows, ...rest } = opts;
+            let done = 0;
+            let total = 0;
+            for await (const page of this.viewPages(tenantId, actor, listId, rest, limit)) {
+                total = page.total ?? total;
+                yield page;
+                done += page.data.length;
+                await onRows(done, Math.max(total, done));
+            }
+            return;
+        }
         const base = { filter_tree: opts.filterTree, search: opts.search, include_subtasks: opts.includeSubtasks };
         if (opts.sort === undefined || opts.sort === '') {
             let cursor: number | undefined;
@@ -695,7 +710,7 @@ export function neutralizeFormula(cell: string): string {
 }
 
 /** Una línea CSV con quoting RFC-4180 (comillas dobladas, quote si hace falta). */
-function csvLine(cells: string[], delimiter: string): string {
+export function csvLine(cells: string[], delimiter: string): string {
     return (
         cells
             .map(neutralizeFormula)

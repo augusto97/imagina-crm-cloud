@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException, Injectable, Optional } from '@nestjs/common';
 import {
     applyFieldDefaults,
     checkRequiredIf,
@@ -9,11 +9,20 @@ import {
     managedFieldLockMap,
     IMPORT_ID_COLUMN,
     IMPORT_PARENT_COLUMN,
+    IMPORT_BACKGROUND_MAX_ROWS,
+    IMPORT_CHECK_LIST,
+    IMPORT_MAX_ROWS,
+    cellProblemMessage,
     isUserWritableType,
     jsonbKeyForField,
+    resolveTitleFieldId,
     validateFieldValue,
     type Field,
+    type ImportCellProblem,
+    type ImportCheckResult,
+    type ImportColumnProblems,
     type ImportCsvCellWarning,
+    type ImportCsvNewField,
     type ImportCsvPreviewResult,
     type ImportCsvRunInput,
     type ImportCsvRunResult,
@@ -21,7 +30,9 @@ import {
     type ImportResult,
     type ImportRowError,
     type ImportRowsInput,
+    type ImportOnInvalid,
     type ImportSource,
+    type List,
     type Role,
     type SelectOption,
     type TextCoercionOptions,
@@ -34,6 +45,7 @@ import { detectFieldType } from './field-type-detector';
 import { BillingService } from '../billing/billing.service';
 import { FieldsService } from '../fields/fields.service';
 import { effectivePermissions, hiddenFieldsFor, readonlyFieldIdsFor } from '../lists/list-acl';
+import { BulkHistoryService } from '../records/bulk-history.service';
 import { UniqueTracker } from '../records/unique-values';
 import { assertNotStoreManaged } from '../lists/store-guard';
 import { ListsService } from '../lists/lists.service';
@@ -43,7 +55,8 @@ import { TenantDb } from '../tenancy/tenant-db.service';
 import { readTenantFormat } from '../tenancy/tenant-format';
 import { TenantTimeZones } from '../tenancy/tenant-time-zone.service';
 import { eq } from 'drizzle-orm';
-import { memberships, teams, users } from '../db/schema';
+import type { Tx } from '../db/client';
+import { memberships, records, teams, users } from '../db/schema';
 import { can } from '../authz/can';
 
 /**
@@ -62,6 +75,8 @@ export class ImportService {
         private readonly realtime: RealtimeService,
         // v0.1.300 — "hoy" de los valores por defecto en el reloj de la empresa.
         @Optional() private readonly timeZones?: TenantTimeZones,
+        // v0.1.526 — la importación queda en el historial de cambios masivos (deshacer).
+        @Optional() private readonly history?: BulkHistoryService,
     ) {}
 
     /** v0.1.300 — contexto de los valores por defecto (quién importa, ahora, zona). */
@@ -212,7 +227,6 @@ export class ImportService {
     private static readonly PREVIEW_ROWS = 20;
 
     /** Hard cap de filas por run (además del límite de plan). */
-    private static readonly MAX_ROWS_PER_RUN = 5000;
 
     /** Inspecciona el CSV sin escribir nada. */
     async preview(tenantId: number, listIdOrSlug: string, csv: string, mode: 'create' | 'update' = 'create'): Promise<ImportCsvPreviewResult> {
@@ -253,11 +267,118 @@ export class ImportService {
     }
 
     /**
-     * Ejecuta el import CSV. `mapping` es `csv_column_index → field_slug`;
-     * `new_fields` crea campos sobre la marcha (columna sin campo destino).
-     * Antes de iterar filas se auto-expanden las opciones de selects con los
-     * valores del CSV que no existan (ClickUp/Airtable emiten etiquetas
-     * humanas, no slugs — sin esto el validador rechazaría todas las filas).
+     * Revisa el archivo SIN escribir nada (v0.1.526): qué filas entran, qué
+     * celdas no se pueden guardar en su campo (y por qué), qué filas no entran
+     * de ninguna manera y qué opciones nuevas se crearían. La cuenta sale de la
+     * MISMA lectura que usa la importación.
+     */
+    async check(tenantId: number, actor: ImportActor, listIdOrSlug: string, input: ImportCsvRunInput): Promise<ImportCheckResult> {
+        const plan = await this.openPlan(tenantId, actor, listIdOrSlug, input, { dry: true, maxRows: IMPORT_BACKGROUND_MAX_ROWS });
+        const out: ImportCheckResult = {
+            total_rows: plan.rows.length,
+            ready: 0,
+            with_problems: 0,
+            blocked: 0,
+            empty: 0,
+            columns: [],
+            cells: [],
+            rows: [],
+            new_options: [],
+            notes: plan.notes,
+            truncated: plan.truncated,
+            plan_error: null,
+        };
+        const byColumn = new Map<string, ImportColumnProblems & { seen: Map<string, number> }>();
+        const usedOptions = new Map<string, Set<string>>();
+        await this.eachRow(plan, 'empty', (res, rowNumber) => {
+            if (res.kind === 'empty') {
+                out.empty++;
+                return;
+            }
+            for (const c of res.cells) {
+                if (out.cells.length < IMPORT_CHECK_LIST) out.cells.push(cellProblem(c, rowNumber));
+                const key = `${c.column}·${c.field.id}·${c.message}`;
+                let col = byColumn.get(key);
+                if (!col) {
+                    col = {
+                        column_index: c.column,
+                        header: c.header,
+                        field_label: c.field.label,
+                        field_type: c.field.type,
+                        message: c.message,
+                        count: 0,
+                        values: [],
+                        seen: new Map(),
+                    };
+                    byColumn.set(key, col);
+                }
+                col.count++;
+                if (c.raw !== '' && (col.seen.has(c.raw) || col.seen.size < 500)) col.seen.set(c.raw, (col.seen.get(c.raw) ?? 0) + 1);
+            }
+            if (res.kind === 'out') {
+                out.blocked++;
+                if (out.rows.length < IMPORT_CHECK_LIST) out.rows.push({ row: rowNumber, message: res.message });
+                return;
+            }
+            if (res.cells.length > 0) out.with_problems++;
+            else out.ready++;
+            for (const slug of plan.plannedOptions.keys()) {
+                const field = plan.bySlug.get(slug);
+                const v = field ? res.staged.data[jsonbKeyForField(field.id)] : undefined;
+                if (v === undefined || v === null) continue;
+                const set = usedOptions.get(slug) ?? new Set<string>();
+                for (const item of Array.isArray(v) ? v : [v]) set.add(String(item));
+                usedOptions.set(slug, set);
+            }
+        });
+        out.columns = [...byColumn.values()]
+            .sort((x, y) => y.count - x.count)
+            .map(({ seen, ...c }) => ({
+                ...c,
+                values: [...seen]
+                    .sort((x, y) => y[1] - x[1])
+                    .slice(0, 6)
+                    .map(([raw, count]) => ({ raw, count })),
+            }));
+        for (const [slug, options] of plan.plannedOptions) {
+            const used = usedOptions.get(slug);
+            const labels = options.filter((o) => used?.has(o.value)).map((o) => o.label);
+            if (labels.length > 0) out.new_options.push({ field_label: plan.bySlug.get(slug)?.label ?? slug, options: labels });
+        }
+        try {
+            await this.billing.assertCanCreateRecords(tenantId, out.ready + out.with_problems);
+        } catch (err) {
+            out.plan_error = errMessage(err);
+        }
+        return out;
+    }
+
+    /** Todas las filas con problema del archivo y qué tiene cada una (para bajarlas y corregirlas). */
+    async problemRows(tenantId: number, actor: ImportActor, listIdOrSlug: string, input: ImportCsvRunInput): Promise<ProblemRows> {
+        const plan = await this.openPlan(tenantId, actor, listIdOrSlug, input, { dry: true, maxRows: IMPORT_BACKGROUND_MAX_ROWS });
+        const rows: ProblemRows['rows'] = [];
+        await this.eachRow(plan, 'empty', (res, rowNumber) => {
+            if (res.kind === 'empty') return;
+            const parts = res.cells.map((c) => `${c.field.label}: ${c.message}`);
+            if (res.kind === 'out') parts.push(res.message);
+            if (parts.length > 0) rows.push({ row: rowNumber, message: parts.join(' · ') });
+        });
+        return { headers: plan.headers, data: plan.rows, rows, listName: plan.list.name, listSlug: plan.list.slug };
+    }
+
+    /**
+     * Ejecuta el import con el mapping aprobado, de una vez (archivos chicos;
+     * los grandes van por un trabajo en segundo plano con las mismas piezas:
+     * `startRun` → `runBlock` … → `finishRun`).
+     *  1. `new_fields` se crean antes (error → fila virtual row=0 y la columna
+     *     queda fuera del mapping).
+     *  2. Valores de select/multi_select sin match se añaden como opciones
+     *     nuevas al config del campo.
+     *  3. Coerción por tipo (fechas ES/ISO, booleanos sí/no, decimal con
+     *     coma) + validación compartida; fila inválida → se omite, el resto
+     *     entra. Celdas crudas no vacías que coercen a vacío → warning (dato
+     *     que se perdió) sin fallar la fila.
+     *  4. Bulk insert por tandas (cada tanda atómica).
      */
     async runCsv(
         tenantId: number,
@@ -265,7 +386,310 @@ export class ImportService {
         listIdOrSlug: string,
         input: ImportCsvRunInput,
     ): Promise<ImportCsvRunResult> {
-        const actorId = actor.userId;
+        const run = await this.startRun(tenantId, actor, listIdOrSlug, input, { maxRows: IMPORT_MAX_ROWS });
+        while (!run.finished) await this.runBlock(tenantId, run);
+        return this.finishRun(tenantId, run);
+    }
+
+    /**
+     * Empieza una importación: cuenta lo que va a entrar contra el plan ANTES
+     * de tocar nada (SEC-09) y recién entonces crea los campos nuevos.
+     */
+    async startRun(
+        tenantId: number,
+        actor: ImportActor,
+        listIdOrSlug: string,
+        input: ImportCsvRunInput,
+        opts: { maxRows: number; fileName?: string; listed?: number },
+    ): Promise<ImportRun> {
+        const dry = await this.openPlan(tenantId, actor, listIdOrSlug, input, { dry: true, maxRows: opts.maxRows });
+        let entering = 0;
+        await this.eachRow(dry, input.on_invalid, (res) => {
+            if (res.kind === 'ok') entering++;
+        });
+        await this.billing.assertCanCreateRecords(tenantId, entering);
+
+        const mapping: Record<string, string> = { ...input.mapping };
+        const state: ImportRunState = {
+            next: 0,
+            mapping,
+            created_fields: [],
+            expanded_options: {},
+            imported: 0,
+            skipped: 0,
+            errors: [],
+            error_count: 0,
+            warnings: [],
+            warning_count: 0,
+            left_out: [],
+            edit_id: null,
+        };
+        // Los campos nuevos. Errores de creación → filas virtuales row=0; la
+        // columna queda fuera del mapping.
+        for (const spec of input.new_fields) {
+            try {
+                const created = await this.fields.create(tenantId, String(dry.list.id), { label: spec.label, type: spec.type });
+                mapping[String(spec.csv_column_index)] = created.slug;
+                state.created_fields.push({ slug: created.slug, label: created.label, type: created.type });
+            } catch (err) {
+                state.errors.push({ row: 0, message: `No se pudo crear el campo "${spec.label}": ${errMessage(err)}` });
+                state.error_count++;
+            }
+        }
+        const run = await this.resumeRun(tenantId, actor, listIdOrSlug, input, state, opts);
+        for (const message of run.plan.notes) this.noteError(run, 0, message);
+        if (this.history && entering > 0) {
+            const file = opts.fileName?.trim();
+            state.edit_id = await this.history.openEdit(
+                tenantId,
+                actor.userId,
+                run.plan.list.id,
+                'import',
+                undefined,
+                (file ? `Importación de ${file}` : 'Importación desde archivo').slice(0, 500),
+                [{ op: 'csv_import' }],
+            );
+        }
+        return run;
+    }
+
+    /** Sigue una importación empezada (otro proceso, o tras un reinicio) desde su estado guardado. */
+    async resumeRun(
+        tenantId: number,
+        actor: ImportActor,
+        listIdOrSlug: string,
+        input: ImportCsvRunInput,
+        state: ImportRunState,
+        opts: { maxRows: number; listed?: number },
+    ): Promise<ImportRun> {
+        const plan = await this.openPlan(tenantId, actor, listIdOrSlug, { ...input, mapping: state.mapping, new_fields: [] }, { dry: false, maxRows: opts.maxRows });
+        return { plan, state, onInvalid: input.on_invalid, listed: opts.listed ?? Number.POSITIVE_INFINITY, links: [], userId: actor.userId, finished: state.next >= plan.rows.length };
+    }
+
+    /**
+     * La siguiente tanda del archivo. Los registros, su historial y lo que
+     * agregue `onSaved` (el avance del trabajo) van en UNA transacción: si el
+     * servidor se corta, la tanda entró entera o no entró.
+     */
+    async runBlock(tenantId: number, run: ImportRun, onSaved?: (tx: Tx, state: ImportRunState) => Promise<void>): Promise<void> {
+        const { plan, state } = run;
+        const to = Math.min(plan.rows.length, state.next + IMPORT_CHUNK);
+        const staged: StagedRow[] = [];
+        for (let idx = state.next; idx < to; idx++) {
+            const rowNumber = idx + 2; // +1 encabezado, +1 porque se cuenta desde 1.
+            const res = this.readRow(plan, plan.rows[idx]!, rowNumber, run.onInvalid);
+            if (res.kind !== 'empty') {
+                for (const c of res.cells) this.noteWarning(run, c, rowNumber);
+            }
+            if (res.kind === 'ok') {
+                staged.push(res.staged);
+                continue;
+            }
+            state.skipped++;
+            if (res.kind === 'out') this.noteError(run, rowNumber, res.message);
+        }
+        // Las opciones planificadas se guardan SÓLO si alguna fila que entra las usa.
+        if (staged.length > 0 && plan.plannedOptions.size > 0) {
+            const added = await this.persistUsedOptions(tenantId, plan.list.id, plan.plannedOptions, staged, plan.bySlug);
+            for (const [slug, options] of Object.entries(added)) {
+                state.expanded_options[slug] = [...(state.expanded_options[slug] ?? []), ...options];
+                const left = (plan.plannedOptions.get(slug) ?? []).filter((o) => !options.some((a) => a.value === o.value));
+                if (left.length > 0) plan.plannedOptions.set(slug, left);
+                else plan.plannedOptions.delete(slug);
+            }
+        }
+        const next: ImportRunState = { ...state, next: to, imported: state.imported + staged.length };
+        await this.tenantDb.withTenant(tenantId, async (tx) => {
+            if (staged.length > 0) {
+                const inserted = await tx
+                    .insert(records)
+                    .values(staged.map((s) => ({ tenantId, listId: plan.list.id, data: s.data, createdBy: run.userId })))
+                    .returning({ id: records.id, updatedAt: records.updatedAt });
+                // El RETURNING de un INSERT … VALUES respeta el orden de las
+                // filas: cada una se queda con SU id para poder resolver
+                // después las referencias de jerarquía del archivo.
+                inserted.forEach((r, j) => {
+                    const s = staged[j];
+                    if (s) s.newId = r.id;
+                });
+                if (state.edit_id !== null && this.history) {
+                    await this.history.addItemsWithinTx(
+                        tx,
+                        tenantId,
+                        state.edit_id,
+                        inserted.map((r, j) => ({
+                            recordId: r.id,
+                            title: this.titleOf(plan, staged[j]!.data, r.id),
+                            before: {},
+                            after: { row: staged[j]!.row, updated_at: r.updatedAt.toISOString() },
+                        })),
+                    );
+                }
+            }
+            if (onSaved) await onSaved(tx, next);
+        });
+        Object.assign(state, next);
+        if (plan.parentColumn !== null) {
+            for (const s of staged) run.links.push({ row: s.row, fileId: s.fileId, parentRef: s.parentRef, newId: s.newId! });
+        }
+        run.finished = state.next >= plan.rows.length;
+        if (staged.length > 0) this.realtime.records(tenantId, plan.list.id);
+    }
+
+    /** Cierra la importación (o lo que alcanzó a entrar): jerarquía y resumen. */
+    async finishRun(tenantId: number, run: ImportRun): Promise<ImportCsvRunResult> {
+        const { plan, state } = run;
+        let linked = 0;
+        if (plan.parentColumn !== null && state.imported > 0) {
+            // Tras retomarla en otro proceso, los ids de las primeras tandas salen del historial.
+            if (run.links.length < state.imported && state.edit_id !== null && this.history) {
+                const ids = await this.history.importedRows(tenantId, state.edit_id);
+                run.links = [...ids].flatMap(([row, newId]) => {
+                    const cells = plan.rows[row - 2];
+                    if (!cells) return [];
+                    return [
+                        {
+                            row,
+                            newId,
+                            fileId: plan.idColumn === null ? '' : (cells[plan.idColumn] ?? '').trim(),
+                            parentRef: (cells[plan.parentColumn!] ?? '').trim(),
+                        },
+                    ];
+                });
+            }
+            const found: Array<{ row: number; message: string }> = [];
+            linked = await this.linkSubtasks(tenantId, plan.list.id, run.links, found);
+            for (const e of found) this.noteError(run, e.row, e.message, false);
+            // Colgarlas de su padre cambia su fecha: sin esto, deshacer la
+            // importación las vería como «editadas después».
+            if (linked > 0 && state.edit_id !== null && this.history) await this.history.refreshImported(tenantId, state.edit_id);
+            if (linked > 0) this.realtime.records(tenantId, plan.list.id);
+        }
+        return {
+            imported: state.imported,
+            skipped: state.skipped,
+            linked_subtasks: linked,
+            errors: state.errors,
+            truncated: plan.truncated,
+            created_fields: state.created_fields,
+            expanded_options: state.expanded_options,
+            cell_warnings: state.warnings,
+            unmapped_columns_with_data: this.unmappedColumns(plan),
+            edit_id: state.imported > 0 ? state.edit_id : null,
+            error_count: state.error_count,
+            warning_count: state.warning_count,
+        };
+    }
+
+    private noteError(run: ImportRun, row: number, message: string, leftOut = true): void {
+        run.state.error_count++;
+        if (run.state.errors.length < run.listed) run.state.errors.push({ row, message });
+        if (leftOut && row > 0 && run.state.left_out.length < LEFT_OUT_MAX) run.state.left_out.push([row, message]);
+    }
+
+    private noteWarning(run: ImportRun, c: CellIssue, row: number): void {
+        run.state.warning_count++;
+        if (run.state.warnings.length >= run.listed) return;
+        run.state.warnings.push({
+            row,
+            column_index: c.column,
+            header: c.header,
+            field_slug: c.field.slug,
+            field_label: c.field.label,
+            field_type: c.field.type,
+            raw: c.raw,
+            reason: c.reason,
+            message: c.message,
+        });
+    }
+
+    private titleOf(plan: ImportPlan, data: Record<string, unknown>, id: number): string {
+        const raw = plan.titleKey ? data[plan.titleKey] : null;
+        const text = raw === null || raw === undefined ? '' : String(raw).trim();
+        return text === '' ? `Registro #${id}` : text.slice(0, 300);
+    }
+
+    /** Lee todas las filas, soltando el proceso cada tanto (un archivo grande no frena a los demás). */
+    private async eachRow(plan: ImportPlan, mode: ImportOnInvalid | undefined, visit: (res: RowReading, rowNumber: number) => void): Promise<void> {
+        for (let i = 0; i < plan.rows.length; i++) {
+            if (i > 0 && i % IMPORT_CHUNK === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+            visit(this.readRow(plan, plan.rows[i]!, i + 2, mode), i + 2);
+        }
+    }
+
+    /**
+     * Una fila del archivo ya convertida y validada. Celdas vacías se omiten.
+     * `mode` decide qué pasa con lo que no se puede guardar (ver
+     * `IMPORT_ON_INVALID`); sin `mode`, la lectura de siempre.
+     */
+    private readRow(plan: ImportPlan, row: string[], rowNumber: number, mode: ImportOnInvalid | undefined): RowReading {
+        const data: Record<string, unknown> = {};
+        const cells: CellIssue[] = [];
+        let anyCell = false;
+        for (const [colIdx, slug] of plan.mapping) {
+            const field = plan.bySlug.get(slug);
+            if (!field) continue;
+            const rawCell = row[colIdx] ?? '';
+            const raw = rawCell.trim();
+            if (raw !== '') anyCell = true;
+            const issue = (reason: CellIssue['reason'], message: string): void => {
+                cells.push({ column: colIdx, header: plan.headers[colIdx] ?? '', field, raw: raw.slice(0, 100), reason, message });
+            };
+            const coerced = coerceCellValue(rawCell, field, plan.members, plan.readOpts);
+            if (coerced === null || coerced === '' || (Array.isArray(coerced) && coerced.length === 0)) {
+                if (raw !== '') issue('coerce_empty', cellProblemMessage(field.type));
+                continue;
+            }
+            const result = validateFieldValue({ type: field.type, config: field.config, is_required: field.is_required }, coerced);
+            if (!result.ok) {
+                const message = cellProblemMessage(field.type, result.error);
+                if (mode === undefined) return { kind: 'out', cells, message: `${field.label}: ${message}` };
+                issue('invalid', message);
+                continue;
+            }
+            if (result.value !== null) data[jsonbKeyForField(field.id)] = result.value;
+        }
+        // Un obligatorio que falta: la persona elige si entra igual o no.
+        if (mode !== undefined && anyCell) {
+            for (const field of plan.required) {
+                if (data[jsonbKeyForField(field.id)] !== undefined || cells.some((c) => c.field.id === field.id)) continue;
+                cells.push({ column: -1, header: '', field, raw: '', reason: 'invalid', message: 'Falta este dato, que es obligatorio.' });
+            }
+        }
+        if (cells.length > 0 && mode === 'skip') {
+            return { kind: 'out', cells: [], message: cells.map((c) => `${c.field.label}: ${c.message}`).join(' · ') };
+        }
+        if (Object.keys(data).length === 0) return cells.length > 0 ? { kind: 'out', cells, message: 'No queda ningún dato para guardar.' } : { kind: 'empty' };
+        // v0.1.300 — valores por defecto y "obligatorio si…" (error por fila).
+        const done = this.finishRow([...plan.bySlug.values()], data, plan.defaults);
+        if (!done.ok) return { kind: 'out', cells, message: `${done.field.label}: ${done.message}` };
+        // v0.1.294 — «Sin repetidos»: contra la lista y contra el mismo archivo.
+        const dup = plan.unique.active ? plan.unique.claim(done.data) : null;
+        if (dup !== null) return { kind: 'out', cells, message: dup };
+        return {
+            kind: 'ok',
+            cells,
+            staged: {
+                data: done.data,
+                row: rowNumber,
+                fileId: plan.idColumn === null ? '' : (row[plan.idColumn] ?? '').trim(),
+                parentRef: plan.parentColumn === null ? '' : (row[plan.parentColumn] ?? '').trim(),
+            },
+        };
+    }
+
+    /**
+     * Todo lo que hace falta para leer el archivo. Con `dry` no se crea nada:
+     * los campos nuevos existen sólo aquí adentro (para revisar el archivo y
+     * contar lo que va a entrar antes de tocar la lista).
+     */
+    private async openPlan(
+        tenantId: number,
+        actor: ImportActor,
+        listIdOrSlug: string,
+        input: ImportCsvRunInput,
+        opts: { dry: boolean; maxRows: number },
+    ): Promise<ImportPlan> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         assertNotStoreManaged(list, 'import');
         // SEC-30 (v0.1.228): el import es una forma de CREAR registros — y de
@@ -285,7 +709,8 @@ export class ImportService {
         const hidden = hiddenFieldsFor(list.settings, actor);
         const parsed = parseCsv(input.csv);
         const headers = parsed.headers;
-        let rows = parsed.rows;
+        const truncated = parsed.rows.length > opts.maxRows;
+        const rows = truncated ? parsed.rows.slice(0, opts.maxRows) : parsed.rows;
 
         const mapping = new Map<number, string>();
         // Columnas de JERARQUÍA (v0.1.132): viajan en el mismo mapping pero no
@@ -300,28 +725,10 @@ export class ImportService {
             else mapping.set(idx, slug);
         }
 
-        // 1. Crear los campos nuevos. Errores de creación → filas virtuales
-        //    row=0; la columna queda fuera del mapping.
-        const errors: ImportCsvRunResult['errors'] = [];
-        const createdFields: ImportCsvRunResult['created_fields'] = [];
-        for (const spec of input.new_fields) {
-            try {
-                const created = await this.fields.create(tenantId, String(list.id), {
-                    label: spec.label,
-                    type: spec.type,
-                });
-                mapping.set(spec.csv_column_index, created.slug);
-                createdFields.push({ slug: created.slug, label: created.label, type: created.type });
-            } catch (err) {
-                errors.push({
-                    row: 0,
-                    message: `No se pudo crear el campo "${spec.label}": ${errMessage(err)}`,
-                });
-            }
-        }
-
+        const notes: string[] = [];
         const managedIds = managedFieldLockMap(list.settings);
-        const allImportable = await this.importableFields(tenantId, list.id);
+        const allFields = await this.fields.listByListId(tenantId, list.id);
+        const allImportable = allFields.filter((f) => isUserWritableType(f.type));
         const managedSlugs = new Map(allImportable.filter((f) => managedIds.has(f.id)).map((f) => [f.slug, managedIds.get(f.id)!.reason]));
         const listFields = allImportable.filter((f) => !hidden.has(f.slug) && !managedIds.has(f.id));
         // C4 — lo que quien importa sólo puede ver (no cambiar).
@@ -330,183 +737,87 @@ export class ImportService {
         for (const [colIdx, slug] of [...mapping]) {
             if (hidden.has(slug)) {
                 mapping.delete(colIdx);
-                errors.push({ row: 0, message: `La columna «${headers[colIdx] ?? slug}» apunta a un campo que tu rol no puede ver: se ignoró.` });
+                notes.push(`La columna «${headers[colIdx] ?? slug}» apunta a un campo que tu rol no puede ver: se ignoró.`);
             } else if (readonlySlugs.has(slug)) {
                 mapping.delete(colIdx);
-                errors.push({ row: 0, message: readonlyColumnMessage(headers[colIdx] ?? slug, readonlySlugs.get(slug)!) });
+                notes.push(readonlyColumnMessage(headers[colIdx] ?? slug, readonlySlugs.get(slug)!));
             } else if (managedSlugs.has(slug)) {
                 mapping.delete(colIdx);
-                errors.push({ row: 0, message: `La columna «${headers[colIdx] ?? slug}» no se importó: ${managedSlugs.get(slug)}` });
+                notes.push(`La columna «${headers[colIdx] ?? slug}» no se importó: ${managedSlugs.get(slug)}`);
             }
         }
-
-        let truncated = false;
-        if (rows.length > ImportService.MAX_ROWS_PER_RUN) {
-            rows = rows.slice(0, ImportService.MAX_ROWS_PER_RUN);
-            truncated = true;
+        const readable = [...listFields];
+        if (opts.dry) {
+            input.new_fields.forEach((spec, i) => {
+                const slug = `__new_${i}`;
+                readable.push(draftField(list.id, -(i + 1), slug, spec));
+                mapping.set(spec.csv_column_index, slug);
+            });
         }
 
-        // 2. Opciones de selects/multi_selects que el archivo trae y el campo
-        //    no tiene. Es cambiar el esquema, así que sólo con `manage_fields`
-        //    (igual que el «Crear» del selector de opciones); sin ese permiso,
-        //    un valor que no es opción queda como error de la fila.
-        //    Se PLANIFICAN en memoria y se validan las filas contra el campo
-        //    ya ampliado; recién después se guardan las que usa alguna fila
-        //    que entra — antes se creaban con TODO el archivo y una fila
-        //    rechazada (otro campo inválido, más allá del tope) dejaba su
-        //    opción colgada en el campo para siempre.
-        const plannedOptions = canManageFields ? planOptionExpansions(rows, mapping, listFields) : new Map<string, SelectOption[]>();
+        // Opciones de selects/multi_selects que el archivo trae y el campo
+        // no tiene. Es cambiar el esquema, así que sólo con `manage_fields`
+        // (igual que el «Crear» del selector de opciones); sin ese permiso,
+        // un valor que no es opción queda como error de la fila.
+        // Se PLANIFICAN en memoria y se validan las filas contra el campo
+        // ya ampliado; recién después se guardan las que usa alguna fila
+        // que entra — antes se creaban con TODO el archivo y una fila
+        // rechazada (otro campo inválido, más allá del tope) dejaba su
+        // opción colgada en el campo para siempre.
+        const plannedOptions = canManageFields ? planOptionExpansions(rows, mapping, readable) : new Map<string, SelectOption[]>();
         const bySlug = new Map(
-            listFields.map((f) => {
+            readable.map((f) => {
                 const extra = plannedOptions.get(f.slug);
                 return [f.slug, extra ? withOptions(f, [...readOptions(f), ...extra]) : f] as const;
             }),
         );
 
-        // 3. Columnas con datos que quedaron SIN mapping — visibilidad de
-        //    pérdida de datos (0.36.5 del plugin).
-        const unmappedColumnsWithData: ImportCsvUnmappedColumn[] = [];
-        headers.forEach((header, colIdx) => {
-            if (mapping.has(colIdx) || colIdx === idColumn || colIdx === parentColumn) return;
+        const members = [...mapping.values()].some((slug) => bySlug.get(slug)?.type === 'user') ? await this.memberLookup(tenantId) : undefined;
+        const readOpts = await this.readOptions(tenantId, input.source);
+        const unique = await this.tenantDb.withTenant(tenantId, (tx) =>
+            UniqueTracker.load(tx, tenantId, list.id, [...bySlug.values()].filter((f) => f.id > 0)),
+        );
+        const titleId = resolveTitleFieldId(allFields, list.settings);
+        return {
+            list,
+            headers,
+            rows,
+            truncated,
+            mapping,
+            idColumn,
+            parentColumn,
+            bySlug,
+            required: listFields.filter((f) => f.is_required && !readonlyIds.has(f.id)),
+            plannedOptions,
+            members,
+            readOpts,
+            unique,
+            defaults: await this.defaultsContext(tenantId, actor.userId),
+            notes,
+            titleKey: titleId ? jsonbKeyForField(titleId) : null,
+        };
+    }
+
+    /**
+     * Columnas con datos que quedaron SIN mapping — visibilidad de pérdida de
+     * datos (0.36.5 del plugin).
+     */
+    private unmappedColumns(plan: ImportPlan): ImportCsvUnmappedColumn[] {
+        const out: ImportCsvUnmappedColumn[] = [];
+        plan.headers.forEach((header, colIdx) => {
+            if (plan.mapping.has(colIdx) || colIdx === plan.idColumn || colIdx === plan.parentColumn) return;
             let rowsWithData = 0;
             let sampleCell = '';
-            for (const row of rows) {
+            for (const row of plan.rows) {
                 const cell = (row[colIdx] ?? '').trim();
                 if (cell !== '') {
                     rowsWithData++;
                     if (sampleCell === '') sampleCell = cell.slice(0, 60);
                 }
             }
-            if (rowsWithData > 0) {
-                unmappedColumnsWithData.push({
-                    column_index: colIdx,
-                    header,
-                    rows_with_data: rowsWithData,
-                    sample: sampleCell,
-                });
-            }
+            if (rowsWithData > 0) out.push({ column_index: colIdx, header, rows_with_data: rowsWithData, sample: sampleCell });
         });
-
-        // 4. Coerción + validación por fila. Celdas vacías se omiten del
-        //    payload (partial); raw no vacío que coerce a vacío → warning.
-        const cellWarnings: ImportCsvCellWarning[] = [];
-        const staged: Array<StagedRow> = [];
-        let skipped = 0;
-
-        const members = [...mapping.values()].some((slug) => bySlug.get(slug)?.type === 'user')
-            ? await this.memberLookup(tenantId)
-            : undefined;
-        const readOpts = await this.readOptions(tenantId, input.source);
-        // v0.1.294 — «Sin repetidos»: contra la lista y contra el mismo archivo.
-        const unique = await this.tenantDb.withTenant(tenantId, (tx) => UniqueTracker.load(tx, tenantId, list.id, [...bySlug.values()]));
-        const defaults = await this.defaultsContext(tenantId, actorId);
-        rows.forEach((row, idx) => {
-            const rowNumber = idx + 2; // +1 header, +1 human-friendly.
-            const data: Record<string, unknown> = {};
-            let rowOk = true;
-            for (const [colIdx, slug] of mapping) {
-                const field = bySlug.get(slug);
-                if (!field) continue;
-                const rawCell = row[colIdx] ?? '';
-                const rawTrimmed = rawCell.trim();
-                const coerced = coerceCellValue(rawCell, field, members, readOpts);
-                if (coerced === null || coerced === '' || (Array.isArray(coerced) && coerced.length === 0)) {
-                    if (rawTrimmed !== '') {
-                        cellWarnings.push({
-                            row: rowNumber,
-                            column_index: colIdx,
-                            header: headers[colIdx] ?? '',
-                            field_slug: slug,
-                            field_label: field.label,
-                            field_type: field.type,
-                            raw: rawTrimmed.slice(0, 100),
-                            reason: 'coerce_empty',
-                        });
-                    }
-                    continue;
-                }
-                const result = validateFieldValue(
-                    { type: field.type, config: field.config, is_required: field.is_required },
-                    coerced,
-                );
-                if (!result.ok) {
-                    errors.push({ row: rowNumber, message: `${field.label}: ${result.error}` });
-                    rowOk = false;
-                    break;
-                }
-                if (result.value !== null) data[jsonbKeyForField(field.id)] = result.value;
-            }
-            if (!rowOk || Object.keys(data).length === 0) {
-                skipped++;
-                return;
-            }
-            // v0.1.300 — valores por defecto y "obligatorio si…" (error por fila).
-            const done = this.finishRow([...bySlug.values()], data, defaults);
-            if (!done.ok) {
-                errors.push({ row: rowNumber, message: `${done.field.label}: ${done.message}` });
-                skipped++;
-                return;
-            }
-            const dup = unique.active ? unique.claim(done.data) : null;
-            if (dup !== null) {
-                errors.push({ row: rowNumber, message: dup });
-                skipped++;
-                return;
-            }
-            staged.push({
-                data: done.data,
-                row: rowNumber,
-                fileId: idColumn === null ? '' : (row[idColumn] ?? '').trim(),
-                parentRef: parentColumn === null ? '' : (row[parentColumn] ?? '').trim(),
-            });
-        });
-
-        // 5. Límite de plan sobre el LOTE completo (SEC-09) + bulk insert.
-        await this.billing.assertCanCreateRecords(tenantId, staged.length);
-
-        // Las opciones planificadas se guardan SÓLO si alguna fila que entra
-        // las usa (y recién ahora: si el plan rebotó, el campo no se tocó).
-        const expandedOptions = await this.persistUsedOptions(tenantId, list.id, plannedOptions, staged, bySlug);
-
-        const CHUNK = 500;
-        for (let i = 0; i < staged.length; i += CHUNK) {
-            const chunk = staged.slice(i, i + CHUNK);
-            await this.tenantDb.withTenant(tenantId, async (tx) => {
-                const { records } = await import('../db/schema');
-                const inserted = await tx
-                    .insert(records)
-                    .values(
-                        chunk.map((s) => ({ tenantId, listId: list.id, data: s.data, createdBy: actorId })),
-                    )
-                    .returning({ id: records.id });
-                // El RETURNING de un INSERT … VALUES respeta el orden de las
-                // filas: cada staged se queda con SU id para poder resolver
-                // después las referencias de jerarquía del archivo.
-                inserted.forEach((r, j) => {
-                    const s = chunk[j];
-                    if (s) s.newId = r.id;
-                });
-            });
-        }
-
-        // 6. Jerarquía (v0.1.132): segunda pasada. `__parent` puede apuntar al
-        //    `__id` de otra fila del MISMO archivo (lo típico al recrear una
-        //    lista) o al id real de un registro que ya existe en la lista.
-        const linked = await this.linkSubtasks(tenantId, list.id, staged, errors);
-
-        if (staged.length > 0) this.realtime.records(tenantId, list.id);
-
-        return {
-            imported: staged.length,
-            skipped,
-            linked_subtasks: linked,
-            errors,
-            truncated,
-            created_fields: createdFields,
-            expanded_options: expandedOptions,
-            cell_warnings: cellWarnings,
-            unmapped_columns_with_data: unmappedColumnsWithData,
-        };
+        return out;
     }
 
     /**
@@ -521,16 +832,16 @@ export class ImportService {
     private async linkSubtasks(
         tenantId: number,
         listId: number,
-        staged: StagedRow[],
+        staged: LinkRow[],
         errors: ImportCsvRunResult['errors'],
     ): Promise<number> {
-        const wanted = staged.filter((s) => s.parentRef !== '' && s.newId !== undefined);
+        const wanted = staged.filter((s) => s.parentRef !== '');
         if (wanted.length === 0) return 0;
 
         // Índice de los `__id` del archivo → id real recién creado.
         const byFileId = new Map<string, number>();
         for (const s of staged) {
-            if (s.fileId !== '' && s.newId !== undefined) byFileId.set(s.fileId, s.newId);
+            if (s.fileId !== '') byFileId.set(s.fileId, s.newId);
         }
         // Un id real sólo vale si es una raíz viva de ESTA lista (el chequeo
         // corre en el scope del tenant — un id ajeno simplemente no aparece).
@@ -551,7 +862,7 @@ export class ImportService {
         const willBeChild = new Set<number>();
         for (const s of wanted) {
             const target = byFileId.get(s.parentRef);
-            if (target !== undefined && target !== s.newId) willBeChild.add(s.newId!);
+            if (target !== undefined && target !== s.newId) willBeChild.add(s.newId);
         }
 
         const byParent = new Map<number, number[]>();
@@ -574,8 +885,8 @@ export class ImportService {
                 continue;
             }
             const bucket = byParent.get(target);
-            if (bucket) bucket.push(s.newId!);
-            else byParent.set(target, [s.newId!]);
+            if (bucket) bucket.push(s.newId);
+            else byParent.set(target, [s.newId]);
         }
 
         let linked = 0;
@@ -588,7 +899,6 @@ export class ImportService {
         return linked;
     }
 
-    /** Campos importables: los que viven en `records.data` (sin relation/computed). */
     /**
      * v0.1.252 — Miembros del workspace por email y por nombre (minúsculas)
      * → id, para leer una columna de persona escrita como la exporta el CSV.
@@ -638,6 +948,7 @@ export class ImportService {
         };
     }
 
+    /** Campos importables: los que viven en `records.data` (sin relation/computed). */
     async importableFields(tenantId: number, listId: number): Promise<Field[]> {
         const all = await this.fields.listByListId(tenantId, listId);
         return all.filter((f) => isUserWritableType(f.type));
@@ -785,10 +1096,115 @@ interface StagedRow {
     newId?: number;
 }
 
+/** Filas que se leen e insertan de una vez. */
+const IMPORT_CHUNK = 500;
+/** Filas que quedaron afuera y se guardan para armar el archivo a corregir. */
+const LEFT_OUT_MAX = 5_000;
+
+interface LinkRow {
+    row: number;
+    fileId: string;
+    parentRef: string;
+    newId: number;
+}
+
+interface CellIssue {
+    column: number;
+    header: string;
+    field: Field;
+    raw: string;
+    reason: 'coerce_empty' | 'invalid';
+    message: string;
+}
+
+type RowReading =
+    | { kind: 'empty' }
+    | { kind: 'ok'; staged: StagedRow; cells: CellIssue[] }
+    | { kind: 'out'; cells: CellIssue[]; message: string };
+
+interface ImportPlan {
+    list: List;
+    headers: string[];
+    rows: string[][];
+    truncated: boolean;
+    mapping: Map<number, string>;
+    idColumn: number | null;
+    parentColumn: number | null;
+    bySlug: Map<string, Field>;
+    required: Field[];
+    plannedOptions: Map<string, SelectOption[]>;
+    members: Map<string, number> | undefined;
+    readOpts: TextCoercionOptions;
+    unique: UniqueTracker;
+    defaults: DefaultContext;
+    notes: string[];
+    titleKey: string | null;
+}
+
+/** Por dónde va una importación. Se guarda con cada tanda (JSON): alcanza para seguirla en otro proceso. */
+export interface ImportRunState {
+    /** Índice de la próxima fila de datos (0 = la primera). */
+    next: number;
+    /** El mapping con los campos ya creados. */
+    mapping: Record<string, string>;
+    created_fields: ImportCsvRunResult['created_fields'];
+    expanded_options: Record<string, SelectOption[]>;
+    imported: number;
+    skipped: number;
+    errors: Array<{ row: number; message: string }>;
+    error_count: number;
+    warnings: ImportCsvCellWarning[];
+    warning_count: number;
+    /** Filas que no entraron y por qué (para el archivo a corregir). */
+    left_out: Array<[row: number, message: string]>;
+    /** La edición del historial masivo: con ella se deshace. */
+    edit_id: number | null;
+}
+
+export interface ImportRun {
+    plan: ImportPlan;
+    state: ImportRunState;
+    onInvalid: ImportOnInvalid | undefined;
+    /** Cuántos errores y avisos se listan (el resto sólo se cuenta). */
+    listed: number;
+    links: LinkRow[];
+    userId: number;
+    finished: boolean;
+}
+
+/** Las filas con problema de un archivo y el archivo entero, para armar la planilla a corregir. */
+export interface ProblemRows {
+    headers: string[];
+    data: string[][];
+    rows: Array<{ row: number; message: string }>;
+    listName: string;
+    listSlug: string;
+}
+
+function cellProblem(c: CellIssue, row: number): ImportCellProblem {
+    return { row, column_index: c.column, header: c.header, field_label: c.field.label, field_type: c.field.type, raw: c.raw, message: c.message };
+}
+
+/** Un campo que todavía no existe, para revisar el archivo como si ya estuviera creado. */
+function draftField(listId: number, id: number, slug: string, spec: ImportCsvNewField): Field {
+    return {
+        id,
+        list_id: listId,
+        slug,
+        label: spec.label,
+        type: spec.type,
+        config: {},
+        is_required: false,
+        is_unique: false,
+        is_primary: false,
+        position: 0,
+    } as unknown as Field;
+}
+
 // --- Helpers puros del import CSV -------------------------------------------
 
 function errMessage(err: unknown): string {
-    if (err instanceof BadRequestException) {
+    if (err instanceof HttpException) {
         const res = err.getResponse();
         if (typeof res === 'object' && res !== null && 'message' in res) return String(res.message);
     }

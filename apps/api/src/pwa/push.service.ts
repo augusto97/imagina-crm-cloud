@@ -314,7 +314,7 @@ export class PushService implements OnModuleInit, OnApplicationShutdown {
     }
 
     private async payloadFor(tenantId: number, n: PushNotice): Promise<PushPayload> {
-        let url = n.kind === 'failure' ? '/#/settings?s=problemas' : '/#/my-work';
+        let url = n.kind === 'failure' ? '/#/settings?s=problemas' : n.kind === 'job' ? '/#/jobs' : '/#/my-work';
         if (n.listId !== null && n.recordId !== null && n.kind !== 'failure') {
             const slug = await this.listSlug(tenantId, n.listId);
             if (slug) url = `/#/lists/${slug}/records/${n.recordId}${n.commentId ? `?comment=${n.commentId}` : ''}`;

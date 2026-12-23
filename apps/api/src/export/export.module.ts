@@ -11,5 +11,6 @@ import { ExportService } from './export.service';
     imports: [AuthModule, ListsModule, FieldsModule, ViewsModule, RecordsModule],
     controllers: [ExportController],
     providers: [ExportService],
+    exports: [ExportService],
 })
 export class ExportModule {}

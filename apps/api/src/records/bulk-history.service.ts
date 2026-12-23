@@ -11,6 +11,7 @@ import {
 } from '@imagina-base/shared';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
+import type { Tx } from '../db/client';
 import { bulkEditItems, bulkEdits, users } from '../db/schema';
 import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -132,24 +133,55 @@ export class BulkHistoryService {
 
     async addItems(tenantId: number, editId: number, items: BulkItemInput[]): Promise<void> {
         if (items.length === 0) return;
-        await this.tenantDb.withTenant(tenantId, async (tx) => {
-            await tx.insert(bulkEditItems).values(
-                items.map((i) => ({
-                    tenantId,
-                    bulkEditId: editId,
-                    recordId: i.recordId ?? null,
-                    externalId: i.externalId ?? null,
-                    parentExternalId: i.parentExternalId ?? null,
-                    title: i.title.slice(0, 300),
-                    before: i.before,
-                    after: i.after,
-                })),
-            );
-            await tx
-                .update(bulkEdits)
-                .set({ itemCount: sql`${bulkEdits.itemCount} + ${items.length}` })
-                .where(and(eq(bulkEdits.tenantId, tenantId), eq(bulkEdits.id, editId)));
-        });
+        await this.tenantDb.withTenant(tenantId, (tx) => this.addItemsWithinTx(tx, tenantId, editId, items));
+    }
+
+    /** v0.1.526 — en la MISMA transacción que escribe las filas (el import): o queda todo, o nada. */
+    async addItemsWithinTx(tx: Tx, tenantId: number, editId: number, items: BulkItemInput[]): Promise<void> {
+        if (items.length === 0) return;
+        await tx.insert(bulkEditItems).values(
+            items.map((i) => ({
+                tenantId,
+                bulkEditId: editId,
+                recordId: i.recordId ?? null,
+                externalId: i.externalId ?? null,
+                parentExternalId: i.parentExternalId ?? null,
+                title: i.title.slice(0, 300),
+                before: i.before,
+                after: i.after,
+            })),
+        );
+        await tx
+            .update(bulkEdits)
+            .set({ itemCount: sql`${bulkEdits.itemCount} + ${items.length}` })
+            .where(and(eq(bulkEdits.tenantId, tenantId), eq(bulkEdits.id, editId)));
+    }
+
+    /** Fila del archivo → id del registro que creó (una importación retomada en otro proceso). */
+    async importedRows(tenantId: number, editId: number): Promise<Map<number, number>> {
+        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .select({ recordId: bulkEditItems.recordId, after: bulkEditItems.after })
+                .from(bulkEditItems)
+                .where(and(eq(bulkEditItems.tenantId, tenantId), eq(bulkEditItems.bulkEditId, editId))),
+        );
+        const out = new Map<number, number>();
+        for (const r of rows) {
+            const row = Number(r.after.row);
+            if (r.recordId !== null && Number.isInteger(row)) out.set(row, r.recordId);
+        }
+        return out;
+    }
+
+    /** La fecha de cada registro importado, después de colgarlos de su padre. */
+    async refreshImported(tenantId: number, editId: number): Promise<void> {
+        await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx.execute(sql`
+                UPDATE bulk_edit_items i
+                SET after = i.after || jsonb_build_object('updated_at', to_char(r.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+                FROM records r
+                WHERE i.tenant_id = ${tenantId} AND i.bulk_edit_id = ${editId} AND r.id = i.record_id AND r.tenant_id = i.tenant_id`),
+        );
     }
 
     // ── Consulta ────────────────────────────────────────────────────────────

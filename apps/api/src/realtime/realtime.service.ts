@@ -113,6 +113,10 @@ export class RealtimeService {
     notifications(tenantId: number, userId: number): void {
         this.server?.to(userRoom(tenantId, userId)).emit(RT_EVENT_INVALIDATE, { topic: 'notifications' } satisfies RtInvalidate);
     }
+    /** v0.1.526 — avanzó o terminó un trabajo en segundo plano de una persona (sólo a ella). */
+    jobs(tenantId: number, userId: number): void {
+        this.server?.to(userRoom(tenantId, userId)).emit(RT_EVENT_INVALIDATE, { topic: 'jobs' } satisfies RtInvalidate);
+    }
     /** v0.1.291 — el cronómetro de una persona cambió (sus otras pestañas y equipos). */
     timer(tenantId: number, userId: number): void {
         this.server?.to(userRoom(tenantId, userId)).emit(RT_EVENT_INVALIDATE, { topic: 'timer' } satisfies RtInvalidate);

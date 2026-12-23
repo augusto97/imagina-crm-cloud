@@ -12,5 +12,6 @@ import { ImportService } from './import.service';
     imports: [AuthModule, ListsModule, FieldsModule, RecordsModule],
     controllers: [ImportController],
     providers: [ImportService, ImportUpdateService, RecordsRepository],
+    exports: [ImportService, ImportUpdateService],
 })
 export class ImportModule {}

@@ -26,6 +26,7 @@ import { BillingModule } from './billing/billing.module';
 import { ExportModule } from './export/export.module';
 import { QrModule } from './qr/qr.module';
 import { ImportModule } from './import/import.module';
+import { BackgroundJobsModule } from './background-jobs/background-jobs.module';
 import { AuthzModule } from './authz/authz.module';
 import { BootstrapModule } from './bootstrap/bootstrap.module';
 import { CommentsModule } from './comments/comments.module';
@@ -197,6 +198,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         ExportModule,
         QrModule,
         ImportModule,
+        BackgroundJobsModule,
         BootstrapModule,
         SlugsModule,
         TemplatesModule,

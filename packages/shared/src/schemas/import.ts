@@ -87,14 +87,84 @@ export const importCsvNewFieldSchema = z.object({
 });
 export type ImportCsvNewField = z.infer<typeof importCsvNewFieldSchema>;
 
+/** Filas de un archivo importado de una vez (sin segundo plano). */
+export const IMPORT_MAX_ROWS = 5_000;
+/** Filas de un archivo importado en segundo plano. */
+export const IMPORT_BACKGROUND_MAX_ROWS = 50_000;
+
+/**
+ * v0.1.526 — Qué hacer con una celda que no se puede leer (una fecha escrita
+ * «por definir», un monto «N/A»): `empty` importa la fila sin ese dato, `skip`
+ * deja la fila afuera. Sin elegir, lo de siempre: lo que no se entiende queda
+ * vacío y lo que no cumple el tipo deja la fila afuera.
+ */
+export const IMPORT_ON_INVALID = ['empty', 'skip'] as const;
+export type ImportOnInvalid = (typeof IMPORT_ON_INVALID)[number];
+
 export const importCsvRunSchema = z.object({
     csv: z.string().min(1),
     /** Mapa índice de columna (como string JSON) → slug del campo destino. */
     mapping: z.record(z.string(), z.string().min(1)),
     new_fields: z.array(importCsvNewFieldSchema).max(100).default([]),
     source: importSourceSchema,
+    on_invalid: z.enum(IMPORT_ON_INVALID).optional(),
 });
 export type ImportCsvRunInput = z.infer<typeof importCsvRunSchema>;
+
+/** Una celda del archivo que no se puede guardar en su campo. */
+export interface ImportCellProblem {
+    /** La fila como se ve en la planilla (la 1 es el encabezado). */
+    row: number;
+    column_index: number;
+    header: string;
+    field_label: string;
+    field_type: string;
+    raw: string;
+    message: string;
+}
+
+/** Una fila que no puede entrar aunque se vacíen sus celdas con problema. */
+export interface ImportRowProblem {
+    row: number;
+    message: string;
+}
+
+/** Los problemas de una columna, contados por valor («N/A» en 8 filas). */
+export interface ImportColumnProblems {
+    column_index: number;
+    header: string;
+    field_label: string;
+    field_type: string;
+    message: string;
+    count: number;
+    values: Array<{ raw: string; count: number }>;
+}
+
+/** Revisión de un archivo ANTES de importarlo: no escribe nada. */
+export interface ImportCheckResult {
+    total_rows: number;
+    /** Filas que entran tal cual. */
+    ready: number;
+    /** Filas con alguna celda que no se puede guardar (la persona elige qué hacer). */
+    with_problems: number;
+    /** Filas que no entran de ninguna manera (falta un obligatorio, valor repetido…). */
+    blocked: number;
+    /** Filas sin ningún dato en las columnas elegidas. */
+    empty: number;
+    columns: ImportColumnProblems[];
+    /** Las primeras (`IMPORT_CHECK_LIST`). */
+    cells: ImportCellProblem[];
+    rows: ImportRowProblem[];
+    /** Opciones que se van a crear, por campo (a veces son errores de tipeo). */
+    new_options: Array<{ field_label: string; options: string[] }>;
+    /** Avisos del archivo entero (columnas que se ignoran y por qué). */
+    notes: string[];
+    truncated: boolean;
+    /** Por qué no entra en el plan (`null` = entra). */
+    plan_error: string | null;
+}
+/** Cuántos problemas se listan uno por uno en la revisión. */
+export const IMPORT_CHECK_LIST = 100;
 
 export interface ImportCsvPreviewResult {
     headers: string[];
@@ -115,7 +185,9 @@ export interface ImportCsvCellWarning {
     field_label: string;
     field_type: string;
     raw: string;
-    reason: 'coerce_empty';
+    reason: 'coerce_empty' | 'invalid';
+    /** v0.1.526 — qué se esperaba, en palabras simples. */
+    message?: string;
 }
 
 export interface ImportCsvUnmappedColumn {
@@ -155,6 +227,11 @@ export interface ImportCsvRunResult {
     expanded_options: Record<string, Array<{ value: string; label: string }>>;
     cell_warnings: ImportCsvCellWarning[];
     unmapped_columns_with_data: ImportCsvUnmappedColumn[];
+    /** v0.1.526 — la importación queda en el historial de cambios masivos: se puede deshacer. */
+    edit_id?: number | null;
+    /** Cuántas hubo en total (las listas se cortan en un trabajo en segundo plano). */
+    error_count?: number;
+    warning_count?: number;
 }
 
 
@@ -167,8 +244,8 @@ export interface ImportCsvRunResult {
 export const IMPORT_MATCH_BY_ID = '__id';
 /** Filas por pedido al aplicar (el cliente muestra el avance). */
 export const IMPORT_UPDATE_CHUNK = 200;
-/** Filas por archivo. */
-export const IMPORT_UPDATE_MAX_ROWS = 5000;
+/** Filas por archivo. v0.1.526 — con más de `BACKGROUND_FROM`, en segundo plano. */
+export const IMPORT_UPDATE_MAX_ROWS = 20_000;
 /** Tipos que sirven de columna clave. */
 // v0.1.300 — también el ID automático («TCK-0042»): la clave natural de un ticket.
 export const IMPORT_MATCH_TYPES = ['text', 'email', 'phone', 'url', 'number', 'autonumber'] as const;
@@ -226,4 +303,6 @@ export interface ImportUpdateResult {
     unmatched: number;
     failed: Array<{ row: number; message: string }>;
     edit_id: number | null;
+    /** v0.1.526 — las filas que no encontraron su registro. */
+    unmatched_rows?: number[];
 }

@@ -668,6 +668,8 @@ export class NotificationsService implements OnModuleInit {
                     link:
                         kind === 'failure'
                             ? `${links.base}/#/settings?s=problemas`
+                            : kind === 'job'
+                              ? `${links.base}/#/jobs`
                             : n.recordId !== null && links.listSlug
                               ? `${links.base}/#/lists/${links.listSlug}/records/${n.recordId}${n.commentId ? `?comment=${n.commentId}` : ''}`
                               : `${links.base}/#/my-work`,

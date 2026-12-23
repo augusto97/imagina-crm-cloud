@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
     BULK_STRUCTURE_CHUNK,
     BULK_STRUCTURE_MAX_TARGET,
@@ -67,6 +67,12 @@ export class BulkStructureService {
             apply: (t, a, e, i, f) => this.revertDeleteApply(t, a, e, i, f),
         });
         this.history.registerReverter('duplicate', {
+            preview: (t, a, e, i) => this.revertDuplicatePreview(t, a, e, i),
+            apply: (t, a, e, i, f) => this.revertDuplicateApply(t, a, e, i, f),
+        });
+        // v0.1.526 — lo que creó un archivo se deshace igual que lo que se
+        // duplicó: los registros van a la papelera, salvo los que alguien tocó.
+        this.history.registerReverter('import', {
             preview: (t, a, e, i) => this.revertDuplicatePreview(t, a, e, i),
             apply: (t, a, e, i, f) => this.revertDuplicateApply(t, a, e, i, f),
         });
@@ -371,6 +377,7 @@ export class BulkStructureService {
     private async revertDuplicatePreview(tenantId: number, actor: Actor, edit: BulkEditHeader, items: BulkItemRow[]): Promise<BulkRevertPreview> {
         const rows = await this.rowsById(tenantId, actor, edit.listId, items, 'delete');
         const out = emptyPreview(edit, items);
+        const imported = edit.kind === 'import';
         for (const item of items) {
             const row = item.recordId ? rows.get(item.recordId) : undefined;
             if (!row) {
@@ -379,11 +386,13 @@ export class BulkStructureService {
             }
             if (!sameInstant(row.updatedAt, item.after.updated_at)) {
                 out.conflict_ids.push(item.id);
-                if (out.conflicts.length < ERROR_LIST) out.conflicts.push({ item_id: item.id, title: item.title, message: 'La copia se editó después.' });
+                if (out.conflicts.length < ERROR_LIST) {
+                    out.conflicts.push({ item_id: item.id, title: item.title, message: imported ? 'El registro se editó después de importarlo.' : 'La copia se editó después.' });
+                }
                 continue;
             }
             out.item_ids.push(item.id);
-            if (out.sample.length < 15) out.sample.push({ item_id: item.id, title: item.title, changes: [{ label: 'Copia', before: 'Creada', after: 'Se elimina' }] });
+            if (out.sample.length < 15) out.sample.push({ item_id: item.id, title: item.title, changes: [{ label: imported ? 'Registro' : 'Copia', before: imported ? 'Importado' : 'Creada', after: 'Va a la papelera' }] });
         }
         return out;
     }
@@ -395,7 +404,7 @@ export class BulkStructureService {
         for (const item of items) {
             const row = item.recordId ? rows.get(item.recordId) : undefined;
             if (!row) {
-                result.failed.push({ item_id: item.id, title: item.title, message: 'La copia ya no existe.' });
+                result.failed.push({ item_id: item.id, title: item.title, message: edit.kind === 'import' ? 'El registro ya no existe.' : 'La copia ya no existe.' });
                 continue;
             }
             if (!force && !sameInstant(row.updatedAt, item.after.updated_at)) {
@@ -406,7 +415,9 @@ export class BulkStructureService {
                 await this.records.remove(tenantId, actor, String(edit.listId), row.id, { silent: true });
                 done.push(item.id);
             } catch (err) {
-                result.failed.push({ item_id: item.id, title: item.title, message: explain(err) });
+                // Se fue a la papelera con su registro padre, en esta misma tanda.
+                if (err instanceof NotFoundException) done.push(item.id);
+                else result.failed.push({ item_id: item.id, title: item.title, message: explain(err) });
             }
         }
         return this.finish(tenantId, actor, edit, done, result);
@@ -421,7 +432,7 @@ export class BulkStructureService {
         return result;
     }
 
-    private assertCan(actor: Actor, action: BulkStructureAction, byFilter: boolean): void {
+    assertCan(actor: Actor, action: BulkStructureAction, byFilter: boolean): void {
         const allowed =
             action === 'duplicate'
                 ? can(actor, 'create_records')
