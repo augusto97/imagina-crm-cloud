@@ -25,7 +25,7 @@ import { disableJitForTx, groupKeyHasSubquery } from '../db/no-jit';
 import { records } from '../db/schema';
 import { FieldsService } from '../fields/fields.service';
 import { withComputedExprs } from '../records/computed-sql';
-import { compileSearch } from '../records/search-sql';
+import { searchWhere } from '../records/search-sql';
 import { assignmentKeys, effectivePermissions, scopeWhere, withDependentComputed } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import {
@@ -142,6 +142,7 @@ export class AggregateService {
                 scope: base.scope,
                 // C1 — «es uno de mis equipos» en los filtros.
                 clock: { now, timeZone, myTeamIds: viewer?.teamIds ?? [] },
+                viewer,
             };
         };
         return tx ? build(tx) : this.tenantDb.withTenant(tenantId, build);
@@ -185,7 +186,7 @@ export class AggregateService {
         }
         this.assertMetricCompat(req.metric, field, fieldsById);
 
-        const baseWhere = this.baseWhere(tenantId, ctx, req.filter_tree, opts);
+        const baseWhere = await this.baseWhere(tx, tenantId, ctx, req.filter_tree, opts);
 
         const aggExpr = this.metricExpr(req.metric, field, fieldsById);
 
@@ -258,12 +259,13 @@ export class AggregateService {
     }
 
     /** El WHERE de un agregado: empresa, lista, papelera, primer nivel, ACL, filtro, búsqueda y vinculados. */
-    private baseWhere(
+    private async baseWhere(
+        tx: Tx,
         tenantId: number,
         ctx: AggregateListContext,
         filterTree: AggregateRequest['filter_tree'],
         opts: Pick<AggregateRunOptions, 'rootsOnly' | 'search' | 'related'>,
-    ): SQL | undefined {
+    ): Promise<SQL | undefined> {
         return and(
             eq(records.tenantId, tenantId),
             eq(records.listId, ctx.list.id),
@@ -273,7 +275,7 @@ export class AggregateService {
             compileFilterTree(ctx.fieldsById, filterTree, ctx.clock),
             // v0.1.286 — la búsqueda de la tabla (vista agrupada), sólo sobre
             // los campos que quien pregunta puede ver.
-            compileSearch(ctx.fields.filter((f) => !ctx.hidden.has(f.id)), opts.search),
+            await searchWhere(tx, tenantId, opts.search, [...ctx.byId.values()], ctx.viewer),
             // v0.1.230 — sólo los vinculados a un registro (bloques de la ficha).
             opts.related ? relatedScopeSql(tenantId, opts.related) : undefined,
         );
@@ -304,7 +306,7 @@ export class AggregateService {
                 // no se suma
             }
         }
-        const where = this.baseWhere(tenantId, ctx, filterTree, opts) ?? sql`true`;
+        const where = (await this.baseWhere(tx, tenantId, ctx, filterTree, opts)) ?? sql`true`;
         const cols = [sql`count(*) as cnt`, ...summable.map((f, i) => sql`${this.metricExpr('sum', f, ctx.fieldsById)} as ${sql.identifier(`s${i}`)}`)];
         const res = await tx.execute(sql`select ${sql.join(cols, sql`, `)} from ${records} where ${where}`);
         const row = (res.rows as Array<Record<string, unknown>>)[0] ?? {};
@@ -549,7 +551,7 @@ export class AggregateService {
                 isNull(records.parentId),
                 ctx.scope,
                 compileFilterTree(fieldsById, opts.filter_tree, clock),
-                compileSearch(ctx.fields.filter((f) => !ctx.hidden.has(f.id)), opts.search),
+                await searchWhere(tx, tenantId, opts.search, [...byId.values()], opts.viewer),
             ) ?? sql`true`;
             const valueExpr = valueField ? this.metricExpr(metric, valueField, fieldsById) : sql`NULL`;
             const R = sql.identifier('records');
@@ -730,7 +732,9 @@ export class AggregateService {
             // total de un pedido (el pedido + sus líneas).
             isNull(records.parentId),
             filterWhere,
-            compileSearch(fields.filter((f) => !acl.hidden.has(f.id)), opts.search),
+            opts.search
+                ? await this.tenantDb.withTenant(tenantId, (tx) => searchWhere(tx, tenantId, opts.search, [...byId.values()], opts.viewer))
+                : undefined,
             opts.groupsOnly ? groupKeysWhere(byId.get(opts.group_by_field_id ?? 0), fieldsById, opts.groupKeys) : undefined,
         );
 
@@ -1006,6 +1010,8 @@ export interface AggregateListContext {
     hidden: Set<number>;
     scope: SQL | undefined;
     clock: QueryClock;
+    /** Quién pregunta: «Buscar…» sólo reconoce los nombres que esa persona ve. */
+    viewer?: AggregateViewer;
 }
 
 /** Días entre dos fechas YYYY-MM-DD (b - a). */

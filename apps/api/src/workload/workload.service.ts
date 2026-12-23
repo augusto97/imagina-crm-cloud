@@ -166,7 +166,7 @@ export class WorkloadService {
             const base = {
                 tenantId,
                 listId: scope.list.id,
-                where: scope.where({ filter_tree: q.filterTree, search: q.search }),
+                where: await scope.where({ filter_tree: q.filterTree, search: q.search }),
                 personFieldId: person.id,
                 titleFieldId: visibleTitle(scope),
                 assignmentFieldId: resolvePermissions(scope.list.settings).assignment_field_id ?? null,

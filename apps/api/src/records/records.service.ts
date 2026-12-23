@@ -105,7 +105,7 @@ import type { ThroughPlan } from './through-fields';
 import { RelationsRepository } from './relations.repository';
 import { DependenciesRepository } from './dependencies.repository';
 import { ChecklistsRepository } from '../checklists/checklists.repository';
-import { compileSearch } from './search-sql';
+import { searchWhere, searchWhereFor, type SearchWhere } from './search-sql';
 import { relatedScopeSql, type RelatedScope } from './related-scope';
 import { BillingService } from '../billing/billing.service';
 import { calendarPicksSql, readPicks, type CalendarPick, type CalendarSqlSource } from './calendar-sql';
@@ -175,6 +175,8 @@ interface ReadContext {
     fieldsById: Map<number, FilterableField>;
     scopeW: SQL | undefined;
     clock: QueryClock;
+    /** «Buscar…» sobre los campos visibles, con los nombres y el formato que hagan falta. */
+    search: SearchWhere;
     /** Fórmulas (A1): formato, zona y nombres para calcularlas (sólo si hay). */
     formula?: FormulaRuntime;
     /**
@@ -194,7 +196,7 @@ export interface ReadScope {
     fieldsById: Map<number, FilterableField>;
     clock: QueryClock;
     /** Filtros + búsqueda (sobre campos visibles) + alcance de lectura del ACL. */
-    where: (q: Pick<ListRecordsQuery, 'filter_tree' | 'search'>) => SQL | undefined;
+    where: (q: Pick<ListRecordsQuery, 'filter_tree' | 'search'>) => Promise<SQL | undefined>;
 }
 
 @Injectable()
@@ -636,7 +638,7 @@ export class RecordsService {
                 pickWhere(tenantId, ctx.fields, query),
                 opts.related ? relatedScopeSql(tenantId, opts.related) : undefined,
             );
-            const where = andWhere(this.readWhere(ctx, query), pickW);
+            const where = andWhere(await this.readWhere(ctx, query), pickW);
 
             // Orden por CAMPO (`sort=field_{id}:{dir},...`): expresiones
             // tipadas whitelisted (regla de oro nº 4) con NULLS LAST. Los
@@ -725,7 +727,7 @@ export class RecordsService {
             const full: ListRecordsQuery = { ...query, limit: 1, sort_dir: 'asc' };
             return this.repo.idsInOrder(tx, tenantId, ctx.list.id, {
                 parent: query.include_subtasks === true ? 'any' : 'roots',
-                where: this.readWhere(ctx, full),
+                where: await this.readWhere(ctx, full),
                 orderBy: parseFieldSort(query.sort, ctx.fieldsById, ctx.fields),
             });
         });
@@ -768,7 +770,7 @@ export class RecordsService {
             if (!groupField || ctx.hiddenIds.has(groupField.id)) return out;
             if (groupKeyHasSubquery(groupField.type)) await disableJitForTx(tx);
             const picked = await this.repo.listPerGroup(tx, tenantId, ctx.list.id, {
-                where: this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
+                where: await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
                 groupExpr: opts.groupKeyExpr(groupField, ctx.fieldsById),
                 keys: opts.keys,
                 orderBy: parseFieldSort(opts.sort, ctx.fieldsById, ctx.fields),
@@ -818,7 +820,7 @@ export class RecordsService {
             if (!groupField || !subField || ctx.hiddenIds.has(groupField.id) || ctx.hiddenIds.has(subField.id)) return out;
             if (groupKeyHasSubquery(groupField.type) || groupKeyHasSubquery(subField.type)) await disableJitForTx(tx);
             const picked = await this.repo.listPerGroupPair(tx, tenantId, ctx.list.id, {
-                where: this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
+                where: await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
                 groupExpr: opts.groupKeyExpr(groupField, ctx.fieldsById),
                 subExpr: opts.groupKeyExpr(subField, ctx.fieldsById),
                 pairs: opts.pairs,
@@ -924,7 +926,7 @@ export class RecordsService {
                 calendarPicksSql({
                     tenantId,
                     listId: ctx.list.id,
-                    where: this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
+                    where: await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search }),
                     sources: sqlSources,
                     from: opts.from,
                     to: opts.to,
@@ -1020,7 +1022,7 @@ export class RecordsService {
                 e === null ? group('and', [cond(s, 'is_null')]) : group('and', [cond(s, 'is_null'), cond(e, 'is_null')]);
             // El rango se compila APARTE del filtro de la vista (y se une por
             // AND en SQL): así no le suma profundidad al árbol de la persona.
-            const base = this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search });
+            const base = await this.readWhere(ctx, { filter_tree: opts.filter_tree, search: opts.search });
             const where = andWhere(base, compileFilterTree(ctx.fieldsById, inRange, ctx.clock));
             const orderBy = parseFieldSort(opts.sort ?? `field_${s}:asc`, ctx.fieldsById, ctx.fields);
             const parent = opts.subtasks ? ('any' as const) : ('roots' as const);
@@ -1218,17 +1220,16 @@ export class RecordsService {
             fieldsById,
             scopeW: scopeWhere(perms.view, actor, assignmentKeys(list.settings)),
             clock,
+            search: searchWhereFor(tx, tenantId, fields.filter((f) => !hiddenIds.has(f.id)), actor),
             formula: await this.formulaRuntime(tx, tenantId, list.id, fields, plans),
             guest: actor.role === 'guest',
         };
     }
 
     /** Filtro + búsqueda (sólo sobre campos visibles) + scope de lectura. */
-    private readWhere(ctx: ReadContext, query: Pick<ListRecordsQuery, 'filter_tree' | 'search'>): SQL | undefined {
+    private async readWhere(ctx: ReadContext, query: Pick<ListRecordsQuery, 'filter_tree' | 'search'>): Promise<SQL | undefined> {
         const filterWhere = compileFilterTree(ctx.fieldsById, query.filter_tree, ctx.clock);
-        // Búsqueda de texto: palabras en AND, sin acentos (ver search-sql.ts).
-        const searchWhere = compileSearch(ctx.fields.filter((f) => !ctx.hiddenIds.has(f.id)), query.search);
-        return andWhere(andWhere(filterWhere, searchWhere), ctx.scopeW);
+        return andWhere(andWhere(filterWhere, await ctx.search(query.search)), ctx.scopeW);
     }
 
     /**
@@ -1782,7 +1783,7 @@ export class RecordsService {
                 );
                 where = andWhere(
                     compileFilterTree(fieldsById, target.filter_tree, bulkClock),
-                    compileSearch(fields.filter((f) => !hiddenIds.has(f.id)), target.search),
+                    await searchWhere(tx, tenantId, target.search, fields.filter((f) => !hiddenIds.has(f.id)), actor),
                 );
                 parent = target.include_subtasks ? 'any' : 'roots';
             }
