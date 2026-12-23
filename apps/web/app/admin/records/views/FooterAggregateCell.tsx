@@ -126,10 +126,15 @@ export function FooterAggregateCell({
 }: FooterAggregateCellProps): JSX.Element | null {
     const [open, setOpen] = useState(false);
     const lastSignal = useRef(openSignal);
+    const triggerRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         if (openSignal !== undefined && openSignal !== lastSignal.current) {
             lastSignal.current = openSignal;
+            // Se pidió desde la cabecera: en una lista larga el pie está mucho más
+            // abajo y el menú se abría donde no se ve.
+            const at = triggerRef.current?.getBoundingClientRect();
+            if (at && (at.top < 0 || at.bottom > window.innerHeight - 40)) triggerRef.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
             setOpen(true);
         }
     }, [openSignal]);
@@ -147,6 +152,7 @@ export function FooterAggregateCell({
         <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
                 <button
+                    ref={triggerRef}
                     type="button"
                     className={cn(
                         'imcrm-flex imcrm-w-full imcrm-items-center imcrm-justify-between imcrm-gap-1.5 imcrm-rounded imcrm-px-1.5 imcrm-py-1 imcrm-text-[11px] imcrm-transition-opacity',
@@ -155,7 +161,7 @@ export function FooterAggregateCell({
                             // hover de la fila completa del footer (estilo
                             // ClickUp). Al hover individual del trigger
                             // se opaca a foreground completo.
-                            ? 'imcrm-opacity-0 group-hover/footer:imcrm-opacity-60 focus-visible:imcrm-opacity-100 imcrm-text-muted-foreground hover:imcrm-bg-accent/40 hover:imcrm-text-foreground hover:imcrm-opacity-100'
+                            ? 'imcrm-opacity-0 group-hover/footer:imcrm-opacity-60 focus-visible:imcrm-opacity-100 data-[state=open]:imcrm-opacity-100 imcrm-text-muted-foreground hover:imcrm-bg-accent/40 hover:imcrm-text-foreground hover:imcrm-opacity-100'
                             : 'imcrm-text-foreground hover:imcrm-bg-accent/40',
                     )}
                     title={kind ? labelForKind(kind) : __('Elegir cálculo')}

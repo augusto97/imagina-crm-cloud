@@ -1,5 +1,5 @@
 import { createContext, createElement, useContext, useMemo, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import { useIsGuest } from '@/lib/guest';
@@ -34,31 +34,48 @@ export function useRecurrences(listId: number | undefined, recordId: number | un
     });
 }
 
+interface RecurrencesBatch {
+    data: Record<string, Recurrence[]>;
+    isLoading: boolean;
+}
+
+/** Cuántos registros acepta el servidor por pedido (`MAX_BATCH_IDS`). */
+const BATCH_IDS = 500;
+
 /**
  * Trae las recurrencias de N records en una sola query (`/lists/X/
  * recurrences?ids=1,2,3,...`). Reemplaza el N+1 que existía cuando
  * cada celda de fecha pegaba al endpoint individual. La respuesta es
  * `{record_id: Recurrence[]}` y los consumers la indexan por id para
- * decidir si pintar el icono de recurrencia.
+ * decidir si pintar el icono de recurrencia. Con más de 500 registros (muchos
+ * grupos abiertos) va en lotes: el servidor ignora los que pasan del tope.
  */
 export function useRecurrencesBatch(
     listId: number | undefined,
-    recordIds: number[],
-) {
+    recordIds: readonly number[],
+): RecurrencesBatch {
     // C3 — las recurrencias no se le muestran a un invitado (403 en el servidor).
     const isGuest = useIsGuest();
-    return useQuery({
-        queryKey: keys.batch(listId ?? 0, recordIds),
-        queryFn: async () => {
-            const res = await api.get<Record<string, Recurrence[]>>(
-                `/lists/${listId}/recurrences?ids=${recordIds.join(',')}`,
-            );
-            return res.data;
-        },
-        enabled:
-            listId !== undefined && listId > 0 && recordIds.length > 0 && !isGuest,
+    const enabled = listId !== undefined && listId > 0 && !isGuest;
+    const lots: number[][] = [];
+    for (let i = 0; enabled && i < recordIds.length; i += BATCH_IDS) lots.push(recordIds.slice(i, i + BATCH_IDS));
+    return useQueries({
+        queries: lots.map((ids) => ({
+            queryKey: keys.batch(listId ?? 0, ids),
+            queryFn: async () => (await api.get<Record<string, Recurrence[]>>(`/lists/${listId}/recurrences?ids=${ids.join(',')}`)).data,
+        })),
+        combine: mergeLots,
     });
 }
+
+function mergeLots(lots: ReadonlyArray<Partial<RecurrencesBatch>>): RecurrencesBatch {
+    return {
+        data: lots.length === 1 ? lots[0]!.data ?? NO_RECURRENCES : Object.assign({}, ...lots.map((l) => l.data ?? {})) as Record<string, Recurrence[]>,
+        isLoading: lots.some((l) => l.isLoading === true),
+    };
+}
+
+const NO_RECURRENCES: Record<string, Recurrence[]> = {};
 
 export function useUpsertRecurrence(listId: number, recordId: number) {
     const qc = useQueryClient();
@@ -87,35 +104,42 @@ export function useUpsertRecurrence(listId: number, recordId: number) {
 interface RecurrencesBatchContextValue {
     /** Map record_id (string) → recurrencias. Vacío si no hay batch activo. */
     byRecord: Record<string, Recurrence[]>;
+    /** Los registros que este lote (o uno de más arriba) ya pidió. */
+    ids: ReadonlySet<number>;
     /** True si la query del provider está cargando. */
     isLoading: boolean;
 }
 
 const RecurrencesBatchContext = createContext<RecurrencesBatchContextValue | null>(null);
 
-export interface RecurrencesBatchProviderProps {
+interface RecurrencesBatchProviderProps {
     listId: number | undefined;
-    recordIds: number[];
+    recordIds: readonly number[];
     children: ReactNode;
 }
 
 /**
  * Wrap a una sección de UI que muestra varios records con cells de
  * fecha. Hace UN solo fetch al batch endpoint; las celdas leen vía
- * `useRecurrencesForRecord` sin queries individuales.
+ * `useRecurrencesForRecord` sin queries individuales. Dentro de otro (un grupo
+ * de la vista agrupada) pide sólo los registros que aquel no trajo.
  */
 export function RecurrencesBatchProvider({
     listId,
     recordIds,
     children,
 }: RecurrencesBatchProviderProps): JSX.Element {
-    const query = useRecurrencesBatch(listId, recordIds);
+    const outer = useContext(RecurrencesBatchContext);
+    const missing = useMemo(() => recordIds.filter((id) => !outer?.ids.has(id)), [recordIds, outer?.ids]);
+    const { data: byRecord, isLoading } = useRecurrencesBatch(listId, missing);
+    const ids = useMemo(() => (missing.length === 0 && outer ? outer.ids : new Set([...(outer?.ids ?? []), ...missing])), [outer, missing]);
     const value = useMemo<RecurrencesBatchContextValue>(
-        () => ({
-            byRecord: query.data ?? {},
-            isLoading: query.isLoading,
+        () => (missing.length === 0 && outer ? outer : {
+            byRecord: outer ? { ...outer.byRecord, ...byRecord } : byRecord,
+            ids,
+            isLoading: isLoading || (outer?.isLoading ?? false),
         }),
-        [query.data, query.isLoading],
+        [missing, outer, byRecord, ids, isLoading],
     );
     return createElement(RecurrencesBatchContext.Provider, { value }, children);
 }

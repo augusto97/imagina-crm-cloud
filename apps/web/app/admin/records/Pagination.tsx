@@ -37,7 +37,7 @@ export function Pagination({ meta, onPageChange }: PaginationProps): JSX.Element
                     formatNumber(meta.total),
                 )}
             </span>
-            <div className="imcrm-flex imcrm-items-center imcrm-gap-1">
+            <div className="imcrm-no-print imcrm-flex imcrm-items-center imcrm-gap-1">
                 <Button
                     variant="outline"
                     size="sm"

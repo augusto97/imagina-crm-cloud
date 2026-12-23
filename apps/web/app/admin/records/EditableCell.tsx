@@ -198,6 +198,11 @@ function EditableCellInner({
     const [seeded, setSeeded] = useState(false);
     const editorBoxRef = useRef<HTMLDivElement>(null);
 
+    // Con algo entre manos (editor abierto, guardando, rechazado) la tabla la deja
+    // dibujada aunque se desplace fuera de la vista.
+    const busy = editing || pending || picker !== null;
+    useLayoutEffect(() => (store && busy ? store.hold(gridKey) : undefined), [store, busy, gridKey]);
+
     useEffect(() => {
         if (!editing) {
             setDraft(value);
@@ -523,7 +528,7 @@ function EditableCellInner({
                         !gridMode && 'imcrm-cursor-default',
                         wrapText ? 'imcrm-whitespace-pre-wrap imcrm-break-words' : 'imcrm-truncate imcrm-leading-6',
                     )}
-                    title={lockedReason ?? dimReason ?? (canEdit ? undefined : __('No editable inline'))}
+                    title={lockedReason ?? dimReason ?? (canEdit || gridMode ? undefined : __('No se edita desde aquí'))}
                 >
                     {lockedReason && readonlyLock === lockedReason && (
                         <Lock className="imcrm-mr-1 imcrm-inline imcrm-h-3 imcrm-w-3 imcrm-align-[-1px] imcrm-text-muted-foreground" aria-label={lockedReason} data-readonly-lock="true" />
@@ -546,7 +551,7 @@ function EditableCellInner({
                     canEdit && 'hover:imcrm-bg-accent/40 imcrm-rounded imcrm--mx-1 imcrm-px-1',
                     !canEdit && 'imcrm-cursor-default',
                 )}
-                title={lockedReason ?? dimReason ?? (canEdit ? __('Click para editar') : __('No editable inline'))}
+                title={lockedReason ?? dimReason ?? (canEdit ? __('Click para editar') : __('No se edita desde aquí'))}
             >
                 {renderCellValue(field, value, { finished })}
             </button>

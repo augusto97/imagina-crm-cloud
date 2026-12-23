@@ -14,7 +14,9 @@ import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
 
-import { isTypingTarget, moveActiveCell, type GridPos } from '../views/gridKeyboard';
+import { ADD_COLUMN_GUTTER } from '../views/FloatingAddColumn';
+import { isTypingTarget, jumpToEdge, moveActiveCell, type GridPos } from '../views/gridKeyboard';
+import type { HScrollGroup } from '../views/hscrollGroup';
 import { MAIN_SCROLLER_ID } from '../views/stickyTop';
 import { cellToText, type CellTextContext } from './cellText';
 import {
@@ -27,6 +29,7 @@ import {
     toHtmlTable,
     type ClipCell,
 } from './clipboard';
+import { createEdgeScroller, type EdgeScroller } from './edgeScroll';
 import { GridEditStore, gridCellKey, type EditEndReason } from './editStore';
 import {
     cellValue,
@@ -42,14 +45,10 @@ import {
 } from './gridPlan';
 import { bulkLabel, editLabel, useGridHistory, type HistoryCreatedRow } from './history';
 import { computePaste, pasteNeedsReview, preparePaste, type PasteInputs, type PasteOutcome } from './pasteFlow';
+import type { GridView } from './rowState';
 import {
-    cellSelectionShadows,
     clampRange,
     extendFocus,
-    fillPreviewShadows,
-    isRangeFill,
-    PREVIEW_FILL_SHADOW,
-    RANGE_FILL_SHADOW,
     rectContains,
     rectOf,
     type GridRange,
@@ -80,7 +79,8 @@ import { cellKey, useBatchCreateRecords, useBatchUpdateRecords } from './useBatc
  * menú de click derecho.
  *
  * Lo comparten la tabla plana y cada grupo de la agrupada: la tabla dibuja
- * las celdas con `data-cell="fila:columna"` y aplica `cellShadows`/`cellMark`.
+ * las celdas con `data-cell="fila:columna"` y pinta encima lo que dice `view`
+ * (ver `rowState.ts`).
  */
 export interface GridControllerArgs {
     /** El contenedor enfocable que envuelve las celdas (el scroller del cuerpo). */
@@ -112,6 +112,8 @@ export interface GridControllerArgs {
     headBottom?: () => number | null;
     /** Cuántas columnas quedan fijas a la izquierda. */
     frozenCount?: number;
+    /** Los scrollers horizontales de la tabla: se les avisa al mover la vista por código. */
+    hscroll?: HScrollGroup;
     /** v0.1.294 — el nombre legible de un registro (para el detalle de lo que no se pudo). */
     recordTitle?: (record: RecordEntity) => string;
     /** v0.1.294 — por qué aquí no se crean filas al pegar (la vista agrupada). */
@@ -122,12 +124,6 @@ export interface GridControllerArgs {
      * con un click (el modelo de antes de v0.1.294).
      */
     singleClickEdit?: boolean;
-}
-
-/** La marca extra de una celda: corte (bordes punteados) o error del último pegado. */
-export interface CellMark {
-    cut?: { top: boolean; bottom: boolean; left: boolean; right: boolean };
-    error?: string;
 }
 
 /** Lo que muestra el menú de click derecho sobre las celdas. */
@@ -193,14 +189,15 @@ export interface GridController {
         onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
         onClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
         onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => void;
-        /** Con el foco en la tabla y ninguna celda elegida (tras Escape), que se vea dónde está. */
-        style?: React.CSSProperties;
+        /** Con el foco en la tabla y ninguna celda elegida (tras Escape), que se vea dónde está (globals.css). */
+        'data-no-cell'?: '';
     };
-    /** Sombras de una celda: bordes del rango, celda activa, vista previa y velo. */
-    cellShadows: (row: number, col: number) => string[];
-    cellMark: (row: number, col: number) => CellMark | null;
-    /** ¿Esta celda lleva el asa de relleno? */
-    hasFillHandle: (row: number, col: number) => boolean;
+    /** Lo que se pinta encima de las celdas (selección, relleno, corte, errores). */
+    view: GridView;
+    /** Celdas que tienen que estar dibujadas aunque no se vean: la activa y el extremo del rango. */
+    pins: readonly GridPos[];
+    /** Alguien la está usando (foco, menú, edición, pegado): un grupo así no se deja de dibujar. */
+    engaged: boolean;
     onFillHandleMouseDown: (e: React.MouseEvent) => void;
     /** Click derecho: elige la celda (si no estaba en el rango). true = era una celda. */
     openContextMenu: (e: React.MouseEvent) => boolean;
@@ -214,6 +211,9 @@ export interface GridController {
     busy: boolean;
 }
 
+/** Alto (px) de la barra horizontal que flota al fondo (`StickyHScrollbar`). */
+const BOTTOM_BAR = 14;
+const NO_PINS: readonly GridPos[] = [];
 const SINGLE = (pos: GridPos): GridRange => ({ anchor: pos, focus: pos });
 const NUMERIC_TYPES = new Set(['number', 'currency', 'percent', 'duration', 'rating']);
 /** Tipos que se editan con un selector o que no se escriben: Enter no "edita texto". */
@@ -254,8 +254,19 @@ function skipRows(container: HTMLElement): void {
  * como una barra de herramientas: ← y → recorren sus botones. Uno por columna,
  * con 60 columnas eran otros 60 Tab para salir.
  */
-function footKeyDown(e: React.KeyboardEvent, container: HTMLElement, foot: Element): void {
-    const buttons = [...foot.querySelectorAll<HTMLElement>('button')];
+function footKeyDown(e: React.KeyboardEvent, container: HTMLElement, foot: Element, hscroll?: HScrollGroup): void {
+    const list = (): HTMLElement[] => [...foot.querySelectorAll<HTMLElement>('button')];
+    // En una tabla ancha sólo están dibujadas las columnas cercanas: para ir al
+    // primero o al último botón hay que llevar la vista hasta ahí.
+    if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        container.scrollLeft = e.key === 'Home' ? 0 : container.scrollWidth;
+        hscroll?.sync(container);
+        const all = list();
+        all[e.key === 'Home' ? 0 : all.length - 1]?.focus();
+        return;
+    }
+    const buttons = list();
     const at = buttons.indexOf(e.target as HTMLElement);
     if (at < 0) return;
     if (e.key === 'Tab') {
@@ -268,10 +279,11 @@ function footKeyDown(e: React.KeyboardEvent, container: HTMLElement, foot: Eleme
         }
         return;
     }
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: buttons.length - 1 }[e.key];
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1 }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     buttons[to]?.focus();
+    hscroll?.sync(container);
 }
 
 export function useGridController(args: GridControllerArgs): GridController {
@@ -329,7 +341,7 @@ export function useGridController(args: GridControllerArgs): GridController {
     }, [errorCells]);
 
     const active = range?.anchor ?? null;
-    const rect = range ? rectOf(range) : null;
+    const rect = useMemo(() => (range ? rectOf(range) : null), [range]);
 
     const cellEl = useCallback(
         (pos: GridPos): HTMLElement | null =>
@@ -351,7 +363,8 @@ export function useGridController(args: GridControllerArgs): GridController {
             if (main) {
                 // Debajo de la cabecera fija (página + columnas), no detrás.
                 const headBottom = latest.current.args.headBottom?.() ?? main.getBoundingClientRect().top;
-                const mainBottom = main.getBoundingClientRect().bottom;
+                // Al fondo flota la barra horizontal de la tabla.
+                const mainBottom = main.getBoundingClientRect().bottom - BOTTOM_BAR;
                 if (r.top < headBottom) main.scrollTop -= headBottom - r.top;
                 else if (r.bottom > mainBottom) main.scrollTop += r.bottom - mainBottom;
             }
@@ -360,8 +373,13 @@ export function useGridController(args: GridControllerArgs): GridController {
                 const frozen = Math.max(1, latest.current.args.frozenCount ?? 1);
                 const lastFrozen = body.querySelector<HTMLElement>(`td[data-cell="${pos.row}:${frozen - 1}"]`);
                 const leftEdge = pos.col < frozen ? b.left : Math.max(b.left, lastFrozen?.getBoundingClientRect().right ?? b.left);
+                // El borde derecho se desvanece (y tiene el «+») mientras queden
+                // columnas por ver: la celda se deja antes de eso.
+                const rightEdge = b.right - ADD_COLUMN_GUTTER;
                 if (r.left < leftEdge) body.scrollLeft -= leftEdge - r.left;
-                else if (r.right > b.right) body.scrollLeft += r.right - b.right;
+                else if (r.right > rightEdge) body.scrollLeft += Math.min(r.right - rightEdge, r.left - leftEdge);
+                else return;
+                latest.current.args.hscroll?.sync(body);
             }
         },
         [cellEl, containerRef],
@@ -987,6 +1005,20 @@ export function useGridController(args: GridControllerArgs): GridController {
         [containerRef],
     );
 
+    /** Al arrastrar hasta un borde, la tabla se desplaza sola. */
+    const edgeScroller = (onPoint: (x: number, y: number) => void): EdgeScroller =>
+        createEdgeScroller({
+            body: () => containerRef.current,
+            top: () => latest.current.args.headBottom?.() ?? null,
+            left: () => {
+                const frozen = latest.current.args.frozenCount ?? 0;
+                const td = frozen > 0 ? containerRef.current?.querySelector(`td[data-cell$=":${frozen - 1}"]`) : null;
+                return td?.getBoundingClientRect().right ?? null;
+            },
+            onHScroll: (body) => latest.current.args.hscroll?.sync(body),
+            onPoint,
+        });
+
     const endGesture = (moved: boolean): void => {
         document.body.classList.remove('imcrm-grid-selecting');
         if (moved) {
@@ -1039,9 +1071,8 @@ export function useGridController(args: GridControllerArgs): GridController {
         }
         // Arrastrar: el rango sigue al mouse mientras el botón siga apretado.
         let moved = false;
-        const onMove = (ev: MouseEvent): void => {
-            if ((ev.buttons & 1) === 0) return;
-            const over = cellAt(ev.clientX, ev.clientY);
+        const follow = (x: number, y: number): void => {
+            const over = cellAt(x, y);
             if (!over) return;
             if (!moved && (over.row !== pos.row || over.col !== pos.col)) {
                 moved = true;
@@ -1051,7 +1082,14 @@ export function useGridController(args: GridControllerArgs): GridController {
             }
             if (moved) setRange({ anchor: pos, focus: over });
         };
+        const edge = edgeScroller(follow);
+        const onMove = (ev: MouseEvent): void => {
+            if ((ev.buttons & 1) === 0) return;
+            follow(ev.clientX, ev.clientY);
+            if (moved) edge.move(ev.clientX, ev.clientY);
+        };
         const onUp = (): void => {
+            edge.stop();
             window.removeEventListener('mousemove', onMove);
             window.removeEventListener('mouseup', onUp, true);
             endGesture(moved);
@@ -1114,13 +1152,19 @@ export function useGridController(args: GridControllerArgs): GridController {
         const source = rectOf(range);
         let to = source.bottom;
         document.body.classList.add('imcrm-grid-selecting');
-        const onMove = (ev: MouseEvent): void => {
-            const over = cellAt(ev.clientX, ev.clientY);
+        const follow = (x: number, y: number): void => {
+            const over = cellAt(x, y);
             if (!over) return;
             to = Math.max(source.bottom, over.row);
             setPreview(to > source.bottom ? { top: source.bottom + 1, bottom: to, left: source.left, right: source.right } : null);
         };
+        const edge = edgeScroller(follow);
+        const onMove = (ev: MouseEvent): void => {
+            follow(ev.clientX, ev.clientY);
+            edge.move(ev.clientX, ev.clientY);
+        };
         const onUp = (): void => {
+            edge.stop();
             window.removeEventListener('mousemove', onMove);
             window.removeEventListener('mouseup', onUp, true);
             endGesture(true);
@@ -1166,6 +1210,17 @@ export function useGridController(args: GridControllerArgs): GridController {
         }, 0);
     };
 
+    /** Va a una celda con el teclado (`extend`: agranda el rango hasta ella). */
+    const go = (pos: GridPos, extend: boolean): void => {
+        const body = containerRef.current;
+        // La primera columna está fija y siempre se ve: ir a ella desde lejos es volver al principio.
+        if (pos.col === 0 && active?.col !== 0 && body && body.scrollLeft > 0) {
+            body.scrollLeft = 0;
+            args.hscroll?.sync(body);
+        }
+        moveTo(extend && range ? { anchor: range.anchor, focus: pos } : SINGLE(pos));
+    };
+
     const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
         const container = e.currentTarget;
         // Las teclas de un popover (portal) burbujean por el árbol de React:
@@ -1176,7 +1231,7 @@ export function useGridController(args: GridControllerArgs): GridController {
         const onContainer = e.target === container;
         const foot = (e.target as HTMLElement).closest('tfoot');
         if (foot && !e.ctrlKey && !e.metaKey && !e.altKey) {
-            footKeyDown(e, container, foot);
+            footKeyDown(e, container, foot, args.hscroll);
             return;
         }
         if (tabLeaves.current) {
@@ -1233,6 +1288,12 @@ export function useGridController(args: GridControllerArgs): GridController {
                 }, 50);
                 return;
             }
+            const edge = jumpToEdge(e.shiftKey && range ? range.focus : active, e.key, rowCount, colCount);
+            if (edge) {
+                e.preventDefault();
+                if (!onContainer) container.focus({ preventScroll: true });
+                go(edge, e.shiftKey);
+            }
             return;
         }
         if (e.altKey) return;
@@ -1249,6 +1310,7 @@ export function useGridController(args: GridControllerArgs): GridController {
                 return;
             }
             if (!onContainer) container.focus({ preventScroll: true });
+            reveal(active);
             startEdit(active, null);
             return;
         }
@@ -1271,20 +1333,13 @@ export function useGridController(args: GridControllerArgs): GridController {
             cellEl(active)?.closest('tr')?.querySelector<HTMLElement>('input[type="checkbox"]')?.click();
             return;
         }
-        if (e.shiftKey && e.key !== 'Tab' && range) {
-            const nextFocus = extendFocus(range.focus, e.key, rowCount, colCount);
-            if (nextFocus) {
-                e.preventDefault();
-                if (!onContainer) container.focus({ preventScroll: true });
-                moveTo({ anchor: range.anchor, focus: nextFocus });
-                return;
-            }
-        }
-        const next = moveActiveCell(active, e.key, e.shiftKey, rowCount, colCount);
-        if (next !== undefined) {
+        const extending = e.shiftKey && e.key !== 'Tab' && range !== null;
+        const next = (extending ? extendFocus(range.focus, e.key, rowCount, colCount) : undefined)
+            ?? moveActiveCell(active, e.key, e.shiftKey, rowCount, colCount);
+        if (next) {
             e.preventDefault();
             if (!onContainer) container.focus({ preventScroll: true });
-            moveTo(SINGLE(next));
+            go(next, extending);
             return;
         }
         if (e.key === 'Tab' && onContainer && !e.shiftKey && rowCount > 0) {
@@ -1301,6 +1356,8 @@ export function useGridController(args: GridControllerArgs): GridController {
             if (e.key !== 'Dead') e.preventDefault();
             // El editor de esta celda ya se está abriendo: la tecla se suma.
             if (e.key !== 'Dead' && editStore.appendSeed(gridCellKey(record.id, field.id), e.key)) return;
+            // Si se la había dejado fuera de la vista, primero se la trae.
+            reveal(active);
             startEdit(active, e.key === 'Dead' ? '' : e.key);
         }
     };
@@ -1323,40 +1380,20 @@ export function useGridController(args: GridControllerArgs): GridController {
     };
 
     // ---- Dibujo ---------------------------------------------------------------
-    const keyAt = (row: number, col: number): string | null => {
-        const rec = rows[row];
-        const f = columns[col]?.field;
-        return rec && f ? `${rec.id}:${f.id}` : null;
-    };
     const showSelection = focused || menuHold || preview !== null || editStore.isEditing() || review !== null;
-    const cellShadows = (row: number, col: number): string[] => {
-        if (!showSelection) return [];
-        // Una celda cortada lleva SÓLO el borde punteado (el sólido de la
-        // selección, debajo, lo tapaba y el corte no se notaba).
-        const k = keyAt(row, col);
-        const cut = k !== null && cutKeys.has(k);
-        const out = [...(cut ? [] : cellSelectionShadows(rect, active, row, col)), ...fillPreviewShadows(preview, row, col)];
-        if (isRangeFill(rect, active, row, col)) out.push(RANGE_FILL_SHADOW);
-        else if (preview && rectContains(preview, row, col)) out.push(PREVIEW_FILL_SHADOW);
-        return out;
-    };
-    const hasFillHandle = (row: number, col: number): boolean =>
-        showSelection && canEdit && rect !== null && rect.bottom === row && rect.right === col && !editStore.isEditing();
-
-    const cellMark = (row: number, col: number): CellMark | null => {
-        const k = keyAt(row, col);
-        if (k === null) return null;
-        const error = errorCells.get(k);
-        let cut: CellMark['cut'];
-        if (cutKeys.has(k)) {
-            const isCut = (r: number, c: number): boolean => {
-                const kk = keyAt(r, c);
-                return kk !== null && cutKeys.has(kk);
-            };
-            cut = { top: !isCut(row - 1, col), bottom: !isCut(row + 1, col), left: !isCut(row, col - 1), right: !isCut(row, col + 1) };
-        }
-        return error || cut ? { ...(error ? { error } : {}), ...(cut ? { cut } : {}) } : null;
-    };
+    const withHandle = showSelection && canEdit && !editStore.isEditing();
+    const view = useMemo<GridView>(
+        () => ({
+            active: showSelection ? active : null,
+            rect: showSelection ? rect : null,
+            preview: showSelection ? preview : null,
+            handle: withHandle && rect ? { row: rect.bottom, col: rect.right } : null,
+            cut: cutKeys,
+            errors: errorCells,
+        }),
+        [showSelection, withHandle, active, rect, preview, cutKeys, errorCells],
+    );
+    const pins = useMemo(() => (showSelection && range ? [range.anchor, range.focus] : NO_PINS), [showSelection, range]);
 
     // ---- Menú y barra de selección ------------------------------------------
     // Se arma en cada render (barato): deshacer/rehacer cambian sin re-render.
@@ -1432,8 +1469,8 @@ export function useGridController(args: GridControllerArgs): GridController {
     }, [focused, menuHold, rect?.top, rect?.bottom, rect?.left, rect?.right, rows, columns]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return {
-        active: showSelection ? active : null,
-        rect: showSelection ? rect : null,
+        active: view.active,
+        rect: view.rect,
         focused,
         editStore,
         containerProps: {
@@ -1444,11 +1481,11 @@ export function useGridController(args: GridControllerArgs): GridController {
             onMouseDown,
             onClickCapture,
             onDoubleClick,
-            ...(focused && !active && rowCount > 0 ? { style: { outline: '2px solid hsl(var(--imcrm-ring))', outlineOffset: 0 } } : {}),
+            ...(focused && !active && rowCount > 0 ? { 'data-no-cell': '' } : {}),
         },
-        cellShadows,
-        cellMark,
-        hasFillHandle,
+        view,
+        pins,
+        engaged: showSelection || busy || result !== null || errorCells.size > 0,
         onFillHandleMouseDown,
         openContextMenu,
         menu,

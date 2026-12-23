@@ -27,6 +27,8 @@ export class GridEditStore {
     private current: GridEditRequest | null = null;
     private seq = 0;
     private readonly listeners = new Set<() => void>();
+    private held: readonly string[] = [];
+    private readonly holdListeners = new Set<() => void>();
     /** Lo pone el controlador: qué hacer cuando una celda termina de editar. */
     onEnd: ((key: string, reason: EditEndReason) => void) | null = null;
 
@@ -65,6 +67,35 @@ export class GridEditStore {
         this.listeners.add(fn);
         return () => this.listeners.delete(fn);
     };
+
+    /**
+     * La celda tiene algo que no se puede perder (un editor abierto, un valor
+     * guardándose o rechazado): sigue dibujada aunque se la desplace fuera de
+     * la vista. Devuelve la función para soltarla.
+     */
+    hold(key: string): () => void {
+        this.setHeld([...this.held, key]);
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            const i = this.held.indexOf(key);
+            this.setHeld(this.held.filter((_, n) => n !== i));
+        };
+    }
+
+    /** Las celdas que no se pueden dejar de dibujar (misma lista mientras no cambie). */
+    holds = (): readonly string[] => this.held;
+
+    subscribeHolds = (fn: () => void): (() => void) => {
+        this.holdListeners.add(fn);
+        return () => this.holdListeners.delete(fn);
+    };
+
+    private setHeld(next: readonly string[]): void {
+        this.held = next;
+        for (const fn of this.holdListeners) fn();
+    }
 
     private emit(): void {
         for (const fn of this.listeners) fn();

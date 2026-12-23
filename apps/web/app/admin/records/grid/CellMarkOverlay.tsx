@@ -1,4 +1,4 @@
-import type { CellMark } from './useGridController';
+import type { CellMark } from './rowState';
 
 /**
  * v0.1.294 — Las marcas de una celda que no son la selección:

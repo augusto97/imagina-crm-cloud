@@ -58,6 +58,31 @@ export function moveActiveCell(
     }
 }
 
+/**
+ * Con Ctrl (o Cmd): Inicio y Fin van a la primera y a la última celda de la
+ * tabla, y las flechas al borde de ese lado. `undefined` = no es de navegación.
+ */
+export function jumpToEdge(pos: GridPos | null, key: string, rowCount: number, colCount: number): GridPos | undefined {
+    if (rowCount <= 0 || colCount <= 0) return undefined;
+    const cur = pos ?? { row: 0, col: 0 };
+    switch (key) {
+        case 'Home':
+            return { row: 0, col: 0 };
+        case 'End':
+            return { row: rowCount - 1, col: colCount - 1 };
+        case 'ArrowUp':
+            return { row: 0, col: cur.col };
+        case 'ArrowDown':
+            return { row: rowCount - 1, col: cur.col };
+        case 'ArrowLeft':
+            return { row: cur.row, col: 0 };
+        case 'ArrowRight':
+            return { row: cur.row, col: colCount - 1 };
+        default:
+            return undefined;
+    }
+}
+
 /** ¿El foco está en algo donde las teclas se TIPEAN (y no navegan)? */
 export function isTypingTarget(el: EventTarget | null): boolean {
     if (!(el instanceof HTMLElement)) return false;

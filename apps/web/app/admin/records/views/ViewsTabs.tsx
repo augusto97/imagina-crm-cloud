@@ -201,7 +201,7 @@ export function ViewsTabs({
         // navegador dibujaba una barra vertical diminuta en el borde derecho
         // de esta fila (v0.1.124). La tira de pestañas sólo scrollea en
         // horizontal.
-        <div className="imcrm-flex imcrm-items-center imcrm-gap-0.5 imcrm-overflow-x-auto imcrm-overflow-y-hidden imcrm-border-b imcrm-border-border" data-tour="records-views">
+        <div className="imcrm-no-print imcrm-flex imcrm-items-center imcrm-gap-0.5 imcrm-overflow-x-auto imcrm-overflow-y-hidden imcrm-border-b imcrm-border-border" data-tour="records-views">
             <ViewTab
                 label={__('Todos')}
                 active={activeViewId === null}
