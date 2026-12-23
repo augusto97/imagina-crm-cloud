@@ -90,7 +90,7 @@ export function ApiTokensCard(): JSX.Element {
                 </div>
                 {!creating && !created && (
                     <Button size="sm" className="imcrm-shrink-0" onClick={() => setCreating(true)} data-testid="imcrm-api-token-new" data-tour="settings-api-new">
-                        <KeyRound className="imcrm-mr-2 imcrm-h-3.5 imcrm-w-3.5" /> {__('Nuevo token')}
+                        <KeyRound className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden /> {__('Nuevo token')}
                     </Button>
                 )}
             </div>

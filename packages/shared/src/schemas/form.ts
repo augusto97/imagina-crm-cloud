@@ -1690,13 +1690,8 @@ export function formRecallTexts(config: FormConfig): string[] {
     return out.filter((t) => typeof t === 'string' && t.includes('{{'));
 }
 
-/**
- * v0.1.356 — `{{nombre}}` → la clave (id del campo) de esa respuesta, sólo
- * para los nombres que aparecen en algún texto y que el formulario pregunta
- * (una pregunta, una oculta que se completa desde la dirección, una fila de
- * una matriz o lo escrito en un «Otro»). Nada más de la lista viaja.
- */
-export function formRecallMap(config: FormConfig, fields: ReadonlyArray<{ id: number; slug: string }>): Record<string, string> {
+/** Los campos (ids) que el formulario pregunta: preguntas, «Otro» y filas de una matriz. */
+export function formAskedFieldIds(config: Pick<FormConfig, 'items'>): Set<number> {
     const asked = new Set<number>();
     for (const i of config.items) {
         if (i.type === 'field') {
@@ -1704,6 +1699,17 @@ export function formRecallMap(config: FormConfig, fields: ReadonlyArray<{ id: nu
             if (i.other_field_id) asked.add(i.other_field_id);
         } else if (i.type === 'matrix') for (const r of i.rows) asked.add(r.field_id);
     }
+    return asked;
+}
+
+/**
+ * v0.1.356 — `{{nombre}}` → la clave (id del campo) de esa respuesta, sólo
+ * para los nombres que aparecen en algún texto y que el formulario pregunta
+ * (una pregunta, una oculta que se completa desde la dirección, una fila de
+ * una matriz o lo escrito en un «Otro»). Nada más de la lista viaja.
+ */
+export function formRecallMap(config: FormConfig, fields: ReadonlyArray<{ id: number; slug: string }>): Record<string, string> {
+    const asked = formAskedFieldIds(config);
     const bySlug = new Map(fields.map((f) => [f.slug, f.id]));
     const out: Record<string, string> = {};
     const re = /\{\{\s*([a-z][a-z0-9_]{0,62})\s*(?:\|[^{}]{0,80})?\}\}/g;

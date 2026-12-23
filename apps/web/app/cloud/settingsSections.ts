@@ -18,6 +18,7 @@ import {
     Plug,
     PenLine,
     Scale,
+    ScanEye,
     Sparkles,
     SunMoon,
     Trash2,
@@ -41,6 +42,7 @@ export type SettingsSectionId =
     | 'miembros'
     | 'roles'
     | 'equipos'
+    | 'accesos'
     | 'marca'
     | 'formato'
     | 'horario'
@@ -75,6 +77,7 @@ const ITEMS: Record<SettingsSectionId, SettingsSectionItem> = {
     miembros: { id: 'miembros', label: 'Miembros', icon: Users, hint: 'Invitar a tu equipo y elegir su rol' },
     equipos: { id: 'equipos', label: 'Equipos', icon: UsersRound, hint: 'Grupos como Ventas o Soporte' },
     roles: { id: 'roles', label: 'Roles', icon: KeyRound, hint: 'Qué puede hacer cada rol' },
+    accesos: { id: 'accesos', label: 'Revisión de accesos', icon: ScanEye, hint: 'Qué puede ver y hacer cada persona, y qué está abierto hacia afuera' },
     conectores: { id: 'conectores', label: 'Integraciones', icon: Plug, hint: 'WhatsApp, Google, tu tienda y otras apps' },
     correo: { id: 'correo', label: 'Correo', icon: Mail, hint: 'Desde qué cuenta salen tus correos' },
     almacenamiento: { id: 'almacenamiento', label: 'Almacenamiento', icon: HardDrive, hint: 'Dónde se guardan los archivos' },
@@ -134,7 +137,7 @@ export function settingsSectionGroups({
         {
             label: 'Personas',
             // C1 — equipos: el admin o quien los gestiona. C2 — roles propios.
-            items: pick(isAdmin && 'miembros', (isAdmin || canManageTeams) && 'equipos', isAdmin && 'roles'),
+            items: pick(isAdmin && 'miembros', (isAdmin || canManageTeams) && 'equipos', isAdmin && 'roles', isAdmin && 'accesos'),
         },
         {
             label: 'Conexiones',

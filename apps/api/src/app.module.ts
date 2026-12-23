@@ -90,6 +90,7 @@ import { TenancyModule } from './tenancy/tenancy.module';
 import { TeamsModule } from './teams/teams.module';
 import { RolesModule } from './roles/roles.module';
 import { GuestsModule } from './guests/guests.module';
+import { AccessReviewModule } from './access-review/access-review.module';
 import { ViewsModule } from './views/views.module';
 import { GanttModule } from './gantt/gantt.module';
 import { WorkloadModule } from './workload/workload.module';
@@ -159,6 +160,7 @@ import { WhatsNewModule } from './whats-new/whats-new.module';
         MembersModule,
         // C3 — invitados externos (compartir listas y registros con gente de afuera).
         GuestsModule,
+        AccessReviewModule,
         ListsModule,
         FieldsModule,
         RecordsModule,

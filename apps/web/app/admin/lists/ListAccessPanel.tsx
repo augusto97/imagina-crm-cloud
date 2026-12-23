@@ -15,15 +15,10 @@ import { __, _n, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 import { GUEST_LEVEL_HINTS, guestInvitedNotice } from '@/admin/guests/GuestAccess';
-import { ACCESS_LEVELS, levelOf } from './listAccessLevels';
+import { ACCESS_LEVELS, levelOf, permsForLevel } from './listAccessLevels';
 import { buildShareOptions, guestLevelFor, initialsOf, selectableOption, type ShareOption } from './shareAccess';
 
 const DEFAULT_LEVEL = 'collab';
-
-function permsForLevel(id: string): RolePermissions {
-    const lvl = ACCESS_LEVELS.find((l) => l.id === id) ?? ACCESS_LEVELS[0]!;
-    return { ...lvl.perms, fields_hidden: [] };
-}
 
 function errorText(err: unknown): string {
     return err instanceof ApiError || err instanceof Error ? err.message : __('No se pudo guardar.');
@@ -294,7 +289,7 @@ export function ListAccessPanel({
                             control={
                                 <LevelSelect
                                     value={levelOf(t.permissions) ?? 'custom'}
-                                    onChange={(v) => saveTeams({ ...teamsMap(), [String(t.team_id)]: permsForLevel(v) }, __('Acceso actualizado'))}
+                                    onChange={(v) => saveTeams({ ...teamsMap(), [String(t.team_id)]: permsForLevel(v, t.permissions) }, __('Acceso actualizado'))}
                                     label={sprintf(__('Acceso del equipo %s'), t.name)}
                                     allowCustom={levelOf(t.permissions) === null}
                                 />
@@ -318,7 +313,7 @@ export function ListAccessPanel({
                             control={
                                 <LevelSelect
                                     value={levelOf(u.permissions) ?? 'custom'}
-                                    onChange={(v) => savePeople({ ...peopleMap(), [String(u.user_id)]: permsForLevel(v) }, __('Acceso actualizado'))}
+                                    onChange={(v) => savePeople({ ...peopleMap(), [String(u.user_id)]: permsForLevel(v, u.permissions) }, __('Acceso actualizado'))}
                                     label={sprintf(__('Acceso de %s'), u.name)}
                                     allowCustom={levelOf(u.permissions) === null}
                                 />

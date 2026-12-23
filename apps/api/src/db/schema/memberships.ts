@@ -33,6 +33,14 @@ export const memberships = pgTable(
          * pedido que siga siendo admin de la agencia de esta empresa.
          */
         viaAgency: boolean('via_agency').notNull().default(false),
+        /**
+         * Revisión de accesos — la última vez que la persona usó ESTA empresa en
+         * la app (con margen de una hora; no cuentan sus tokens ni el operador que
+         * la impersona). NULL = no entró desde `seenSince`.
+         */
+        lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+        /** Desde cuándo se anota `lastSeenAt` para esta membresía. */
+        seenSince: timestamp('seen_since', { withTimezone: true }).notNull().defaultNow(),
         createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
         updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     },

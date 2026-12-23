@@ -198,7 +198,7 @@ export function SecurityCard(): JSX.Element {
                             aria-invalid={mismatch}
                         />
                         {mismatch && (
-                            <p className="imcrm-text-xs imcrm-text-destructive">
+                            <p role="alert" className="imcrm-text-xs imcrm-text-destructive">
                                 {__('Las contraseñas no coinciden.')}
                             </p>
                         )}
@@ -310,7 +310,7 @@ export function SecurityCard(): JSX.Element {
                                                 </span>
                                             )}
                                             {s.impersonated && (
-                                                <span className="imcrm-ml-2 imcrm-rounded imcrm-bg-amber-500/10 imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[11px] imcrm-font-medium imcrm-text-amber-600">
+                                                <span className="imcrm-ml-2 imcrm-rounded imcrm-bg-warning/10 imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[11px] imcrm-font-medium imcrm-text-[hsl(var(--imcrm-warning-ink))]">
                                                     {__('soporte')}
                                                 </span>
                                             )}
@@ -326,6 +326,7 @@ export function SecurityCard(): JSX.Element {
                                             size="sm"
                                             disabled={revokeOne.isPending}
                                             onClick={() => revokeOne.mutate(s.id)}
+                                            aria-label={`${__('Cerrar la sesión de')} ${device.label}`}
                                         >
                                             {__('Cerrar')}
                                         </Button>

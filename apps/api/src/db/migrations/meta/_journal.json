@@ -1072,6 +1072,13 @@
       "when": 1784400210000,
       "tag": "0152_guest_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1784400250000,
+      "tag": "0156_membership_last_seen",
+      "breakpoints": true
     }
   ]
 }
