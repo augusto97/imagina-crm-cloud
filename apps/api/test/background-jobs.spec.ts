@@ -223,6 +223,10 @@ describe('trabajos en segundo plano (v0.1.526)', () => {
         await runAll(undo.id);
         expect(await jobs.get(tenantId, admin, undo.id)).toMatchObject({ status: 'done', result: { changed: 349, failed: 0 } });
         expect(await count()).toBe(1);
+        // Va por bloques, pero la auditoría lo cuenta como UNA acción (y dice en qué lista).
+        const audited = (await new AuditService(new TenantDb(pg.db)).list(tenantId)).data.filter((e) => e.action === 'bulk_edit.revert' && e.meta?.edit_id === done.edit_id);
+        expect(audited).toHaveLength(1);
+        expect(audited[0]).toMatchObject({ target_label: 'Clientes', meta: { reverted: 349 } });
     });
 
     it('detenerlo deja lo hecho, cuenta lo que faltó y no avisa en la campana', async () => {

@@ -228,7 +228,9 @@ export class JobHandlers {
                 ? await buildProblemFile({ source: input.input.source, headers: run.plan.headers, data: run.plan.rows, rows, name: baseName(input.file_name) ?? run.plan.list.name, rowMap: input.input.row_map })
                 : null;
         const parts = [plural(result.imported, 'registro importado', 'registros importados')];
-        if (rows.length > 0) parts.push(`${plural(rows.length, 'fila no entró', 'filas no entraron')}`);
+        // El total de verdad: la lista de filas para el archivo tiene tope.
+        const left = result.skipped + (stopped ? run.plan.rows.length - run.state.next : 0);
+        if (left > 0) parts.push(plural(left, 'fila no entró', 'filas no entraron'));
         return { summary: parts.join(' · '), result: result as unknown as Record<string, unknown>, file };
     }
 

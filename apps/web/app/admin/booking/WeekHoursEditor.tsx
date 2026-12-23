@@ -67,7 +67,7 @@ export function WeekHoursEditor({
                             </label>
                             {day.length === 0 && <span className="imcrm-text-xs imcrm-text-muted-foreground">{emptyLabel ?? __('No atiende')}</span>}
                             {!readOnly && onCopyWeekdays && day.length > 0 && dow >= 1 && dow <= 5 && (
-                                <button type="button" className="imcrm-ml-auto imcrm-text-[11px] imcrm-text-primary hover:imcrm-underline" onClick={() => onCopyWeekdays(dow)}>
+                                <button type="button" className="imcrm-tap imcrm-ml-auto imcrm-text-[11px] imcrm-text-primary hover:imcrm-underline" onClick={() => onCopyWeekdays(dow)}>
                                     {__('Copiar a lun–vie')}
                                 </button>
                             )}

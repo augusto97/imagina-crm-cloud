@@ -56,7 +56,7 @@ export function JobsTray(): JSX.Element | null {
                             aria-label={label}
                             title={label}
                             data-testid="jobs-tray"
-                            className="imcrm-relative imcrm-flex imcrm-h-8 imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-px-2 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                            className="imcrm-relative imcrm-flex imcrm-h-8 imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5 imcrm-rounded-md imcrm-px-2 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
                         >
                             {running.length > 0 ? <ProgressRing percent={percent} /> : <Layers className="imcrm-h-4 imcrm-w-4" aria-hidden />}
                             {running.length > 0 && percent !== null && <span className="imcrm-text-xs imcrm-font-medium imcrm-tabular-nums">{percent} %</span>}

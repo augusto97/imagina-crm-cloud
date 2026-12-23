@@ -111,7 +111,7 @@ export function AgendaDayList({
                     <button
                         type="button"
                         onClick={() => actions.create({ day })}
-                        className="imcrm-ml-auto imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-xs imcrm-font-normal imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                        className="imcrm-tap imcrm-ml-auto imcrm-rounded imcrm-px-1.5 imcrm-py-0.5 imcrm-text-xs imcrm-font-normal imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
                     >
                         {__('+ Agregar')}
                     </button>

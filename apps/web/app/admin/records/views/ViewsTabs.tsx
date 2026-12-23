@@ -739,7 +739,7 @@ function ViewTab({
                 onClick={onClick}
                 onDoubleClick={onRename}
                 title={onRename && draggable ? __('Doble click para cambiar el nombre · arrastra para reordenar') : undefined}
-                className="imcrm-flex imcrm-items-center imcrm-gap-1.5"
+                className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-self-stretch"
             >
                 {isDefault && <Star className="imcrm-h-3 imcrm-w-3 imcrm-text-warning" aria-label={__('Vista por defecto')} />}
                 {typeIcon && (

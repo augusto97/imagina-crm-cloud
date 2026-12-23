@@ -108,6 +108,15 @@ export function FiltersPanel({
         );
     }
 
+    const label =
+        count === 0
+            ? __('Filtrar')
+            : sprintf(
+                  /* translators: %d count of active filter conditions */
+                  count === 1 ? __('%d filtro') : __('%d filtros'),
+                  count,
+              );
+
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
@@ -115,20 +124,18 @@ export function FiltersPanel({
                     variant="outline"
                     size="sm"
                     data-tour="records-filter"
+                    aria-label={label}
+                    title={label}
                     className={cn(
-                        'imcrm-gap-1.5',
+                        'imcrm-gap-1.5 max-sm:imcrm-px-2.5',
                         count > 0 &&
                             'imcrm-border-primary/40 imcrm-bg-primary/10 imcrm-text-primary',
                     )}
                 >
                     <Filter className="imcrm-h-3.5 imcrm-w-3.5" />
-                    {count === 0
-                        ? __('Filtrar')
-                        : sprintf(
-                            /* translators: %d count of active filter conditions */
-                            count === 1 ? __('%d filtro') : __('%d filtros'),
-                            count,
-                        )}
+                    {/* En el celular, el ícono y la cantidad: comparte la fila con el buscador. */}
+                    {count > 0 && <span className="sm:imcrm-hidden">{count}</span>}
+                    <span className="imcrm-hidden sm:imcrm-inline">{label}</span>
                 </Button>
             </PopoverTrigger>
             <PopoverContent

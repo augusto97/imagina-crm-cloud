@@ -1335,8 +1335,8 @@ const applyView = (view: SavedViewEntity | null): void => {
                       (sm, h-8); a la derecha la búsqueda angosta y la
                       acción primaria "+ Nuevo registro" (sm).
                     */}
-                    <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1">
-                        <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1.5">
+                    <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-pb-1 sm:imcrm-flex-wrap">
+                        <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5">
                             <FiltersPanel
                                 listId={list.data?.id}
                                 fields={fields.data}
@@ -1345,10 +1345,10 @@ const applyView = (view: SavedViewEntity | null): void => {
                                 skipsIncomplete
                             />
                         </div>
-                        {/* v0.1.252 — en el celular ocupa la fila entera: el buscador
-                            se estira y «Nuevo registro» queda en ícono (antes se
-                            salía de la pantalla). */}
-                        <div className="imcrm-flex imcrm-w-full imcrm-min-w-0 imcrm-items-center imcrm-gap-2 sm:imcrm-w-auto">
+                        {/* v0.1.252 — en el celular el buscador se estira y «Nuevo
+                            registro» queda en ícono (antes se salía de la pantalla).
+                            v0.1.526 — y comparte la fila con el filtro, también en ícono. */}
+                        <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-justify-end imcrm-gap-2 sm:imcrm-flex-none">
                             <RecordsSearchBox
                                 value={state.search}
                                 onChange={setSearch}

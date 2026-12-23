@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
     BULK_HISTORY_DAYS,
     BULK_REVERT_CHUNK,
@@ -12,7 +12,7 @@ import {
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import type { Tx } from '../db/client';
-import { bulkEditItems, bulkEdits, users } from '../db/schema';
+import { auditLog, bulkEditItems, bulkEdits, lists, users } from '../db/schema';
 import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
@@ -24,6 +24,8 @@ const HISTORY_LIMIT = 30;
 /** Cuántas filas se muestran de ejemplo en la vista previa de deshacer. */
 const SAMPLE_SIZE = 15;
 const CONFLICT_LIST = 50;
+/** Los bloques de un mismo «deshacer» que llegan seguidos son una sola línea de la auditoría. */
+const AUDIT_MERGE_MS = 15 * 60_000;
 
 export interface BulkItemInput {
     recordId?: number | null;
@@ -73,6 +75,7 @@ export interface BulkReverter {
  */
 @Injectable()
 export class BulkHistoryService {
+    private readonly logger = new Logger(BulkHistoryService.name);
     private readonly reverters = new Map<BulkEditKind, BulkReverter>();
 
     constructor(
@@ -244,18 +247,48 @@ export class BulkHistoryService {
         const edit = await this.loadEdit(tenantId, actor, listIdOrSlug, editId);
         const items = await this.pendingItems(tenantId, edit.id, itemIds.slice(0, BULK_REVERT_CHUNK));
         const result = await this.reverterFor(edit.kind).apply(tenantId, actor, edit, items, force);
-        if (result.reverted > 0) {
-            await this.audit.log({
-                tenantId,
-                userId: actor.userId,
-                action: 'bulk_edit.revert',
-                targetType: 'list',
-                targetId: edit.listId,
-                targetLabel: '',
-                meta: { edit_id: edit.id, kind: edit.kind, reverted: result.reverted, forced: force },
-            });
-        }
+        if (result.reverted > 0) await this.auditRevert(tenantId, actor, edit, result.reverted, force);
         return result;
+    }
+
+    /**
+     * Deshacer se pide por bloques: la auditoría lo cuenta como UNA acción y va
+     * sumando (con uno por bloque, deshacer una importación grande la llenaba
+     * de cientos de líneas iguales).
+     */
+    private async auditRevert(tenantId: number, actor: Actor, edit: BulkEditHeader, reverted: number, force: boolean): Promise<void> {
+        try {
+            await this.tenantDb.withTenant(tenantId, async (tx) => {
+                const recent = await tx
+                    .select({ id: auditLog.id, action: auditLog.action, userId: auditLog.userId, meta: auditLog.meta, createdAt: auditLog.createdAt })
+                    .from(auditLog)
+                    .where(eq(auditLog.tenantId, tenantId))
+                    .orderBy(desc(auditLog.id))
+                    .limit(20);
+                const same = recent.find(
+                    (r) => r.action === 'bulk_edit.revert' && r.userId === actor.userId && r.meta.edit_id === edit.id && Date.now() - r.createdAt.getTime() < AUDIT_MERGE_MS,
+                );
+                if (same) {
+                    await tx
+                        .update(auditLog)
+                        .set({ meta: { ...same.meta, reverted: (Number(same.meta.reverted) || 0) + reverted, forced: same.meta.forced === true || force } })
+                        .where(and(eq(auditLog.tenantId, tenantId), eq(auditLog.id, same.id)));
+                    return;
+                }
+                const [list] = await tx.select({ name: lists.name }).from(lists).where(and(eq(lists.tenantId, tenantId), eq(lists.id, edit.listId))).limit(1);
+                await this.audit.logInTx(tx, {
+                    tenantId,
+                    userId: actor.userId,
+                    action: 'bulk_edit.revert',
+                    targetType: 'list',
+                    targetId: edit.listId,
+                    targetLabel: list?.name ?? '',
+                    meta: { edit_id: edit.id, kind: edit.kind, reverted, forced: force },
+                });
+            });
+        } catch (err) {
+            this.logger.warn(`No se pudo registrar en la auditoría: ${err instanceof Error ? err.message : String(err)}`);
+        }
     }
 
     /** Marca filas como revertidas y actualiza el contador de la edición. */

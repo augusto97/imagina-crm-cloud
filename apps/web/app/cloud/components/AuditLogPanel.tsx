@@ -25,11 +25,14 @@ import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 function describe(entry: AuditEntry): { text: string; danger: boolean; outward: boolean; label: string } {
     const meta = AUDIT_ACTIONS[entry.action];
+    const label = meta?.noLabel ? '' : entry.target_label;
+    const text = meta?.text ?? entry.action;
     return {
-        text: meta?.text ?? entry.action,
+        // Sin nombre (lo de antes de que se guardara), la frase no puede quedar en «…en».
+        text: label === '' ? text.replace(/( (en|de|a|con)|:)$/, '') : text,
         danger: meta?.danger ?? false,
         outward: meta?.outward ?? false,
-        label: meta?.noLabel ? '' : entry.target_label,
+        label,
     };
 }
 

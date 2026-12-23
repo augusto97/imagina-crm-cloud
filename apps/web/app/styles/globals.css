@@ -62,7 +62,7 @@
         --imcrm-opt-gray:    220 9% 46%;
         --imcrm-opt-slate:   215 16% 47%;
         --imcrm-opt-rose:    346 77% 60%;
-        --imcrm-opt-red:     0 84% 55%;
+        --imcrm-opt-red:     0 80% 51%;
         --imcrm-opt-orange:  25 95% 53%;
         --imcrm-opt-amber:   38 92% 50%;
         --imcrm-opt-yellow:  48 96% 53%;
@@ -523,6 +523,7 @@
         background-repeat: no-repeat;
         background-position: right 0.5rem center;
         padding-right: 1.75rem;
+        text-overflow: ellipsis;
     }
     /* Restaura la flecha nativa en multi-select / con size (dropdowns reales). */
     select[multiple],

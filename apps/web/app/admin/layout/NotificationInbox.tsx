@@ -199,7 +199,7 @@ export function NotificationInbox({
                                             </span>
                                             {n.body && (
                                                 <span className={cn('imcrm-mt-0.5 imcrm-line-clamp-2 imcrm-block imcrm-text-muted-foreground', isPage ? 'imcrm-text-[13px]' : 'imcrm-text-xs')}>
-                                                    {n.body}
+                                                    {n.body.replace(/\s*\n+\s*/g, ' · ')}
                                                 </span>
                                             )}
                                             <span

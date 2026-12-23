@@ -29,7 +29,7 @@ export function PublicShareBanner({ text, url, onSettings }: PublicShareBannerPr
             /* sin permiso de portapapeles: el enlace sigue en «Ver» */
         }
     };
-    const btn = 'imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-border imcrm-border-white/40 imcrm-px-2 imcrm-py-0.5 imcrm-text-[11px] imcrm-font-medium hover:imcrm-bg-white/15';
+    const btn = 'imcrm-tap imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-border imcrm-border-white/40 imcrm-px-2 imcrm-py-0.5 imcrm-text-[11px] imcrm-font-medium hover:imcrm-bg-white/15';
     return (
         <div
             className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-bg-teal-700 imcrm-px-3 imcrm-py-1.5 imcrm-text-xs imcrm-text-white dark:imcrm-bg-teal-800"

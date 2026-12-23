@@ -251,7 +251,7 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'trash.restore': { text: 'recuperó de la papelera' },
     'trash.purge': { text: 'borró para siempre', danger: true },
     'trash.empty': { text: 'vació la papelera', danger: true, noLabel: true },
-    'bulk_edit.revert': { text: 'deshizo un cambio masivo' },
+    'bulk_edit.revert': { text: 'deshizo un cambio masivo en' },
     'list.dependencies_settings': { text: 'cambió cómo funcionan las dependencias en' },
     'gantt.baseline_save': { text: 'guardó la línea base de la vista' },
     'gantt.baseline_delete': { text: 'borró la línea base de la vista', danger: true },
