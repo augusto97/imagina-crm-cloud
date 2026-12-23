@@ -40,7 +40,7 @@ export function ViewSwitch<T extends string>({
                         onClick={() => onChange(o.value)}
                         data-value={o.value}
                         className={cn(
-                            'imcrm-inline-flex imcrm-h-7 imcrm-items-center imcrm-gap-1.5 imcrm-rounded imcrm-px-2.5 imcrm-text-xs imcrm-font-medium imcrm-transition-colors',
+                            'imcrm-inline-flex imcrm-h-7 imcrm-items-center imcrm-gap-1.5 imcrm-rounded imcrm-px-2.5 imcrm-text-xs imcrm-font-medium imcrm-leading-tight imcrm-transition-colors max-sm:imcrm-h-auto max-sm:imcrm-min-h-9 max-sm:imcrm-px-2',
                             fill && 'imcrm-min-w-0 imcrm-flex-1 imcrm-justify-center',
                             active
                                 ? 'imcrm-bg-card imcrm-text-foreground imcrm-shadow-imcrm-sm imcrm-ring-1 imcrm-ring-border'

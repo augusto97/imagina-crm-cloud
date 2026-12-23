@@ -381,7 +381,7 @@ function PlanDialog({
                                     : __('Cuánto se cobra y cada cuánto. Mercado Pago cobra las suscripciones con tarjeta de crédito o el dinero que el cliente tenga en su cuenta; la tarjeta débito sólo en algunos países (en Colombia no).')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

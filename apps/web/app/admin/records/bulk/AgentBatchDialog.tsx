@@ -83,7 +83,7 @@ export function AgentBatchDialog({
                                       : __('El agente trabaja en cada registro que coincide con la vista.')}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

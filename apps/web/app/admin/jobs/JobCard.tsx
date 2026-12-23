@@ -49,7 +49,7 @@ export function JobCard({ job, onUndo, onNavigate }: { job: BackgroundJobDto; on
                             onClick={() => dismissM.mutate(job.id)}
                             aria-label={sprintf(__('Quitar «%s» de la bandeja'), job.title)}
                             title={__('Quitar de la bandeja')}
-                            className="imcrm--mr-1 imcrm--mt-0.5 imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                            className="imcrm-tap imcrm--mr-1 imcrm--mt-0.5 imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent hover:imcrm-text-foreground"
                             data-testid="job-dismiss"
                         >
                             <X className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />

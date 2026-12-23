@@ -489,16 +489,20 @@ export function ViewsTabs({
                 <div className="imcrm-sticky imcrm-right-0 imcrm-z-10 imcrm-ml-auto imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5 imcrm-whitespace-nowrap imcrm-bg-background imcrm-pl-3">
                     <span className="imcrm-flex imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-text-muted-foreground">
                         <ShieldCheck className="imcrm-h-3 imcrm-w-3" />
-                        {__('Vista protegida: tus cambios no se guardan')}
+                        <span className="imcrm-hidden sm:imcrm-inline">{__('Vista protegida: tus cambios no se guardan')}</span>
+                        <span className="sm:imcrm-hidden">{__('Protegida')}</span>
                     </span>
                     <Button
                         size="sm"
                         variant="ghost"
                         onClick={handleDiscardChanges}
+                        aria-label={__('Descartar los cambios de la vista')}
+                        title={__('Descartar los cambios de la vista')}
                         className="imcrm-h-7 imcrm-gap-1 imcrm-px-2 imcrm-text-xs"
                     >
                         <Undo2 className="imcrm-h-3 imcrm-w-3" />
-                        {__('Descartar')}
+                        {/* En el celular, sólo el ícono: con el texto tapaba la vista activa. */}
+                        <span className="imcrm-hidden sm:imcrm-inline">{__('Descartar')}</span>
                     </Button>
                     {canManage && !isGuest && (
                         <Button
@@ -516,16 +520,19 @@ export function ViewsTabs({
 
             {isDirty && activeView !== null && canManage && canWriteView(activeView) && (
                 <div className="imcrm-sticky imcrm-right-0 imcrm-z-10 imcrm-ml-auto imcrm-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1.5 imcrm-whitespace-nowrap imcrm-bg-background imcrm-pl-3">
-                    <span className="imcrm-text-xs imcrm-text-muted-foreground">{__('Cambios sin guardar')}</span>
+                    <span className="imcrm-hidden imcrm-text-xs imcrm-text-muted-foreground sm:imcrm-inline">{__('Cambios sin guardar')}</span>
                     <Button
                         size="sm"
                         variant="ghost"
                         onClick={handleDiscardChanges}
+                        aria-label={__('Descartar los cambios de la vista')}
+                        title={__('Descartar los cambios de la vista')}
                         disabled={update.isPending}
                         className="imcrm-h-7 imcrm-gap-1 imcrm-px-2 imcrm-text-xs"
                     >
                         <Undo2 className="imcrm-h-3 imcrm-w-3" />
-                        {__('Descartar')}
+                        {/* En el celular, sólo el ícono: con el texto tapaba la vista activa. */}
+                        <span className="imcrm-hidden sm:imcrm-inline">{__('Descartar')}</span>
                     </Button>
                     <Button
                         size="sm"

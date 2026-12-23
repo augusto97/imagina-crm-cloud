@@ -266,7 +266,7 @@ export function ImportDialog({ listId, listSlug, open, onOpenChange, onUpdateIns
                             </Dialog.Description>
                         </div>
                         <Dialog.Close asChild>
-                            <button type="button" aria-label={__('Cerrar')} className="imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent">
+                            <button type="button" aria-label={__('Cerrar')} className="imcrm-tap imcrm-rounded imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent">
                                 <X className="imcrm-h-4 imcrm-w-4" aria-hidden />
                             </button>
                         </Dialog.Close>

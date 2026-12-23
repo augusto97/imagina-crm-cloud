@@ -94,7 +94,7 @@ export function ListCreateDialog({ open, onOpenChange, groupId, groupName, initi
                     </div>
 
                     {/* Selector de camino */}
-                    <div className="imcrm-mt-4 imcrm-grid imcrm-grid-cols-2 imcrm-gap-1 imcrm-rounded-lg imcrm-bg-muted imcrm-p-1 sm:imcrm-grid-cols-3" data-tour="list-create-modes">
+                    <div className="imcrm-mt-4 imcrm-grid imcrm-grid-cols-2 imcrm-gap-1 imcrm-rounded-lg imcrm-bg-muted imcrm-p-1 sm:imcrm-grid-cols-5" data-tour="list-create-modes">
                         <ModeButton active={mode === 'template'} onClick={() => setMode('template')} icon={LayoutTemplate} label={__('Plantilla')} />
                         <ModeButton active={mode === 'file'} onClick={() => setMode('file')} icon={FileSpreadsheet} label={__('Desde un archivo')} testId="list-create-mode-file" />
                         <ModeButton active={mode === 'blank'} onClick={() => setMode('blank')} icon={FilePlus2} label={__('En blanco')} />
@@ -188,7 +188,7 @@ function ModeButton({
             aria-pressed={active}
             data-testid={testId}
             className={cn(
-                'imcrm-flex imcrm-items-center imcrm-justify-center imcrm-gap-1.5 imcrm-rounded-md imcrm-px-2 imcrm-py-1.5 imcrm-text-sm imcrm-transition-colors',
+                'imcrm-flex imcrm-items-center imcrm-justify-center imcrm-gap-1.5 imcrm-whitespace-nowrap imcrm-rounded-md imcrm-px-2 imcrm-py-1.5 imcrm-text-sm imcrm-transition-colors max-sm:imcrm-px-1 max-sm:imcrm-text-[13px] max-sm:last:imcrm-col-span-2',
                 active
                     ? 'imcrm-bg-card imcrm-font-medium imcrm-text-foreground imcrm-shadow-imcrm-sm imcrm-ring-1 imcrm-ring-border'
                     : 'imcrm-text-muted-foreground hover:imcrm-text-foreground',

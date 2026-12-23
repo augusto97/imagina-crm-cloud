@@ -466,7 +466,7 @@ function AccessRow({
     testId: string;
 }): JSX.Element {
     return (
-        <li className="imcrm-group imcrm-flex imcrm-items-center imcrm-gap-3 imcrm-px-3 imcrm-py-2 hover:imcrm-bg-muted/30" data-testid={testId}>
+        <li className="imcrm-group imcrm-flex imcrm-items-center imcrm-gap-x-3 imcrm-px-3 max-sm:imcrm-flex-wrap imcrm-py-2 hover:imcrm-bg-muted/30" data-testid={testId}>
             {avatar}
             <span className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-flex-col">
                 <span className="imcrm-truncate imcrm-text-sm imcrm-font-medium">{name}</span>
@@ -479,7 +479,8 @@ function AccessRow({
                     <span className="imcrm-truncate imcrm-text-xs imcrm-text-muted-foreground">{sub}</span>
                 </span>
             </span>
-            {control}
+            {/* En el celular el nivel baja a su renglón: al lado tapaba el nombre. */}
+            <span className="imcrm-shrink-0 max-sm:imcrm-order-last max-sm:imcrm-basis-full max-sm:imcrm-pl-9">{control}</span>
             <button
                 type="button"
                 onClick={onRemove}

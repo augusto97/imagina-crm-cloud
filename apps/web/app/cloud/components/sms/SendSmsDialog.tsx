@@ -103,7 +103,7 @@ export function SendSmsDialog({ listId, recordId, info, onClose }: { listId: num
                                 {sprintf(/* translators: %s: conexión */ __('Con %s. En el registro queda la fecha y el estado de entrega.'), conn.name)}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

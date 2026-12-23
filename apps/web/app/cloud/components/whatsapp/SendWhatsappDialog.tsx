@@ -112,7 +112,7 @@ export function SendWhatsappDialog({ listId, recordId, info, onClose }: { listId
                                 {sprintf(/* translators: %s: número de la empresa */ __('Desde %s. En el registro queda el último mensaje y su estado.'), conn.display_phone ?? conn.name)}
                             </Dialog.Description>
                         </div>
-                        <Dialog.Close className="imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
+                        <Dialog.Close className="imcrm-tap imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground hover:imcrm-bg-accent" aria-label={__('Cerrar')}>
                             <X className="imcrm-h-4 imcrm-w-4" />
                         </Dialog.Close>
                     </div>

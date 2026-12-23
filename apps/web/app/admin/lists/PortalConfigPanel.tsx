@@ -145,7 +145,7 @@ export function PortalConfigPanel({ list }: Props): JSX.Element {
                         {/* Plantilla del portal — el editor visual real. */}
                         <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
                             <span className="imcrm-text-sm imcrm-font-medium">{__('Diseño del portal')}</span>
-                            <div className="imcrm-flex imcrm-items-start imcrm-justify-between imcrm-gap-3 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/20 imcrm-px-4 imcrm-py-3">
+                            <div className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/20 imcrm-px-4 imcrm-py-3 sm:imcrm-flex-row sm:imcrm-items-start sm:imcrm-justify-between">
                                 <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-0.5">
                                     <p className="imcrm-text-sm imcrm-font-medium imcrm-text-foreground">
                                         {designSummary}
@@ -154,7 +154,7 @@ export function PortalConfigPanel({ list }: Props): JSX.Element {
                                         {__('Con el mismo editor de la ficha: pestañas, columnas, sus datos con la forma que mejor los muestra, gráficos y tablas de lo suyo, y qué puede corregir él.')}
                                     </p>
                                 </div>
-                                <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-justify-end imcrm-gap-2">
+                                <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-gap-2 sm:imcrm-justify-end">
                                     <Button asChild size="sm" variant={design || template.blocks.length > 0 ? 'outline' : 'default'} className="imcrm-gap-1.5">
                                         <Link to={`/lists/${list.slug}/portal-editor?plantillas=1`} data-testid="portal-choose-template">
                                             <LayoutTemplate className="imcrm-h-3.5 imcrm-w-3.5" />
