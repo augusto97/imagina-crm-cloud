@@ -168,11 +168,11 @@ function parseFilter(v: unknown): FilterGroup | undefined {
     try {
         raw = JSON.parse(v);
     } catch {
-        throw new BadRequestException({ code: 'invalid_filter', message: 'filter_tree debe ser JSON', data: { status: 400 } });
+        throw new BadRequestException({ code: 'invalid_filter', message: 'El filtro no se pudo leer. Quítalo y vuelve a armarlo.', data: { status: 400 } });
     }
     const parsed = filterTreeSchema.safeParse(raw);
     if (!parsed.success) {
-        throw new BadRequestException({ code: 'invalid_filter', message: 'filter_tree inválido', data: { status: 400 } });
+        throw new BadRequestException({ code: 'invalid_filter', message: 'El filtro no es válido. Quítalo y vuelve a armarlo.', data: { status: 400 } });
     }
     return parsed.data;
 }

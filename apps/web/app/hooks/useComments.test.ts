@@ -11,6 +11,10 @@ describe('comentarios: traducción con el API de la nube', () => {
 
     it('manda `body` (y el `kind` si no es nota) al publicar', () => {
         expect(toApiComment({ content: 'Pagó' })).toEqual({ body: 'Pagó' });
+        // Quién lo ve, además del equipo (v0.1.525: también la persona invitada).
+        expect(toApiComment({ content: 'Pagó', visibility: 'internal' })).toEqual({ body: 'Pagó' });
+        expect(toApiComment({ content: 'Pagó', visibility: 'client' })).toEqual({ body: 'Pagó', visibility: 'client' });
+        expect(toApiComment({ content: 'Pagó', visibility: 'guest' })).toEqual({ body: 'Pagó', visibility: 'guest' });
         expect(toApiComment({ content: 'Llamé', metadata: { kind: 'call', outcome: 'connected' } })).toEqual({
             body: 'Llamé',
             kind: 'call',

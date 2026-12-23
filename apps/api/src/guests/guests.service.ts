@@ -5,7 +5,6 @@ import {
     guestListPermissions,
     jsonbKeyForField,
     resolveTitleFieldId,
-    type FieldType,
     type GuestInviteResult,
     type GuestLevel,
     type GuestSummary,
@@ -13,17 +12,19 @@ import {
     type ShareRecordInput,
     type SharedWithMeDto,
 } from '@imagina-base/shared';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { BillingService } from '../billing/billing.service';
 import type { Tx } from '../db/client';
-import { fields, lists, memberships, recordShares, records, tenants, users } from '../db/schema';
-import { resolvePermissions } from '../lists/list-acl';
+import { lists, memberships, recordShares, records, tenants, users } from '../db/schema';
+import { FieldsService } from '../fields/fields.service';
+import { effectivePermissions, readonlyFieldIdsFor, resolvePermissions, sharesInList } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { RecordsService, type Actor } from '../records/records.service';
 import { TenantDb } from '../tenancy/tenant-db.service';
+import { resolveShares } from './guest-shares';
 
 /**
  * C3 — Invitados externos. Una persona de afuera (proveedor, freelancer, el
@@ -34,6 +35,11 @@ import { TenantDb } from '../tenancy/tenant-db.service';
  *   - registros sueltos → `record_shares` (registro, persona, nivel).
  * No ocupa un usuario del plan (tiene su propio tope, `max_guests`). Cuando
  * se le quita el último acceso, su membresía se va sola.
+ *
+ * v0.1.525 — Nadie comparte más de lo que tiene. Un registro suelto vale lo que
+ * HOY puede quien lo compartió (`guest-shares.ts`; responde el último que dio o
+ * cambió el acceso). Una lista entera la comparte quien la administra: los
+ * campos que esa persona no ve (o no cambia) quedan guardados en el acceso.
  */
 @Injectable()
 export class GuestsService {
@@ -45,6 +51,7 @@ export class GuestsService {
         private readonly records: RecordsService,
         private readonly realtime: RealtimeService,
         private readonly audit: AuditService,
+        private readonly fields: FieldsService,
     ) {}
 
     // ─────────── Listas enteras ───────────
@@ -57,8 +64,9 @@ export class GuestsService {
         input: ShareRecordInput,
     ): Promise<GuestInviteResult> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
+        assertCanShareList(list.settings, actor, input.level);
         const invite = await this.ensureGuest(tenantId, actor.userId, input, list.name);
-        await this.writeListAccess(tenantId, list.id, invite.user_id, input.level);
+        await this.writeListAccess(tenantId, actor, list.id, invite.user_id, input.level);
         this.realtime.lists(tenantId);
         await this.audit.log({
             tenantId,
@@ -84,7 +92,8 @@ export class GuestsService {
         await this.assertGuest(tenantId, guestId);
         const doc = resolvePermissions(list.settings);
         if (!doc.users[String(guestId)]) throw guestNotFound();
-        await this.writeListAccess(tenantId, list.id, guestId, level);
+        if (level !== null) assertCanShareList(list.settings, actor, level);
+        await this.writeListAccess(tenantId, actor, list.id, guestId, level);
         if (level === null) await this.cleanupIfNoAccess(tenantId, guestId);
         this.realtime.lists(tenantId);
         await this.audit.log({
@@ -121,27 +130,35 @@ export class GuestsService {
 
     // ─────────── Registros sueltos ───────────
 
+    /**
+     * v0.1.525 — Los nombres de las personas de afuera que HOY ven el registro (se
+     * lo compartieron, o tienen la lista entera). Quien llama ya comprobó que el
+     * que mira ve el registro.
+     */
+    async guestNamesFor(tenantId: number, list: { id: number; settings: Record<string, unknown> }, recordId: number): Promise<string[]> {
+        const doc = resolvePermissions(list.settings);
+        const byList = Object.entries(doc.users)
+            .filter(([id, perms]) => Number(id) > 0 && guestLevelOf(perms) !== null)
+            .map(([id]) => Number(id));
+        const names = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const rows = await this.shareRowsQuery(tx).where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.recordId, recordId)));
+            const worth = await resolveShares(tx, tenantId, rows);
+            return new Map(rows.filter((r) => worth.get(r.id)).map((r) => [r.userId, r.name || r.email]));
+        });
+        const more = byList.filter((id) => !names.has(id));
+        if (more.length > 0) for (const g of await this.guestRows(tenantId, more)) names.set(g.id, g.name || g.email);
+        return [...names.values()].sort((a, b) => a.localeCompare(b, 'es'));
+    }
+
     async listRecordShares(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number): Promise<RecordShareDto[]> {
         const record = await this.records.get(tenantId, actor, listIdOrSlug, recordId);
-        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
-            tx
-                .select({
-                    id: recordShares.id,
-                    recordId: recordShares.recordId,
-                    listId: recordShares.listId,
-                    userId: recordShares.userId,
-                    level: recordShares.level,
-                    createdAt: recordShares.createdAt,
-                    name: users.name,
-                    email: users.email,
-                    invitedAt: users.invitedAt,
-                })
-                .from(recordShares)
-                .innerJoin(users, eq(users.id, recordShares.userId))
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const rows = await this.shareRowsQuery(tx)
                 .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.recordId, record.id)))
-                .orderBy(asc(users.name)),
-        );
-        return rows.map(toShareDto);
+                .orderBy(asc(users.name));
+            const worth = await resolveShares(tx, tenantId, rows);
+            return rows.map((r) => toShareDto(r, worth.get(r.id)?.level ?? null));
+        });
     }
 
     /**
@@ -172,11 +189,15 @@ export class GuestsService {
             await tx
                 .insert(recordShares)
                 .values({ tenantId, listId: list.id, recordId, userId: invite.user_id, level: input.level, createdBy: actor.userId })
-                .onConflictDoUpdate({ target: [recordShares.recordId, recordShares.userId], set: { level: input.level } });
-            const [r] = await this.shareRowsQuery(tx, tenantId)
+                // Quien lo vuelve a compartir responde por ese acceso (v0.1.525).
+                .onConflictDoUpdate({
+                    target: [recordShares.recordId, recordShares.userId],
+                    set: { level: input.level, createdBy: actor.userId },
+                });
+            const [r] = await this.shareRowsQuery(tx)
                 .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.recordId, recordId), eq(recordShares.userId, invite.user_id)))
                 .limit(1);
-            return r!;
+            return toShareDto(r!, (await resolveShares(tx, tenantId, [r!])).get(r!.id)?.level ?? null);
         });
         this.realtime.records(tenantId, list.id);
         await this.audit.log({
@@ -188,7 +209,7 @@ export class GuestsService {
             targetLabel: `${list.name} · ${title}`,
             meta: { guest_id: invite.user_id, email: input.email.trim().toLowerCase(), level: input.level },
         });
-        return toShareDto(row);
+        return row;
     }
 
     async updateRecordShare(
@@ -203,12 +224,12 @@ export class GuestsService {
         const row = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const updated = await tx
                 .update(recordShares)
-                .set({ level })
+                .set({ level, createdBy: actor.userId })
                 .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.recordId, recordId), eq(recordShares.id, shareId)))
                 .returning({ id: recordShares.id });
             if (updated.length === 0) throw guestNotFound();
-            const [r] = await this.shareRowsQuery(tx, tenantId).where(eq(recordShares.id, shareId)).limit(1);
-            return r!;
+            const [r] = await this.shareRowsQuery(tx).where(eq(recordShares.id, shareId)).limit(1);
+            return toShareDto(r!, (await resolveShares(tx, tenantId, [r!])).get(r!.id)?.level ?? null);
         });
         this.realtime.records(tenantId, list.id);
         await this.audit.log({
@@ -218,9 +239,9 @@ export class GuestsService {
             targetType: 'record',
             targetId: recordId,
             targetLabel: `${list.name} · ${title}`,
-            meta: { guest_id: row.userId, level },
+            meta: { guest_id: row.user_id, level },
         });
-        return toShareDto(row);
+        return row;
     }
 
     async deleteRecordShare(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number, shareId: number): Promise<void> {
@@ -269,11 +290,13 @@ export class GuestsService {
                     listId: recordShares.listId,
                     userId: recordShares.userId,
                     level: recordShares.level,
+                    createdBy: recordShares.createdBy,
                 })
                 .from(recordShares)
                 .innerJoin(records, eq(records.id, recordShares.recordId))
                 .where(and(eq(recordShares.tenantId, tenantId), inArray(recordShares.userId, ids)))
                 .orderBy(asc(recordShares.id));
+            const worth = await resolveShares(tx, tenantId, shares);
             const titles = await this.titles(tx, tenantId, shares.map((s) => ({ listId: s.listId, recordId: s.recordId })), listRows);
             const listById = new Map(listRows.map((l) => [l.id, l]));
             return people.map((p): GuestSummary => ({
@@ -295,6 +318,7 @@ export class GuestsService {
                         list_name: listById.get(s.listId)?.name ?? '',
                         title: titles.get(s.recordId) ?? `Registro #${s.recordId}`,
                         level: s.level as GuestLevel,
+                        effective: worth.get(s.id)?.level ?? null,
                     })),
             }));
         });
@@ -332,7 +356,9 @@ export class GuestsService {
 
     // ─────────── Lo que ve el invitado ───────────
 
-    async sharedWithMe(tenantId: number, userId: number): Promise<SharedWithMeDto> {
+    /** `actor.shares` ya viene recortado a lo que vale hoy (TenantGuard). */
+    async sharedWithMe(tenantId: number, actor: Actor): Promise<SharedWithMeDto> {
+        const userId = actor.userId;
         return this.tenantDb.withTenant(tenantId, async (tx) => {
             const [t] = await tx.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
             const listRows = await tx
@@ -340,14 +366,19 @@ export class GuestsService {
                 .from(lists)
                 .where(eq(lists.tenantId, tenantId))
                 .orderBy(asc(lists.position), asc(lists.id));
-            const shares = await tx
-                .select({ recordId: recordShares.recordId, listId: recordShares.listId, level: recordShares.level })
-                .from(recordShares)
-                .innerJoin(records, eq(records.id, recordShares.recordId))
-                .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.userId, userId)))
-                .orderBy(asc(recordShares.id))
-                .limit(MAX_RECORD_SHARES_PER_GUEST);
-            const titles = await this.titles(tx, tenantId, shares, listRows);
+            const mine = [...(actor.shares ?? new Map())].map(([recordId, s]) => ({ recordId, listId: s.listId, level: s.level }));
+            const alive = mine.length
+                ? new Set(
+                      (
+                          await tx
+                              .select({ id: records.id })
+                              .from(records)
+                              .where(and(eq(records.tenantId, tenantId), isNull(records.deletedAt), inArray(records.id, mine.map((s) => s.recordId))))
+                      ).map((r) => r.id),
+                  )
+                : new Set<number>();
+            const shares = mine.filter((s) => alive.has(s.recordId));
+            const titles = await this.titles(tx, tenantId, shares, listRows, actor);
             const listById = new Map(listRows.map((l) => [l.id, l]));
             return {
                 tenant_name: t?.name ?? '',
@@ -370,7 +401,7 @@ export class GuestsService {
                         list_slug: listById.get(s.listId)!.slug,
                         list_name: listById.get(s.listId)!.name,
                         title: titles.get(s.recordId) ?? `Registro #${s.recordId}`,
-                        level: s.level as GuestLevel,
+                        level: s.level,
                     })),
             };
         });
@@ -421,8 +452,13 @@ export class GuestsService {
         return t?.name ?? '';
     }
 
-    /** Escribe (o borra con `null`) el acceso por persona de un invitado a una lista. */
-    private async writeListAccess(tenantId: number, listId: number, guestId: number, level: GuestLevel | null): Promise<void> {
+    /**
+     * Escribe (o borra con `null`) el acceso por persona de un invitado a una
+     * lista. v0.1.525 — lo que quien comparte no ve (o no puede cambiar) queda
+     * guardado en ese acceso, y cambiar el nivel conserva lo que ya tenía
+     * escondido (antes lo borraba).
+     */
+    private async writeListAccess(tenantId: number, actor: Actor, listId: number, guestId: number, level: GuestLevel | null): Promise<void> {
         await this.tenantDb.withTenant(tenantId, async (tx) => {
             const [row] = await tx
                 .select({ settings: lists.settings })
@@ -435,7 +471,18 @@ export class GuestsService {
             const doc = resolvePermissions(settings);
             const users = { ...doc.users };
             if (level === null) delete users[String(guestId)];
-            else users[String(guestId)] = guestListPermissions(level);
+            else {
+                const giver = effectivePermissions(settings, actor);
+                const prev = doc.users[String(guestId)];
+                const base = guestListPermissions(level);
+                const readonly = [...new Set([...(prev?.readonly_field_ids ?? []), ...readonlyFieldIdsFor(settings, actor)])];
+                users[String(guestId)] = {
+                    ...base,
+                    create: base.create && giver.create,
+                    fields_hidden: [...new Set([...(prev?.fields_hidden ?? []), ...giver.fields_hidden])],
+                    ...(readonly.length > 0 ? { readonly_field_ids: readonly } : {}),
+                };
+            }
             await tx
                 .update(lists)
                 .set({ settings: { ...settings, permissions: { ...doc, users } }, updatedAt: new Date() })
@@ -532,33 +579,37 @@ export class GuestsService {
         if (!row || !this.records.canReach(list, actor, 'edit', row)) {
             throw new NotFoundException({ code: 'record_not_found', message: 'Registro no encontrado', data: { status: 404 } });
         }
+        // El título viaja en el correo de la invitación: sólo si el invitado (y
+        // quien comparte) lo van a ver.
+        const guest: Actor = { userId: 0, role: 'guest', shares: new Map([[recordId, { listId: list.id, level: 'view', by: actor }]]) };
         const titles = await this.tenantDb.withTenant(tenantId, (tx) =>
-            this.titles(tx, tenantId, [{ listId: list.id, recordId }], [{ id: list.id, settings: list.settings }]),
+            this.titles(tx, tenantId, [{ listId: list.id, recordId }], [{ id: list.id, settings: list.settings }], guest),
         );
         return { list: { id: list.id, name: list.name }, title: titles.get(recordId) ?? `Registro #${recordId}` };
     }
 
-    /** Títulos de registros (campo de título de cada lista), en una query por lista. */
+    /**
+     * Títulos de registros (campo de título de cada lista), en una query por
+     * lista. Con `viewer`, sólo con los campos que esa persona ve.
+     */
     private async titles(
         tx: Tx,
         tenantId: number,
         refs: ReadonlyArray<{ listId: number; recordId: number }>,
         listRows: ReadonlyArray<{ id: number; settings: unknown }>,
+        viewer?: Actor,
     ): Promise<Map<number, string>> {
         const out = new Map<number, string>();
         const byList = new Map<number, number[]>();
         for (const r of refs) byList.set(r.listId, [...(byList.get(r.listId) ?? []), r.recordId]);
         for (const [listId, ids] of byList) {
             const listRow = listRows.find((l) => l.id === listId);
-            const fs = await tx
-                .select({ id: fields.id, type: fields.type })
-                .from(fields)
-                .where(and(eq(fields.tenantId, tenantId), eq(fields.listId, listId)))
-                .orderBy(asc(fields.position), asc(fields.id));
-            const titleId = resolveTitleFieldId(
-                fs.map((f) => ({ id: f.id, type: f.type as FieldType })),
-                (listRow?.settings ?? {}) as Record<string, unknown>,
-            );
+            const settings = (listRow?.settings ?? {}) as Record<string, unknown>;
+            const all = await this.fields.listByListId(tenantId, listId);
+            const hidden = viewer
+                ? await this.fields.hiddenSlugsFor(tenantId, { id: listId, settings }, all, sharesInList(viewer, listId))
+                : new Set<string>();
+            const titleId = resolveTitleFieldId(all.filter((f) => !hidden.has(f.slug)), settings);
             if (titleId === null) continue;
             const key = jsonbKeyForField(titleId);
             const rows = await tx
@@ -570,8 +621,7 @@ export class GuestsService {
         return out;
     }
 
-    private shareRowsQuery(tx: Tx, tenantId: number) {
-        void tenantId;
+    private shareRowsQuery(tx: Tx) {
         return tx
             .select({
                 id: recordShares.id,
@@ -579,6 +629,7 @@ export class GuestsService {
                 listId: recordShares.listId,
                 userId: recordShares.userId,
                 level: recordShares.level,
+                createdBy: recordShares.createdBy,
                 createdAt: recordShares.createdAt,
                 name: users.name,
                 email: users.email,
@@ -590,17 +641,20 @@ export class GuestsService {
     }
 }
 
-function toShareDto(r: {
-    id: number;
-    recordId: number;
-    listId: number;
-    userId: number;
-    level: string;
-    createdAt: Date;
-    name: string;
-    email: string;
-    invitedAt: Date | null;
-}): RecordShareDto {
+function toShareDto(
+    r: {
+        id: number;
+        recordId: number;
+        listId: number;
+        userId: number;
+        level: string;
+        createdAt: Date;
+        name: string;
+        email: string;
+        invitedAt: Date | null;
+    },
+    effective: GuestLevel | null,
+): RecordShareDto {
     return {
         id: r.id,
         record_id: r.recordId,
@@ -609,9 +663,20 @@ function toShareDto(r: {
         name: r.name,
         email: r.email,
         level: r.level as GuestLevel,
+        effective,
         pending: r.invitedAt !== null,
         created_at: r.createdAt.toISOString(),
     };
+}
+
+/** v0.1.525 — Compartir la lista ENTERA da todos sus registros: hay que verlos (y editarlos) todos. */
+function assertCanShareList(settings: Record<string, unknown>, actor: Actor, level: GuestLevel): void {
+    const mine = effectivePermissions(settings, actor);
+    const refuse = (message: string): never => {
+        throw new ForbiddenException({ code: 'share_beyond_access', message, data: { status: 403 } });
+    };
+    if (mine.view !== 'all') refuse('No puedes compartir la lista entera porque tú no ves todos sus registros. Pídeselo a un administrador.');
+    if (level === 'edit' && mine.edit !== 'all') refuse('No puedes dar permiso para editar la lista entera porque tú no puedes editar todos sus registros. Pídeselo a un administrador.');
 }
 
 function guestNotFound(): NotFoundException {

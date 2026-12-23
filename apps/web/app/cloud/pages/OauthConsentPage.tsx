@@ -11,6 +11,11 @@ import { useBranding } from '@/hooks/useBranding';
 import { __ } from '@/lib/i18n';
 import { CloudApiError } from '@/lib/cloud/client';
 
+const SCOPE_TEXT: Record<PersonalTokenScope, { label: string; hint: string }> = {
+    read: { label: 'Sólo lectura', hint: 'Consultar listas, esquemas, registros y agregados.' },
+    full: { label: 'Lectura y cambios', hint: 'Además propone cambios (listas, campos, tableros, automatizaciones, registros) que tú confirmas desde el cliente antes de aplicarse.' },
+};
+
 /**
  * v0.1.184 — Pantalla "Autorizar" del OAuth del MCP. El cliente (claude.ai,
  * Claude Desktop, Cursor) manda al navegador a `/oauth/authorize?req=…`
@@ -19,22 +24,6 @@ import { CloudApiError } from '@/lib/cloud/client';
  * normal y después la misma pantalla. La decisión vuelve al cliente por su
  * redirect_uri (que el backend validó contra lo registrado).
  */
-export function getOauthRequestId(): string | null {
-    try {
-        const path = window.location.pathname.replace(/\/+$/, '');
-        if (!path.endsWith('/oauth/authorize')) return null;
-        const id = new URLSearchParams(window.location.search).get('req');
-        return id && /^[A-Za-z0-9\-_]{16,40}$/.test(id) ? id : null;
-    } catch {
-        return null;
-    }
-}
-
-const SCOPE_TEXT: Record<PersonalTokenScope, { label: string; hint: string }> = {
-    read: { label: 'Sólo lectura', hint: 'Consultar listas, esquemas, registros y agregados.' },
-    full: { label: 'Lectura y cambios', hint: 'Además propone cambios (listas, campos, tableros, automatizaciones, registros) que tú confirmas desde el cliente antes de aplicarse.' },
-};
-
 export function OauthConsentPage({ requestId }: { requestId: string }): JSX.Element {
     const user = useSession((s) => s.user);
     const ready = useSession((s) => s.ready);

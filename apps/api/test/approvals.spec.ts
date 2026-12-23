@@ -82,7 +82,16 @@ interface Delivered {
     kind: string;
     users: number[];
     title: string;
+    /** Lo que recibiría alguien que no ve «Concepto» ni «Monto». */
+    restricted: string;
     actions: string[];
+}
+
+type Notice = Parameters<NotificationsService['deliver']>[3];
+const NONE: ReadonlySet<number> = new Set<number>();
+/** El título del aviso como lo arma `deliver` para cada persona. */
+function shownTitle(p: { title: Notice['title']; ctx?: Notice['ctx'] }, hidden: ReadonlySet<number>): string {
+    return typeof p.title === 'string' ? p.title : p.title(p.ctx?.title ?? '', hidden);
 }
 
 /**
@@ -144,8 +153,8 @@ describe('Aprobaciones (Postgres real + RLS)', () => {
         const activitySvc = new ActivityService(tenantDb, new ActivityRepository(), lists);
         recs = new RecordsService(tenantDb, new RecordsRepository(), lists, fieldsSvc, rt, activitySvc, dispatcher, new RelationsRepository());
         const notifications = {
-            deliver: (_t: number, kind: string, userIds: number[], p: { title: string; mail?: { actions: Array<{ label: string }> } }) => {
-                delivered.push({ kind, users: [...userIds].sort((a, b) => a - b), title: p.title, actions: (p.mail?.actions ?? []).map((a) => a.label) });
+            deliver: (_t: number, kind: string, userIds: number[], p: { title: Notice['title']; ctx?: Notice['ctx']; mail?: { actions: Array<{ label: string }> } }) => {
+                delivered.push({ kind, users: [...userIds].sort((a, b) => a - b), title: shownTitle(p, NONE), restricted: shownTitle(p, new Set([f.concepto?.id ?? 0, f.monto?.id ?? 0])), actions: (p.mail?.actions ?? []).map((a) => a.label) });
                 return Promise.resolve();
             },
         } as unknown as NotificationsService;
@@ -517,6 +526,28 @@ describe('Aprobaciones (Postgres real + RLS)', () => {
         await approvals.updateFlow(tenantA, ana, 'gastos', flow.id, { config: { steps: [{ id: 's1', approver: { type: 'field', approver_field_id: f.jefe!.id } }], self_approval: true } });
         const r2 = await approvals.request(tenantA, ana, 'gastos', g2.id, { flow_id: flow.id });
         expect((await approvals.decide(tenantA, ana, r2.id, { decision: 'approve', step: 0 })).request.status).toBe('approved');
+    });
+
+    it('v0.1.525 — el aviso, la bandeja y la solicitud no nombran el registro con un dato que la persona no ve', async () => {
+        const flow = await approvals.createFlow(tenantA, ana, 'gastos', { name: 'Gasto', config: twoSteps(), add_status_field: false });
+        const g = await gasto('Viaje reservado');
+        const req = await approvals.request(tenantA, ana, 'gastos', g.id, { flow_id: flow.id });
+        expect(delivered[0]!.title).toContain('Viaje reservado');
+        expect(delivered[0]!.restricted).not.toMatch(/Viaje reservado|1\.?500/);
+
+        await lists.updatePermissions(tenantA, 'gastos', {
+            permissions: { agent: { view: 'all', create: true, edit: 'own', delete: 'none', fields_hidden: ['concepto', 'monto'] } },
+        });
+        expect(JSON.stringify(await approvals.getRequest(tenantA, jefe, req.id))).not.toContain('Viaje reservado');
+        const inbox = await approvals.myApprovals(tenantA, jefe);
+        expect(JSON.stringify(inbox)).toContain(`"record_id":${g.id}`);
+        expect(JSON.stringify(inbox)).not.toContain('Viaje reservado');
+        expect(JSON.stringify(await approvals.getRequest(tenantA, ana, req.id))).toContain('Viaje reservado');
+
+        delivered.length = 0;
+        await approvals.decide(tenantA, jefe, req.id, { decision: 'reject', reason: 'No', step: 0 });
+        await until(() => Promise.resolve(delivered.some((d) => d.kind === 'approval_resolved' || d.title.includes('Viaje reservado'))));
+        for (const d of delivered) expect(d.restricted).not.toContain('Viaje reservado');
     });
 
     it('rechazar pone los campos y cierra; devolver deja pedir otra vez; sólo quien pidió (o un admin) cancela', async () => {

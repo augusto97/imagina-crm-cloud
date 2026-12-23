@@ -5,10 +5,12 @@ import { Button } from '@/components/ui/button';
 import { useAutomationRuns } from '@/hooks/useAutomations';
 import { useEventCallback } from '@/hooks/useEventCallback';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import type { ActionSpec, AutomationEntity, AutomationRunEntity } from '@/types/automation';
 
 import { RunDetail, RunStatusBadge, runWhen } from '../AutomationRunsDrawer';
+import { runDidNothing } from '../runEffect';
 import { marksFromRun } from './marks';
 import { PanelButton, PanelFrame, PanelHead } from './StepPanel';
 
@@ -76,7 +78,7 @@ export function RunsPane(p: RunsPaneProps): JSX.Element {
                             <div key={i} className="imcrm-h-14 imcrm-animate-pulse imcrm-rounded-lg imcrm-bg-muted/50" />
                         ))}
                     </div>
-                ) : runs.isError ? (
+                ) : loadFailed(runs) ? (
                     <div className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-[hsl(var(--imcrm-destructive-ink))]" role="alert">
                         {(runs.error as Error).message}
                     </div>
@@ -126,7 +128,7 @@ function RunRow({ run, pane, open }: { run: AutomationRunEntity; pane: RunsPaneP
                     <span className="imcrm-truncate imcrm-text-[13px] imcrm-font-medium" title={who}>{who}</span>
                     <span className="imcrm-text-xs imcrm-text-muted-foreground">{runWhen(run)}</span>
                 </span>
-                <RunStatusBadge status={run.status} />
+                <RunStatusBadge status={run.status} idle={runDidNothing(run)} />
                 <ChevronRight className={cn('imcrm-h-4 imcrm-w-4 imcrm-shrink-0 imcrm-text-muted-foreground imcrm-transition-transform', open && 'imcrm-rotate-90')} aria-hidden />
             </button>
             {open && (

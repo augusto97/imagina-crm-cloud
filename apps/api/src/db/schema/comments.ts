@@ -20,7 +20,8 @@ export const comments = pgTable('comments', {
     kind: varchar('kind', { length: 16 }).notNull().default('note'),
     parentId: bigint('parent_id', { mode: 'number' }),
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
-    // Quién lo ve: 'internal' (sólo el equipo) | 'client' (también el portal).
+    // Quién lo ve: 'internal' (sólo el equipo) | 'client' (también el portal) |
+    // 'guest' (también el invitado de afuera, v0.1.525).
     visibility: varchar('visibility', { length: 16 }).notNull().default('internal'),
     /** v0.1.507 (C11) — a quién le toca (una persona del equipo) hasta que se resuelve. */
     assignedTo: bigint('assigned_to', { mode: 'number' }),

@@ -30,6 +30,7 @@ import { matchesListQuery, sectionsByFolder } from '@/lib/folderSections';
 import { __, sprintf } from '@/lib/i18n';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { usePersistedChoice } from '@/lib/usePersistedChoice';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -129,7 +130,7 @@ export function ListsIndexPage(): JSX.Element {
 
     // F7 (ADR-S72) — una empresa sin listas, con alguien que puede crearlas:
     // en vez del estado vacío, la bienvenida «Armemos tu espacio».
-    const noLists = !lists.isLoading && !lists.isError && allLists.length === 0;
+    const noLists = !lists.isLoading && !loadFailed(lists) && allLists.length === 0;
     if (noLists && canCreateList && onboarding.isLoading) {
         return <SkeletonGrid />;
     }
@@ -216,7 +217,7 @@ export function ListsIndexPage(): JSX.Element {
                 />
             </div>
 
-            {lists.isError && (
+            {loadFailed(lists) && (
                 <LoadError query={lists} title={__('No se pudieron cargar las listas')} />
             )}
 

@@ -12,12 +12,12 @@ import {
     showIfOpNeedsValue,
     showIfSourceOps,
     isUserWritableType,
+    currencyFieldDefaults,
+    fieldConversionError,
     suggestAutonumberPrefix,
     validationKindsFor,
     JS_RESERVED_SLUGS,
     safeNewFieldSlug,
-    formatDuration,
-    formatPhone,
     AI_INPUT_TYPES,
     evaluateComputed,
     formatEmailFieldValue,
@@ -49,14 +49,16 @@ import {
     type CreateFieldInput,
     type Field,
     type FieldShowIfCondition,
+    type FieldConvertPreview,
+    type FieldConvertPreviewRequest,
     type FieldType,
     type ManagedFieldLock,
     type MirrorListMarker,
     type UpdateFieldInput
 } from '@imagina-base/shared';
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
-import { approvalFlows, lists, memberships, records, users } from '../db/schema';
-import { assignmentKeys, type AclSubject, effectivePermissions, guestExtraHidden, renameHiddenFieldSlug, scopeWhere, withDependentComputed } from '../lists/list-acl';
+import { approvalFlows, lists, records } from '../db/schema';
+import { assignmentKeys, type AclSubject, effectivePermissions, guestExtraHidden, listRowInScope, renameHiddenFieldSlug, scopeWhere, withDependentComputed } from '../lists/list-acl';
 import type { Tx } from '../db/client';
 import { pgErrorCode } from '../common/http-exception.filter';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -67,6 +69,17 @@ import { withComputedExprs } from '../records/computed-sql';
 import { applyRowFormulas, buildFormulaRuntime } from '../records/formula-runtime';
 import type { FilterableField } from '../records/query-builder';
 import { FieldsRepository, type FieldRow } from './fields.repository';
+import {
+    CONVERT_BATCH,
+    ConversionTally,
+    convertFieldValue,
+    loadConversionContext,
+    migrateFieldData,
+    previewFieldData,
+    withConversionOptions,
+    type ConversionContext,
+} from './field-conversion';
+import { readTenantFormat } from '../tenancy/tenant-format';
 import { trashRow } from '../trash/trash-ops';
 import { assertButtonConfigRefs } from '../buttons/button-config-refs';
 
@@ -151,6 +164,35 @@ export class FieldsService {
         }
         const all = withDependentComputed(fields, ids);
         return new Set(fields.filter((f) => all.has(f.id)).map((f) => f.slug));
+    }
+
+    /**
+     * v0.1.525 — El título de registros de varias listas TAL COMO LO VE quien
+     * pregunta: «Registro #12» si ese registro no está a su alcance, si no ve
+     * el campo del título o si está vacío. Para los paneles que juntan
+     * registros de toda la empresa (cobros y suscripciones de una conexión).
+     */
+    async titleReaderFor(
+        tenantId: number,
+        actor: AclSubject,
+        lists: ReadonlyArray<{ id: number; settings: Record<string, unknown> }>,
+    ): Promise<(listId: number, row: { id: number; createdBy: number; data: unknown }) => string> {
+        const byId = new Map(lists.map((l) => [l.id, l]));
+        const keys = new Map<number, string | null>();
+        for (const list of byId.values()) {
+            const fields = await this.listByListId(tenantId, list.id);
+            const hidden = await this.hiddenSlugsFor(tenantId, list, fields, actor);
+            const titleId = resolveTitleFieldId(fields.filter((f) => !hidden.has(f.slug)), list.settings);
+            keys.set(list.id, titleId !== null ? jsonbKeyForField(titleId) : null);
+        }
+        return (listId, row) => {
+            const list = byId.get(listId);
+            const key = keys.get(listId);
+            const plain = `Registro #${row.id}`;
+            if (!list || !key || !listRowInScope(list.settings, actor, 'view', row)) return plain;
+            const v = ((row.data ?? {}) as Record<string, unknown>)[key];
+            return typeof v === 'string' && v.trim() !== '' ? v : plain;
+        };
     }
 
     /**
@@ -657,7 +699,12 @@ export class FieldsService {
     async create(tenantId: number, listIdOrSlug: string, input: CreateFieldInput): Promise<Field> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const listId = list.id;
-        let config = safeConfig(input.type, input.config);
+        // v0.1.525 — una columna de moneda sin moneda elegida nace en la de la
+        // empresa (por su zona horaria), no en dólares.
+        const moneyDefaults = input.type === 'currency' && input.config?.currency === undefined
+            ? currencyFieldDefaults((await readTenantFormat(this.tenantDb, tenantId)).timezone)
+            : {};
+        let config = safeConfig(input.type, { ...moneyDefaults, ...(input.config ?? {}) });
         // v0.1.300 — ID automático: sin prefijo elegido, el de la lista («TIC»).
         if (input.type === 'autonumber' && config.prefix === undefined) {
             config = { ...config, prefix: suggestAutonumberPrefix(list.name) };
@@ -711,8 +758,12 @@ export class FieldsService {
         listIdOrSlug: string,
         fieldIdOrSlug: string,
         patch: UpdateFieldInput,
-        /** `internal`: la sincronización con la tienda (puede tocar sus propias columnas). */
-        opts: { internal?: boolean } = {},
+        /**
+         * `internal`: la sincronización con la tienda (puede tocar sus propias columnas).
+         * `mutateConfig` (v0.1.525): cambia la configuración partiendo de la que hay
+         * AHORA, con la fila bloqueada; dos cambios a la vez no se pisan.
+         */
+        opts: { internal?: boolean; mutateConfig?: (config: Record<string, unknown>) => Record<string, unknown> } = {},
     ): Promise<Field> {
         const listId = await this.resolveListId(tenantId, listIdOrSlug);
         if (!opts.internal) {
@@ -721,7 +772,12 @@ export class FieldsService {
         }
 
         const row = await this.tenantDb.withTenant(tenantId, async (tx) => {
-            const current = await this.resolveField(tx, tenantId, listId, fieldIdOrSlug);
+            let current = await this.resolveField(tx, tenantId, listId, fieldIdOrSlug);
+            if (opts.mutateConfig) {
+                await this.repo.lock(tx, tenantId, current.id);
+                current = await this.resolveField(tx, tenantId, listId, String(current.id));
+                patch = { ...patch, config: opts.mutateConfig((current.config ?? {}) as Record<string, unknown>) };
+            }
 
             const changes: Partial<typeof import('../db/schema').fields.$inferInsert> = {};
             if (patch.label !== undefined) changes.label = patch.label;
@@ -733,37 +789,11 @@ export class FieldsService {
             // tipo NUEVO y migra los datos existentes en la misma tx.
             const toType = patch.type as FieldType | undefined;
             if (toType !== undefined && toType !== current.type) {
-                assertConvertible(current.type as FieldType, toType);
-                let newConfig = safeConfig(toType, patch.config ?? {});
-                // A select/multi_select sin opciones: se generan de los
-                // valores DISTINTOS existentes (mismo espíritu que la
-                // auto-expansión del import) — así nada se pierde.
                 const fromType = current.type as FieldType;
-                const bridge: BridgeContext = {
-                    fromConfig: current.config,
-                    userNames: fromType === 'user' ? await memberNames(tx, tenantId) : new Map(),
-                };
-                if (
-                    (toType === 'select' || toType === 'multi_select')
-                    && !(Array.isArray((newConfig as { options?: unknown[] }).options) && (newConfig as { options: unknown[] }).options.length > 0)
-                ) {
-                    const oldOptions = (current.config as { options?: unknown }).options;
-                    if ((fromType === 'select' || fromType === 'multi_select') && Array.isArray(oldOptions)) {
-                        // Entre selects las opciones (con sus etiquetas y
-                        // colores) son las mismas: generarlas de los valores
-                        // perdería las etiquetas.
-                        newConfig = { ...newConfig, options: oldOptions };
-                    } else {
-                        // Las opciones nacen del TEXTO que la persona leía
-                        // (una casilla da Sí/No, una persona su nombre), no
-                        // del valor crudo guardado.
-                        const distinct = await collectDistinctValues(tx, tenantId, listId, current.id, fromType);
-                        const texts = [...new Set(distinct.map((v) => bridgeValue(fromType, 'text', v, bridge)).filter(
-                            (v): v is string => typeof v === 'string' && v !== '',
-                        ))];
-                        newConfig = { ...newConfig, options: texts.map((v) => ({ value: v, label: v })) };
-                    }
-                }
+                assertConvertible(fromType, toType);
+                // La MISMA preparación que la vista previa (`convertPreview`).
+                const conversion = await this.prepareConversion(tx, tenantId, listId, current, toType, patch.config ?? {});
+                let newConfig = conversion.toConfig;
                 newConfig = await this.normalizeRules(tx, tenantId, listId, current.id, toType, newConfig, current.config);
                 if (toType === 'formula') newConfig = await this.normalizeFormula(tx, tenantId, listId, current.id, newConfig);
                 changes.type = toType;
@@ -772,7 +802,7 @@ export class FieldsService {
                 // calculado de cada registro (lo que se veía); de calculado a
                 // fórmula no hay datos que mover.
                 if (fromType === 'formula') await this.materializeFormula(tx, tenantId, listId, current.id, toType, newConfig);
-                else if (toType !== 'formula') await migrateFieldData(tx, tenantId, listId, current.id, fromType, toType, newConfig, bridge);
+                else if (toType !== 'formula') await migrateFieldData(tx, { tenantId, listId, fieldId: current.id }, fromType, toType, conversion);
             } else if (patch.config !== undefined) {
                 changes.config = safeConfig(current.type as FieldType, patch.config);
                 await this.assertThroughConfig(tx, tenantId, listId, current.type as FieldType, changes.config);
@@ -948,8 +978,18 @@ export class FieldsService {
             tenantId,
             String(listId),
             String(current.id),
-            { config: { ...config, options: [...options, { value, label, ...(color ? { color } : {}) }] } },
-            { internal: true },
+            {},
+            {
+                internal: true,
+                // v0.1.525 — se suma a las opciones que haya en ese momento: con
+                // la lista leída antes, dos personas creando opciones a la vez
+                // recibían «creada» y sólo quedaba una.
+                mutateConfig: (now) => {
+                    const list = Array.isArray(now.options) ? (now.options as Array<Record<string, unknown>>) : [];
+                    if (list.some((o) => String(o.value) === value)) return now;
+                    return { ...now, options: [...list, { value, label, ...(color ? { color } : {}) }] };
+                },
+            },
         );
     }
 
@@ -1040,6 +1080,75 @@ export class FieldsService {
     }
 
     /**
+     * v0.1.525 — Con qué configuración queda el campo al convertirlo (sus
+     * opciones, si no se mandaron) y lo que hace falta para leer sus valores.
+     * Lo usan el cambio de tipo y su vista previa.
+     */
+    private async prepareConversion(
+        tx: Tx,
+        tenantId: number,
+        listId: number,
+        current: FieldRow,
+        toType: FieldType,
+        config: Record<string, unknown>,
+    ): Promise<ConversionContext> {
+        const from = current.type as FieldType;
+        const ctx = await loadConversionContext(tx, tenantId, from, toType, (current.config ?? {}) as Record<string, unknown>, {});
+        const defaults = toType === 'currency' && config.currency === undefined ? currencyFieldDefaults(ctx.format.timezone) : {};
+        const toConfig = safeConfig(toType, { ...defaults, ...config });
+        return withConversionOptions(tx, { tenantId, listId, fieldId: current.id }, from, toType, { ...ctx, toConfig });
+    }
+
+    /**
+     * v0.1.525 — Qué pasaría con los valores guardados si el campo cambiara de
+     * tipo: cuántos se conservan, cuántos quedarían vacíos y tres ejemplos.
+     * Sólo lee, y cuenta con el mismo convertidor que el cambio de verdad.
+     *
+     * Los totales son de TODA la lista (la conversión la toca entera); los
+     * ejemplos son datos de registros, así que sólo viajan a quien ve el campo
+     * y todos los registros.
+     */
+    async convertPreview(
+        tenantId: number,
+        listIdOrSlug: string,
+        fieldIdOrSlug: string,
+        input: FieldConvertPreviewRequest,
+        viewer?: AclSubject,
+    ): Promise<FieldConvertPreview> {
+        const listId = await this.resolveListId(tenantId, listIdOrSlug);
+        const toType = input.type;
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const current = await this.resolveField(tx, tenantId, listId, fieldIdOrSlug);
+            const from = current.type as FieldType;
+            assertConvertible(from, toType);
+            // Un calculado que pasa a fórmula no guarda nada: no hay qué contar.
+            if (from === toType || toType === 'formula') return new ConversionTally().result(false);
+
+            const conversion = await this.prepareConversion(tx, tenantId, listId, current, toType, input.config ?? {});
+            const preview = from === 'formula'
+                ? await this.previewFormula(tx, tenantId, listId, current.id, toType, conversion.toConfig)
+                : await previewFieldData(tx, { tenantId, listId, fieldId: current.id }, from, toType, conversion);
+            if (!viewer) return preview;
+            const [listRow] = await tx.select({ settings: lists.settings }).from(lists).where(eq(lists.id, listId)).limit(1);
+            const perms = effectivePermissions((listRow?.settings ?? {}) as Record<string, unknown>, viewer);
+            const seesAll = perms.view === 'all' && !perms.fields_hidden.includes(current.slug);
+            return seesAll ? preview : { ...preview, emptied_examples: [], reduced_examples: [] };
+        });
+    }
+
+    private async previewFormula(tx: Tx, tenantId: number, listId: number, fieldId: number, toType: FieldType, config: Record<string, unknown>): Promise<FieldConvertPreview> {
+        const tally = new ConversionTally();
+        for await (const batch of this.formulaConversion(tx, tenantId, listId, fieldId, toType, config)) {
+            for (const r of batch) {
+                // Evaluar la fórmula cuesta más que leer un valor: tope más bajo.
+                if (tally.total >= PREVIEW_MAX_FORMULAS) return tally.result(true);
+                tally.add({ value: r.val, reduced: r.reduced }, () => r.shown);
+            }
+        }
+        return tally.result(false);
+    }
+
+    /**
      * Fórmulas (A1) — al convertir una fórmula en un campo con datos (texto,
      * número, fecha…), cada registro guarda el valor que la fórmula calculaba:
      * un número como número, en un texto lo que se LEÍA (con el formato de la
@@ -1053,6 +1162,27 @@ export class FieldsService {
         toType: FieldType,
         config: Record<string, unknown>,
     ): Promise<void> {
+        const key = jsonbKeyForField(fieldId);
+        for await (const batch of this.formulaConversion(tx, tenantId, listId, fieldId, toType, config)) {
+            const changes = batch.filter((r) => r.val !== null).map(({ id, val }) => ({ id, val }));
+            if (changes.length === 0) continue;
+            await tx.execute(sql`
+                UPDATE records AS r
+                SET data = jsonb_set(r.data, ARRAY[${key}::text], v.val)
+                FROM jsonb_to_recordset(${JSON.stringify(changes)}::jsonb) AS v(id bigint, val jsonb)
+                WHERE r.tenant_id = ${tenantId} AND r.list_id = ${listId} AND r.id = v.id`);
+        }
+    }
+
+    /** Lo que calcula la fórmula en cada registro, ya con el tipo nuevo (`null` = no encaja). */
+    private async *formulaConversion(
+        tx: Tx,
+        tenantId: number,
+        listId: number,
+        fieldId: number,
+        toType: FieldType,
+        config: Record<string, unknown>,
+    ): AsyncGenerator<Array<{ id: number; val: unknown; shown: string; reduced: boolean }>> {
         const fields = (await this.repo.listByList(tx, tenantId, listId)).map(toField);
         const self = fields.find((f) => f.id === fieldId);
         if (!self) return;
@@ -1078,6 +1208,15 @@ export class FieldsService {
         const key = jsonbKeyForField(fieldId);
         const spec = { type: toType, config: { ...config, validation: undefined }, is_required: false };
         const computed = fields.filter((f) => f.type === 'computed');
+        const conversion: ConversionContext = {
+            fromConfig: display.config,
+            toConfig: config,
+            format: { ...format, timezone: format.timezone ?? null },
+            userNames: new Map(),
+            members: new Map(),
+            teamNames: new Map(),
+            teams: new Map(),
+        };
         let cursor = 0;
         for (;;) {
             const batch = await tx
@@ -1096,24 +1235,24 @@ export class FieldsService {
             if (batch.length === 0) break;
             cursor = batch[batch.length - 1]!.id;
             const rows = await this.through.attach(tx, tenantId, plans, batch.map((r) => ({ ...r, data: r.data as Record<string, unknown> })), fields);
-            const changes: Array<{ id: number; val: unknown }> = [];
+            const out: Array<{ id: number; val: unknown; shown: string; reduced: boolean }> = [];
             for (const r of rows) {
                 const data = { ...r.data };
                 for (const c of computed) data[jsonbKeyForField(c.id)] = evaluateComputed(c, fields, (id) => data[jsonbKeyForField(id)] ?? null);
                 const value = applyRowFormulas(fields, { data }, rt).data[key];
                 if (value === null || value === undefined) continue;
                 const textual = toType === 'text' || toType === 'long_text';
-                const bridged = textual ? formatEmailFieldValue(displayField as never, value, format) : value;
-                const res = validateFieldValue(spec, bridged);
-                if (res.ok && res.value !== null) changes.push({ id: r.id, val: res.value });
+                const shown = formatEmailFieldValue(displayField as never, value, format);
+                if (textual) {
+                    const res = validateFieldValue(spec, shown);
+                    out.push({ id: r.id, val: res.ok ? (res.value ?? null) : null, shown, reduced: false });
+                } else {
+                    // El mismo convertidor que un campo guardado de ese tipo.
+                    const res = convertFieldValue(displayField.type as FieldType, toType, value, conversion);
+                    out.push({ id: r.id, val: res.value ?? null, shown, reduced: res.reduced });
+                }
             }
-            if (changes.length > 0) {
-                await tx.execute(sql`
-                    UPDATE records AS r
-                    SET data = jsonb_set(r.data, ARRAY[${key}::text], v.val)
-                    FROM jsonb_to_recordset(${JSON.stringify(changes)}::jsonb) AS v(id bigint, val jsonb)
-                    WHERE r.tenant_id = ${tenantId} AND r.list_id = ${listId} AND r.id = v.id`);
-            }
+            yield out;
             if (batch.length < CONVERT_BATCH) break;
         }
     }
@@ -1257,7 +1396,7 @@ function safeConfig(type: FieldType, config: unknown): Record<string, unknown> {
     } catch {
         throw new BadRequestException({
             code: 'invalid_field_config',
-            message: `Config inválida para un campo de tipo '${type}'`,
+            message: `Revisa los ajustes del campo: hay uno que no es válido`,
             data: { status: 400, errors: { config: 'No cumple el schema del tipo' } },
         });
     }
@@ -1271,7 +1410,7 @@ function ensureFieldSlug(slug: string): string {
 function reservedSlug(slug: string): BadRequestException {
     return new BadRequestException({
         code: 'slug_reserved',
-        message: `El slug '${slug}' está reservado por el sistema`,
+        message: `El nombre interno «${slug}» está reservado por el sistema`,
         data: { status: 400, errors: { slug: 'Slug reservado por el sistema' } },
     });
 }
@@ -1279,7 +1418,7 @@ function reservedSlug(slug: string): BadRequestException {
 function slugConflict(slug: string): ConflictException {
     return new ConflictException({
         code: 'slug_taken',
-        message: `El slug '${slug}' ya existe en esta lista`,
+        message: `Ya hay un campo con el nombre interno «${slug}» en esta lista`,
         data: { status: 409, errors: { slug: 'Ya está en uso' } },
     });
 }
@@ -1292,276 +1431,13 @@ function fieldNotFound(idOrSlug: string): NotFoundException {
     });
 }
 
-// ─── Conversión de tipo (v0.1.85) ────────────────────────────────────────
+/** Tope de la vista previa cuando el origen es una fórmula (hay que evaluarla registro por registro). */
+const PREVIEW_MAX_FORMULAS = 20_000;
 
-/**
- * Tipos NO convertibles: su almacenamiento/semántica difiere del JSONB plano
- * (relation vive en la tabla `relations`, computed jamás se persiste, file
- * son IDs de attachments que dejarían huérfanos silenciosos).
- */
-const NON_CONVERTIBLE: readonly FieldType[] = [
-    'computed', 'relation', 'file', 'lookup', 'rollup', 'ai', 'time_tracked',
-    // A9 — progreso del checklist (se calcula de los ítems).
-    'checklist_progress',
-    // v0.1.300 — columnas de sistema (no tienen datos propios).
-    'created_at', 'updated_at', 'created_by', 'updated_by',
-    // Campo «Botón»: no guarda valor (sólo su config).
-    'button',
-    // C5 — «Aprobación»: su valor sale de las solicitudes, no de `data`.
-    'approval',
-];
-
-/** Fórmulas (A1): a qué tipos se convierte una fórmula (guardando el valor calculado). */
-const FORMULA_TARGETS: readonly FieldType[] = [
-    'text', 'long_text', 'number', 'currency', 'percent', 'duration', 'rating', 'date', 'datetime', 'checkbox', 'email', 'url', 'phone',
-];
-
+/** Qué se puede convertir en qué: la tabla vive en shared (la misma que ofrece la pantalla). */
 function assertConvertible(from: FieldType, to: FieldType): void {
-    // Fórmulas (A1): un CALCULADO se puede pasar a fórmula (la interfaz arma la
-    // fórmula equivalente; los dos se calculan al leer, no hay datos que
-    // mover). Una fórmula pasa a un tipo con datos guardando lo calculado.
-    // Cualquier otro tipo NO se vuelve fórmula: se perderían sus datos.
-    if (to === 'formula') {
-        if (from === 'computed') return;
-        throw new BadRequestException({
-            code: 'type_not_convertible',
-            message: 'Un campo con datos no se puede convertir en fórmula (se perderían los valores guardados): crea un campo «Fórmula» nuevo. Sólo un campo «Calculado» se convierte en fórmula.',
-            data: { status: 400 },
-        });
-    }
-    if (from === 'formula') {
-        if (FORMULA_TARGETS.includes(to)) return;
-        throw new BadRequestException({
-            code: 'type_not_convertible',
-            message: 'Una fórmula se puede convertir en texto, número, moneda, porcentaje, duración, calificación, fecha, fecha y hora, casilla, email, enlace o teléfono (conserva el valor calculado).',
-            data: { status: 400 },
-        });
-    }
-    if (NON_CONVERTIBLE.includes(from) || NON_CONVERTIBLE.includes(to)) {
-        throw new BadRequestException({
-            code: 'type_not_convertible',
-            message: `No se puede convertir entre '${from}' y '${to}' — los tipos relación, archivo, calculado, lookup, rollup, con IA, botón, aprobación y las columnas de sistema no admiten conversión.`,
-            data: { status: 400 },
-        });
-    }
-    // v0.1.300 — a «ID automático» no se convierte: numerar los registros pisaría
-    // los valores que el campo ya tiene. Se crea un campo nuevo y numera solo.
-    if (to === 'autonumber') {
-        throw new BadRequestException({
-            code: 'type_not_convertible',
-            message: 'Un campo no se puede convertir en «ID automático»: crea un campo «ID automático» nuevo y numerará solo los registros que ya existen.',
-            data: { status: 400 },
-        });
-    }
-    // Desde el ID automático, sólo a texto: el número se conserva tal cual
-    // (y a partir de ahí se puede editar a mano).
-    if (from === 'autonumber' && to !== 'text' && to !== 'long_text') {
-        throw new BadRequestException({
-            code: 'type_not_convertible',
-            message: 'Un «ID automático» sólo se puede convertir en texto (conserva los números ya dados).',
-            data: { status: 400 },
-        });
-    }
-}
-
-const CONVERT_BATCH = 1000;
-
-/** Destinos donde el valor se guarda como el TEXTO que el usuario leía. */
-const TEXTUAL_TARGETS: readonly FieldType[] = ['text', 'long_text', 'select', 'multi_select'];
-
-/**
- * Valores DISTINTOS no vacíos del campo (hasta 50) — para auto-generar las
- * options al convertir a select/multi_select sin perder datos. Fuente
- * multi_select: se desanidan los elementos del array.
- */
-async function collectDistinctValues(
-    tx: Tx,
-    tenantId: number,
-    listId: number,
-    fieldId: number,
-    fromType: FieldType,
-): Promise<string[]> {
-    const key = jsonbKeyForField(fieldId);
-    const valueExpr =
-        fromType === 'multi_select'
-            ? sql<string | null>`jsonb_array_elements_text(${records.data} -> ${key})`
-            : sql<string | null>`${records.data} ->> ${key}`;
-    const rows = await tx
-        .selectDistinct({ v: valueExpr })
-        .from(records)
-        .where(
-            and(
-                eq(records.tenantId, tenantId),
-                eq(records.listId, listId),
-                isNull(records.deletedAt),
-                // Forma función de `data ? key` — el operador `?` choca con
-                // los placeholders de algunos drivers.
-                sql`jsonb_exists(${records.data}, ${key})`,
-            ),
-        )
-        .limit(50);
-    return rows
-        .map((r) => r.v)
-        .filter((v): v is string => typeof v === 'string' && v !== '');
-}
-
-/**
- * Migra los valores existentes al tipo nuevo, por lotes keyset dentro de la
- * MISMA tx del cambio de schema: cada valor pasa por un puente de coerción
- * (fechas recortadas/extendidas, arrays↔escalares, números↔strings) y por
- * `validateFieldValue` del tipo destino; lo inválido se LIMPIA (la celda
- * queda vacía — jamás datos corruptos con el tipo equivocado).
- */
-async function migrateFieldData(
-    tx: Tx,
-    tenantId: number,
-    listId: number,
-    fieldId: number,
-    fromType: FieldType,
-    toType: FieldType,
-    config: Record<string, unknown>,
-    bridge: BridgeContext,
-): Promise<void> {
-    const key = jsonbKeyForField(fieldId);
-    // v0.1.300 — sin las reglas: convertir conserva lo que se puede convertir; una
-    // validación nueva no vacía datos viejos (se exige al editarlos).
-    const spec = { type: toType, config: { ...config, validation: undefined }, is_required: false };
-    let cursor = 0;
-    for (;;) {
-        // Sólo el valor de ESTE campo (no el `data` entero de cada fila).
-        const batch = await tx
-            .select({ id: records.id, raw: sql<unknown>`${records.data} -> ${key}` })
-            .from(records)
-            .where(
-                and(
-                    eq(records.tenantId, tenantId),
-                    eq(records.listId, listId),
-                    isNull(records.deletedAt),
-                    sql`${records.id} > ${cursor}`,
-                    sql`jsonb_exists(${records.data}, ${key})`,
-                ),
-            )
-            .orderBy(records.id)
-            .limit(CONVERT_BATCH);
-        if (batch.length === 0) break;
-        const changes: Array<{ id: number; del: boolean; val?: unknown }> = [];
-        for (const row of batch) {
-            cursor = row.id;
-            const raw = row.raw;
-            if (raw === null || raw === undefined) continue;
-            const bridged = bridgeValue(fromType, toType, raw, bridge);
-            const result = validateFieldValue(spec, bridged);
-            const next = result.ok ? result.value : null;
-            // Solo escribimos si el valor CAMBIA (la mayoría de conversiones
-            // compatibles —ej. text→select con options de los valores— no
-            // tocan ninguna fila).
-            if (JSON.stringify(next) === JSON.stringify(raw)) continue;
-            changes.push(next === null ? { id: row.id, del: true } : { id: row.id, del: false, val: next });
-        }
-        // UNA sentencia por lote (antes, un UPDATE por fila: 100k registros
-        // eran 100k idas a la base y la conversión tardaba minutos).
-        if (changes.length > 0) {
-            await tx.execute(sql`
-                UPDATE records AS r
-                SET data = CASE WHEN v.del THEN r.data - ${key}::text ELSE jsonb_set(r.data, ARRAY[${key}::text], v.val) END,
-                    updated_at = now()
-                FROM jsonb_to_recordset(${JSON.stringify(changes)}::jsonb) AS v(id bigint, del boolean, val jsonb)
-                WHERE r.tenant_id = ${tenantId} AND r.list_id = ${listId} AND r.id = v.id`);
-        }
-        if (batch.length < CONVERT_BATCH) break;
-    }
-}
-
-/**
- * Puente de coerción entre tipos ANTES del validador destino: cubre los
- * saltos razonables que el validador (estricto por diseño) rechazaría.
- */
-export interface BridgeContext {
-    /** Config del campo ANTES de convertir (las etiquetas de sus opciones). */
-    fromConfig: Record<string, unknown>;
-    /** id → nombre de los miembros (sólo al convertir un campo persona). */
-    userNames: Map<number, string>;
-}
-
-/** Nombre (o email) de cada miembro de la empresa, por id. */
-async function memberNames(tx: Tx, tenantId: number): Promise<Map<number, string>> {
-    const rows = await tx
-        .select({ id: users.id, name: users.name, email: users.email })
-        .from(memberships)
-        .innerJoin(users, eq(users.id, memberships.userId))
-        .where(eq(memberships.tenantId, tenantId));
-    return new Map(rows.map((u) => [u.id, (u.name ?? '').trim() || u.email]));
-}
-
-function optionLabel(config: Record<string, unknown>, value: unknown): string {
-    const options = (config as { options?: unknown }).options;
-    if (Array.isArray(options)) {
-        for (const o of options) {
-            if (o && typeof o === 'object' && String((o as { value?: unknown }).value) === String(value)) {
-                const label = (o as { label?: unknown }).label;
-                if (typeof label === 'string' && label !== '') return label;
-            }
-        }
-    }
-    return String(value);
-}
-
-export function bridgeValue(from: FieldType, to: FieldType, raw: unknown, ctx?: BridgeContext): unknown {
-    const toText = to === 'text' || to === 'long_text';
-    // v0.1.255 — a texto se escribe lo que la persona LEÍA, no el valor
-    // guardado: la etiqueta de la opción (no `pendiente_pago`), el nombre de
-    // la persona (no `3`) y Sí/No (no `true`/`false`).
-    if (from === 'checkbox' && TEXTUAL_TARGETS.includes(to)) {
-        const on = raw === true || raw === 1 || raw === 'true' || raw === '1';
-        const text = on ? 'Sí' : 'No';
-        return to === 'multi_select' ? [text] : text;
-    }
-    if (from === 'user' && TEXTUAL_TARGETS.includes(to)) {
-        const id = Number(raw);
-        const text = (Number.isInteger(id) && ctx?.userNames.get(id)) || String(raw);
-        return to === 'multi_select' ? [text] : text;
-    }
-    if ((from === 'select' || from === 'multi_select') && toText && ctx) {
-        const items = Array.isArray(raw) ? raw : [raw];
-        return items.map((v) => optionLabel(ctx.fromConfig, v)).join(', ');
-    }
-    // multi_select destino: un escalar se envuelve en lista.
-    if (to === 'multi_select' && !Array.isArray(raw)) {
-        return raw === '' ? null : [String(raw)];
-    }
-    // multi_select origen → escalar: texto largo une con coma; select/resto
-    // toman la primera opción.
-    if (from === 'multi_select' && Array.isArray(raw) && to !== 'multi_select') {
-        if (to === 'text' || to === 'long_text') return raw.map((x) => String(x)).join(', ');
-        return raw.length > 0 ? String(raw[0]) : null;
-    }
-    // v0.1.158 — los tipos nuevos guardan valores DERIVADOS del texto que
-    // ve el usuario: un `phone` mostrado como `+57 300 111 2233` es la
-    // cadena canónica, y una `duration` mostrada como `1h 30m` son 90.
-    // Al convertir a texto hay que escribir lo que la persona LEÍA, no el
-    // valor crudo (90 no le dice nada a nadie).
-    if (from === 'phone' && TEXTUAL_TARGETS.includes(to) && typeof raw === 'string') {
-        return formatPhone(raw);
-    }
-    if (from === 'duration' && TEXTUAL_TARGETS.includes(to)) {
-        return formatDuration(raw);
-    }
-    if (from === 'percent' && TEXTUAL_TARGETS.includes(to) && typeof raw === 'number') {
-        return `${raw}%`;
-    }
-    if (to === 'date' && typeof raw === 'string' && raw.length > 10) return raw.slice(0, 10);
-    if (to === 'datetime' && typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-        return `${raw} 00:00:00`;
-    }
-    // Destinos string-like: cualquier escalar se vuelve texto (5000 → "5000").
-    if (
-        (to === 'text' || to === 'long_text' || to === 'select' || to === 'email' || to === 'url')
-        && typeof raw !== 'string'
-        && (typeof raw === 'number' || typeof raw === 'boolean')
-    ) {
-        return String(raw);
-    }
-    return raw;
+    const message = fieldConversionError(from, to);
+    if (message !== null && from !== to) throw new BadRequestException({ code: 'type_not_convertible', message, data: { status: 400 } });
 }
 
 /** JSON con claves ordenadas: JSONB reordena las claves, así que el orden no es un cambio. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MembershipSummary } from '@imagina-base/shared';
+import { roleHasCapability, type MembershipSummary } from '@imagina-base/shared';
 
 import { capsForMembership } from '@/cloud/adminBoot';
 import { resolveSettingsSection, settingsSectionGroups } from '@/cloud/settingsSections';
@@ -18,6 +18,28 @@ describe('C2 — capacidades de la interfaz', () => {
         expect(viewer[CAP.CREATE_RECORDS]).toBeUndefined();
         expect(capsForMembership(m({ role: 'manager' })).workspace_admin).toBe(true);
         expect(capsForMembership(m({ role: 'admin' }))[CAP.MANAGE_FORMS]).toBe(true);
+    });
+
+    it('importar y las acciones masivas se ofrecen sólo a los roles a los que el servidor se las deja', () => {
+        for (const role of ['admin', 'manager', 'agent', 'viewer', 'guest'] as const) {
+            const caps = capsForMembership(m({ role }));
+            for (const cap of ['import_records', 'export_records', 'bulk_actions'] as const) {
+                expect(caps[`imcrm_${cap}`] ?? false, `${role} · ${cap}`).toBe(roleHasCapability(role, cap));
+            }
+        }
+    });
+
+    it('v0.1.525 — sin rol propio también manda el servidor: nada que después responda que no', () => {
+        const manager = capsForMembership(m({ role: 'manager' }));
+        for (const c of [CAP.MANAGE_LISTS, CAP.MANAGE_FIELDS, CAP.MANAGE_AUTOMATIONS, CAP.MANAGE_AI_AGENTS, CAP.MANAGE_FORMS, CAP.MANAGE_DOCUMENTS, CAP.MANAGE_TEAMS]) {
+            expect(manager[c], c).toBeUndefined();
+        }
+        expect(manager[CAP.MANAGE_VIEWS]).toBe(true);
+        expect(manager[CAP.IMPORT_RECORDS]).toBe(true);
+        const agent = capsForMembership(m({ role: 'agent' }));
+        for (const c of [CAP.IMPORT_RECORDS, CAP.BULK_ACTIONS, CAP.MANAGE_VIEWS, CAP.DELETE_RECORDS]) expect(agent[c], c).toBeUndefined();
+        // Lo que mandó el servidor gana aunque no haya rol propio.
+        expect(capsForMembership(m({ role: 'agent', capabilities: ['access_admin', 'import_records'] }))[CAP.IMPORT_RECORDS]).toBe(true);
     });
 
     it('con rol propio, EXACTAMENTE las capacidades que resolvió el servidor', () => {

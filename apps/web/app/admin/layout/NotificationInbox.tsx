@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { AlarmClock, AtSign, Bell, Bot, CheckCheck, ClipboardCheck, FileSignature, ListChecks, MessageSquare, PenLine, Repeat, Reply, Rocket, Scale, Settings2, ShoppingBag, Timer, TriangleAlert, UserPlus, Users, Zap, type LucideIcon } from 'lucide-react';
+import { AlarmClock, AtSign, Bell, Bot, CheckCheck, ClipboardCheck, ClipboardList, FileSignature, ListChecks, MessageSquare, PenLine, Repeat, Reply, Rocket, Scale, Settings2, ShoppingBag, Timer, TriangleAlert, UserPlus, Users, Zap, type LucideIcon } from 'lucide-react';
 import type { NotificationDto, NotificationKind } from '@imagina-base/shared';
 
 import { relativeTime } from '@/admin/activity/activityText';
+import { COMMENT_PARAM, commentParamForNotice } from '@/admin/comments/commentFocus';
 import { useMarkNotifications, useNotifications } from '@/hooks/useNotifications';
 import { __, sprintf } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/tenantFormat';
@@ -36,6 +37,8 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
     automation: Zap,
     // v0.1.505 (I13) — alguien del equipo pide mejorar el plan.
     plan: Rocket,
+    // v0.1.525 — llegó una respuesta de un formulario.
+    form: ClipboardList,
 };
 
 /** A dónde lleva cada aviso al abrirlo. */
@@ -48,7 +51,11 @@ export function notificationTarget(n: NotificationDto): string {
     if (n.kind === 'approval' && !(n.list_slug && n.record_id)) return '/my-work?tab=hours';
     // Ley 1581 — un retiro sin registro (p. ej. desde el portal) lleva a la evidencia.
     if (n.kind === 'consent' && !(n.list_slug && n.record_id)) return '/settings?s=privacidad';
-    if (n.list_slug && n.record_id) return `/lists/${n.list_slug}/records/${n.record_id}`;
+    if (n.list_slug && n.record_id) {
+        // v0.1.525 — un aviso de un comentario lleva al comentario, no al tope de la ficha.
+        const comment = n.kind === 'mention' || n.kind === 'reply' || n.kind === 'comment' ? commentParamForNotice(n) : null;
+        return `/lists/${n.list_slug}/records/${n.record_id}${comment !== null ? `?${COMMENT_PARAM}=${comment}` : ''}`;
+    }
     return '/my-work';
 }
 

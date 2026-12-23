@@ -159,6 +159,30 @@ export class RecordsRepository {
         return byOffset ? base.offset(opts.offset ?? 0) : base;
     }
 
+    /** v0.1.525 — sólo los ids, en el orden pedido (con el id como desempate). */
+    async idsInOrder(
+        tx: Tx,
+        tenantId: number,
+        listId: number,
+        opts: { parent: 'any' | 'roots'; where?: SQL; orderBy: SQL[]; limit?: number },
+    ): Promise<number[]> {
+        const base = tx
+            .select({ id: records.id })
+            .from(records)
+            .where(
+                and(
+                    eq(records.tenantId, tenantId),
+                    eq(records.listId, listId),
+                    isNull(records.deletedAt),
+                    opts.parent === 'any' ? undefined : isNull(records.parentId),
+                    opts.where,
+                ),
+            )
+            .orderBy(...opts.orderBy, asc(records.id));
+        const rows = opts.limit === undefined ? await base : await base.limit(opts.limit);
+        return rows.map((r) => r.id);
+    }
+
     /**
      * v0.1.286 — las primeras `perGroup` filas de PRIMER NIVEL de cada grupo
      * (vista agrupada) en dos consultas: una ventana `row_number()` particionada

@@ -7,6 +7,8 @@ import {
     pickScanField,
     resolveTitleFieldId,
     scanCodeAsNumber,
+    searchTokenPattern,
+    searchTokens,
     type CodeSearchHit,
     type CodeSearchQuery,
     type CodeSearchResult,
@@ -24,12 +26,14 @@ import type { Actor } from './records.service';
 interface SearchTarget {
     listId: number;
     titleKey: string;
+    /** v0.1.525 — hasta tres correos o teléfonos de la lista (los que ve la persona). */
+    contactKeys: readonly string[];
     scope: 'all' | 'own' | 'assigned';
     assignmentKey: string | null;
 }
 
 /**
- * Búsqueda GLOBAL de registros por TÍTULO (paleta de comandos).
+ * Búsqueda GLOBAL de registros por TÍTULO, correo o teléfono (paleta de comandos).
  *
  * Una sola consulta para todas las listas que la persona puede ver (regla de
  * oro nº 8): las listas entran como filas de un `VALUES (lista, clave del
@@ -55,12 +59,20 @@ export const GLOBAL_SEARCH_MIN_CHARS = 2;
  */
 export const GLOBAL_SEARCH_BUDGET_MS = 4000;
 
+/** El correo o teléfono por el que apareció, si el nombre no alcanza a explicarlo. */
+function contactMatch(title: string | null, contacts: ReadonlyArray<string | null>, tokens: readonly string[]): string | null {
+    const res = tokens.map((t) => new RegExp(searchTokenPattern(t)));
+    if (res.length === 0 || res.every((re) => re.test(title ?? ''))) return null;
+    return contacts.find((c) => c !== null && res.some((re) => re.test(c))) ?? null;
+}
+
 @Injectable()
 export class RecordSearchService {
     constructor(private readonly tenantDb: TenantDb) {}
 
     async search(tenantId: number, actor: Actor, query: GlobalSearchQuery): Promise<GlobalSearchHit[]> {
-        const needle = query.q.trim().toLowerCase();
+        const needle = query.q.trim().toLowerCase().slice(0, 200);
+        const tokens = searchTokens(needle);
         // La app ya pide desde 2 letras; esto cubre a quien llama a la API directo.
         if (needle.length < GLOBAL_SEARCH_MIN_CHARS || actor.role === 'client') return [];
         return this.tenantDb.withTenant(tenantId, async (tx) => {
@@ -83,7 +95,7 @@ export class RecordSearchService {
             const fieldRows = await tx
                 .select({ id: fields.id, listId: fields.listId, slug: fields.slug, type: fields.type })
                 .from(fields)
-                .where(and(eq(fields.tenantId, tenantId), inArray(fields.type, [...TITLE_FIELD_TYPES])))
+                .where(and(eq(fields.tenantId, tenantId), inArray(fields.type, [...TITLE_FIELD_TYPES, 'email', 'phone'])))
                 .orderBy(asc(fields.listId), asc(fields.position), asc(fields.id));
             const byList = new Map<number, typeof fieldRows>();
             for (const f of fieldRows) {
@@ -99,7 +111,7 @@ export class RecordSearchService {
                 if (perms.view === 'none') continue;
                 const candidates = byList.get(list.id) ?? [];
                 const titleId = resolveTitleFieldId(
-                    candidates.map((f) => ({ id: f.id, type: f.type as (typeof TITLE_FIELD_TYPES)[number] })),
+                    candidates.filter((f) => TITLE_FIELD_TYPES.includes(f.type as FieldType)).map((f) => ({ id: f.id, type: f.type as (typeof TITLE_FIELD_TYPES)[number] })),
                     list.settings,
                 );
                 if (titleId === null) continue;
@@ -109,6 +121,10 @@ export class RecordSearchService {
                 targets.push({
                     listId: list.id,
                     titleKey: jsonbKeyForField(title.id),
+                    contactKeys: candidates
+                        .filter((f) => f.id !== titleId && (f.type === 'email' || f.type === 'phone') && !perms.fields_hidden.includes(f.slug))
+                        .slice(0, 3)
+                        .map((f) => jsonbKeyForField(f.id)),
                     scope: perms.view,
                     assignmentKey: assignmentId ? jsonbKeyForField(assignmentId) : null,
                 });
@@ -119,24 +135,33 @@ export class RecordSearchService {
             const values = sql.join(
                 targets.map(
                     (t) =>
-                        sql`(${t.listId}::bigint, ${t.titleKey}::text, ${t.scope}::text, ${t.assignmentKey}::text)`,
+                        sql`(${t.listId}::bigint, ${t.titleKey}::text, ${t.contactKeys[0] ?? null}::text, ${t.contactKeys[1] ?? null}::text, ${t.contactKeys[2] ?? null}::text, ${t.scope}::text, ${t.assignmentKey}::text)`,
                 ),
                 sql`, `,
             );
             const userIdText = String(actor.userId);
-            // El título se extrae y se pasa a minúsculas UNA vez por fila (las
-            // capas con `OFFSET 0` impiden que el planner las aplane y vuelva
-            // a calcular la expresión para el filtro y para el orden): con un
-            // término que aparece en 100k registros, la mitad del tiempo se
-            // iba en recalcularla.
+            // v0.1.525 — la misma regla que el buscador de cada lista: sin
+            // distinguir tildes, con las palabras en cualquier orden, y también
+            // por correo o teléfono (es lo que se tiene a mano cuando alguien
+            // llama). Antes sólo el título y letra por letra: «campana» o el
+            // correo de un cliente daban «Sin resultados».
+            const blob = sql`concat_ws(' ', x.title, x.c1, x.c2, x.c3)`;
+            const matches =
+                tokens.length > 0
+                    ? sql`${blob} ~ ALL (ARRAY[${sql.join(tokens.map((t) => sql`${searchTokenPattern(t)}`), sql`, `)}]::text[])`
+                    : sql`strpos(lower(${blob}), ${needle}) > 0`;
+            const first = tokens[0] === undefined ? null : `^${searchTokenPattern(tokens[0])}`;
+            // Los textos se extraen UNA vez por fila (la capa con `OFFSET 0`
+            // impide que el planner la aplane y los vuelva a calcular).
             const result = await tx.execute(sql`
-                SELECT s.id, s.parent_id, s.list_id, s.title, to_json(s.updated_at) #>> '{}' AS updated_at
+                SELECT s.id, s.parent_id, s.list_id, s.title, s.c1, s.c2, s.c3, to_json(s.updated_at) #>> '{}' AS updated_at
                 FROM (
-                    SELECT x.*, strpos(lower(x.title), ${needle}) AS pos
+                    SELECT x.*, coalesce(x.title ~ ${first}, false) AS starts
                     FROM (
-                        SELECT r.id, r.parent_id, r.list_id, r.updated_at, r.data ->> t.k AS title
+                        SELECT r.id, r.parent_id, r.list_id, r.updated_at, r.data ->> t.k AS title,
+                               r.data ->> t.k1 AS c1, r.data ->> t.k2 AS c2, r.data ->> t.k3 AS c3
                         FROM records r
-                        JOIN (VALUES ${values}) AS t(list_id, k, scope, akey) ON r.list_id = t.list_id
+                        JOIN (VALUES ${values}) AS t(list_id, k, k1, k2, k3, scope, akey) ON r.list_id = t.list_id
                         WHERE r.tenant_id = ${tenantId}
                           AND r.deleted_at IS NULL
                           AND (
@@ -146,10 +171,10 @@ export class RecordSearchService {
                           )
                         OFFSET 0
                     ) x
+                    WHERE ${matches}
                     OFFSET 0
                 ) s
-                WHERE s.pos > 0
-                ORDER BY (s.pos = 1) DESC, s.updated_at DESC, s.id DESC
+                ORDER BY s.starts DESC, s.updated_at DESC, s.id DESC
                 LIMIT ${query.limit}
             `);
             return (result.rows as Array<{
@@ -157,6 +182,9 @@ export class RecordSearchService {
                 parent_id: number | string | null;
                 list_id: number | string;
                 title: string | null;
+                c1: string | null;
+                c2: string | null;
+                c3: string | null;
                 updated_at: Date | string;
             }>).flatMap((r): GlobalSearchHit[] => {
                 const list = meta.get(Number(r.list_id));
@@ -166,6 +194,7 @@ export class RecordSearchService {
                         record_id: Number(r.id),
                         parent_id: r.parent_id === null ? null : Number(r.parent_id),
                         title: r.title ?? '',
+                        match: contactMatch(r.title, [r.c1, r.c2, r.c3], tokens),
                         list_id: list.id,
                         list_slug: list.slug,
                         list_name: list.name,

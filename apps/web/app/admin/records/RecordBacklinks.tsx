@@ -11,11 +11,13 @@ import { invalidateForList, recordsKeys, useRecords } from '@/hooks/useRecords';
 import { useRelationPaths, type RelationPath } from '@/hooks/useRelationPaths';
 import { backlinksQuery } from '@/hooks/useRecordView';
 import { __, sprintf } from '@/lib/i18n';
+import { CAP, useCan } from '@/lib/permissions';
 import { formatNumber } from '@/lib/tenantFormat';
 import type { FieldEntity } from '@/types/field';
 
 import { FieldValueDisplay } from './crm/FieldValueDisplay';
 import { EditableRelatedTable, type EditableRow } from './EditableRelatedTable';
+import { ListAccessById } from './listAccess';
 import { RecordCreateDialog } from './RecordCreateDialog';
 
 /** Tipos que no aportan en una fila compacta. */
@@ -69,7 +71,17 @@ function writeEditable(relationFieldId: number, on: boolean): void {
 /** Cuántos ítems trae la tabla editable si hay más que los del bundle. */
 const EDITABLE_ROWS = 100;
 
-function BacklinkGroup({ path, recordId, baseListId }: { path: RelationPath; recordId: number; baseListId: number }): JSX.Element {
+/** v0.1.525 — cada grupo es de OTRA lista: valen los permisos de esa lista, no los de la ficha abierta. */
+function BacklinkGroup(p: { path: RelationPath; recordId: number; baseListId: number }): JSX.Element {
+    return (
+        <ListAccessById listId={p.path.list_id}>
+            <BacklinkGroupBody {...p} />
+        </ListAccessById>
+    );
+}
+
+function BacklinkGroupBody({ path, recordId, baseListId }: { path: RelationPath; recordId: number; baseListId: number }): JSX.Element {
+    const canCreate = useCan(CAP.CREATE_RECORDS);
     const qc = useQueryClient();
     const list = useList(path.list_id);
     const fields = useFields(path.list_id);
@@ -154,7 +166,7 @@ function BacklinkGroup({ path, recordId, baseListId }: { path: RelationPath; rec
                         {__('Tabla editable')}
                     </Button>
                 )}
-                {relField && fields.data && !storeManaged && !editableMode && (
+                {canCreate && relField && fields.data && !storeManaged && !editableMode && (
                     <Button
                         variant="ghost"
                         size="sm"

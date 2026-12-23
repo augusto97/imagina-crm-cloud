@@ -112,7 +112,7 @@ export class TimeTrackingController {
     @Get('me/timer')
     @RequireCapability('view_records', 'view_own_records')
     async active(@Req() req: FastifyRequest): Promise<{ data: ActiveTimerDto | null }> {
-        return { data: await this.time.active(req.tenant!.tenantId, req.authUserId!) };
+        return { data: await this.time.active(req.tenant!.tenantId, actor(req)) };
     }
 
     /** Detiene el cronómetro en curso (esté en el registro que esté). */

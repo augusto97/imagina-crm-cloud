@@ -40,6 +40,7 @@ import type { RecordEntity } from '@/types/record';
 
 import { useQuickDuplicate } from './bulk/useQuickDuplicate';
 import { shortcutLabel, type GridMenuActions } from './grid/useGridController';
+import { useRecordReachFn } from './listAccess';
 import { mirrorSourceOf, recordGoneInSource, useStoreRules } from './storeRules';
 
 /** Dónde se abrió el menú y sobre qué registro. */
@@ -110,6 +111,7 @@ export function RecordRowMenu({
     // v0.1.344 — el diálogo del QR sobrevive al cierre del menú.
     const [qrFor, setQrFor] = useState<number | null>(null);
     const isGuest = useIsGuest();
+    const reachOf = useRecordReachFn();
     /**
      * v0.1.461 — Una opción que abre un diálogo (el alta de una subtarea, el
      * registro, el QR, una columna, confirmar el borrado) se abre cuando el
@@ -131,7 +133,8 @@ export function RecordRowMenu({
     const record = target.record;
     // v0.1.336 — en una lista de la tienda o del sitio sólo se quita lo que la fuente ya borró.
     const gone = recordGoneInSource(storeRules, record);
-    const allowDelete = canDelete && (storeRules === null || gone);
+    // v0.1.525 — ni se ofrece borrar un registro que su acceso a la lista no le deja.
+    const allowDelete = canDelete && reachOf(record).delete && (storeRules === null || gone);
     const source = mirrorSourceOf(storeRules);
 
     const recordUrl = `${window.location.origin}${window.location.pathname}#/lists/${listSlug}/records/${record.id}`;

@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { CollectionFieldsEditor } from './CollectionFieldsEditor';
 import { CopyButton, PaymentStatusChip, formatMoney } from './paymentUi';
 import { parseLocalAmount } from '@/lib/money';
+import { loadFailed } from '@/lib/queryState';
 import { usePlanModuleOff } from '@/components/PlanModuleNotice';
 
 /**
@@ -82,7 +83,7 @@ function RecordPaymentsPanelInner({
     });
     const [choosingColumns, setChoosingColumns] = useState(false);
 
-    if (isGuest || q.isLoading || q.isError || !q.data) return null;
+    if (isGuest || q.isLoading || loadFailed(q) || !q.data) return null;
     const data = q.data;
     if (data.connections.length === 0 && data.links.length === 0) {
         if (!showEmptyHint) return null;

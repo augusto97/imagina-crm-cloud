@@ -193,6 +193,8 @@ export interface GridController {
         onMouseDown: (e: React.MouseEvent<HTMLDivElement>) => void;
         onClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
         onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => void;
+        /** Con el foco en la tabla y ninguna celda elegida (tras Escape), que se vea dónde está. */
+        style?: React.CSSProperties;
     };
     /** Sombras de una celda: bordes del rango, celda activa, vista previa y velo. */
     cellShadows: (row: number, col: number) => string[];
@@ -232,6 +234,46 @@ export function shortcutLabel(key: string): string {
     return mac ? `⌘${key}` : `Ctrl+${key}`;
 }
 
+/**
+ * v0.1.525 — Tab sale de la tabla. El foco se deja en lo último de las filas y
+ * el navegador sigue desde ahí (al pie de la tabla o a lo que venga después):
+ * si no, había que pasar por la casilla y los botones de cada fila.
+ */
+function skipRows(container: HTMLElement): void {
+    const items = container.querySelectorAll<HTMLElement>('tbody a[href],tbody button,tbody input,tbody [tabindex]');
+    for (let i = items.length - 1; i >= 0; i--) {
+        const el = items[i]!;
+        if (el.tabIndex < 0) continue;
+        el.focus({ preventScroll: true });
+        if (document.activeElement === el) return;
+    }
+}
+
+/**
+ * v0.1.525 — El pie («Agregar registro» y los cálculos) es UNA parada de Tab,
+ * como una barra de herramientas: ← y → recorren sus botones. Uno por columna,
+ * con 60 columnas eran otros 60 Tab para salir.
+ */
+function footKeyDown(e: React.KeyboardEvent, container: HTMLElement, foot: Element): void {
+    const buttons = [...foot.querySelectorAll<HTMLElement>('button')];
+    const at = buttons.indexOf(e.target as HTMLElement);
+    if (at < 0) return;
+    if (e.key === 'Tab') {
+        if (e.shiftKey) {
+            e.preventDefault();
+            container.focus({ preventScroll: true });
+        } else {
+            // El navegador sigue desde el último: sale de la tabla.
+            buttons[buttons.length - 1]?.focus({ preventScroll: true });
+        }
+        return;
+    }
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: buttons.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    buttons[to]?.focus();
+}
+
 export function useGridController(args: GridControllerArgs): GridController {
     const { containerRef, rows, columns, listId, canEdit } = args;
     const qc = useQueryClient();
@@ -256,6 +298,13 @@ export function useGridController(args: GridControllerArgs): GridController {
     /** Dónde empezó el último click y si esa celda YA estaba elegida (segundo click = editar). */
     const pressRef = useRef<{ pos: GridPos; wasActive: boolean } | null>(null);
     const [editStore] = useState(() => new GridEditStore());
+    /**
+     * v0.1.525 — ¿Tab SALE de la tabla? Sí al llegar con el teclado y tras
+     * Escape; no desde que se usa la tabla (flechas, escribir, un clic): ahí
+     * Tab pasa de celda, como en una hoja de cálculo. Antes atrapaba siempre:
+     * con 4 registros hacían falta 84 Tab para pasar de largo.
+     */
+    const tabLeaves = useRef(false);
 
     // Lo último de todo, para los listeners del documento (registrados una vez).
     const latest = useRef({ args, range, rows, columns, canEdit, focused });
@@ -950,6 +999,7 @@ export function useGridController(args: GridControllerArgs): GridController {
     };
 
     const onMouseDown = (e: React.MouseEvent<HTMLDivElement>): void => {
+        tabLeaves.current = false;
         if (e.button !== 0) return;
         const target = e.target as HTMLElement;
         // Los eventos de un popover (portal) burbujean por el árbol de React:
@@ -1124,6 +1174,21 @@ export function useGridController(args: GridControllerArgs): GridController {
         // Dentro de un editor las teclas escriben (y su Ctrl+Z es el del editor).
         if (isTypingTarget(e.target)) return;
         const onContainer = e.target === container;
+        const foot = (e.target as HTMLElement).closest('tfoot');
+        if (foot && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            footKeyDown(e, container, foot);
+            return;
+        }
+        if (tabLeaves.current) {
+            if (e.key === 'Tab') {
+                if (onContainer && !e.shiftKey && rowCount > 0) skipRows(container);
+                return;
+            }
+            // Un botón o una casilla de la fila al que se llegó con Tab: Enter y
+            // Espacio son suyos, no de la celda.
+            if (!onContainer && (e.key === 'Enter' || e.key === ' ')) return;
+            if (!['Shift', 'Control', 'Alt', 'Meta', 'Escape'].includes(e.key)) tabLeaves.current = false;
+        }
         const mod = e.ctrlKey || e.metaKey;
         const key = e.key.toLowerCase();
         if (mod && !e.altKey) {
@@ -1194,9 +1259,16 @@ export function useGridController(args: GridControllerArgs): GridController {
             }
             if (range && (range.anchor.row !== range.focus.row || range.anchor.col !== range.focus.col)) {
                 setRange(SINGLE(range.anchor));
-            } else if (onContainer) {
-                setRange(null);
+            } else {
+                if (onContainer) setRange(null);
+                tabLeaves.current = true;
             }
+            return;
+        }
+        // La casilla de la fila (con Tab ya no se pasa por todas).
+        if (e.key === ' ' && e.shiftKey && active) {
+            e.preventDefault();
+            cellEl(active)?.closest('tr')?.querySelector<HTMLElement>('input[type="checkbox"]')?.click();
             return;
         }
         if (e.shiftKey && e.key !== 'Tab' && range) {
@@ -1215,6 +1287,12 @@ export function useGridController(args: GridControllerArgs): GridController {
             moveTo(SINGLE(next));
             return;
         }
+        if (e.key === 'Tab' && onContainer && !e.shiftKey && rowCount > 0) {
+            // Tab en la última celda.
+            tabLeaves.current = true;
+            skipRows(container);
+            return;
+        }
         // Empezar a escribir edita la celda (lo tecleado reemplaza el valor).
         if (active && (e.key.length === 1 || e.key === 'Dead')) {
             const field = columns[active.col]?.field;
@@ -1229,6 +1307,9 @@ export function useGridController(args: GridControllerArgs): GridController {
 
     const onFocus = (e: React.FocusEvent<HTMLDivElement>): void => {
         setFocused(true);
+        // Llegó desde afuera con el teclado (un clic no deja `:focus-visible`).
+        const from = e.relatedTarget as Node | null;
+        if (from && !e.currentTarget.contains(from) && e.target.matches(':focus-visible')) tabLeaves.current = true;
         // Con Tab desde afuera, la primera celda; con un click, la clickeada
         // (el mousedown ya la eligió: actualización funcional, no el render viejo).
         if (e.target === e.currentTarget && rowCount > 0) setRange((r) => r ?? SINGLE({ row: 0, col: 0 }));
@@ -1355,7 +1436,16 @@ export function useGridController(args: GridControllerArgs): GridController {
         rect: showSelection ? rect : null,
         focused,
         editStore,
-        containerProps: { tabIndex: 0, onKeyDown, onFocus, onBlur, onMouseDown, onClickCapture, onDoubleClick },
+        containerProps: {
+            tabIndex: 0,
+            onKeyDown,
+            onFocus,
+            onBlur,
+            onMouseDown,
+            onClickCapture,
+            onDoubleClick,
+            ...(focused && !active && rowCount > 0 ? { style: { outline: '2px solid hsl(var(--imcrm-ring))', outlineOffset: 0 } } : {}),
+        },
         cellShadows,
         cellMark,
         hasFillHandle,

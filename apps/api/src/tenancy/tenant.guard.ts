@@ -11,11 +11,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
     effectiveCapabilities,
-    MAX_RECORD_SHARES_PER_GUEST,
     readDisabledModules,
     type BillingStatus,
     type Capability,
-    type GuestLevel,
     type PlanModule,
     type TenantAccess,
 } from '@imagina-base/shared';
@@ -25,7 +23,8 @@ import type Redis from 'ioredis';
 import { AuditService } from '../audit/audit.service';
 import { accessOf, agencyAccessSql, planModuleDisabled } from '../billing/tenant-access';
 import { REDIS } from '../redis/redis.module';
-import { memberships, plans, recordShares, tenants } from '../db/schema';
+import { memberships, plans, tenants } from '../db/schema';
+import { loadGuestShares } from '../guests/guest-shares';
 import type { GuestShares } from '../lists/list-acl';
 import { ALLOW_GUEST } from './allow-guest.decorator';
 import { ALLOW_LOCKED } from './allow-locked.decorator';
@@ -169,7 +168,7 @@ export class TenantGuard implements CanActivate {
             });
         }
         if (!membership) {
-            throw new ForbiddenException('No eres miembro de ese workspace');
+            throw new ForbiddenException('No perteneces a esa empresa');
         }
         // Una sesión abierta en la dirección de UNA empresa (su dominio propio)
         // sólo sirve para esa empresa: quien maneja ese dominio no puede usarla
@@ -244,7 +243,7 @@ export class TenantGuard implements CanActivate {
         if (readOnly && MUTATING_METHODS.has(req.method) && !allowed) {
             throw new ForbiddenException({
                 code: 'workspace_read_only',
-                message: 'El workspace está en solo-lectura por el estado de facturación',
+                message: 'La empresa está en solo lectura por el estado de facturación',
                 data: { status: 403 },
             });
         }
@@ -329,15 +328,11 @@ export class TenantGuard implements CanActivate {
         }
     }
 
-    /** C3 — Registros sueltos compartidos con el invitado (tope por persona). */
+    /**
+     * C3 — Registros sueltos compartidos con el invitado (tope por persona).
+     * v0.1.525 — ya recortados a lo que hoy puede quien los compartió.
+     */
     private async guestShares(tenantId: number, userId: number): Promise<GuestShares> {
-        const rows = await this.tenantDb.withTenant(tenantId, (tx) =>
-            tx
-                .select({ recordId: recordShares.recordId, listId: recordShares.listId, level: recordShares.level })
-                .from(recordShares)
-                .where(and(eq(recordShares.tenantId, tenantId), eq(recordShares.userId, userId)))
-                .limit(MAX_RECORD_SHARES_PER_GUEST),
-        );
-        return new Map(rows.map((r) => [r.recordId, { listId: r.listId, level: r.level as GuestLevel }]));
+        return (await this.tenantDb.withTenant(tenantId, (tx) => loadGuestShares(tx, tenantId, [userId]))).get(userId) ?? new Map();
     }
 }

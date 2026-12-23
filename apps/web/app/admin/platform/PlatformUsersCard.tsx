@@ -50,6 +50,7 @@ import {
 } from '@/hooks/usePlatform';
 import { ApiError } from '@/lib/api';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * Gestión de usuarios de la plataforma (operador, ADR-S15 F2): alta con
@@ -209,7 +210,7 @@ export function PlatformUsersCard(): JSX.Element {
                         <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                         {__('Cargando usuarios…')}
                     </div>
-                ) : users.isError ? (
+                ) : loadFailed(users) ? (
                     <p className="imcrm-py-6 imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar los usuarios.')}</p>
                 ) : (
                     <div className="imcrm-overflow-x-auto">

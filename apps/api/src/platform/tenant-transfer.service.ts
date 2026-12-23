@@ -40,6 +40,7 @@ import {
 import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import * as argon2 from 'argon2';
+import { commentVisibility } from '../comments/comment-visibility';
 import { isEncrypted } from '../common/secret-box';
 import { ENV, type Env } from '../config/env';
 import { DRIZZLE, type Db, type Tx, withoutTimeouts } from '../db/client';
@@ -1288,7 +1289,7 @@ export class TenantTransferService {
                     parentId: null,
                     metadata: (c.metadata as Row | null) ?? {},
                     // Lo interno sigue interno al migrar (default del archivo viejo).
-                    visibility: c.visibility === 'client' ? 'client' : 'internal',
+                    visibility: commentVisibility(String(c.visibility ?? '')),
                     createdAt: this.date(c.createdAt) ?? new Date(),
                     updatedAt: this.date(c.updatedAt) ?? new Date(),
                     deletedAt: this.date(c.deletedAt),

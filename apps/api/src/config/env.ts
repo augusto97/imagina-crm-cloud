@@ -165,7 +165,8 @@ const envSchema = z.object({
     S3_SECRET_ACCESS_KEY: z.string().default(''),
     /** true para MinIO y providers path-style. */
     S3_FORCE_PATH_STYLE: boolFromString.prefault('true'),
-    // Rate limit por IP/minuto: general y bucket estricto para auth/portal.
+    // Pedidos por minuto: el general, por persona con sesión (y ×20 por IP) o por IP
+    // sin ella; y el estricto, por IP, para auth/portal.
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
     RATE_LIMIT_AUTH_MAX: z.coerce.number().int().positive().default(15),
     /**

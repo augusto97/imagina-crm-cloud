@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Loader2, MailPlus } from 'lucide-react';
+import { EyeOff, Loader2, MailPlus } from 'lucide-react';
 import { GUEST_LEVELS, GUEST_LEVEL_LABELS, type GuestInviteResult, type GuestLevel } from '@imagina-base/shared';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { __, sprintf } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
 
 /** Qué deja hacer cada nivel, en una línea. */
 export const GUEST_LEVEL_HINTS: Record<GuestLevel, string> = {
@@ -44,6 +45,44 @@ export function GuestLevelSelect({
             ))}
         </Select>
     );
+}
+
+/**
+ * v0.1.525 — Qué va a ver la persona de afuera, dicho ANTES de invitarla: ni
+ * lo que el equipo conversa entre sí ni lo que quien comparte no ve.
+ */
+export function GuestSeesNote({ wholeList = false, className }: { wholeList?: boolean; className?: string }): JSX.Element {
+    return (
+        <p className={cn('imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-leading-relaxed imcrm-text-muted-foreground', className)} data-testid="guest-sees-note">
+            <EyeOff className="imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0" aria-hidden />
+            {wholeList
+                ? __('Las personas de afuera no ven los comentarios internos del equipo ni los campos que tú no ves.')
+                : __('No verá los comentarios internos del equipo ni los campos que tú no ves. Sí verá lo que comente y lo que le respondan.')}
+        </p>
+    );
+}
+
+/**
+ * v0.1.525 — Un acceso que hoy vale menos de lo que dice: nunca da más que lo
+ * que puede quien lo compartió. `null` si vale lo que dice.
+ */
+export function reducedShareNote(level: GuestLevel, effective: GuestLevel | null): string | null {
+    if (effective === level) return null;
+    if (effective === null) return __('Sin acceso por ahora: quien lo compartió ya no ve este registro. Vuelve a compartirlo o quita a la persona.');
+    return sprintf(
+        /* translators: %s: access level ("Puede ver") */
+        __('Por ahora vale como «%s»: quien lo compartió ya no puede cambiar este registro.'),
+        __(GUEST_LEVEL_LABELS[effective]),
+    );
+}
+
+export function ShareReduced({ level, effective }: { level: GuestLevel; effective: GuestLevel | null }): JSX.Element | null {
+    const note = reducedShareNote(level, effective);
+    return note ? (
+        <span className="imcrm-block imcrm-whitespace-normal imcrm-text-xs imcrm-leading-snug imcrm-text-warning" data-testid="share-reduced">
+            {note}
+        </span>
+    ) : null;
 }
 
 /** Texto tras invitar: cuenta nueva (correo de invitación) o existente (aviso). */
@@ -101,6 +140,7 @@ export function GuestInviteForm({
                 </Button>
             </div>
             {error && <p className="imcrm-text-xs imcrm-text-destructive">{error}</p>}
+            <GuestSeesNote />
         </form>
     );
 }

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * v0.1.289 — Cómo entran los clientes al portal de la empresa: siempre con un
@@ -34,7 +35,7 @@ export function PortalAuthCard(): JSX.Element | null {
         onSettled: () => setPending(null),
     });
 
-    if (q.isError) return null;
+    if (loadFailed(q)) return null;
     const enabled = pending ?? q.data?.password_enabled ?? false;
     const entry = q.data?.entry_url ?? '';
 

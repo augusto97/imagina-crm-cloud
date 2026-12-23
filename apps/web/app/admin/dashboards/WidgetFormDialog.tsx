@@ -4,6 +4,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/fields/NumberInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -777,13 +778,11 @@ export function WidgetFormDialog({
                                     )}
                                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                                         <Label htmlFor="w-goal">{type === 'gauge' ? __('Meta (requerida)') : __('Meta (opcional)')}</Label>
-                                        <Input
+                                        <NumberInput
                                             id="w-goal"
-                                            type="number"
-                                            min={0}
-                                            step="any"
-                                            value={kpiGoal}
-                                            onChange={(e) => setKpiGoal(e.target.value)}
+                                            value={kpiGoal === '' ? null : Number(kpiGoal)}
+                                            onChange={(n) => setKpiGoal(n === null ? '' : String(n))}
+                                            onInvalid={() => setKpiGoal('')}
                                             placeholder={__('Ej. 100000')}
                                         />
                                     </div>

@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime, getTenantFormat } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 
@@ -133,7 +134,7 @@ export function RecoverPanel({ shopId, config, patch, coupons }: { shopId: numbe
                         </dl>
                     )}
                     {carts.isLoading && <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin imcrm-text-muted-foreground" aria-label={__('Cargando')} />}
-                    {carts.isError && <p className="imcrm-text-[12.5px] imcrm-text-destructive">{__('No se pudieron cargar los carritos.')}</p>}
+                    {loadFailed(carts) && <p className="imcrm-text-[12.5px] imcrm-text-destructive">{__('No se pudieron cargar los carritos.')}</p>}
                     {carts.data?.carts.length === 0 && (
                         <p className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-3 imcrm-py-3 imcrm-text-[12.5px] imcrm-text-muted-foreground">
                             <ShoppingCart className="imcrm-h-4 imcrm-w-4 imcrm-shrink-0" aria-hidden />

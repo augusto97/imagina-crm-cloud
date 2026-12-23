@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import {
     useFieldDistinctValues,
@@ -56,6 +56,7 @@ export function AutocompleteInput({
     const [open, setOpen]             = useState(false);
     const [highlighted, setHighlight] = useState<number>(-1);
     const containerRef                = useRef<HTMLDivElement>(null);
+    const suggestId                     = useId();
 
     const enabled = open && !!fieldId && !disabled;
     const query   = useFieldDistinctValues(listId, fieldId, value, enabled);
@@ -66,6 +67,25 @@ export function AutocompleteInput({
     useEffect(() => {
         setHighlight(-1);
     }, [suggestions.length, value]);
+
+    useEffect(() => {
+        if (highlighted >= 0) document.getElementById(`${suggestId}-${highlighted}`)?.scrollIntoView({ block: 'nearest' });
+    }, [highlighted, suggestId]);
+
+    // v0.1.525 — Escape cierra SÓLO las sugerencias. El panel que aloja el
+    // cuadro (Filtros) escucha Escape en el `document` en captura: en `window`
+    // la captura corre antes y el panel no se cierra (igual que FilterOptionPicker).
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: KeyboardEvent): void => {
+            if (e.key !== 'Escape' || !containerRef.current?.contains(document.activeElement)) return;
+            e.stopPropagation();
+            e.preventDefault();
+            setOpen(false);
+        };
+        window.addEventListener('keydown', onKey, true);
+        return () => window.removeEventListener('keydown', onKey, true);
+    }, [open]);
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
         if (!open) {
@@ -88,8 +108,6 @@ export function AutocompleteInput({
                 onChange(sel.value);
                 setOpen(false);
             }
-        } else if (e.key === 'Escape') {
-            setOpen(false);
         }
     };
 
@@ -114,8 +132,11 @@ export function AutocompleteInput({
                 onKeyDown={handleKeyDown}
                 placeholder={placeholder}
                 aria-label={ariaLabel}
+                role="combobox"
                 aria-autocomplete="list"
                 aria-expanded={open}
+                aria-controls={open ? suggestId : undefined}
+                aria-activedescendant={open && highlighted >= 0 ? `${suggestId}-${highlighted}` : undefined}
                 disabled={disabled}
                 autoComplete="off"
             />
@@ -128,7 +149,6 @@ export function AutocompleteInput({
             {open && fieldId !== undefined && !disabled && (
                 <div
                     className="imcrm-absolute imcrm-left-0 imcrm-right-0 imcrm-top-full imcrm-z-50 imcrm-mt-1 imcrm-min-w-[200px] imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-popover imcrm-text-popover-foreground imcrm-shadow-md"
-                    role="listbox"
                 >
                     {showError ? (
                         <div className="imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-destructive">
@@ -148,31 +168,35 @@ export function AutocompleteInput({
                                 : __('Sin coincidencias — el valor que escribas se guardará tal cual.')}
                         </div>
                     ) : (
-                        <ul className="imcrm-max-h-64 imcrm-overflow-y-auto imcrm-py-1">
+                        // v0.1.525 — se recorre con las flechas, sin salir del cuadro.
+                        // Eran botones: Tab entraba a la primera sugerencia, la lista
+                        // se cerraba y el foco se perdía.
+                        <ul id={suggestId} role="listbox" aria-label={__('Sugerencias')} className="imcrm-max-h-64 imcrm-overflow-y-auto imcrm-py-1">
                             {suggestions.map((s, i) => (
-                                <li key={`${s.value}-${i}`}>
-                                    <button
-                                        type="button"
-                                        onMouseDown={(e) => {
-                                            // mousedown no triggers blur del
-                                            // input antes que onClick.
-                                            e.preventDefault();
-                                            onChange(s.value);
-                                            setOpen(false);
-                                        }}
-                                        onMouseEnter={() => setHighlight(i)}
-                                        className={cn(
-                                            'imcrm-flex imcrm-w-full imcrm-items-center imcrm-justify-between imcrm-gap-3 imcrm-px-3 imcrm-py-1.5 imcrm-text-left imcrm-text-sm',
-                                            highlighted === i
-                                                ? 'imcrm-bg-accent imcrm-text-accent-foreground'
-                                                : 'hover:imcrm-bg-accent/50',
-                                        )}
-                                    >
-                                        <span className="imcrm-truncate">{s.value}</span>
-                                        <span className="imcrm-shrink-0 imcrm-rounded-full imcrm-bg-muted imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-medium imcrm-text-muted-foreground">
-                                            {s.count}
-                                        </span>
-                                    </button>
+                                <li
+                                    key={`${s.value}-${i}`}
+                                    id={`${suggestId}-${i}`}
+                                    role="option"
+                                    aria-selected={highlighted === i}
+                                    onMouseDown={(e) => {
+                                        // mousedown no triggers blur del
+                                        // input antes que onClick.
+                                        e.preventDefault();
+                                        onChange(s.value);
+                                        setOpen(false);
+                                    }}
+                                    onMouseEnter={() => setHighlight(i)}
+                                    className={cn(
+                                        'imcrm-flex imcrm-w-full imcrm-cursor-pointer imcrm-items-center imcrm-justify-between imcrm-gap-3 imcrm-px-3 imcrm-py-1.5 imcrm-text-left imcrm-text-sm',
+                                        highlighted === i
+                                            ? 'imcrm-bg-accent imcrm-text-accent-foreground'
+                                            : 'hover:imcrm-bg-accent/50',
+                                    )}
+                                >
+                                    <span className="imcrm-truncate">{s.value}</span>
+                                    <span className="imcrm-shrink-0 imcrm-rounded-full imcrm-bg-muted imcrm-px-1.5 imcrm-py-0.5 imcrm-text-[10px] imcrm-font-medium imcrm-text-muted-foreground">
+                                        {s.count}
+                                    </span>
                                 </li>
                             ))}
                         </ul>

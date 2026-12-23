@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * v0.1.394 (ADR-S99) — Ajustes → Widget de contacto: los botones flotantes
@@ -40,7 +41,7 @@ export function ContactWidgetsPanel(): JSX.Element {
             {creating && <NewWidgetForm onCancel={() => setCreating(false)} />}
 
             {widgets.isLoading && <div className="imcrm-h-24 imcrm-animate-pulse imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-muted/40" />}
-            {widgets.isError && (
+            {loadFailed(widgets) && (
                 <p className="imcrm-text-sm imcrm-text-destructive">
                     {widgets.error instanceof Error ? widgets.error.message : __('No se pudieron cargar los widgets.')}
                 </p>

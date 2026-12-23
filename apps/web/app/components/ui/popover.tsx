@@ -74,7 +74,7 @@ export const PopoverContent = React.forwardRef<
                 collisionPadding={collisionPadding}
                 className={cn(
                     'imcrm-z-50 imcrm-w-72 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-popover imcrm-p-3 imcrm-text-popover-foreground imcrm-shadow-imcrm-md',
-                    'imcrm-animate-imcrm-fade-in',
+                    'imcrm-animate-imcrm-fade-in focus:imcrm-outline-none',
                     // Constraints anti-overflow — el contenido nunca se mete
                     // bajo la sidebar ni sale por debajo del viewport. Radix
                     // ya tiene `--radix-popover-content-available-{width,height}`

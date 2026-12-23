@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import type { WidgetSpec } from '@/types/dashboard';
 
 import { WidgetError } from './WidgetError';
@@ -84,7 +85,7 @@ export function FunnelWidget({ dashboardId, widget }: FunnelWidgetProps): JSX.El
                     <div className="imcrm-flex imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                     </div>
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : data.data && 'data' in data.data && data.data.data.length > 0 ? (
                     <FunnelRows

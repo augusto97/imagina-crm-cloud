@@ -64,6 +64,11 @@ interface TicketCtx {
     ticket: HelpdeskTicketRow | null;
     token: string;
     title: string;
+    /**
+     * v0.1.525 — campos que NO ve la persona que lee o responde: no salen en la
+     * plantilla ni en el correo (una automatización no tiene persona: vacío).
+     */
+    hidden: ReadonlySet<string>;
 }
 
 /**
@@ -74,6 +79,7 @@ interface TicketCtx {
 function customerOf(ctx: TicketCtx): { email: string | null; name: string | null } {
     const read = (id: number | null): string | null => {
         if (id === null) return null;
+        if (ctx.fields.some((f) => f.id === id && ctx.hidden.has(f.slug))) return null;
         const v = ctx.record.data[`f${id}`];
         return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
     };
@@ -123,7 +129,7 @@ export class HelpdeskReplyService {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         // Mismo criterio que la ficha (404 si no lo ve).
         await this.records.get(tenantId, actor, String(list.id), recordId);
-        const ctx = await this.loadCtx(tenantId, list, recordId);
+        const ctx = await this.loadCtx(tenantId, list, recordId, actor);
         const messages = await this.tenantDb.withTenant(tenantId, (tx) =>
             tx
                 .select()
@@ -151,7 +157,7 @@ export class HelpdeskReplyService {
     async renderTemplate(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number, templateId: string): Promise<{ body: string }> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         await this.records.get(tenantId, actor, String(list.id), recordId);
-        const ctx = await this.loadCtx(tenantId, list, recordId);
+        const ctx = await this.loadCtx(tenantId, list, recordId, actor);
         const tpl = ctx.settings.reply_templates.find((t) => t.id === templateId);
         if (!tpl) throw new NotFoundException({ code: 'template_not_found', message: 'La plantilla ya no existe.', data: { status: 404 } });
         return { body: await this.resolveVars(tenantId, ctx, tpl.body, actor.userId) };
@@ -160,7 +166,7 @@ export class HelpdeskReplyService {
     /** «Responder por correo» desde la ficha. Pide EDITAR el registro. */
     async reply(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number, input: HelpdeskReplyInput): Promise<HelpdeskReplyResult> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
-        const ctx = await this.loadCtx(tenantId, list, recordId);
+        const ctx = await this.loadCtx(tenantId, list, recordId, actor);
         if (!this.records.canReach(list, actor, 'edit', ctx.record)) {
             throw new NotFoundException({ code: 'record_not_found', message: 'Registro no encontrado', data: { status: 404 } });
         }
@@ -268,8 +274,9 @@ export class HelpdeskReplyService {
 
     // ── Internos ─────────────────────────────────────────────────────────
 
-    private async loadCtx(tenantId: number, list: List, recordId: number): Promise<TicketCtx> {
+    private async loadCtx(tenantId: number, list: List, recordId: number, viewer?: Actor): Promise<TicketCtx> {
         const fields = await this.fields.listByListId(tenantId, list.id);
+        const hidden = viewer ? await this.fields.hiddenSlugsFor(tenantId, list, fields, viewer) : new Set<string>();
         const { rec, ticket } = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const [r] = await tx
                 .select({ id: records.id, data: records.data, createdBy: records.createdBy, deletedAt: records.deletedAt })
@@ -283,7 +290,7 @@ export class HelpdeskReplyService {
         const data = (rec.data ?? {}) as Record<string, unknown>;
         const auto = fields.find((f) => f.type === 'autonumber');
         const autoText = auto ? data[jsonbKeyForField(auto.id)] : null;
-        const titleId = resolveTitleFieldId(fields, list.settings);
+        const titleId = resolveTitleFieldId(fields.filter((f) => !hidden.has(f.slug)), list.settings);
         const rawTitle = titleId ? data[jsonbKeyForField(titleId)] : null;
         return {
             list,
@@ -294,6 +301,7 @@ export class HelpdeskReplyService {
             ticket,
             token: ticketToken(typeof autoText === 'string' ? autoText : null, rec.id),
             title: typeof rawTitle === 'string' && rawTitle.trim() !== '' ? rawTitle.trim() : '',
+            hidden,
         };
     }
 
@@ -309,7 +317,7 @@ export class HelpdeskReplyService {
         const special = await this.specialVars(tenantId, ctx, agentId);
         const accessor = (token: string): unknown => {
             if (token in special) return special[token];
-            const f = bySlug.get(token);
+            const f = ctx.hidden.has(token) ? undefined : bySlug.get(token);
             return f ? labelForFieldValue(f, ctx.record.data[jsonbKeyForField(f.id)]) : undefined;
         };
         const [tenant] = await this.tenantDb.withTenant(tenantId, (tx) => tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1));

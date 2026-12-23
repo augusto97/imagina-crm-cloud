@@ -263,7 +263,7 @@ describe('Asistente IA — herramientas de datos (Postgres + Redis reales)', () 
     it('el agente propone sobre lo suyo: el recuento respeta su scope y aplicar no le está permitido (bulk_actions)', async () => {
         const denied = await exec(agent, 'propose_update_records', { list: 'facturas', filters: [{ field: 'estado', op: 'eq', value: 'pendiente' }], values: { monto: 1 } });
         expect(denied.isError).toBe(true);
-        expect(JSON.stringify(denied.content)).toContain('bulk_actions');
+        expect(JSON.stringify(denied.content)).toContain('Tu rol no te deja hacer cambios en lote');
         // Crear sí puede (create_records es suyo); la propuesta se aplica con su actor.
         const create = await exec(agent, 'propose_create_records', { list: 'facturas', records: [{ numero: 'A-3' }] });
         expect(create.isError).toBeFalsy();

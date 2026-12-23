@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Save, Trash2 } from 'lucide-react';
 
@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { useDeleteList, useUpdateList } from '@/hooks/useLists';
 import { useTrashedToast } from '@/hooks/useTrash';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import type { ListSummary } from '@/types/list';
@@ -20,6 +21,8 @@ import { SlugEditor } from './SlugEditor';
 interface Props {
     list: ListSummary;
 }
+
+type EditedList = Pick<ListSummary, 'name' | 'description' | 'slug' | 'icon' | 'color'>;
 
 /**
  * Sección "General": nombre, dirección web (slug) y descripción.
@@ -42,13 +45,23 @@ export function GeneralPanel({ list }: Props): JSX.Element {
     const [color, setColor] = useState<string | null>(list.color);
     const [submitError, setSubmitError] = useState<string | null>(null);
 
+    // v0.1.525 — La lista se vuelve a leer sola (otra persona la cambió, o se
+    // guardó algo en otra parte): se actualiza sólo lo que no se está editando.
+    const adopt = (shown: EditedList, next: EditedList): void => {
+        setName((cur) => (cur === shown.name ? next.name : cur));
+        setDescription((cur) => (cur === (shown.description ?? '') ? (next.description ?? '') : cur));
+        setSlug((cur) => (cur === shown.slug ? next.slug : cur));
+        if (slug === shown.slug) setSlugDirty(false);
+        setIcon((cur) => (cur === shown.icon ? next.icon : cur));
+        setColor((cur) => (cur === shown.color ? next.color : cur));
+    };
+    const seeded = useRef<EditedList>(list);
     useEffect(() => {
-        setName(list.name);
-        setDescription(list.description ?? '');
-        setSlug(list.slug);
-        setSlugDirty(false);
-        setIcon(list.icon);
-        setColor(list.color);
+        const shown = seeded.current;
+        if (shown === list) return;
+        seeded.current = list;
+        adopt(shown, list);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [list]);
 
     const dirty = name !== list.name
@@ -56,6 +69,7 @@ export function GeneralPanel({ list }: Props): JSX.Element {
         || slug !== list.slug
         || icon !== list.icon
         || color !== list.color;
+    useUnsavedChangesGuard(dirty, __('Los cambios de esta lista no están guardados. Si sales ahora, se pierden.'));
 
     const handleSave = async (): Promise<void> => {
         setSubmitError(null);
@@ -67,6 +81,7 @@ export function GeneralPanel({ list }: Props): JSX.Element {
                 icon,
                 color,
             });
+            adopt({ name, description, slug, icon, color }, updated);
             toast.success(__('Cambios guardados'));
             // El slug es parte de la URL: si cambió, movemos la página a la
             // dirección nueva (los enlaces viejos siguen funcionando gracias

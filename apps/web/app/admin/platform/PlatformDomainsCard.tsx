@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 import { PlatformEmbedHostCard } from './PlatformEmbedHostCard';
@@ -45,7 +46,7 @@ function TenantDomains(): JSX.Element {
             </p>
         );
     }
-    if (q.isError || !q.data) {
+    if (loadFailed(q) || !q.data) {
         return <p className="imcrm-p-6 imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar los dominios.')}</p>;
     }
     const data = q.data;

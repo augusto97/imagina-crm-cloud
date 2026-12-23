@@ -9,6 +9,7 @@ import { useRecordActivity } from '@/hooks/useActivity';
 import { useWpUser } from '@/hooks/useWpUsers';
 import { RestorePreviousButton } from '@/admin/records/history/FieldHistory';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -55,7 +56,7 @@ export function ActivityPanel({ listId, recordId }: ActivityPanelProps): JSX.Ele
             </div>
         );
     }
-    if (activity.isError) {
+    if (loadFailed(activity)) {
         return (
             <div className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
                 {(activity.error as Error).message}

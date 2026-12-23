@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import type { Field, List } from '@imagina-base/shared';
 import type { FastifyRequest } from 'fastify';
-import { effectivePermissions, guestCanOpenList, guestExtraHidden, withDependentComputed } from '../lists/list-acl';
+import { effectivePermissions, guestCanOpenList, guestExtraHidden, sharesInList, withDependentComputed } from '../lists/list-acl';
 import type { ListsService } from '../lists/lists.service';
 import { aclOf } from '../tenancy/acl-of';
 
@@ -27,7 +27,7 @@ export async function listForRequest(lists: ListsService, req: FastifyRequest, i
  */
 export function fieldsForGuest(list: List, fields: Field[], req: FastifyRequest): Field[] {
     if (req.tenant!.role !== 'guest') return fields;
-    const who = { userId: req.authUserId!, role: req.tenant!.role, ...aclOf(req) };
+    const who = sharesInList({ userId: req.authUserId!, role: req.tenant!.role, ...aclOf(req) }, list.id);
     const hidden = new Set(effectivePermissions(list.settings as Record<string, unknown>, who).fields_hidden);
     const ids = new Set([...fields.filter((f) => hidden.has(f.slug)).map((f) => f.id), ...guestExtraHidden(fields, who)]);
     const all = withDependentComputed(fields, ids);

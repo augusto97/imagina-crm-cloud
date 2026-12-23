@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { missingRequired } from '@/admin/forms/formDesignOps';
 import { asDisplayField, DERIVED_FIELD_TYPES, displayTypeOf, SYSTEM_FIELD_TYPES } from '@/lib/fieldTypeCatalog';
-import { allowedTargetsFor } from '@/lib/fieldTypeMigration';
+import { allowedTargetsFor, conversionFit } from '@/lib/fieldTypeMigration';
 import type { FieldEntity } from '@/types/field';
 
 import { draftErrors, fieldDefaultsBySlug, isRequiredNow } from './fieldRules';
@@ -86,7 +86,20 @@ describe('columnas de sistema y ID automático', () => {
         expect(missingRequired(required, { items: [], settings: {} } as never).map((f) => f.label)).toEqual(['Dueño']);
     });
 
-    it('un ID automático se puede volver texto', () => {
-        expect(allowedTargetsFor('autonumber')).toEqual([{ type: 'text', risk: 'safe' }]);
+    it('un ID automático se puede volver texto (corto o largo) y nada más', () => {
+        expect(allowedTargetsFor('autonumber')).toEqual([
+            { type: 'text', fit: 'all' },
+            { type: 'long_text', fit: 'all' },
+        ]);
+    });
+
+    // v0.1.525 — la pantalla ofrecía cuatro destinos para un texto; el servidor aceptaba quince.
+    it('un texto se puede pasar a número, moneda, fecha, selección…', () => {
+        const targets = allowedTargetsFor('text').map((t) => t.type);
+        expect(targets).toEqual(expect.arrayContaining(['number', 'currency', 'date', 'datetime', 'select', 'multi_select', 'checkbox', 'phone', 'user']));
+        expect(targets).not.toContain('formula');
+        expect(targets).not.toContain('autonumber');
+        expect(conversionFit('text', 'email')).toBe('some');
+        expect(conversionFit('number', 'date')).toBe('none');
     });
 });

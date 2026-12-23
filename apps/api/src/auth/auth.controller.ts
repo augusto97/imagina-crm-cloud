@@ -46,6 +46,7 @@ import { ENV, type Env } from '../config/env';
 import { AuthService } from './auth.service';
 import { assertAccountWideSession } from './host-tenant';
 import { RegistrationGuardService } from './registration-guard.service';
+import { sessionCookieOptions } from './session-cookie';
 import { SESSION_COOKIE, SessionGuard } from './session.guard';
 
 /**
@@ -367,15 +368,7 @@ export class AuthController {
     }
 
     private setSessionCookie(reply: FastifyReply, token: string): void {
-        reply.setCookie(SESSION_COOKIE, token, {
-            httpOnly: true,
-            // SEC-14: en producción la cookie de sesión SIEMPRE es Secure,
-            // aunque el env no lo fuerce (evita fugarla por HTTP en claro).
-            secure: this.env.COOKIE_SECURE || this.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            path: '/',
-            maxAge: this.env.SESSION_TTL_SECONDS,
-        });
+        reply.setCookie(SESSION_COOKIE, token, sessionCookieOptions(this.env));
     }
 }
 

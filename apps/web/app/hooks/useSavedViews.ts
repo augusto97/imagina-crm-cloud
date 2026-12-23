@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { canonicalListId, invalidateForList, joinInflight } from '@/hooks/useRecords';
 import type { SavedViewConfig, SavedViewEntity, SavedViewType } from '@/types/view';
+import { __ } from '@/lib/i18n';
 
 export const viewsKeys = {
     all: ['views'] as const,
@@ -40,6 +41,7 @@ interface CreateViewVars {
 export function useCreateSavedView(listId: string | number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo crear la vista') },
         mutationFn: async (input: CreateViewVars) => {
             const res = await api.post<SavedViewEntity>(`/lists/${listId}/views`, input);
             return res.data;
@@ -66,9 +68,11 @@ interface UpdateViewVars {
     autosave?: boolean;
 }
 
-export function useUpdateSavedView(listId: string | number) {
+/** `auto`: la guarda sola la app (guardado automático): si falla avisa una vez, no en cada cambio. */
+export function useUpdateSavedView(listId: string | number, opts: { auto?: boolean } = {}) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo guardar la vista'), auto: opts.auto === true },
         mutationFn: async ({ id, ...patch }: UpdateViewVars) => {
             const res = await api.patch<SavedViewEntity>(`/lists/${listId}/views/${id}`, patch);
             return res.data;
@@ -84,6 +88,7 @@ export function useUpdateSavedView(listId: string | number) {
 export function useDeleteSavedView(listId: string | number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo eliminar la vista') },
         mutationFn: async (id: number) => {
             await api.delete(`/lists/${listId}/views/${id}`);
         },

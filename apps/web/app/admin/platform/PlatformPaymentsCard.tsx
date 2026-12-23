@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 import { PlatformReconcileCard } from './PlatformReconcileCard';
 
@@ -73,7 +74,7 @@ function CredentialsCard(): JSX.Element | null {
         onError: (err) => setNotice({ kind: 'err', text: err instanceof CloudApiError ? err.message : __('No se pudo guardar') }),
     });
 
-    if (q.isError) return null;
+    if (loadFailed(q)) return null;
     if (!q.data) return <div className="imcrm-h-56 imcrm-animate-pulse imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-muted/40" />;
     const mp = q.data.mercadopago;
 
@@ -283,7 +284,7 @@ function LastHook({ hook, refreshing, onRefresh }: { hook: LastHookData; refresh
 
 function RecentCard(): JSX.Element | null {
     const q = useQuery({ queryKey: ['platform-payments-recent'], queryFn: () => api.platformPaymentsRecent(), retry: false });
-    if (q.isError) return null;
+    if (loadFailed(q)) return null;
     const rows: PlatformPaymentRow[] = q.data ?? [];
     return (
         <Card>

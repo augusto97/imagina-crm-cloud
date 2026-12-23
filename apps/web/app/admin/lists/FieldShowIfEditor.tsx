@@ -12,6 +12,7 @@ import {
 } from '@imagina-base/shared';
 
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/fields/NumberInput';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useFields } from '@/hooks/useFields';
@@ -308,12 +309,11 @@ function ShowIfValue({ other, op, value, onChange }: { other: FieldEntity; op: S
     }
     if (NUMERIC.has(other.type as FieldType)) {
         return (
-            <Input
-                type="number"
-                step="any"
-                value={value === undefined || value === null ? '' : String(value)}
+            <NumberInput
+                value={value}
                 aria-label={__('Valor')}
-                onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                onChange={(n) => onChange(n ?? undefined)}
+                onInvalid={() => onChange(undefined)}
             />
         );
     }

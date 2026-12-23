@@ -118,6 +118,12 @@ export const recordViewBundleSchema = z.object({
     checklists: recordChecklistsSchema.nullable().default(null),
     /** E6 — propuestas pendientes de agentes de IA sobre el registro (la tarjeta no sale a pedirlas). */
     agent_proposals: z.array(z.custom<AiAgentProposalDto>()).nullable().default(null),
+    /**
+     * v0.1.525 — Las personas invitadas de afuera que hoy ven este registro (sus
+     * nombres): con alguna, al comentar se ofrece «Visible para la persona
+     * invitada». Un invitado no lo recibe.
+     */
+    guest_names: z.array(z.string()).nullable().default(null),
     /** v0.1.506 (A18) — cuánto estuvo en cada valor del campo de estado (de la actividad). */
     status_time: recordStatusTimeSchema.nullable().default(null),
 });

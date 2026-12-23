@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Inbox, Loader2, Mail, Reply, Send, X } from 'lucide-react';
 import { readHelpdeskMailboxMarker, readHelpdeskSettings, replySubject, type HelpdeskSlaDto } from '@imagina-base/shared';
 
+import { hasCommentDraft, useCommentDraft } from '@/admin/comments/useCommentDraft';
 import { extractFieldOptions } from '@/admin/records/fieldOptions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +38,8 @@ function TicketMailPanelInner({ listId, recordId, compact = false }: { listId: n
     const settings = readHelpdeskSettings(list.data?.settings);
     const enabled = !isGuest && (marker !== null || settings.sla.enabled);
     const ticket = useHelpdeskTicket(listId, recordId, enabled);
-    const [open, setOpen] = useState(false);
+    // v0.1.525 — un correo a medio escribir vuelve a abrirse con lo escrito.
+    const [open, setOpen] = useState(() => hasCommentDraft(listId, recordId, 'email'));
 
     if (!enabled || !ticket.data) return null;
     const t = ticket.data;
@@ -146,7 +148,7 @@ function ReplyComposer({
     const [cc, setCc] = useState('');
     const [showCc, setShowCc] = useState(false);
     const [subject, setSubject] = useState(defaultSubject);
-    const [body, setBody] = useState('');
+    const { text: body, setText: setBody, restored, clear: clearBody } = useCommentDraft(listId, recordId, 'email');
     const [signature, setSignature] = useState(includeSignature);
     const [status, setStatus] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -165,7 +167,9 @@ function ReplyComposer({
 
     const send = (): void => {
         setError(null);
-        reply.mutate(
+        // El borrador se borra aunque la ficha ya se haya cerrado (los avisos
+        // de abajo sólo corren con el panel a la vista).
+        const sent = reply.mutateAsync(
             {
                 body,
                 ...(to.trim() !== defaultTo ? { to: to.trim() } : {}),
@@ -183,6 +187,7 @@ function ReplyComposer({
                 onError: (err) => setError(err instanceof ApiError ? (Object.values(err.errors)[0] ?? err.message) : err instanceof Error ? err.message : __('No se pudo enviar.')),
             },
         );
+        sent.then(clearBody, () => undefined);
     };
 
     return (
@@ -237,7 +242,7 @@ function ReplyComposer({
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 placeholder={__('Escribe la respuesta al cliente…')}
-                autoFocus
+                autoFocus={!restored}
                 onKeyDown={(e) => {
                     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && body.trim() !== '') send();
                 }}
@@ -264,7 +269,15 @@ function ReplyComposer({
                     )}
                 </div>
                 <div className="imcrm-ml-auto imcrm-flex imcrm-shrink-0 imcrm-justify-end imcrm-gap-2">
-                    <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                            clearBody();
+                            onClose();
+                        }}
+                    >
                         <X className="imcrm-mr-1 imcrm-h-3.5 imcrm-w-3.5" />
                         {__('Cancelar')}
                     </Button>
@@ -290,5 +303,6 @@ function ReplyComposer({
 /** v0.1.338 (ADR-S87) — sin el módulo en el plan, no aparece. */
 export function TicketMailPanel(props: Parameters<typeof TicketMailPanelInner>[0]): JSX.Element | null {
     const off = usePlanModuleOff('helpdesk');
-    return off ? null : <TicketMailPanelInner {...props} />;
+    // Con `key`: al pasar a otro ticket, «Para» y el asunto son los del nuevo.
+    return off ? null : <TicketMailPanelInner key={props.recordId} {...props} />;
 }

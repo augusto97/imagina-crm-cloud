@@ -27,6 +27,7 @@ import { Select } from '@/components/ui/select';
 import { listsKeys } from '@/hooks/useLists';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -126,7 +127,7 @@ export function StoreSyncPage(): JSX.Element {
             </div>
         );
     }
-    if (query.isError || !query.data) {
+    if (loadFailed(query) || !query.data) {
         return (
             <div className="imcrm-mx-auto imcrm-max-w-3xl imcrm-p-6">
                 <BackLink />

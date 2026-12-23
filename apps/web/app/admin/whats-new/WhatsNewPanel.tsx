@@ -7,6 +7,7 @@ import { Sheet, SheetBody, SheetCloseButton, SheetContent, SheetDescription, She
 import { useAppName } from '@/hooks/useBranding';
 import { useMarkWhatsNewSeen, useWhatsNewEvent, useWhatsNewFeed } from '@/hooks/useWhatsNew';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { parseUtcDate } from '@/lib/utcDate';
 
 import { WhatsNewCard } from './WhatsNewCard';
@@ -94,7 +95,7 @@ export function WhatsNewPanel(): JSX.Element {
                 <SheetBody className="imcrm-flex imcrm-flex-col imcrm-gap-5 imcrm-bg-canvas/40">
                     {feed.isLoading ? (
                         <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
-                    ) : feed.isError ? (
+                    ) : loadFailed(feed) ? (
                         <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las novedades. Inténtalo de nuevo en un momento.')}</p>
                     ) : items.length === 0 ? (
                         <div className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-px-4 imcrm-py-12 imcrm-text-center">

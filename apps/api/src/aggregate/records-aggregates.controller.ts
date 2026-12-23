@@ -39,7 +39,7 @@ export class RecordsAggregatesController {
             } catch {
                 throw new BadRequestException({
                     code: 'invalid_filter',
-                    message: 'filter_tree debe ser JSON válido',
+                    message: 'El filtro no se pudo leer. Quítalo y vuelve a armarlo.',
                     data: { status: 400 },
                 });
             }
@@ -47,7 +47,7 @@ export class RecordsAggregatesController {
             if (!parsed.success) {
                 throw new BadRequestException({
                     code: 'invalid_filter',
-                    message: 'filter_tree inválido',
+                    message: 'El filtro no es válido. Quítalo y vuelve a armarlo.',
                     data: { status: 400 },
                 });
             }

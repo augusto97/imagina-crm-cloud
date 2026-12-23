@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 import { ThemeThumb } from './ThemeGallery';
@@ -130,7 +131,7 @@ export function MyThemes({
                     <Loader2 className="imcrm-h-3 imcrm-w-3 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : themes.isError ? (
+            ) : loadFailed(themes) ? (
                 <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                     <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('No se pudieron cargar los temas de tu empresa.')}</p>
                     <button type="button" className="imcrm-self-start imcrm-text-[11px] imcrm-text-primary hover:imcrm-underline" onClick={() => void themes.refetch()}>

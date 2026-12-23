@@ -44,6 +44,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useToast } from '@/components/ui/toast';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -200,6 +201,8 @@ function DesignerBody(props: DocumentDesignerProps & { initialTpl: TemplateDraft
             : JSON.stringify([props.initialTpl.name, props.initialTpl.filename, props.initialTpl.design, props.initialTpl.portal_visible ?? false]),
     );
     const dirty = JSON.stringify([name, filename, design, portalVisible]) !== savedSnapshot;
+    // v0.1.525 — también con «Atrás», al recargar o con un enlace del menú.
+    useUnsavedChangesGuard(dirty, __('Los cambios de la plantilla que no guardaste se pierden.'));
     const [selected, setSelected] = useState<string | null>(null);
     const [leftTab, setLeftTab] = useState<'blocks' | 'outline' | 'page'>('blocks');
     // v0.1.273 — la pestaña del panel del bloque se recuerda al cambiar de bloque.

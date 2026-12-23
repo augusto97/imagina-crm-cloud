@@ -783,6 +783,8 @@ export const formSettingsSchema = z.object({
     conversion: conversionSettingsSchema.catch(CONVERSION_SETTINGS_DEFAULT).prefault(CONVERSION_SETTINGS_DEFAULT),
     /** v0.1.374 — Guardar de dónde vino cada registro (campaña, clic del anuncio, página). */
     attribution: attributionSettingsSchema.catch(ATTRIBUTION_SETTINGS_DEFAULT).prefault(ATTRIBUTION_SETTINGS_DEFAULT),
+    /** v0.1.525 — A quién avisarle de cada respuesta (personas del equipo que ven la lista). */
+    notify_user_ids: z.array(z.number().int().positive()).max(20).catch([]).default([]),
     /** v0.1.386 — Origen y etiquetas: el nombre del formulario y valores fijos en cada registro. */
     record_values: formRecordValuesSchema.catch(FORM_RECORD_VALUES_DEFAULT).prefault(FORM_RECORD_VALUES_DEFAULT),
 });

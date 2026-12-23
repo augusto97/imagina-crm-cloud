@@ -2,6 +2,7 @@ import { fileFieldOnlyImages, teamIdsOf } from '@imagina-base/shared';
 import { AiFieldValue } from './AiFieldValue';
 
 import { DurationControl } from '@/components/fields/DurationControl';
+import { NumberInput } from '@/components/fields/NumberInput';
 import { PhoneControl } from '@/components/fields/PhoneControl';
 import { RatingControl, type RatingIcon } from '@/components/fields/RatingControl';
 import { Input } from '@/components/ui/input';
@@ -10,10 +11,12 @@ import { OptionPicker } from '@/components/ui/option-picker';
 import { Textarea } from '@/components/ui/textarea';
 import { UserPicker } from '@/components/ui/user-picker';
 import { __ } from '@/lib/i18n';
+import { isUnreadNumber } from '@/lib/numberText';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
 
 import { isDerivedFieldType } from '@/lib/fieldTypeCatalog';
+import { useFieldError } from '@/lib/fieldError';
 import { isRequiredNow } from '@/lib/fieldRules';
 import { conditionHiddenFields } from '@/lib/fieldVisibility';
 
@@ -197,6 +200,9 @@ interface FieldInputProps {
 
 function FieldInput({ listId, recordId, field, value, onChange, error }: FieldInputProps): JSX.Element {
     const id = `record-field-${field.id}`;
+    // El control de números ya dice lo suyo cuando no entiende lo escrito.
+    const shownError = isUnreadNumber(field.type, value) ? undefined : error;
+    const { ref: rowRef, errorId } = useFieldError<HTMLDivElement>(shownError);
 
     let control: JSX.Element;
     switch (field.type) {
@@ -250,15 +256,8 @@ function FieldInput({ listId, recordId, field, value, onChange, error }: FieldIn
             break;
         case 'number':
         case 'currency':
-            control = (
-                <Input
-                    id={id}
-                    type="number"
-                    step="any"
-                    value={value === undefined || value === null ? '' : String(value)}
-                    onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-                />
-            );
+        case 'percent':
+            control = <NumberInput id={id} value={value} onChange={onChange} onInvalid={onChange} />;
             break;
         case 'select':
             control = (
@@ -282,25 +281,13 @@ function FieldInput({ listId, recordId, field, value, onChange, error }: FieldIn
                 />
             );
             break;
-        case 'percent':
-            control = (
-                <Input
-                    id={id}
-                    type="number"
-                    min={0}
-                    max={100}
-                    step="any"
-                    value={value === undefined || value === null ? '' : String(value)}
-                    onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-                />
-            );
-            break;
         case 'duration':
             control = (
                 <DurationControl
                     value={typeof value === 'number' ? value : null}
                     format={(field.config as { format?: 'hm' | 'clock' }).format}
                     onCommit={(next) => onChange(next)}
+                    ariaLabel={field.label}
                     className="imcrm-h-9"
                 />
             );
@@ -310,6 +297,7 @@ function FieldInput({ listId, recordId, field, value, onChange, error }: FieldIn
                 <PhoneControl
                     value={typeof value === 'string' ? value : null}
                     config={field.config}
+                    ariaLabel={field.label}
                     onChange={onChange}
                 />
             );
@@ -421,17 +409,17 @@ function FieldInput({ listId, recordId, field, value, onChange, error }: FieldIn
 
     if (field.type === 'checkbox') {
         return (
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1">
+            <div ref={rowRef} className="imcrm-flex imcrm-flex-col imcrm-gap-1">
                 {control}
-                {error !== undefined && (
-                    <span className="imcrm-text-xs imcrm-text-destructive">{error}</span>
+                {shownError !== undefined && (
+                    <span id={errorId} role="alert" className="imcrm-text-xs imcrm-text-destructive">{shownError}</span>
                 )}
             </div>
         );
     }
 
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+        <div ref={rowRef} className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
             <Label htmlFor={id}>
                 {field.label}
                 {field.is_required && <span className="imcrm-text-destructive"> *</span>}
@@ -442,8 +430,8 @@ function FieldInput({ listId, recordId, field, value, onChange, error }: FieldIn
             {field.description !== null && field.description !== undefined && field.description !== '' && (
                 <span className="imcrm-text-xs imcrm-text-muted-foreground">{field.description}</span>
             )}
-            {error !== undefined && (
-                <span className="imcrm-text-xs imcrm-text-destructive">{error}</span>
+            {shownError !== undefined && (
+                <span id={errorId} role="alert" className="imcrm-text-xs imcrm-text-destructive">{shownError}</span>
             )}
         </div>
     );

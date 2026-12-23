@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { HashRouter } from 'react-router';
 import { Loader2 } from 'lucide-react';
@@ -9,8 +9,6 @@ import { useBranding, useFormatPending } from '@/hooks/useBranding';
 import { lazyWithReload } from '@/lib/lazyWithReload';
 import { LoginPage } from '@/cloud/pages/LoginPage';
 import { Button } from '@/components/ui/button';
-import { SuperadminWorkspaceSetup } from '@/cloud/components/SuperadminWorkspaceSetup';
-import { LockedWorkspaceScreen } from '@/cloud/components/LockedWorkspaceScreen';
 import { BootSplashDone } from '@/components/BootSplashDone';
 import { ServerUnavailable } from '@/components/ServerUnavailable';
 import { bootSplashVisible } from '@/lib/bootSplash';
@@ -27,6 +25,17 @@ import { isUnavailableError, SESSION_QUERY_RETRY } from '@/lib/cloud/transientRe
 const loadApp = () => import('@/App').then((m) => ({ default: m.App }));
 const App = lazyWithReload(loadApp);
 void loadApp().catch(() => undefined);
+
+// v0.1.525 — dos pantallas que casi nadie ve: fuera del arranque.
+const SuperadminWorkspaceSetup = lazyWithReload(() =>
+    import('@/cloud/components/SuperadminWorkspaceSetup').then((m) => ({ default: m.SuperadminWorkspaceSetup })),
+);
+const LockedWorkspaceScreen = lazyWithReload(() =>
+    import('@/cloud/components/LockedWorkspaceScreen').then((m) => ({ default: m.LockedWorkspaceScreen })),
+);
+// v0.1.525 — la vigilancia de la sesión y la conexión («Vuelve a entrar», «Sin
+// conexión»). Aparte y sin exigirla: si no baja, la app funciona igual.
+const AppSafety = lazy(() => import('@/cloud/AppSafety').catch(() => ({ default: () => null })));
 
 /**
  * Gate de sesión de Imagina Base que monta la UI REAL del admin
@@ -79,7 +88,9 @@ function NoWorkspaceScreen({
                     miembro del equipo de ninguna empresa.{superadmin ? '' : ' Pídele a un administrador que te invite.'}
                 </p>
                 {superadmin ? (
-                    <SuperadminWorkspaceSetup email={email} name={name} needsReauth={needsReauth} onDone={onJoined} />
+                    <Suspense fallback={<Loader2 className="imcrm-mt-4 imcrm-h-4 imcrm-w-4 imcrm-animate-spin" aria-hidden />}>
+                        <SuperadminWorkspaceSetup email={email} name={name} needsReauth={needsReauth} onDone={onJoined} />
+                    </Suspense>
                 ) : (
                     <p className="imcrm-mt-2 imcrm-text-muted-foreground">
                         Si eres cliente de una empresa, entra por su{' '}
@@ -106,6 +117,20 @@ function NoWorkspaceScreen({
 }
 
 export function AdminCloudApp(): JSX.Element {
+    const signedIn = useSession((s) => s.user !== null);
+    return (
+        <>
+            <SessionGate />
+            {signedIn && (
+                <Suspense fallback={null}>
+                    <AppSafety />
+                </Suspense>
+            )}
+        </>
+    );
+}
+
+function SessionGate(): JSX.Element {
     const user = useSession((s) => s.user);
     const ready = useSession((s) => s.ready);
     const activeTenantId = useSession((s) => s.activeTenantId);
@@ -188,10 +213,10 @@ export function AdminCloudApp(): JSX.Element {
     const active = memberships.find((m) => m.tenant_id === activeTenantId) ?? null;
     if (active?.access?.state === 'locked') {
         return (
-            <>
+            <Suspense fallback={<LoadingScreen />}>
                 <BootSplashDone />
                 <LockedWorkspaceScreen key={active.tenant_id} membership={active} />
-            </>
+            </Suspense>
         );
     }
 

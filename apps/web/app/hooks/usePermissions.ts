@@ -8,6 +8,7 @@ import type {
 import { api } from '@/lib/api';
 import { fieldsKeys } from '@/hooks/useFields';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
+import { __ } from '@/lib/i18n';
 
 /**
  * ACL por lista (permisos por rol). Endpoints cloud:
@@ -33,6 +34,7 @@ export function useListPermissions(idOrSlug: string | number | undefined) {
 export function useUpdateListPermissions(idOrSlug: string | number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo guardar quién puede verlo') },
         mutationFn: async (input: UpdateListPermissionsInput): Promise<ListPermissionsDoc> => {
             const res = await api.patch<ListPermissionsDoc>(`/lists/${idOrSlug}/permissions`, input);
             return res.data;

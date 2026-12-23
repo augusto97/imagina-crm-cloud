@@ -292,7 +292,7 @@ export class SubscriptionImportService implements OnModuleInit, OnApplicationShu
     }
 
     /** La lista existente y el índice correo → registro (y quién ya tiene una viva). */
-    private async matchIndex(tenantId: number, listId: number, emailFieldId: number): Promise<MatchIndex> {
+    private async matchIndex(tenantId: number, listId: number, emailFieldId: number, viewer?: CollectionActor): Promise<MatchIndex> {
         const list = await this.lists.get(tenantId, String(listId)).catch(() => null);
         if (!list) badRequest('invalid_import', 'Esa lista no existe.');
         if (readMirrorListMarker(list!.settings)) badRequest('invalid_import', `«${list!.name}» la manda una tienda o un sitio: elige otra lista.`);
@@ -300,7 +300,9 @@ export class SubscriptionImportService implements OnModuleInit, OnApplicationShu
         const email = listFields.find((x) => x.id === emailFieldId);
         if (!email) badRequest('invalid_import', 'Esa columna no es de la lista.');
         if (!['email', 'text'].includes(email!.type)) badRequest('invalid_import', `«${email!.label}» no es una columna de correo.`);
-        const titleId = resolveTitleFieldId(listFields.map((x) => ({ id: x.id, type: x.type as FieldType })), list!.settings ?? {});
+        // v0.1.525 — la vista previa nombra el registro sin los campos que quien importa no ve.
+        const hidden = viewer ? await this.fields.hiddenSlugsFor(tenantId, list!, listFields, viewer) : new Set<string>();
+        const titleId = resolveTitleFieldId(listFields.filter((x) => !hidden.has(x.slug)).map((x) => ({ id: x.id, type: x.type as FieldType })), list!.settings ?? {});
         const ekey = jsonbKeyForField(email!.id);
         const tkey = titleId ? jsonbKeyForField(titleId) : null;
         const { rows, live } = await this.tenantDb.withTenant(tenantId, async (tx) => {
@@ -340,7 +342,7 @@ export class SubscriptionImportService implements OnModuleInit, OnApplicationShu
         const [{ items, truncated }, plans] = await Promise.all([this.scanPreapprovals(conn.creds), this.scanPlans(conn.creds)]);
         const known = await this.knownIds(tenantId, items.map((i) => i.externalId));
         const knownPlans = await this.knownPlans(tenantId, connectionId);
-        const match = input.mode === 'match' ? await this.matchIndex(tenantId, input.list_id!, input.email_field_id!) : null;
+        const match = input.mode === 'match' ? await this.matchIndex(tenantId, input.list_id!, input.email_field_id!, actor) : null;
 
         const byStatus = Object.fromEntries(MP_PREAPPROVAL_STATUSES.map((s) => [s, 0])) as Record<MpPreapprovalStatus, number>;
         const claimed = new Set<number>();

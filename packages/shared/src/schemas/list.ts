@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { listFeaturesInputSchema } from './list-features';
 import { idSchema, isoDateTimeSchema } from './common';
+import { scopeSchema } from './list-permissions';
 import { listSlugSchema } from './slug';
 
 export const listSchema = z.object({
@@ -30,6 +31,25 @@ export const listSchema = z.object({
              * campos» (el registro ya llega sin sus valores).
              */
             hidden_field_slugs: z.array(z.string()).optional(),
+            /**
+             * v0.1.525 — qué registros de ESTA lista ve, crea, cambia y borra
+             * quien pregunta (su permiso en la lista recortado por las
+             * capacidades de su rol): la pantalla no ofrece lo que el servidor
+             * rechazaría. No va para invitados: lo suyo depende de cada
+             * registro compartido.
+             */
+            view: scopeSchema.optional(),
+            create: z.boolean().optional(),
+            edit: scopeSchema.optional(),
+            delete: scopeSchema.optional(),
+            /** Con alcance «los asignados»: con qué campos se mira si un registro es suyo. */
+            assignment: z
+                .object({
+                    user_field_id: idSchema.nullable(),
+                    team_field_id: idSchema.nullable(),
+                    team_ids: z.array(idSchema),
+                })
+                .optional(),
         })
         .optional(),
 });

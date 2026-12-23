@@ -1,5 +1,9 @@
 import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
-import type { ZodError, ZodTypeAny } from 'zod';
+import { installZodEs, zodErrorMap, zodErrorSummary } from '@imagina-base/shared';
+import type { ZodTypeAny } from 'zod';
+
+// v0.1.525 — los errores que ningún esquema escribió salen en español.
+installZodEs();
 
 /**
  * Valida el body con el MISMO schema Zod que tipa al frontend (regla de oro
@@ -15,21 +19,10 @@ export class ZodValidationPipe implements PipeTransform {
         if (!result.success) {
             throw new BadRequestException({
                 code: 'validation_failed',
-                message: 'Datos inválidos',
-                data: { status: 400, errors: flattenZodError(result.error) },
+                message: zodErrorSummary(result.error),
+                data: { status: 400, errors: zodErrorMap(result.error) },
             });
         }
         return result.data;
     }
-}
-
-function flattenZodError(error: ZodError): Record<string, string> {
-    const out: Record<string, string> = {};
-    for (const issue of error.issues) {
-        const path = issue.path.join('.') || '_';
-        if (!(path in out)) {
-            out[path] = issue.message;
-        }
-    }
-    return out;
 }

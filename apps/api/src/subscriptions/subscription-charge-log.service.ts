@@ -31,6 +31,7 @@ import {
 } from '@imagina-base/shared';
 import { and, asc, count, eq, isNotNull, sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
+import { SerializeByKey } from '../common/serialize-by-key';
 import { ActivityService, computeDiff } from '../activity/activity.service';
 import { AuditService } from '../audit/audit.service';
 import { can } from '../authz/can';
@@ -107,6 +108,9 @@ function columnSpec(role: SubscriptionChargeLogRole, subscribersListId: number, 
 export class SubscriptionChargeLogService {
     private readonly logger = new Logger(SubscriptionChargeLogService.name);
 
+    /** v0.1.525 — preparar columnas y listas de a uno por lista (dos clics no duplican). */
+    private readonly inOrder = new SerializeByKey();
+
     constructor(
         private readonly tenantDb: TenantDb,
         private readonly lists: ListsService,
@@ -179,6 +183,21 @@ export class SubscriptionChargeLogService {
     // ── Configurar ──────────────────────────────────────────────────────
 
     async configure(tenantId: number, actor: CollectionActor, listIdOrSlug: string, input: SetSubscriptionChargeLogInput): Promise<SubscriptionChargeLogStatus> {
+        const { id, settings } = await this.lists.get(tenantId, listIdOrSlug);
+        const before = JSON.stringify(readSubscriptionChargeLog(settings));
+        return this.inOrder.run(`${tenantId}:${id}`, async () => {
+            // v0.1.525 — dos clics (o dos personas) en «Crear la lista de
+            // cobros»: el segundo ya la encuentra hecha y no arma otra.
+            if (input.mode === 'create') {
+                const now = await this.lists.get(tenantId, String(id));
+                const cfg = readSubscriptionChargeLog(now.settings);
+                if (cfg && JSON.stringify(cfg) !== before) return this.status(tenantId, actor, String(id));
+            }
+            return this.configureNow(tenantId, actor, String(id), input);
+        });
+    }
+
+    private async configureNow(tenantId: number, actor: CollectionActor, listIdOrSlug: string, input: SetSubscriptionChargeLogInput): Promise<SubscriptionChargeLogStatus> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         if (input.mode === 'off') {
             await this.tenantDb.withTenant(tenantId, async (tx) => {

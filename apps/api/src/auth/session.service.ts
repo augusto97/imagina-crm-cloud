@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { ENV, type Env } from '../config/env';
 import { REDIS } from '../redis/redis.module';
+import { sessionCookieOptions, type SessionCookieOptions } from './session-cookie';
 
 export interface SessionData {
     userId: number;
@@ -56,6 +57,8 @@ export interface SessionData {
      * exige.
      */
     mfa?: boolean;
+    /** v0.1.525 — cuándo se le mandó la cookie al navegador por última vez (ISO). Sin él, al abrirla. */
+    cookieAt?: string;
 }
 
 /** Sesión activa tal como la ve el dueño de la cuenta (nunca expone el token). */
@@ -88,8 +91,22 @@ function sha256Hex(s: string): string {
 export const SESSION_MAX_AGE_DAYS = 90;
 const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_DAYS * 86_400_000;
 
+/** v0.1.525 — La cookie se renueva con el uso, como mucho una vez al día. */
+const COOKIE_RENEW_MS = 86_400_000;
+
+/** Cambia la sesión sólo si nadie la tocó desde que se leyó (y si sigue existiendo), sin mover su TTL. */
+const REPLACE_IF_SAME_LUA = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+return 1`;
+
 /** Así es un token de sesión: 32 bytes en base64url (43 caracteres). */
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+
+/** ¿Tiene forma de token de sesión? (lo inventado se descarta sin ir a Redis). */
+export function looksLikeSessionToken(token: string | undefined): token is string {
+    return typeof token === 'string' && TOKEN_SHAPE.test(token);
+}
 /** Un miembro del índice ya guardado como hash (sha256 hex). */
 const HASH_SHAPE = /^[0-9a-f]{64}$/;
 
@@ -289,6 +306,30 @@ export class SessionService {
             return null;
         }
         return data;
+    }
+
+    /**
+     * v0.1.525 — ¿Toca volver a mandarle la cookie a este navegador? El TTL de
+     * Redis se desliza con cada uso, pero la cookie se fijaba una sola vez al
+     * entrar: a los 30 días el navegador la borraba aunque la persona usara la
+     * app a diario. Devuelve las opciones de la cookie nueva, o null.
+     *
+     *  - Como mucho una vez al día (la fecha viaja en la sesión): con diez
+     *    pedidos a la vez, uno solo gana y la manda.
+     *  - Nunca vive más que la sesión (`SESSION_MAX_AGE_DAYS` desde que se abrió).
+     *  - Una impersonación tiene su propio tope corto: no se renueva.
+     */
+    async renewCookie(token: string, data: SessionData, now = Date.now()): Promise<SessionCookieOptions | null> {
+        if (data.impersonatedBy !== undefined) return null;
+        const sentAt = Date.parse(data.cookieAt ?? data.createdAt);
+        const every = Math.min(COOKIE_RENEW_MS, (this.env.SESSION_TTL_SECONDS * 1000) / 2);
+        if (!Number.isFinite(sentAt) || now - sentAt < every) return null;
+        const left = Math.floor((Date.parse(data.createdAt) + SESSION_MAX_AGE_MS - now) / 1000);
+        const maxAge = Math.min(this.env.SESSION_TTL_SECONDS, left);
+        if (!(maxAge > 0)) return null;
+        const next: SessionData = { ...data, cookieAt: new Date(now).toISOString() };
+        const won = await this.redis.eval(REPLACE_IF_SAME_LUA, 1, this.key(token), JSON.stringify(data), JSON.stringify(next));
+        return Number(won) === 1 ? sessionCookieOptions(this.env, maxAge) : null;
     }
 
     /**

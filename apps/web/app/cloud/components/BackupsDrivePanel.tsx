@@ -11,6 +11,7 @@ import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 export const DRIVE_STATUS_KEY = ['backups-drive'] as const;
@@ -171,7 +172,7 @@ export function BackupsDrivePanel(): JSX.Element | null {
         onError,
     });
 
-    if (statusQ.isError || !s) return null;
+    if (loadFailed(statusQ) || !s) return null;
     // v0.1.286 — si listar el Drive falla (token revocado, cuenta sin acceso:
     // 409 `drive_unavailable`), la cabecera no puede decir «Activa».
     const filesError = filesQ.isError

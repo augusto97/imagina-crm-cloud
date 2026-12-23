@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { useSession } from '@/cloud/session';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 import { Check, Field, Segmented } from '../automations/email/EmailBlockInspector';
@@ -305,7 +306,7 @@ function CompanyCalendarChooser({ listId, staff, onChange }: { listId: number; s
             </p>
         );
     }
-    if (q.isError || !q.data) {
+    if (loadFailed(q) || !q.data) {
         return <p className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('No se pudo leer la lista de calendarios de esta cuenta: se usa el principal.')}</p>;
     }
     const items = q.data;

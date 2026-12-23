@@ -55,7 +55,6 @@ import {
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { FormStatsSheet } from './FormStatsSheet';
 import { Button } from '@/components/ui/button';
-import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
@@ -63,6 +62,7 @@ import { api, useSession } from '@/cloud/session';
 import { useBrandingData } from '@/hooks/useBranding';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTeams } from '@/hooks/useTeams';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { __ } from '@/lib/i18n';
 import { getTenantFormat } from '@/lib/tenantFormat';
 import { getThemeState, useTheme } from '@/lib/theme';
@@ -195,7 +195,6 @@ export default function FormBuilder(props: FormBuilderProps): JSX.Element {
 
 function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSettingsGroup = null }: FormBuilderProps): JSX.Element {
     const toast = useToast();
-    const confirm = useConfirm();
     const update = useUpdateForm(listId);
     const branding = useBrandingData();
     const captcha = useCaptchaAvailability(listId);
@@ -240,6 +239,8 @@ function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSett
     const [previewWelcome, setPreviewWelcome] = useState(false);
 
     const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+    // v0.1.525 — también con «Atrás», al recargar o con un enlace del menú.
+    const { confirmLeave } = useUnsavedChangesGuard(dirty, __('Tienes cambios que todavía no guardaste en este formulario. Si sales ahora, se pierden.'));
     const config = draft.config;
     // v0.1.368 — la vista previa muestra los planes de «Suscribir al enviar».
     const subOn = config.settings.subscription.enabled;
@@ -526,7 +527,8 @@ function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSett
                 body: { name: draft.name.trim() || form.name, config: normalizeForSave(draft.config), ...extra },
             });
             const next = { name: doc.name, config: readFormConfig(doc.config) };
-            setDraft(next);
+            // Lo que se escribió mientras se guardaba sigue pendiente.
+            setDraft((cur) => (cur === draft ? next : cur));
             setSaved(next);
             setEnabled(doc.enabled);
             return true;
@@ -556,16 +558,7 @@ function Builder({ onOpenChange, listId, form, fields, lockedFields, initialSett
     };
 
     const close = async (): Promise<void> => {
-        if (dirty) {
-            const ok = await confirm({
-                title: __('¿Salir sin guardar?'),
-                description: __('Tienes cambios que todavía no guardaste.'),
-                confirmLabel: __('Salir sin guardar'),
-                destructive: true,
-            });
-            if (!ok) return;
-        }
-        onOpenChange(false);
+        if (await confirmLeave()) onOpenChange(false);
     };
 
     const missing = missingRequired(fields, config);

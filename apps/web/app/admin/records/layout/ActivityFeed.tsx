@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Activity as ActivityIcon, Bot, Loader2, Mail, MessageCircle, MessageSquare, MessageSquareText, MousePointerClick, Pencil, Phone, Plus, StickyNote, Trash2, Users, Zap } from 'lucide-react';
 
 import { ActivityValue } from '@/admin/activity/ActivityPanel';
@@ -8,7 +8,10 @@ import { CommentContent } from '@/admin/comments/CommentContent';
 import { CommentThreadFooter, DeletedCommentPlaceholder } from '@/admin/comments/CommentThread';
 import { CommentAssignBar } from '@/admin/comments/CommentAssignBar';
 import { repliesByRoot } from '@/admin/comments/commentThreads';
-import { ClientVisibilityToggle, ClientVisibleBadge, useListPortalEnabled } from '@/admin/comments/clientVisibility';
+import { AudienceToggles, ClientVisibleBadge, useCommentAudience } from '@/admin/comments/clientVisibility';
+import { FOCUSED_COMMENT_CLASS, useCommentFocus } from '@/admin/comments/commentFocus';
+import { MentionTextarea } from '@/admin/comments/MentionTextarea';
+import { useCommentDraft } from '@/admin/comments/useCommentDraft';
 import { SuggestReplyButton } from '@/admin/comments/SuggestReplyButton';
 import { EmailCommentMeta, emailOf } from '@/admin/helpdesk/EmailCommentMeta';
 import { TicketMailPanel } from '@/admin/helpdesk/TicketMailPanel';
@@ -87,7 +90,6 @@ export function ActivityFeed({
     const isGuest = useIsGuest();
     // C3 — un invitado no publica para el cliente del portal, y comenta
     // sólo con «Puede comentar» o «Puede editar».
-    const portalEnabled = useListPortalEnabled(listId) && !isGuest;
     const canPost = useGuestCanComment(listId, recordId);
     const [filter, setFilter] = useState<FeedFilter>(initialFilter);
     const [visible, setVisible] = useState(PAGE);
@@ -97,6 +99,16 @@ export function ActivityFeed({
     const replies = useMemo(() => repliesByRoot(comments.data), [comments.data]);
     const days = useMemo(() => groupByDay(items.slice(0, visible)), [items, visible]);
     const loading = comments.isLoading || activity.isLoading;
+    // v0.1.525 — desde un aviso: que el comentario esté dibujado (filtro y tanda).
+    const focused = useCommentFocus(comments.data);
+    const focusRoot = focused ? (focused.parent_id ?? focused.id) : null;
+    useEffect(() => {
+        if (focusRoot === null) return;
+        if (filter === 'changes') setFilter('comments');
+        const at = items.findIndex((i) => i.kind === 'comment' && i.comment.id === focusRoot);
+        if (at >= 0) setVisible((v) => Math.max(v, at + 1));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [focusRoot, items]);
     const counts = {
         comments: (comments.data ?? []).filter((c) => !c.deleted).length,
         changes: (activity.data ?? []).filter((a) => !a.action.startsWith('comment.')).length,
@@ -107,7 +119,7 @@ export function ActivityFeed({
             {/* D2 — ticket por correo: el SLA y «Responder por correo» (si la lista lee un buzón). */}
             <TicketMailPanel listId={listId} recordId={recordId} compact />
             {canPost ? (
-                <Composer listId={listId} recordId={recordId} portalEnabled={portalEnabled} />
+                <Composer key={`${listId}:${recordId}`} listId={listId} recordId={recordId} />
             ) : (
                 <p className="imcrm-rounded-md imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-3 imcrm-py-2 imcrm-text-xs imcrm-text-muted-foreground" data-testid="imcrm-comment-readonly">
                 {__('Puedes ver este registro, pero no comentar en él.')}
@@ -154,6 +166,7 @@ export function ActivityFeed({
                                         canEditComment={(c) => isAdmin || c.user_id === currentUserId}
                                         replies={item.kind === 'comment' ? replies.get(item.comment.id) ?? [] : []}
                                         canAssign={canPost && !isGuest}
+                                        focusId={focused?.id ?? null}
                                     />
                                 ))}
                             </ol>
@@ -194,22 +207,22 @@ function FilterTab({ active, onClick, count, children }: { active: boolean; onCl
 
 // ── Composer ─────────────────────────────────────────────────────────────
 
-function Composer({ listId, recordId, portalEnabled }: { listId: number; recordId: number; portalEnabled: boolean }): JSX.Element {
+function Composer({ listId, recordId }: { listId: number; recordId: number }): JSX.Element {
     const create = useCreateComment(listId, recordId);
     const toast = useToast();
-    const [open, setOpen] = useState(false);
+    // v0.1.525 — lo que no se alcanzó a enviar vuelve al reabrir la ficha. Todo
+    // comentario nace INTERNO: el cliente sólo ve lo que se marca a propósito.
+    const { text: draft, setText: setDraft, audience: marked, setAudience, restored, clear } = useCommentDraft(listId, recordId, 'new');
+    const { client, guest, audience } = useCommentAudience(listId, recordId, marked);
+    const [open, setOpen] = useState(restored);
     const [mode, setMode] = useState<CommentKind>('note');
-    const [draft, setDraft] = useState('');
     const [meta, setMeta] = useState<CommentMetadata>({});
-    // Todo comentario nace INTERNO: el cliente sólo ve lo que se marca a propósito.
-    const [forClient, setForClient] = useState(false);
     const me = getBootData().user.displayName;
 
     const reset = (): void => {
-        setDraft('');
+        clear();
         setMeta({});
         setMode('note');
-        setForClient(false);
         setOpen(false);
     };
 
@@ -225,7 +238,7 @@ function Composer({ listId, recordId, portalEnabled }: { listId: number; recordI
             return out;
         })();
         try {
-            await create.mutateAsync({ content, metadata, visibility: portalEnabled && forClient ? 'client' : 'internal' });
+            await create.mutateAsync({ content, metadata, visibility: audience });
             reset();
         } catch (err) {
             toast.error(__('No se pudo publicar'), err instanceof Error ? err.message : '');
@@ -249,22 +262,20 @@ function Composer({ listId, recordId, portalEnabled }: { listId: number; recordI
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-primary/40 imcrm-bg-background imcrm-p-2 imcrm-shadow-imcrm-sm">
             <ModeFields mode={mode} meta={meta} onChange={setMeta} />
-            <Textarea
-                autoFocus
+            <MentionTextarea
+                autoFocus={!restored}
                 rows={3}
                 value={draft}
-                placeholder={__(active.placeholder)}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                        e.preventDefault();
-                        void submit();
-                    }
-                    if (e.key === 'Escape' && draft.trim() === '') reset();
+                placeholder={`${__(active.placeholder)} ${__('Usa @ para mencionar.')}`}
+                aria-label={__('Comentario')}
+                onChange={setDraft}
+                onSubmit={() => void submit()}
+                onEscape={() => {
+                    if (draft.trim() === '') reset();
                 }}
                 className="imcrm-min-h-[72px] imcrm-resize-none imcrm-border-0 imcrm-px-1 imcrm-shadow-none focus-visible:imcrm-ring-0"
             />
-            <div className="imcrm-flex imcrm-items-center imcrm-gap-1">
+            <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-1">
                 {MODES.map((m) => {
                     const Icon = m.icon;
                     const on = m.kind === mode;
@@ -289,13 +300,13 @@ function Composer({ listId, recordId, portalEnabled }: { listId: number; recordI
                 <SuggestReplyButton
                     listId={listId}
                     recordId={recordId}
-                    forClient={portalEnabled && forClient}
+                    forClient={audience !== 'internal'}
                     draft={draft}
                     onSuggest={setDraft}
                     disabled={create.isPending}
                 />
                 <span className="imcrm-flex-1" />
-                {portalEnabled && <ClientVisibilityToggle checked={forClient} onChange={setForClient} disabled={create.isPending} />}
+                <AudienceToggles client={client} guest={guest} audience={audience} onChange={setAudience} disabled={create.isPending} />
                 <Button type="button" variant="ghost" size="sm" className="imcrm-h-7" onClick={reset}>
                     {__('Cancelar')}
                 </Button>
@@ -366,6 +377,7 @@ function FeedRow({
     canEditComment,
     replies,
     canAssign,
+    focusId,
 }: {
     item: FeedItem;
     fields: FieldEntity[];
@@ -375,6 +387,8 @@ function FeedRow({
     canEditComment: (c: CommentEntity) => boolean;
     replies: readonly CommentEntity[];
     canAssign: boolean;
+    /** v0.1.525 — el comentario (raíz o respuesta) al que llegó un aviso. */
+    focusId: number | null;
 }): JSX.Element {
     if (item.kind === 'comment') {
         return (
@@ -388,6 +402,7 @@ function FeedRow({
                 authorOf={authorOf}
                 canEditComment={canEditComment}
                 canAssign={canAssign}
+                focusId={focusId}
             />
         );
     }
@@ -539,6 +554,7 @@ function CommentRow({
     authorOf,
     canEditComment,
     canAssign,
+    focusId,
 }: {
     comment: CommentEntity;
     name: string;
@@ -550,13 +566,15 @@ function CommentRow({
     canEditComment: (c: CommentEntity) => boolean;
     /** v0.1.507 (C11) — «Asignar a…» y «Resolver». */
     canAssign: boolean;
+    /** v0.1.525 — el comentario (raíz o respuesta) al que llegó un aviso. */
+    focusId: number | null;
 }): JSX.Element {
     const update = useUpdateComment(listId, recordId);
     const remove = useDeleteComment(listId, recordId);
     const confirm = useConfirm();
     const toast = useToast();
-    const [editing, setEditing] = useState(false);
-    const [draft, setDraft] = useState(comment.content);
+    const { text: draft, setText: setDraft, restored, clear: clearDraft } = useCommentDraft(listId, recordId, `edit-${comment.id}`, comment.content);
+    const [editing, setEditing] = useState(restored && canEdit);
     const meta = comment.metadata ?? {};
     // v0.1.466 — lo dejó una automatización: no se edita (lo que escribió es su texto), sólo se borra.
     const fromAutomation = isAutomationComment(comment);
@@ -567,6 +585,7 @@ function CommentRow({
         if (draft.trim() === '') return;
         try {
             await update.mutateAsync({ id: comment.id, content: draft.trim() });
+            clearDraft();
             setEditing(false);
         } catch (err) {
             toast.error(__('No se pudo editar'), err instanceof Error ? err.message : '');
@@ -586,7 +605,10 @@ function CommentRow({
     };
 
     return (
-        <li className="imcrm-group imcrm-relative imcrm-flex imcrm-gap-2.5 imcrm-py-1.5">
+        <li
+            className={cn('imcrm-group imcrm-relative imcrm-flex imcrm-gap-2.5 imcrm-py-1.5', comment.id === focusId && FOCUSED_COMMENT_CLASS)}
+            data-comment-id={comment.id}
+        >
             <span className="imcrm-relative imcrm-z-[1]">
                 {fromAutomation ? <AutomationAvatar size={24} /> : <Avatar name={name} size={24} />}
             </span>
@@ -609,7 +631,7 @@ function CommentRow({
                         <Textarea rows={3} value={draft} onChange={(e) => setDraft(e.target.value)} autoFocus />
                         <div className="imcrm-flex imcrm-gap-2">
                             <Button size="sm" className="imcrm-h-7" onClick={() => void save()} disabled={draft.trim() === ''}>{__('Guardar')}</Button>
-                            <Button size="sm" variant="ghost" className="imcrm-h-7" onClick={() => setEditing(false)}>{__('Cancelar')}</Button>
+                            <Button size="sm" variant="ghost" className="imcrm-h-7" onClick={() => { clearDraft(); setEditing(false); }}>{__('Cancelar')}</Button>
                         </div>
                     </div>
                 ) : comment.deleted ? (
@@ -633,6 +655,7 @@ function CommentRow({
                         listId={listId}
                         recordId={recordId}
                         root={comment}
+                        focusId={focusId}
                         replies={replies}
                         authorOf={authorOf}
                         canEdit={canEditComment}

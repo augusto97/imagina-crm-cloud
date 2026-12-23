@@ -193,7 +193,7 @@ describe('computed numéricos en agregados + widgets aislados (Postgres real)', 
             aggregate.run(tenantId, 'inventario', { metric: 'sum', field_id: f.valor!.id }, { viewer: agent }),
             // SEC-36 (v0.1.239): el computed con una entrada oculta queda OCULTO
             // entero para ese rol (antes sólo dejaba de sumarse).
-        ).rejects.toThrow(/no pertenece a la lista/);
+        ).rejects.toThrow(/dato que tu rol no puede ver/);
         // Y filtrar por él se descarta (no reduce el conteo).
         const all = await aggregate.run(tenantId, 'inventario', {
             metric: 'count',

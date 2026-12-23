@@ -449,6 +449,11 @@ describe('D6 — firma electrónica (Postgres + Redis reales)', () => {
 
         // Recordatorio: pasó más de un día desde que se envió.
         const b = await mk();
+        // v0.1.525 — la bandeja de la lista no muestra un título que quien mira no ve.
+        expect((await svc.listForList(tenantId, admin, 'contratos', {})).rows[0]?.record_title).toBe('Beta Ltda.');
+        await lists.updatePermissions(tenantId, 'contratos', { permissions: { manager: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: ['cliente'] } } });
+        expect(JSON.stringify(await svc.listForList(tenantId, { userId: 2, role: 'manager' }, 'contratos', {}))).not.toContain('Beta Ltda.');
+        await lists.updatePermissions(tenantId, 'contratos', { permissions: {} });
         await withTenant(pg.db, tenantId, (tx) => tx.update(signatureSigners).set({ sentAt: new Date(Date.now() - 2 * 86_400_000) }).where(eq(signatureSigners.requestId, b.id)));
         mailbox.clear();
         expect(await svc.tick()).toMatchObject({ reminded: 1 });

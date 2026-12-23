@@ -49,7 +49,7 @@ export function shouldReport(error: unknown, message: string): boolean {
         const e = error as { status?: unknown; name?: unknown; stack?: unknown };
         // Un error del API (CloudApiError / ApiError): el servidor ya lo registra.
         if (typeof e.status === 'number') return false;
-        if (e.name === 'AbortError' || e.name === 'CanceledError') return false;
+        if (e.name === 'AbortError' || e.name === 'CanceledError' || e.name === 'NetworkError') return false;
         if (typeof e.stack === 'string' && EXTENSION_SRC.test(e.stack) && !/\/assets\//.test(e.stack)) return false;
     }
     const m = message.trim();

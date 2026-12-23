@@ -332,7 +332,7 @@ export class OauthService {
             .leftJoin(customRoles, and(eq(customRoles.id, memberships.customRoleId), eq(customRoles.tenantId, memberships.tenantId)))
             .where(and(eq(memberships.userId, userId), eq(memberships.tenantId, input.tenant_id)))
             .limit(1);
-        if (!member) throw new NotFoundException({ code: 'not_a_member', message: 'No eres miembro de ese workspace', data: { status: 404 } });
+        if (!member) throw new NotFoundException({ code: 'not_a_member', message: 'No perteneces a esa empresa', data: { status: 404 } });
         // v0.1.185 — el usuario del portal (rol client) no autoriza conectores.
         // C2/C3 — ni invitados ni roles propios sin «Usar el asistente IA».
         assertNotClient(member.role as Role, effectiveCapabilities(member.role as Role, Array.isArray(member.customCaps) ? member.customCaps : null));

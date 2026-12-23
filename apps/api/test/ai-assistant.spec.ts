@@ -815,7 +815,7 @@ describe('Asistente IA (Postgres + Redis reales, modelo falso)', () => {
         expect(names).not.toContain('propose_add_fields');
         const denied = await registry.execute(manager, 'propose_create_list', { lists: [{ name: 'X', fields: [{ label: 'A', type: 'text' }] }] });
         expect(denied.isError).toBe(true);
-        expect(JSON.stringify(denied.content)).toContain('manage_lists');
+        expect(JSON.stringify(denied.content)).toContain('Tu rol no te deja configurar listas');
 
         // Propuesta creada como admin; el rol baja antes de aplicar → 403.
         const created = await registry.execute(ctx, 'propose_create_list', { lists: [{ name: 'Y', fields: [{ label: 'A', type: 'text' }] }] });

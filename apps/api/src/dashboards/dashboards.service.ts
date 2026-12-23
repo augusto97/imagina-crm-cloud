@@ -46,7 +46,8 @@ import {
     DASHBOARD_MAX_WIDGETS,
 } from '@imagina-base/shared';
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
-import { AggregateService, MAX_GROUPS, type AggregateListContext } from '../aggregate/aggregate.service';
+import { assertFreshVersion } from '../common/stale-version';
+import { AggregateService, MAX_GROUPS, fieldNotUsable, type AggregateListContext } from '../aggregate/aggregate.service';
 import type { Tx } from '../db/client';
 import { dashboardSubscriptions, dashboards, publicDashboards } from '../db/schema';
 import { IncidentHub } from '../incidents/incident-hub';
@@ -245,6 +246,14 @@ export class DashboardsService {
         let outside: OutsideHandover = { reownedToken: null, paused: [] };
         let dashName = '';
         const [row] = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            if (patch.expected_updated_at !== undefined) {
+                const [cur] = await tx
+                    .select({ updatedAt: dashboards.updatedAt })
+                    .from(dashboards)
+                    .where(and(eq(dashboards.tenantId, tenantId), eq(dashboards.id, id)))
+                    .for('update');
+                if (cur) assertFreshVersion(patch.expected_updated_at, cur.updatedAt);
+            }
             if (patch.widgets !== undefined && patch.widgets.length > DASHBOARD_MAX_WIDGETS) {
                 // Un tablero de antes del tope se puede editar, pero no crecer.
                 const [cur] = await tx
@@ -1086,6 +1095,7 @@ export class DashboardsService {
         const amountId = numOrUndef(cfg.metric_field_id);
         const stageId = numOrUndef(cfg.stage_field_id);
         const stageField = stageId !== undefined ? ctx.byId.get(stageId) : undefined;
+        for (const id of [amountId, stageId]) if (id !== undefined && ctx.hidden.has(id)) throw fieldNotUsable(ctx, id);
         if (amountId === undefined || !ctx.byId.has(amountId) || stageField?.type !== 'select') {
             throw new BadRequestException({
                 code: 'invalid_forecast',

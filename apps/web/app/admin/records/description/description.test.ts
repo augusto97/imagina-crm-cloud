@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { docKey } from './RecordDescription';
+import { docKey } from './descriptionDraft';
 import { filterCommands, SLASH_COMMANDS } from './slashCommands';
 
 /**

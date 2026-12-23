@@ -127,19 +127,7 @@ export class ExportService {
             ),
         );
 
-        let cursor: number | undefined;
-        for (;;) {
-            const page = await this.records_.list(tenantId, actor, String(list.id), {
-                cursor,
-                limit: 200,
-                sort_dir: 'asc',
-                filter_tree: opts.filterTree,
-                search: opts.search,
-                // Con orden por campo el cursor del listado es un OFFSET
-                // (opaco): se avanza igual con `next_cursor`.
-                sort: opts.sort,
-                include_subtasks: includeSubtasks,
-            });
+        for await (const page of this.viewPages(tenantId, actor, list.id, { ...opts, includeSubtasks })) {
             await labeler.prime(page.data);
             await readable.prime(page.data);
             for (const r of page.data) {
@@ -159,9 +147,47 @@ export class ExportService {
                     ),
                 );
             }
-            const next = page.meta.next_cursor;
-            if (next === null || page.data.length === 0) break;
-            cursor = Number(next);
+        }
+    }
+
+    /**
+     * Las filas de la vista, de a 200, de punta a punta. Sin orden por campo
+     * se avanza por id (nada se corre aunque la lista cambie). Con orden, se
+     * leen primero los ids ya ordenados y después las filas por tandas
+     * (v0.1.525): por páginas, un cambio a mitad de la descarga dejaba una fila
+     * afuera y otra repetida, y 60.000 filas tardaban seis veces más.
+     */
+    private async *viewPages(
+        tenantId: number,
+        actor: Actor,
+        listId: number,
+        opts: { filterTree?: FilterGroup; search?: string; sort?: string; includeSubtasks: boolean },
+        limit = 200,
+    ): AsyncGenerator<{ data: RecordDto[]; total?: number }> {
+        const base = { filter_tree: opts.filterTree, search: opts.search, include_subtasks: opts.includeSubtasks };
+        if (opts.sort === undefined || opts.sort === '') {
+            let cursor: number | undefined;
+            for (let first = true; ; first = false) {
+                const page = await this.records_.list(tenantId, actor, String(listId), {
+                    ...base,
+                    cursor,
+                    limit,
+                    sort_dir: 'asc',
+                    with_total: first || undefined,
+                });
+                yield { data: page.data, total: page.meta.total };
+                const next = page.meta.next_cursor;
+                if (next === null || page.data.length === 0) return;
+                cursor = Number(next);
+            }
+        }
+        const ids = await this.records_.orderedIds(tenantId, actor, String(listId), { ...base, sort: opts.sort });
+        for (let i = 0; i === 0 || i < ids.length; i += limit) {
+            const chunk = ids.slice(i, i + limit);
+            const rows = chunk.length === 0 ? [] : (await this.records_.list(tenantId, actor, String(listId), { ids: chunk.join(','), limit, sort_dir: 'asc' })).data;
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            // Lo que se borró mientras tanto no sale; el resto, en su orden.
+            yield { data: chunk.map((id) => byId.get(id)).filter((r): r is RecordDto => r !== undefined), total: ids.length };
         }
     }
 
@@ -194,22 +220,11 @@ export class ExportService {
         const includeSubtasks = opts.includeSubtasks !== false;
         const withHierarchy = includeSubtasks && (await this.hasSubtasks(tenantId, list.id));
 
-        const pageQuery = (cursor: number | undefined, withTotal: boolean) =>
-            this.records_.list(tenantId, actor, String(list.id), {
-                cursor,
-                limit: 200,
-                sort_dir: 'asc',
-                filter_tree: opts.filterTree,
-                search: opts.search,
-                sort: opts.sort,
-                include_subtasks: includeSubtasks,
-                with_total: withTotal || undefined,
-            });
-
         // La primera página trae el TOTAL (mismo where): el tope se decide
         // antes de mandar un solo byte, y esa página no se vuelve a pedir.
-        let page = await pageQuery(undefined, true);
-        const total = page.meta.total ?? page.data.length;
+        const pages = this.viewPages(tenantId, actor, list.id, { ...opts, includeSubtasks });
+        const first = (await pages.next()).value ?? { data: [], total: 0 };
+        const total = first.total ?? first.data.length;
         const max = opts.maxRows ?? XLSX_EXPORT_MAX_ROWS;
         if (total > max) {
             throw new BadRequestException({
@@ -260,9 +275,9 @@ export class ExportService {
         };
 
         // Anchos: el encabezado (+ el botón del filtro) y la primera tanda.
-        await labeler.prime(page.data);
-        await readable.prime(page.data);
-        const firstRows = page.data.map(toRow);
+        await labeler.prime(first.data);
+        await readable.prime(first.data);
+        const firstRows = first.data.map(toRow);
         const widths = columns.map((c, i) => {
             let w = c.header.length + 4;
             for (const row of firstRows) w = Math.max(w, c.width(row[i] ?? null) + 2);
@@ -272,16 +287,13 @@ export class ExportService {
         onStart(`${list.slug}.xlsx`, `${safeFileName(sheetName === list.name ? list.name : `${list.name} - ${sheetName}`)}.xlsx`);
         await writer.begin(widths);
         writer.row(columns.map((c) => c.header), headerStyle);
-        let pending: XlsxOutCell[][] = firstRows;
-        for (;;) {
-            for (const cells of pending) writer.row(cells);
-            await writer.flush();
-            const next = page.meta.next_cursor;
-            if (next === null || page.data.length === 0) break;
-            page = await pageQuery(Number(next), false);
+        for (const cells of firstRows) writer.row(cells);
+        await writer.flush();
+        for await (const page of pages) {
             await labeler.prime(page.data);
             await readable.prime(page.data);
-            pending = page.data.map(toRow);
+            for (const cells of page.data.map(toRow)) writer.row(cells);
+            await writer.flush();
         }
         const rows = await writer.finish();
         return { rows: rows - 1 };

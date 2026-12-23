@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 /**
@@ -64,7 +65,7 @@ export function CaptchaKeysCard({ scope }: { scope: 'tenant' | 'platform' }): JS
     });
 
     // Sin permiso (no es admin): el panel no se muestra.
-    if (q.isError) return null;
+    if (loadFailed(q)) return null;
     const st = q.data;
     const info = CAPTCHA_PROVIDER_INFO[provider];
     const sameAsSaved = st?.provider === provider && (st?.site_key ?? '') === siteKey.trim();

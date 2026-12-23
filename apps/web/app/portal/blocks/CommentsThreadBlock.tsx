@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { COMMENT_REACTION_EMOJIS } from '@imagina-base/shared';
 
 import { buildThreads } from '@/admin/comments/commentThreads';
+import { appFetch, failureOf, readJson } from '@/lib/http';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import { usePortalPreview } from '../PreviewContext';
 import { portalAccountHeaders } from '../portalAccount';
@@ -67,11 +68,11 @@ export function CommentsThreadBlock({ config, boot }: Props): JSX.Element {
     const thread = useQuery({
         queryKey: key,
         queryFn: async (): Promise<PortalCommentItem[]> => {
-            const res = await fetch(`${baseUrl}/portal/me/comments`, {
+            const res = await appFetch(`${baseUrl}/portal/me/comments`, {
                 credentials: 'same-origin',
                 headers: { Accept: 'application/json', ...portalAccountHeaders() },
             });
-            if (!res.ok) throw new Error(`http-${res.status}`);
+            if (!res.ok) throw await failureOf(res);
             return ((await res.json()) as { data: PortalCommentItem[] }).data;
         },
         enabled: !isPreview,
@@ -84,14 +85,15 @@ export function CommentsThreadBlock({ config, boot }: Props): JSX.Element {
 
     const send = useMutation({
         mutationFn: async (input: { content: string; parent_id?: number }): Promise<PortalCommentItem> => {
-            const res = await fetch(`${baseUrl}/portal/me/comments`, {
+            const res = await appFetch(`${baseUrl}/portal/me/comments`, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...portalAccountHeaders() },
                 body: JSON.stringify(input),
             });
-            const body = (await res.json().catch(() => ({}))) as { data?: PortalCommentItem; message?: string };
-            if (!res.ok || !body.data) throw new Error(body.message || 'No se pudo enviar el comentario.');
+            if (!res.ok) throw await failureOf(res);
+            const body = (await readJson(res)) as { data?: PortalCommentItem } | null;
+            if (!body?.data) throw new Error('No se pudo enviar el comentario.');
             return body.data;
         },
         onSuccess: (created) => {
@@ -104,17 +106,15 @@ export function CommentsThreadBlock({ config, boot }: Props): JSX.Element {
     // Reacciones: optimistas (el contador cambia al toque).
     const react = useMutation({
         mutationFn: async ({ id, emoji }: { id: number; emoji: string }) => {
-            const res = await fetch(`${baseUrl}/portal/me/comments/${id}/reactions`, {
+            const res = await appFetch(`${baseUrl}/portal/me/comments/${id}/reactions`, {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...portalAccountHeaders() },
                 body: JSON.stringify({ emoji }),
             });
-            const body = (await res.json().catch(() => ({}))) as {
-                data?: { reactions: PortalCommentItem['reactions'] };
-                message?: string;
-            };
-            if (!res.ok || !body.data) throw new Error(body.message || 'No se pudo reaccionar.');
+            if (!res.ok) throw await failureOf(res);
+            const body = (await readJson(res)) as { data?: { reactions: PortalCommentItem['reactions'] } } | null;
+            if (!body?.data) throw new Error('No se pudo reaccionar.');
             return body.data.reactions ?? [];
         },
         onMutate: ({ id, emoji }) => {

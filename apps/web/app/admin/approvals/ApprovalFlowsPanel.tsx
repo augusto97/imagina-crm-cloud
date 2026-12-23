@@ -19,6 +19,7 @@ import {
 } from '@imagina-base/shared';
 
 import { extractFieldOptions } from '@/admin/records/fieldOptions';
+import { NumberInput } from '@/components/fields/NumberInput';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
@@ -682,16 +683,9 @@ function FieldSetValue({ field, value, onChange }: { field: FieldEntity; value: 
         case 'percent':
         case 'rating':
         case 'duration':
-            return (
-                <Input
-                    className={cls}
-                    type="number"
-                    step="any"
-                    value={typeof value === 'number' ? String(value) : ''}
-                    onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
-                    aria-label={field.label}
-                />
-            );
+            // v0.1.525 — con el formato de la empresa; lo que no se entiende lo
+            // rechaza el servidor al guardar el flujo.
+            return <NumberInput className={cls} value={value} onChange={onChange} onInvalid={onChange} aria-label={field.label} />;
         default:
             return <Input className={cn(cls)} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)} aria-label={field.label} />;
     }

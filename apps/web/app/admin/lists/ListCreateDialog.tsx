@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { useCreateList } from '@/hooks/useLists';
-import { ApiError } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -200,7 +200,7 @@ function ModeButton({
     );
 }
 
-/** El alta en blanco de siempre (nombre, dirección web, descripción). */
+/** El alta en blanco (nombre, dirección web, descripción), con su primera columna. */
 function BlankForm({ open, groupId, onDone }: { open: boolean; groupId?: number; onDone: () => void }): JSX.Element {
     const navigate = useNavigate();
     const create = useCreateList();
@@ -235,6 +235,12 @@ function BlankForm({ open, groupId, onDone }: { open: boolean; groupId?: number;
                 description: description.trim() || null,
                 ...(groupId !== undefined ? { group_id: groupId } : {}),
             });
+            // v0.1.525 — nace con su columna «Nombre»: sin ningún campo no se
+            // podía escribir nada y no se entendía qué seguía. Si no se puede
+            // crear, la lista ya está: se sigue igual.
+            await api
+                .post(`/lists/${list.id}/fields`, { label: __('Nombre'), type: 'text' })
+                .catch(() => undefined);
             onDone();
             navigate(`/lists/${list.slug}/edit`);
         } catch (err) {

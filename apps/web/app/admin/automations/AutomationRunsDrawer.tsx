@@ -17,6 +17,7 @@ import {
 import { useAutomationRuns, useCancelWaitingRun } from '@/hooks/useAutomations';
 import { useToast } from '@/components/ui/toast';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import type {
     ActionLogEntry,
     ActionLogStatus,
@@ -28,6 +29,9 @@ import { parseUtcDate } from '@/lib/utcDate';
 
 import { formatDateTime } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
+
+import { runDidNothing } from './runEffect';
+
 /**
  * Drawer lateral que muestra el historial reciente de ejecuciones de una
  * automatización. Cada run lista su status final, timestamps y el log
@@ -92,7 +96,7 @@ export function AutomationRunsDrawer({
                                 />
                             ))}
                         </div>
-                    ) : runs.isError ? (
+                    ) : loadFailed(runs) ? (
                         <div className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
                             {(runs.error as Error).message}
                         </div>
@@ -138,7 +142,7 @@ function RunCard({ run, automationId }: { run: AutomationRunEntity; automationId
     return (
         <li className="imcrm-flex imcrm-flex-col imcrm-gap-2 imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-3" data-testid="imcrm-run-card" data-status={run.status}>
             <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2">
-                <RunStatusBadge status={run.status} />
+                <RunStatusBadge status={run.status} idle={runDidNothing(run)} />
                 <span className="imcrm-text-xs imcrm-text-muted-foreground">{runWhen(run)}</span>
             </div>
             <RunDetail run={run} automationId={automationId} />
@@ -242,7 +246,9 @@ export function errorAlreadyShown(run: Pick<AutomationRunEntity, 'error' | 'acti
     return error !== '' && run.actions_log.some((e) => e.status === 'failed' && (e.message ?? '').trim() !== '' && error.includes((e.message ?? '').trim()));
 }
 
-export function RunStatusBadge({ status }: { status: AutomationRunStatus }): JSX.Element {
+export function RunStatusBadge({ status, idle = false }: { status: AutomationRunStatus; idle?: boolean }): JSX.Element {
+    // v0.1.525 — terminó bien pero ningún paso tenía algo que hacer.
+    if (status === 'success' && idle) return <Badge variant="secondary" title={__('Ningún paso cumplió su condición.')}>{__('Sin cambios')}</Badge>;
     if (status === 'success') return <Badge variant="success">{__('Éxito')}</Badge>;
     if (status === 'failed') return <Badge variant="destructive">{__('Fallida')}</Badge>;
     // v0.1.460 — falló un paso cuyo «Si este paso falla» decía seguir o hacer otros pasos.

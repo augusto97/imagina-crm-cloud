@@ -3,13 +3,11 @@ import { stripReservedCommentMetadata } from '../src/comments/comments.service';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { activity, commentReactions, comments, fields, lists, memberships, mentions, recordFollows, records, tenants, users } from '../src/db/schema';
+import { activity, commentReactions, comments, fields, lists, memberships, mentions, recordFollows, records, recordShares, teamMembers, teams, tenants, users } from '../src/db/schema';
 import { withTenant } from '../src/db/tenant-tx';
 import { ActivityRepository } from '../src/activity/activity.repository';
 import { ActivityService } from '../src/activity/activity.service';
 import { CommentsRepository } from '../src/comments/comments.repository';
-import { MeRepository } from '../src/me/me.repository';
-import { MeService } from '../src/me/me.service';
 import { CommentsService } from '../src/comments/comments.service';
 import { FieldsRepository } from '../src/fields/fields.repository';
 import { FieldsService } from '../src/fields/fields.service';
@@ -20,6 +18,9 @@ import { RelationsRepository } from '../src/records/relations.repository';
 import { RecordsService, type Actor } from '../src/records/records.service';
 import { RealtimeService } from '../src/realtime/realtime.service';
 import { AutomationDispatcher } from '../src/automations/automation-dispatcher.service';
+import { AuditService } from '../src/audit/audit.service';
+import { loadGuestShares } from '../src/guests/guest-shares';
+import { TeamsService } from '../src/teams/teams.service';
 import { TenantDb } from '../src/tenancy/tenant-db.service';
 import { startPostgres, type TestPg } from './helpers/containers';
 
@@ -32,7 +33,6 @@ describe('Comments + Activity (Postgres real + RLS)', () => {
     let recordsService: RecordsService;
     let activityService: ActivityService;
     let commentsService: CommentsService;
-    let meService: MeService;
     let tenantA: number;
     let tenantB: number;
     let ana: Actor;
@@ -84,7 +84,6 @@ describe('Comments + Activity (Postgres real + RLS)', () => {
                 { userId: beto.userId, tenantId: tenantA, role: 'admin' },
             ]),
         );
-        meService = new MeService(pg.db, tenantDb, new MeRepository());
     });
 
     afterAll(async () => {
@@ -192,7 +191,7 @@ describe('Comments + Activity (Postgres real + RLS)', () => {
         expect(await commentsService.list(tenantA, ana, 'clientes', rec.id)).toHaveLength(0);
     });
 
-    // --- Menciones (@login → tabla mentions + /me/mentions) -----------------
+    // --- Menciones (@login → tabla mentions) ---------------------------
 
     it('menciones: @email de un miembro crea la mención; self y desconocidos no', async () => {
         const rec = await recordsService.create(tenantA, ana, 'clientes', { data: { [key()]: 'ACME' } });
@@ -212,13 +211,63 @@ describe('Comments + Activity (Postgres real + RLS)', () => {
             recordId: rec.id,
         });
         expect(rows[0]!.snippet).toContain('mira esto');
+    });
 
-        // La campana de beto la ve; la de ana no.
-        const feed = await meService.mentions(tenantA, beto.userId, 20);
-        expect(feed).toHaveLength(1);
-        expect(feed[0]).toMatchObject({ user_id: ana.userId, record_id: rec.id });
-        expect((feed[0]!.changes as { snippet: string }).snippet).toContain('mira esto');
-        expect(await meService.mentions(tenantA, ana.userId, 20)).toHaveLength(0);
+    it('v0.1.525 — publicar dice a quién no le llega la mención porque no puede ver el registro', async () => {
+        const tenantDb = new TenantDb(pg.db);
+        const svc = new CommentsService(tenantDb, new CommentsRepository(), listsService, recordsService, rt, undefined, new TeamsService(tenantDb, rt, new AuditService(tenantDb)));
+        const person = async (name: string, role: 'agent' | 'viewer' | 'guest') => {
+            const email = `${name.toLowerCase()}@acme.test`;
+            const [u] = await pg.db.insert(users).values({ email, passwordHash: 'x', name }).returning();
+            await withTenant(pg.db, tenantA, (tx) => tx.insert(memberships).values({ userId: u!.id, tenantId: tenantA, role }));
+            return { userId: u!.id, role } as Actor;
+        };
+        const mateo = await person('Mateo', 'agent');
+        const lola = await person('Lola', 'viewer');
+        const iris = await person('Iris', 'guest');
+        const list = await listsService.get(tenantA, 'clientes');
+        await listsService.update(tenantA, 'clientes', {
+            settings: {
+                permissions: {
+                    permissions: {
+                        agent: { view: 'own', create: true, edit: 'own', delete: 'own', fields_hidden: [] },
+                        viewer: { view: 'all', create: false, edit: 'none', delete: 'none', fields_hidden: [] },
+                    },
+                },
+            },
+        } as never);
+        const [ventas] = await withTenant(pg.db, tenantA, (tx) => tx.insert(teams).values({ tenantId: tenantA, name: 'Ventas' }).returning());
+        await withTenant(pg.db, tenantA, (tx) =>
+            tx.insert(teamMembers).values([mateo, lola, ana].map((p) => ({ tenantId: tenantA, teamId: ventas!.id, userId: p.userId }))),
+        );
+        const rec = await recordsService.create(tenantA, ana, 'clientes', { data: { [key()]: 'ACME' } });
+        const sharesOf = async (userId: number) => (await withTenant(pg.db, tenantA, (tx) => loadGuestShares(tx, tenantA, [userId]))).get(userId);
+        const say = (actor: Actor, body: string) => svc.create(tenantA, actor, 'clientes', rec.id, { kind: 'note', body });
+
+        // Mateo sólo ve lo suyo; Lola ve todo.
+        const c = await say(ana, '@mateo@acme.test y @lola@acme.test, miren');
+        expect(c.not_notified).toEqual([{ name: 'Mateo', kind: 'user', missing: 1, total: 1 }]);
+        // Si todos lo ven, no se dice nada; y nunca viaja en el listado.
+        expect((await say(ana, '@lola@acme.test')).not_notified).toBeUndefined();
+        expect((await say(ana, 'sin menciones')).not_notified).toBeUndefined();
+        for (const row of await svc.list(tenantA, ana, 'clientes', rec.id)) expect(row).not.toHaveProperty('not_notified');
+        // De un equipo, cuántas de sus personas (sin contar a quien escribe).
+        expect((await say(ana, '@ventas revisen')).not_notified).toEqual([{ name: 'Ventas', kind: 'team', missing: 1, total: 2 }]);
+
+        // Un invitado cuenta como que lo ve si le compartieron ESE registro.
+        expect((await say(ana, '@iris@acme.test')).not_notified).toEqual([{ name: 'Iris', kind: 'user', missing: 1, total: 1 }]);
+        await withTenant(pg.db, tenantA, (tx) =>
+            tx.insert(recordShares).values({ tenantId: tenantA, listId: list.id, recordId: rec.id, userId: iris.userId, level: 'comment', createdBy: ana.userId }),
+        );
+        // …y si el comentario es para ella: uno interno es sólo del equipo.
+        expect((await say(ana, '@iris@acme.test')).not_notified).toEqual([{ name: 'Iris', kind: 'guest', missing: 1, total: 1 }]);
+        const forGuest = await svc.create(tenantA, ana, 'clientes', rec.id, { kind: 'note', body: '@iris@acme.test', visibility: 'guest' });
+        expect(forGuest.not_notified).toBeUndefined();
+        expect((await svc.list(tenantA, { ...iris, shares: await sharesOf(iris.userId) }, 'clientes', rec.id)).map((x) => x.id)).toEqual([forGuest.id]);
+
+        // A un invitado no se le cuenta qué puede ver el equipo.
+        const asGuest: Actor = { ...iris, shares: await sharesOf(iris.userId) };
+        expect((await say(asGuest, '@mateo@acme.test')).not_notified).toBeUndefined();
     });
 
     it('comentar te pone a seguir el registro EN EL MISMO tx (el botón «Seguir» lo ve al toque)', async () => {

@@ -6,12 +6,16 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { ListFolderCrumb } from '@/admin/lists/ListFolderCrumb';
 import { isPaymentSyncList, mirrorGoneFieldId, mirrorSourceName, parseTeamGroupKey, readListFeatures, readMirrorListMarker, SCAN_SEARCH_FIELD_TYPES, type BulkStructureAction } from '@imagina-base/shared';
 import {
+    ArchiveRestore,
     BookmarkPlus,
     ChevronDown,
+    Copy,
     Download,
+    FileSpreadsheet,
     FileUp,
     Lightbulb,
     Loader2,
+    Lock,
     MoreHorizontal,
     Plus,
     Search,
@@ -19,11 +23,13 @@ import {
     Share2,
     ScanLine,
     SlidersHorizontal,
+    Wand2,
     Zap,
 } from 'lucide-react';
 
-import { LoadError } from '@/components/LoadError';
+import { LoadError, StaleNotice } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -45,6 +51,7 @@ import { parseMultiBucket } from '@/lib/multiBucket';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useProvidePageCommands, type PageCommand } from '@/lib/pageCommands';
 import { usePlanModuleOff } from '@/components/PlanModuleNotice';
 import { useListAgents } from '@/hooks/useRecordAi';
 import { CAP, useCan, useCanAny } from '@/lib/permissions';
@@ -67,10 +74,14 @@ import { SampleDataBanner } from '@/admin/onboarding/SampleDataBanner';
 import { StoreRulesContext, storeColumnKind, type StoreRules } from './storeRules';
 import { ExportButton } from './ExportButton';
 import { visibleExportFieldIds } from './exportFields';
+import { activeFilterTree } from './activeFilters';
+import { emptyTree } from './filterTree';
 import { FiltersPanel } from './FiltersPanel';
+import { ListMoreMenu } from './ListMoreMenu';
 import { Pagination } from './Pagination';
 import { RecordCreateDialog } from './RecordCreateDialog';
 import { RecordDetailDrawer } from './RecordDetailDrawer';
+import { RecordUnavailableDialog } from './RecordGone';
 import {
     INITIAL_STATE,
     buildRecordsQuery,
@@ -107,6 +118,8 @@ import { WorkloadView } from './views/workload/WorkloadView';
 import { GroupedTableView } from './views/GroupedTableView';
 import { useEventCallback } from '@/hooks/useEventCallback';
 
+import { RecordsEmptyContext, type RecordsEmptyInfo } from './views/RecordsEmpty';
+import { searchScopeHint } from './views/recordsEmptyReason';
 import { TableView } from './views/TableView';
 import { ViewSettingsSheet } from './views/ViewSettingsSheet';
 import { GridHistoryProvider } from './grid/history';
@@ -123,8 +136,11 @@ import {
 } from './views/savedViewMapping';
 import { lazyDialog } from '@/lib/lazyDialog';
 import { lazyWithReload } from '@/lib/lazyWithReload';
+import { isGoneError, loadFailed } from '@/lib/queryState';
 import { ManagedFieldsContext, useManagedFieldLocks } from '@/admin/records/managedFields';
-import { FieldAccessContext, useReadonlyFieldIdsOf } from '@/admin/records/fieldAccess';
+import { useReadonlyFieldIds } from '@/admin/records/fieldAccess';
+import { ListAccessById } from '@/admin/records/listAccess';
+import { NoListAccess } from '@/admin/records/NoListAccess';
 import { PaymentSyncListContext } from '@/admin/records/StoreColumnBadge';
 
 // v0.1.256 — los diálogos que se abren a pedido viajan en su propio chunk
@@ -160,7 +176,21 @@ const ListScanDialog = lazyWithReload(() => import('@/admin/scan/ListScanDialog'
 
 /** Tipos que no aportan en el cuerpo de una tarjeta (texto largo, archivos, vínculos). */
 const CARD_SKIP_TYPES = new Set<string>(['long_text', 'file', 'relation', 'lookup', 'computed']);
+
+/**
+ * v0.1.525 — Todo lo de la página (barra, tabla, tarjetas, alta, ventana del
+ * registro) se dibuja sabiendo qué puede hacer quien mira en ESTA lista.
+ */
 export function RecordsPage(): JSX.Element {
+    const { listSlug } = useParams<{ listSlug: string }>();
+    return (
+        <ListAccessById listId={listSlug}>
+            <RecordsPageBody />
+        </ListAccessById>
+    );
+}
+
+function RecordsPageBody(): JSX.Element {
     const { listSlug } = useParams<{ listSlug: string }>();
     const navigate = useNavigate();
     const list = useList(listSlug);
@@ -252,12 +282,16 @@ export function RecordsPage(): JSX.Element {
     const activeViewType = activeViewId !== null
         ? views.data?.find((x) => x.id === activeViewId)?.type
         : undefined;
+    // v0.1.525 — la vista agrupa por un campo que quien mira no ve (o que ya no
+    // existe): se muestra sin agrupar, en vez de una tabla vacía.
+    const groupFieldMissing = fields.data !== undefined && !fields.data.some((f) => f.id === state.groupByFieldId);
     const groupedMode = activeViewType !== 'kanban'
         && activeViewType !== 'calendar'
         && activeViewType !== 'cards'
         && activeViewType !== 'gantt'
         && activeViewType !== 'workload'
         && state.groupByFieldId !== null
+        && !groupFieldMissing
         && !state.spreadsheet;
     // v0.1.286 — el calendario pide los registros de SU rango (el mes visible):
     // el listado plano no se usa ahí.
@@ -294,8 +328,12 @@ export function RecordsPage(): JSX.Element {
         fetching: false,
     });
 
+    // v0.1.525 — lo que se consulta y sobre lo que se actúa: los filtros sin las
+    // condiciones a medio armar (`state.filterTree` es lo que muestra el editor).
+    const activeTree = useMemo(() => activeFilterTree(state.filterTree, fields.data ?? []), [state.filterTree, fields.data]);
+
     const baseQuery = useMemo(() => {
-        const base = buildRecordsQuery({ ...state, search: '' });
+        const base = buildRecordsQuery({ ...state, filterTree: activeTree, search: '' });
         if (activeViewId !== null) {
             const v = views.data?.find((x) => x.id === activeViewId);
             if (v?.type === 'kanban' || v?.type === 'calendar' || v?.type === 'cards') {
@@ -303,7 +341,7 @@ export function RecordsPage(): JSX.Element {
             }
         }
         return base;
-    }, [state, activeViewId, views.data]);
+    }, [state, activeTree, activeViewId, views.data]);
 
     // 0.57.41 — un solo fetch de records en el cold load.
     //
@@ -332,7 +370,7 @@ export function RecordsPage(): JSX.Element {
     const useServerSearch = hasSearch && ! clientSearchable;
 
     const serverSearchQuery = useMemo(() => {
-        const base = buildRecordsQuery({ ...state, search: debouncedSearch });
+        const base = buildRecordsQuery({ ...state, filterTree: activeTree, search: debouncedSearch });
         if (activeViewId !== null) {
             const v = views.data?.find((x) => x.id === activeViewId);
             if (v?.type === 'kanban' || v?.type === 'calendar' || v?.type === 'cards') {
@@ -340,7 +378,7 @@ export function RecordsPage(): JSX.Element {
             }
         }
         return base;
-    }, [state, debouncedSearch, activeViewId, views.data]);
+    }, [state, activeTree, debouncedSearch, activeViewId, views.data]);
 
     const serverSearch = useRecords(
         useServerSearch && !groupedMode && !calendarMode && !kanbanMode && !ganttMode && !workloadMode ? listSlug : undefined,
@@ -462,7 +500,7 @@ export function RecordsPage(): JSX.Element {
     // E5 — las columnas que mantiene el SLA de la mesa de ayuda (candado en la celda).
     const managedLocks = useManagedFieldLocks(list.data?.settings);
     // v0.1.457 (C4) — campos que quien mira ve pero no puede cambiar.
-    const readonlyIds = useReadonlyFieldIdsOf(list.data);
+    const readonlyIds = useReadonlyFieldIds();
     const paymentSyncList = isPaymentSyncList(list.data?.settings);
     const canImportRecords = useCan(CAP.IMPORT_RECORDS) && !mirror;
     const canExportRecords = useCan(CAP.EXPORT_RECORDS);
@@ -836,7 +874,7 @@ const applyView = (view: SavedViewEntity | null): void => {
     // búsqueda, la vista o la agrupación se vacía. Antes sobrevivía y una
     // acción masiva («Eliminar», «Editar en lote») caía sobre registros que
     // ya no estaban en pantalla.
-    const selectionScope = `${activeViewId ?? ''}|${JSON.stringify(state.filterTree)}|${debouncedSearch.trim()}|${state.groupByFieldId ?? ''}`;
+    const selectionScope = `${activeViewId ?? ''}|${JSON.stringify(activeTree)}|${debouncedSearch.trim()}|${state.groupByFieldId ?? ''}`;
     const selectionScopeRef = useRef(selectionScope);
     useEffect(() => {
         if (selectionScopeRef.current === selectionScope) return;
@@ -882,6 +920,8 @@ const applyView = (view: SavedViewEntity | null): void => {
     );
     const drawerRecord: RecordEntity | null =
         flatDrawerRecord ?? (fallbackRecord.data ?? null);
+    // v0.1.525 — lo borraron con la ficha abierta, o el enlace es a uno borrado.
+    const drawerRecordGone = flatDrawerRecord === null && drawerRecordId !== null && isGoneError(fallbackRecord.error);
 
     const activeView = activeViewId !== null
         ? views.data?.find((v) => v.id === activeViewId) ?? null
@@ -901,6 +941,7 @@ const applyView = (view: SavedViewEntity | null): void => {
     // una hoja de Excel no tiene bloques, tiene filas numeradas.
     const isTableGrouped = !isAlternativeView
         && state.groupByFieldId !== null
+        && !groupFieldMissing
         && !state.spreadsheet;
     // Anterior / siguiente del modal: el orden de la tabla plana (o de las
     // tarjetas, el kanban y el calendario, que leen la misma página). En la
@@ -940,7 +981,9 @@ const applyView = (view: SavedViewEntity | null): void => {
     // persona puede escribirla (protegida = sólo autor/admin), los cambios de
     // filtros/columnas/orden se guardan solos a los ~0,8 s.
     const canManageViews = useCan(CAP.MANAGE_VIEWS);
-    const autosaveView = useUpdateSavedView(list.data?.id ?? '');
+    // v0.1.525 — la «+» de columna sólo a quien puede crear campos (el servidor lo rechaza a los demás).
+    const canAddColumn = useCan(CAP.MANAGE_FIELDS) && !guest.isGuest;
+    const autosaveView = useUpdateSavedView(list.data?.id ?? '', { auto: true });
     const autosaving = activeView !== null && activeView.autosave === true && canManageViews && canWriteView(activeView);
     const autosaveConfigKey = autosaving && isDirty ? JSON.stringify(stateToViewConfig(state)) : null;
     useEffect(() => {
@@ -951,6 +994,54 @@ const applyView = (view: SavedViewEntity | null): void => {
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [autosaveConfigKey]);
+
+    // v0.1.525 — lo que se hace con los registros de la lista: el menú «⋯ Más»
+    // de la barra y las acciones de la paleta (Ctrl+K). Sólo lo que se puede usar.
+    const hasFields = (fields.data?.length ?? 0) > 0;
+    const listActions: PageCommand[] = [
+        ...(canImportRecords
+            ? [{ id: 'import', label: __('Importar registros'), hint: __('CSV o Excel'), icon: FileUp, keywords: 'subir cargar archivo csv excel planilla', run: () => setImportOpen(true) }]
+            : []),
+        ...(canExportRecords
+            ? [{ id: 'export', label: __('Exportar registros'), hint: __('Excel o CSV'), icon: Download, keywords: 'descargar bajar archivo csv excel planilla', disabled: !hasFields, run: () => setExportOpen(true) }]
+            : []),
+        ...(canCsvUpdate
+            ? [{ id: 'update-file', label: __('Actualizar desde un archivo'), icon: FileSpreadsheet, keywords: 'csv excel planilla cambiar', disabled: !hasFields, run: () => setCsvUpdateOpen(true) }]
+            : []),
+        ...(canBulkEdit
+            ? [{
+                  id: 'bulk-edit',
+                  label: __('Edición masiva'),
+                  hint: __('Lo que coincide'),
+                  icon: Wand2,
+                  keywords: 'editar en lote cambiar todos varios masivo',
+                  disabled: !hasFields,
+                  run: () => {
+                      setBulkEditPreset(null);
+                      setBulkEditOpen(true);
+                  },
+              }]
+            : []),
+        ...(duplicatesAvailable
+            ? [{ id: 'duplicates', label: __('Buscar duplicados'), icon: Copy, keywords: 'repetidos fusionar unir', disabled: !hasFields, run: () => setDuplicatesOpen(true) }]
+            : []),
+        ...(!guest.isGuest
+            ? [{ id: 'trash', label: __('Registros borrados'), hint: __('Papelera'), icon: ArchiveRestore, keywords: 'papelera recuperar restaurar eliminados', run: () => navigate(`/settings?s=papelera&list=${list.data?.id ?? ''}&type=record`) }]
+            : []),
+    ];
+    useProvidePageCommands(sprintf(__('En «%s»'), list.data?.name ?? ''), list.data ? listActions : []);
+
+    // v0.1.525 — qué dice la vista cuando queda vacía y cómo salir de ahí. Con
+    // el guardado automático, «quitar los filtros» se los borraría a la vista
+    // de todos: ahí se pasa a «Todos».
+    const emptyInfo: RecordsEmptyInfo = {
+        search: state.search,
+        filtered: activeTree.children.length > 0,
+        ownOnly: guest.isGuest || list.data?.my_access?.view === 'own' || list.data?.my_access?.view === 'assigned',
+        onClearSearch: () => setSearch(''),
+        onClearFilters: autosaving ? () => applyView(null) : () => setFilterTree(emptyTree()),
+        clearFiltersLabel: autosaving ? __('Ver todos los registros') : __('Quitar filtros'),
+    };
 
     // Resolver el campo de agrupación de la vista kanban activa.
     const groupByField = useMemo(() => {
@@ -1002,6 +1093,15 @@ const applyView = (view: SavedViewEntity | null): void => {
         );
     }
 
+    // v0.1.525 — sin los campos no se dibuja la página: lo de adentro también los
+    // pide al montarse, el pedido volvía a empezar, la página volvía a
+    // «Cargando…»… y así sin fin (veinte pedidos en dos segundos).
+    if (loadFailed(fields)) {
+        return <LoadError query={fields} title={__('No se pudo cargar la lista')} back={{ to: '/lists', label: __('Volver a Listas') }} />;
+    }
+    // v0.1.525 — sin acceso a los registros, decirlo: antes se veía una lista vacía que invitaba a crear.
+    if (list.data.my_access?.view === 'none') return <NoListAccess listName={list.data.name} />;
+
     const meta = records.data?.meta;
 
     return (
@@ -1012,11 +1112,11 @@ const applyView = (view: SavedViewEntity | null): void => {
         // v0.1.68 generaba una barra interna que no quería).
         <StoreRulesContext.Provider value={storeRules}>
         <ManagedFieldsContext.Provider value={managedLocks}>
-        <FieldAccessContext.Provider value={readonlyIds}>
         <DoneRuleProvider fields={fields.data}>
         <PaymentSyncListContext.Provider value={paymentSyncList}>
         <PageStickyTopContext.Provider value={pageStickyTop}>
         <GridHistoryProvider listId={list.data.id}>
+        <RecordsEmptyContext.Provider value={emptyInfo}>
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-[0.3rem]">
             {/* Centinela del bloque fijo: cuando sale por arriba, el bloque
                 está pegado y dibuja su línea inferior. */}
@@ -1103,7 +1203,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         </Button>
                     )}
 
-                {(canManageAutomations || canManageList || canImportRecords || canExportRecords) && (
+                {(canManageAutomations || canManageList || listActions.length > 0) && (
                     <>
                         {/* Desktop: iconos + label extra discretos (h-7, 12px). */}
                         <div className="imcrm-hidden imcrm-shrink-0 imcrm-items-center imcrm-gap-0.5 md:imcrm-flex">
@@ -1133,59 +1233,51 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     </Link>
                                 </Button>
                             )}
-                            {/* Importar y Exportar viven en el panel del
-                                engranaje desde v0.1.127 — el breadcrumb queda
-                                con lo que se abre a diario. */}
+                            {/* Importar, exportar, papelera… van en «⋯ Más», junto al
+                                buscador (v0.1.525). */}
                         </div>
 
                         {/* Mobile: colapsa a "···". */}
                         <div className="imcrm-shrink-0 md:imcrm-hidden">
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
+                            <ListMoreMenu
+                                actions={listActions}
+                                trigger={
                                     <Button
                                         variant="ghost"
                                         size="icon"
                                         aria-label={__('Más acciones')}
-                                        className="imcrm-h-7 imcrm-w-7 imcrm-rounded-md"
+                                        className="imcrm--my-1.5 imcrm-h-10 imcrm-w-10 imcrm-rounded-md"
                                         data-tour="records-more"
                                     >
                                         <MoreHorizontal className="imcrm-h-4 imcrm-w-4" />
                                     </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    {canManageAutomations && (
-                                        <DropdownMenuItem
-                                            onSelect={() => navigate(`/lists/${list.data!.slug}/automations`)}
-                                        >
-                                            <Zap className="imcrm-h-3.5 imcrm-w-3.5" />
-                                            {__('Automatizaciones')}
-                                        </DropdownMenuItem>
-                                    )}
-                                    {canManageList && (
-                                        <DropdownMenuItem
-                                            onSelect={() => navigate(`/lists/${list.data!.slug}/edit`)}
-                                        >
-                                            <Settings className="imcrm-h-3.5 imcrm-w-3.5" />
-                                            {__('Configurar lista')}
-                                        </DropdownMenuItem>
-                                    )}
-                                    {canImportRecords && (
-                                        <DropdownMenuItem onSelect={() => setImportOpen(true)}>
-                                            <FileUp className="imcrm-h-3.5 imcrm-w-3.5" />
-                                            {__('Importar')}
-                                        </DropdownMenuItem>
-                                    )}
-                                    {canExportRecords && (
-                                        <DropdownMenuItem
-                                            disabled={!fields.data || fields.data.length === 0}
-                                            onSelect={() => setExportOpen(true)}
-                                        >
-                                            <Download className="imcrm-h-3.5 imcrm-w-3.5" />
-                                            {__('Exportar')}
-                                        </DropdownMenuItem>
-                                    )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
+                                }
+                                lead={
+                                    canManageAutomations || canManageList ? (
+                                        <>
+                                            {canManageAutomations && (
+                                                <DropdownMenuItem
+                                                    className="imcrm-min-h-10 imcrm-gap-2.5"
+                                                    onSelect={() => navigate(`/lists/${list.data!.slug}/automations`)}
+                                                >
+                                                    <Zap className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
+                                                    {__('Automatizaciones')}
+                                                </DropdownMenuItem>
+                                            )}
+                                            {canManageList && (
+                                                <DropdownMenuItem
+                                                    className="imcrm-min-h-10 imcrm-gap-2.5"
+                                                    onSelect={() => navigate(`/lists/${list.data!.slug}/edit`)}
+                                                >
+                                                    <Settings className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
+                                                    {__('Configurar lista')}
+                                                </DropdownMenuItem>
+                                            )}
+                                            {listActions.length > 0 && <DropdownMenuSeparator />}
+                                        </>
+                                    ) : null
+                                }
+                            />
                         </div>
                     </>
                 )}
@@ -1239,6 +1331,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                 fields={fields.data}
                                 tree={state.filterTree}
                                 onChange={setFilterTree}
+                                skipsIncomplete
                             />
                         </div>
                         {/* v0.1.252 — en el celular ocupa la fila entera: el buscador
@@ -1258,6 +1351,8 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     value={state.search}
                                     onChange={(e) => setSearch(e.target.value)}
                                     placeholder={__('Buscar…')}
+                                    aria-label={__('Buscar en la lista')}
+                                    title={searchScopeHint()}
                                     className="imcrm-h-8 imcrm-rounded-md imcrm-pl-8 imcrm-pr-8 imcrm-text-[13px]"
                                 />
                                 {/*
@@ -1308,6 +1403,20 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     <SlidersHorizontal className="imcrm-h-4 imcrm-w-4" />
                                 </Button>
                             )}
+                            {/* v0.1.525 — en el celular es el «···» de la cabecera. */}
+                            {listActions.length > 0 && (
+                                <div className="imcrm-hidden imcrm-shrink-0 md:imcrm-block">
+                                    <ListMoreMenu
+                                        actions={listActions}
+                                        trigger={
+                                            <Button variant="outline" size="sm" className="imcrm-h-8 imcrm-gap-1.5" data-tour="records-actions">
+                                                <MoreHorizontal className="imcrm-h-4 imcrm-w-4" aria-hidden />
+                                                {__('Más')}
+                                            </Button>
+                                        }
+                                    />
+                                </div>
+                            )}
                             {canCreateRecords && (
                                 <div className="imcrm-flex imcrm-shrink-0 imcrm-items-center">
                                     <Button
@@ -1319,7 +1428,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                             setCreateOpen(true);
                                         }}
                                         disabled={!fields.data || fields.data.length === 0}
-                                        className={cn('imcrm-shrink-0 imcrm-gap-1.5', recordTemplates.length > 0 && 'imcrm-rounded-r-none')}
+                                        className={cn('imcrm-tap imcrm-shrink-0 imcrm-gap-1.5', recordTemplates.length > 0 && 'imcrm-rounded-r-none')}
                                         aria-label={__('Nuevo registro')}
                                         data-tour="records-new"
                                     >
@@ -1397,7 +1506,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                 <ExportButton
                     listId={list.data.id}
                     listSlug={list.data.slug}
-                    filterTree={state.filterTree}
+                    filterTree={activeTree}
                     search={debouncedSearch}
                     sort={state.sort.map((x) => `field_${x.field_id}:${x.dir}`).join(',')}
                     fieldIds={exportFieldIds}
@@ -1472,6 +1581,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         listIcon={list.data.icon}
                         listColor={list.data.color}
                         canPublish={canManageList}
+                        view={activeView}
                     />
                 </Suspense>
             )}
@@ -1622,7 +1732,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         listId={list.data.id}
                         marker={storeMarker}
                         selectedIds={selectedIds}
-                        filterTree={state.filterTree}
+                        filterTree={activeTree}
                         search={debouncedSearch}
                         matchingCount={matchingCount}
                         onDone={() => setSelectedIds([])}
@@ -1637,7 +1747,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         onOpenChange={setVariationsOpen}
                         listId={list.data.id}
                         selectedIds={selectedIds}
-                        filterTree={state.filterTree}
+                        filterTree={activeTree}
                         search={debouncedSearch}
                         matchingCount={matchingCount}
                         onDone={() => setSelectedIds([])}
@@ -1653,7 +1763,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         listId={list.data.id}
                         fields={fields.data}
                         selectedIds={selectedIds}
-                        filterTree={state.filterTree}
+                        filterTree={activeTree}
                         search={debouncedSearch}
                         matchingCount={matchingCount}
                         canEditMatching={canBulkEdit}
@@ -1701,7 +1811,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         onClose={() => setGoneOpen(false)}
                         listId={list.data.id}
                         selectedIds={[]}
-                        filterTree={state.filterTree}
+                        filterTree={activeTree}
                         search=""
                         matchingCount={null}
                         canActMatching={canBulkEdit}
@@ -1719,7 +1829,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                             agentBatchFor === 'selection'
                                 ? { ids: selectedIds }
                                 : {
-                                      filter_tree: state.filterTree,
+                                      filter_tree: activeTree,
                                       ...(debouncedSearch ? { search: debouncedSearch } : {}),
                                       include_subtasks: false,
                                   }
@@ -1740,7 +1850,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                             labelsFor === 'selection'
                                 ? { ids: selectedIds }
                                 : {
-                                      filter_tree: state.filterTree,
+                                      filter_tree: activeTree,
                                       ...(debouncedSearch ? { search: debouncedSearch } : {}),
                                   }
                         }
@@ -1758,7 +1868,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         onClose={() => setStructure(null)}
                         listId={list.data.id}
                         selectedIds={selectedIds}
-                        filterTree={state.filterTree}
+                        filterTree={activeTree}
                         search={debouncedSearch}
                         matchingCount={matchingCount}
                         canActMatching={canBulkEdit}
@@ -1781,7 +1891,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                             </Button>
                         )}
                         <Button asChild variant="outline" className="imcrm-gap-2">
-                            <Link to={`/lists/${list.data.slug}/edit`}>
+                            <Link to={`/lists/${list.data.slug}/edit?s=campos`}>
                                 <Settings className="imcrm-h-4 imcrm-w-4" />
                                 {__('Configurar campos')}
                             </Link>
@@ -1800,7 +1910,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                             <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                             {__('Cargando registros…')}
                         </div>
-                    ) : records.isError ? (
+                    ) : loadFailed(records) ? (
                         <LoadError query={records} title={__('No se pudieron cargar los registros')} />
                     ) : (
                         // Vistas importadas eagerly desde 0.57.11 — sin
@@ -1811,6 +1921,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                         // cambio. Eliminar la abstracción lazy elimina
                         // toda esa familia de bugs.
                         <>
+                            <StaleNotice query={records} />
                             {isWorkload && activeView ? (
                                 // B2 — la carga de trabajo pide su propio bundle (`workload-bundle`).
                                 <WorkloadView
@@ -1818,7 +1929,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     listId={list.data.id}
                                     fields={fields.data}
                                     view={activeView}
-                                    filterTree={state.filterTree}
+                                    filterTree={activeTree}
                                     search={debouncedSearch}
                                     onOpenRecord={setDrawerRecordId}
                                     canEditView={canManageViews && canWriteView(activeView)}
@@ -1832,7 +1943,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     listId={list.data.id}
                                     fields={fields.data}
                                     view={activeView}
-                                    filterTree={state.filterTree}
+                                    filterTree={activeTree}
                                     search={debouncedSearch}
                                     onOpenRecord={setDrawerRecordId}
                                     canEditView={canManageViews && canWriteView(activeView)}
@@ -1849,13 +1960,20 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     view={activeView}
                                     groupByField={groupByField}
                                     onCardClick={(record) => setDrawerRecordId(record.id)}
-                                    filterTree={state.filterTree}
+                                    filterTree={activeTree}
                                     search={debouncedSearch}
                                     onAddRecord={canCreateRecords ? onKanbanAddRecord : undefined}
                                     onStatusChange={setKanbanStatus}
                                     canEditView={canManageViews && canWriteView(activeView)}
                                     settingsOpen={kanbanSettingsOpen}
                                     onSettingsOpenChange={setKanbanSettingsOpen}
+                                />
+                            ) : kanbanMode && !groupByField ? (
+                                // v0.1.525 — sus columnas salen de un campo que quien mira no ve.
+                                <EmptyState
+                                    icon={Lock}
+                                    title={__('Esta vista agrupa por un campo que no puedes ver')}
+                                    description={__('Si no es por tu acceso, es que el campo ya no existe. Abre otra vista de la lista para ver sus registros.')}
                                 />
                             ) : isCalendar && activeView ? (
                                 // B4 — el calendario pide su propio rango (`calendar-bundle`).
@@ -1864,7 +1982,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     listId={list.data.id}
                                     fields={fields.data}
                                     view={activeView}
-                                    filterTree={state.filterTree}
+                                    filterTree={activeTree}
                                     search={debouncedSearch}
                                     onCardClick={(record) => setDrawerRecordId(record.id)}
                                     onAddRecord={canCreateRecords ? onKanbanAddRecord : undefined}
@@ -1889,7 +2007,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     listSlug={list.data.slug}
                                     fields={fields.data}
                                     groupByField={tableGroupByField}
-                                    filterTree={state.filterTree}
+                                    filterTree={activeTree}
                                     search={debouncedSearch}
                                     selectedIds={selectedIds}
                                     onSelectionChange={setSelectedIds}
@@ -1901,7 +2019,7 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     columnOrder={state.columnOrder}
                                     collapsedGroups={state.collapsedGroups}
                                     onCollapsedGroupsChange={onGroupedCollapsed}
-                                    onAddColumn={guest.isGuest ? undefined : onGroupedAddColumn}
+                                    onAddColumn={canAddColumn ? onGroupedAddColumn : undefined}
                                     onEditField={canManageList ? onGroupedEditField : undefined}
                                     onAddRecord={canCreateRecords ? onGroupedAddRecord : undefined}
                                     wrapText={state.wrapText}
@@ -1949,13 +2067,13 @@ const applyView = (view: SavedViewEntity | null): void => {
                                     onColumnOrderChange={(next) =>
                                         setState((s) => ({ ...s, columnOrder: next }))
                                     }
-                                    filterTree={state.filterTree}
+                                    filterTree={activeTree}
                                     search={debouncedSearch}
                                     onAddRecord={!canCreateRecords ? undefined : () => {
                                         setCreateDefaults(undefined);
                                         setCreateOpen(true);
                                     }}
-                                    onAddColumn={guest.isGuest ? undefined : openFieldCreate}
+                                    onAddColumn={canAddColumn ? openFieldCreate : undefined}
                                     onEditField={canManageList ? openFieldEdit : undefined}
                                     wrapText={state.wrapText}
                                     spreadsheet={state.spreadsheet}
@@ -2071,7 +2189,11 @@ const applyView = (view: SavedViewEntity | null): void => {
                         canPrev={drawerNav.prev !== null}
                         canNext={drawerNav.next !== null}
                         onOpenRecord={setDrawerRecordId}
+                        gone={drawerRecordGone}
                     />
+                    {drawerRecordId !== null && drawerRecord === null && fallbackRecord.isError && (
+                        <RecordUnavailableDialog query={fallbackRecord} onClose={() => setDrawerRecordId(null)} />
+                    )}
 
                     <SaveViewDialog
                         listId={list.data.id}
@@ -2085,11 +2207,11 @@ const applyView = (view: SavedViewEntity | null): void => {
                 </>
             )}
         </div>
+        </RecordsEmptyContext.Provider>
         </GridHistoryProvider>
         </PageStickyTopContext.Provider>
         </PaymentSyncListContext.Provider>
         </DoneRuleProvider>
-        </FieldAccessContext.Provider>
         </ManagedFieldsContext.Provider>
         </StoreRulesContext.Provider>
     );

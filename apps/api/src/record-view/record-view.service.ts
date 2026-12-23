@@ -27,6 +27,7 @@ import { mapLimit } from '../common/map-limit';
 import { RecordLayoutDataService } from '../dashboards/record-layout-data.service';
 import { DocumentsService } from '../documents/documents.service';
 import { FieldsService } from '../fields/fields.service';
+import { GuestsService } from '../guests/guests.service';
 import { ListsService } from '../lists/lists.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ApprovalsService } from '../approvals/approvals.service';
@@ -42,6 +43,7 @@ import {
     guestSafeListSettings,
     memberListSettings,
     myListAccess,
+    sharesInList,
     withDependentComputed,
 } from '../lists/list-acl';
 import { can } from '../authz/can';
@@ -90,6 +92,8 @@ export class RecordViewService {
         @Optional() private readonly checklists?: ChecklistsService,
         // E6 — propuestas pendientes de los agentes de IA (Aplicar / Descartar).
         @Optional() private readonly agentProposals?: AgentProposalsService,
+        // v0.1.525 — quién de afuera ve el registro (al comentar se elige si lo lee).
+        @Optional() private readonly guests?: GuestsService,
     ) {}
 
     async bundle(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number): Promise<RecordViewBundle> {
@@ -126,7 +130,7 @@ export class RecordViewService {
             () => soft('relaciones', () => this.fields.relationPaths(tenantId, listKey)),
             () =>
                 soft('comentarios', () =>
-                    this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, recordId, RECORD_VIEW_COMMENTS_LIMIT)),
+                    this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, recordId, actor, RECORD_VIEW_COMMENTS_LIMIT)),
                 ),
             () =>
                 soft('actividad', async () =>
@@ -172,6 +176,8 @@ export class RecordViewService {
                 this.agentProposals
                     ? soft('propuestas de agentes', () => this.agentProposals!.pendingForRecord(tenantId, actor, recordId))
                     : Promise.resolve(null),
+            // v0.1.525 — las personas invitadas que lo ven (el registro ya pasó el ACL arriba).
+            () => (this.guests ? soft('invitados', () => this.guests!.guestNamesFor(tenantId, list, recordId)) : Promise.resolve(null)),
         ];
         const [
             fields,
@@ -192,6 +198,7 @@ export class RecordViewService {
             approvals,
             checklists,
             agentProposals,
+            guestNames,
         ] = (await mapLimit(tasks, PARALLEL, (t) => t())) as [
             RecordViewBundle['fields'],
             RecordViewBundle['description'],
@@ -211,6 +218,7 @@ export class RecordViewService {
             RecordViewBundle['approvals'],
             RecordViewBundle['checklists'],
             RecordViewBundle['agent_proposals'],
+            RecordViewBundle['guest_names'],
         ];
 
         // Lo que depende de las relaciones: las listas del otro lado (cabecera
@@ -307,6 +315,7 @@ export class RecordViewService {
             approvals,
             checklists,
             agent_proposals: agentProposals,
+            guest_names: guestNames,
             status_time: statusTime,
         };
     }
@@ -328,7 +337,7 @@ export class RecordViewService {
         const listKey = String(list.id);
         const allFields = await this.fields.list(tenantId, listKey);
         const settings = (list.settings ?? {}) as Record<string, unknown>;
-        const who = { ...aclExtras(actor), role: actor.role, userId: actor.userId };
+        const who = sharesInList({ ...aclExtras(actor), role: actor.role, userId: actor.userId }, list.id);
         const hidden = new Set(effectivePermissions(settings, who).fields_hidden);
         const blocked = withDependentComputed(
             allFields,
@@ -343,7 +352,7 @@ export class RecordViewService {
             }
         };
         const description = await soft(() => this.records.getDescription(tenantId, actor, listKey, record.id));
-        const comments = await soft(() => this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, record.id, RECORD_VIEW_COMMENTS_LIMIT)));
+        const comments = await soft(() => this.tenantDb.withTenant(tenantId, (tx) => this.comments.listInTx(tx, tenantId, record.id, actor, RECORD_VIEW_COMMENTS_LIMIT)));
         const activity = await soft(async () =>
             (await this.activity.list(tenantId, listKey, { recordId: record.id, limit: RECORD_VIEW_ACTIVITY_LIMIT, viewer: who })).data,
         );
@@ -381,6 +390,7 @@ export class RecordViewService {
             approvals: null,
             checklists: null,
             agent_proposals: null,
+            guest_names: null,
             status_time: null,
         };
     }

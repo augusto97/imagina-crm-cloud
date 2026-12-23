@@ -4,9 +4,11 @@ import { validateFieldValue } from './validate';
 import {
     COUNTRY_DIAL_CODES,
     flagEmoji,
+    detectDialedDigits,
     formatPhone,
     formatPhoneNational,
     normalizePhone,
+    phoneLengthIssue,
     searchCountries,
     splitPhone,
 } from './phone';
@@ -34,6 +36,43 @@ describe('normalizePhone', () => {
 
     it('sin país configurado NO inventa un indicativo: guarda los dígitos tal cual', () => {
         expect(normalizePhone('3001112233')).toEqual({ ok: true, value: '3001112233' });
+    });
+
+    // v0.1.525 — Visto en producción: una persona de Venezuela escribió su
+    // número con 58 y sin el «+», el campo le antepuso +57 y el mensaje de
+    // bienvenida nunca salió.
+    it.each([
+        ['584121234567', 'CO', '+584121234567'],
+        ['57 300 111 2233', 'CO', '+573001112233'],
+        ['12025551234', 'CO', '+12025551234'],
+        ['5215512345678', 'MX', '+5215512345678'],
+        ['34 612 345 678', 'CO', '+34612345678'],
+        ['8095551234', 'DO', '+18095551234'],
+        ['18295551234', 'DO', '+18295551234'],
+        ['5551234', 'DO', '+18095551234'],
+    ])('un número que ya traía su indicativo sin el «+» no recibe otro: %s (%s)', (raw, country, value) => {
+        expect(normalizePhone(raw, country)).toEqual({ ok: true, value });
+    });
+
+    it('un local que empieza como un indicativo sigue siendo local, y uno corto no se adivina', () => {
+        expect(normalizePhone('5730011122', 'CO')).toEqual({ ok: true, value: '+575730011122' });
+        expect(normalizePhone('5730011', 'CO')).toEqual({ ok: true, value: '+575730011' });
+        // País sin largo conocido: como siempre.
+        expect(normalizePhone('4915112345678', 'DE')).toEqual({ ok: true, value: '+494915112345678' });
+        expect(detectDialedDigits('584121234567', null)).toBeNull();
+    });
+
+    it('arregla el indicativo repetido que ya estaba guardado', () => {
+        expect(normalizePhone('+57584121234567')).toEqual({ ok: true, value: '+584121234567' });
+        expect(normalizePhone('+57573001112233')).toEqual({ ok: true, value: '+573001112233' });
+        expect(normalizePhone('+573001112233')).toEqual({ ok: true, value: '+573001112233' });
+    });
+
+    it('dice qué revisar cuando el largo no puede ser', () => {
+        expect(phoneLengthIssue('+57300111223')).toContain('en Colombia son 10 dígitos');
+        expect(phoneLengthIssue('+573001112233')).toBeNull();
+        expect(phoneLengthIssue('+49151123')).toBeNull();
+        expect(phoneLengthIssue('3001112233')).toBeNull();
     });
 
     it('rechaza lo que no es un teléfono', () => {

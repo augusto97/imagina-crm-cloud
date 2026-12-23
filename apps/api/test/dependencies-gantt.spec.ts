@@ -312,6 +312,25 @@ describe('Dependencias entre registros + Gantt (Postgres real + RLS)', () => {
         await expect(gantt.bundle(tenantA, admin, 'proyecto', { startFieldId: f.nombre!, endFieldId: null, from: '2026-03-01', to: '2026-03-10', subtasks: true, unscheduled: false })).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('si no entran todos quedan los más cercanos (no los más viejos), con el total de verdad (v0.1.525)', async () => {
+        const base = { startFieldId: f.inicio!, endFieldId: f.fin!, from: '2026-02-01', to: '2026-06-30', subtasks: true, unscheduledLimit: 0 };
+        const all = await recs.listTimeline(tenantA, admin, 'proyecto', { ...base, limit: 100 });
+        expect(all).toMatchObject({ truncated: false, total: all.rows.length });
+        const few = await recs.listTimeline(tenantA, admin, 'proyecto', { ...base, limit: 1 });
+        expect(few).toMatchObject({ truncated: true, total: all.rows.length });
+        // El medio del rango es el 16 de abril: gana el que termina más cerca,
+        // no el primero por fecha de inicio.
+        const day = (v: unknown): number => Date.parse(`${String(v).slice(0, 10)}T00:00:00Z`);
+        const dist = (r: { data: Record<string, unknown> }): number => {
+            const s = r.data[`f${f.inicio}`];
+            const e = r.data[`f${f.fin}`];
+            const mid = Date.parse('2026-04-16T00:00:00Z');
+            return Math.max(day(s ?? e) - mid, mid - day(e ?? s), 0);
+        };
+        expect(dist(few.rows[0]!)).toBe(Math.min(...all.rows.map(dist)));
+        expect(few.rows[0]!.id).not.toBe(all.rows[0]!.id);
+    });
+
     it('línea base: congela las fechas, la barra fantasma sigue en su lugar al mover; protegida y borrar', async () => {
         const v = await views.create(tenantA, 'proyecto', { name: 'Gantt', type: 'gantt', config: { gantt_start_field_id: f.inicio, gantt_end_field_id: f.fin } }, admin);
         const saved = await gantt.saveBaseline(tenantA, admin, 'proyecto', v.id, { name: 'Plan inicial' });

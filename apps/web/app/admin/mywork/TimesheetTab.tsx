@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/toast';
 import { useAddTimeFromSheet, useDecideTimesheet, useMyTimesheet, useSubmitTimesheet, useTeamTimesheets, useUserTimesheet } from '@/hooks/useTimesheet';
 import { __, sprintf } from '@/lib/i18n';
 import { useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 const DAY_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -60,7 +61,7 @@ export function TimesheetTab(): JSX.Element {
                     <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : mine.isError || !mine.data ? (
+            ) : loadFailed(mine) || !mine.data ? (
                 <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar tus horas.')}</p>
             ) : (
                 <>

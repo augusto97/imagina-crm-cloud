@@ -11,6 +11,7 @@ import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -75,7 +76,7 @@ function RecordSignaturesPanelInner({
     const toast = useToast();
     const [asking, setAsking] = useState(false);
 
-    if (isGuest || q.isLoading || q.isError || !q.data) return null;
+    if (isGuest || q.isLoading || loadFailed(q) || !q.data) return null;
     const items = q.data;
     const hasSources = (templates.data ?? []).length > 0 || fields.some((f) => f.type === 'file');
 

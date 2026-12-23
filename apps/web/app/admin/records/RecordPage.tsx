@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,7 +15,7 @@ import {
 
 import { ActivityPanel } from '@/admin/activity/ActivityPanel';
 import { CommentsPanel } from '@/admin/comments/CommentsPanel';
-import { RecordLayoutView } from '@/admin/records/layout/RecordLayoutView';
+import { RecordLayoutView, type RecordSaveControl } from '@/admin/records/layout/RecordLayoutView';
 import { PortalAccessButton } from '@/admin/records/crm/PortalAccessButton';
 import { RecordFollowControls } from '@/admin/mywork/RecordFollowControls';
 import { useIsGuest } from '@/lib/guest';
@@ -23,7 +23,11 @@ import { useGuestAccess } from '@/hooks/useGuests';
 import { IssuedDocumentsSection } from '@/admin/documents/IssuedDocuments';
 import { RecordDataConsentLine } from '@/cloud/components/RecordDataConsentLine';
 import { RecordBacklinks } from '@/admin/records/RecordBacklinks';
-import { RecordDescription, useDescriptionDraft } from '@/admin/records/description/RecordDescription';
+import { RecordDescription } from '@/admin/records/description/RecordDescription';
+import { useDescriptionDraft } from '@/admin/records/description/descriptionDraft';
+import { PendingUploadsProvider, usePendingUploads } from '@/admin/records/pendingUploads';
+import { RecordGoneNotice } from '@/admin/records/RecordGone';
+import { describeSaveError, focusFirstFieldError, SaveErrorNotice } from '@/admin/records/saveErrors';
 import { RecordFieldsForm } from '@/admin/records/RecordFieldsForm';
 import { RecordSubtasks } from '@/admin/records/RecordSubtasks';
 import { isCloseCancelled } from '@/admin/records/dependencies/closeGuard';
@@ -46,10 +50,11 @@ import { RecordMetaGrid } from '@/admin/records/RecordMetaGrid';
 import { RecordDuplicateBanner } from '@/admin/records/duplicates/DuplicateHints';
 import { Badge } from '@/components/ui/badge';
 import { LoadError } from '@/components/LoadError';
+import { isGoneError, loadFailed } from '@/lib/queryState';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
-import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { confirmUnsavedChanges, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { useFields } from '@/hooks/useFields';
 import { useList } from '@/hooks/useLists';
 import { notificationKeys } from '@/hooks/useNotifications';
@@ -62,7 +67,9 @@ import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { ManagedFieldsContext, managedLockedReasons, useManagedFieldLocks } from '@/admin/records/managedFields';
-import { FieldAccessContext, readonlyLockedReasons, useReadonlyFieldIdsOf } from '@/admin/records/fieldAccess';
+import { UnsavedChangesBar } from './UnsavedChangesBar';
+import { readonlyLockedReasons, useReadonlyFieldIds } from '@/admin/records/fieldAccess';
+import { ListAccessById, useRecordReach } from '@/admin/records/listAccess';
 import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } from './recordPanelsLazy';
 
 /**
@@ -82,6 +89,17 @@ import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } f
  * compartible.
  */
 export function RecordPage(): JSX.Element {
+    const { listSlug } = useParams<{ listSlug: string }>();
+    // v0.1.525 — la ficha sabe qué puede hacer quien mira en ESTA lista (la
+    // lista se lee de la caché: la siembra el pedido de la ficha).
+    return (
+        <ListAccessById listId={listSlug}>
+            <RecordPageBody />
+        </ListAccessById>
+    );
+}
+
+function RecordPageBody(): JSX.Element {
     const { listSlug, recordId } = useParams<{ listSlug: string; recordId: string }>();
     const navigate = useNavigate();
     const qc = useQueryClient();
@@ -99,7 +117,10 @@ export function RecordPage(): JSX.Element {
     const canEditByCaps = useCanAny(CAP.EDIT_RECORDS, CAP.EDIT_OWN_RECORDS);
     // C3 — un invitado edita sólo con «Puede editar» (lista o registro).
     const guestAccess = useGuestAccess(list.data?.id, id);
-    const canEditRecords = canEditByCaps && (!guestAccess.isGuest || guestAccess.record === 'edit');
+    // v0.1.525 — y que el registro caiga en lo que su acceso a la lista le deja cambiar o borrar.
+    const reach = useRecordReach(record.data);
+    const canEditRecords = canEditByCaps && reach.edit && (!guestAccess.isGuest || guestAccess.record === 'edit');
+    const canDeleteRecord = useCanAny(CAP.DELETE_RECORDS, CAP.DELETE_OWN_RECORDS) && reach.delete && !guestAccess.isGuest;
     const update = useUpdateRecord(list.data?.id ?? 0);
     const remove = useDeleteRecord(list.data?.id ?? 0);
     // C3 — un invitado no sigue, no genera PDF ni comparte.
@@ -116,8 +137,16 @@ export function RecordPage(): JSX.Element {
     // v0.1.420 — La descripción se guarda con «Guardar cambios», como los campos.
     const descDraft = useDescriptionDraft(listSlug ?? '', Number.isFinite(id) ? id : null);
     const dirty = draft.dirty || descDraft.dirty;
+    // v0.1.525 — Un archivo subiendo cuenta como cambio: «Guardar» lo espera.
+    const uploads = usePendingUploads();
+    const uploading = uploads.count > 0;
+    const { cancelAll: cancelUploads } = uploads;
+    useEffect(() => cancelUploads, [id, cancelUploads]);
     // Salir con cambios sin guardar (enlace, Atrás, cerrar la pestaña) pregunta.
-    useUnsavedChangesGuard(dirty);
+    useUnsavedChangesGuard(dirty || uploading, uploading ? __('Un archivo todavía se está subiendo. Si sales ahora, no queda en el registro.') : undefined, cancelUploads);
+    /** El autoguardado de la ficha diseñada (al borrar el registro, no hay nada que guardar). */
+    const saveRef = useRef<RecordSaveControl | null>(null);
+    const rootRef = useRef<HTMLDivElement>(null);
     // v0.1.213 — lista de una tienda: sin borrar y con los campos de WooCommerce de lectura.
     // v0.1.333 — o de un sitio WordPress (mismas reglas).
     const storeMarker = readMirrorListMarker(list.data?.settings);
@@ -131,7 +160,7 @@ export function RecordPage(): JSX.Element {
     // E5 — las columnas del SLA (si la lista es una mesa de ayuda) tampoco se editan a mano.
     const managedLocks = useManagedFieldLocks(list.data?.settings);
     // v0.1.457 (C4) — lo que quien mira ve pero no puede cambiar.
-    const readonlyIds = useReadonlyFieldIdsOf(list.data);
+    const readonlyIds = useReadonlyFieldIds();
     const lockedReasons = useMemo(
         () => ({
             ...lockedReasonsFor(storeRules, fields.data ?? [], values),
@@ -142,6 +171,12 @@ export function RecordPage(): JSX.Element {
     );
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    // Ya no hay nada sin guardar: el error de antes no tiene de qué hablar.
+    useEffect(() => {
+        if (dirty) return;
+        setError(null);
+        setFieldErrors({});
+    }, [dirty]);
     const [tab, setTab] = useState<'comments' | 'activity'>('comments');
     const [fieldsOpen, setFieldsOpen] = useState(true);
     // v0.1.471 — el menú «Acciones» de la barra.
@@ -182,9 +217,11 @@ export function RecordPage(): JSX.Element {
         const id = record.data.id;
         const listId = list.data.id;
         const deletedName = recordTitleFor(fields.data ?? [], record.data.fields);
+        saveRef.current?.discard();
         flushSync(() => {
             draft.reset();
             descDraft.discard();
+            cancelUploads();
             setDeletedId(id);
         });
         navigate(`/lists/${list.data.slug}/records`);
@@ -228,6 +265,24 @@ export function RecordPage(): JSX.Element {
         );
     }
 
+    // v0.1.525 — sin los campos, lo de adentro los volvía a pedir al montarse y
+    // la pantalla quedaba dando vueltas entre «Cargando…» y vacía.
+    if (loadFailed(fields)) {
+        return (
+            <LoadError query={fields} title={__('No se pudo cargar el registro')} back={{ to: `/lists/${list.data.slug}/records`, label: list.data.name }} />
+        );
+    }
+    // v0.1.525 — se borró (o se perdió el acceso) con la página abierta.
+    const listHref = `/lists/${list.data.slug}/records`;
+    const goneNotice =
+        isGoneError(record.error) || isGoneError(view.error) ? (
+            <RecordGoneNotice
+                unsaved={dirty}
+                onBack={() => void confirmUnsavedChanges().then((ok) => (ok ? navigate(listHref) : undefined))}
+                className="imcrm-mb-3 imcrm-rounded-md imcrm-border imcrm-border-destructive/40"
+            />
+        ) : null;
+
     // Layout opt-in: cuando la lista tiene `settings.record_layout
     // === 'crm'`, la ficha DISEÑADA (plantillas v3, v0.1.230: cabecera,
     // pestañas, secciones, gráficos de los vinculados). Default 'classic'
@@ -240,7 +295,7 @@ export function RecordPage(): JSX.Element {
             <StoreRulesContext.Provider value={storeRules}>
             <h1 className="imcrm-sr-only">{recordTitleFor(fields.data, record.data.fields) ?? list.data.name}</h1>
             <ManagedFieldsContext.Provider value={managedLocks}>
-            <FieldAccessContext.Provider value={readonlyIds}>
+                {goneNotice}
                 <RecordLayoutView
                     key={record.data.id}
                     list={list.data}
@@ -250,6 +305,7 @@ export function RecordPage(): JSX.Element {
                     isAdmin={boot.user.capabilities.workspace_admin === true}
                     onDelete={() => void handleDelete()}
                     deleting={remove.isPending}
+                    saveRef={saveRef}
                     actions={
                         // v0.1.471 — «Seguir» y «Recordarme» a la vista; el resto, en «Acciones» con su nombre.
                         <div className="imcrm-flex imcrm-items-center imcrm-gap-0.5" data-tour="record-toolbar">
@@ -269,7 +325,6 @@ export function RecordPage(): JSX.Element {
                         </div>
                     }
                 />
-            </FieldAccessContext.Provider>
             </ManagedFieldsContext.Provider>
             </StoreRulesContext.Provider>
         );
@@ -296,32 +351,50 @@ export function RecordPage(): JSX.Element {
 
         const patch = draft.patch();
         const hasFields = Object.keys(patch).length > 0;
-        if (!hasFields && !descDraft.dirty) return;
+        if (uploading || (!hasFields && !descDraft.dirty)) return;
 
-        try {
-            // La descripción (v0.1.420) y los campos, a la vez.
-            const [saved] = await Promise.all([
-                hasFields ? update.mutateAsync({ id: rec.id, values: patch }) : Promise.resolve(null),
-                descDraft.commit(),
-            ]);
-            if (hasFields) {
-                draft.markSaved(patch, saved ?? null);
-                void qc.invalidateQueries({ queryKey: notificationKeys.follow(rec.id) });
-            }
-        } catch (err) {
-            // A8 — canceló el cierre de algo bloqueado: el borrador queda como estaba.
-            if (isCloseCancelled(err)) return;
-            if (err instanceof ApiError) {
-                setError(err.message);
-                setFieldErrors(err.errors);
-            } else if (err instanceof Error) {
-                setError(err.message);
-            }
+        // La descripción (v0.1.420) y los campos, a la vez. Si uno falla, lo
+        // que sí se guardó deja de estar pendiente. (v0.1.525)
+        const [fieldsRes, descRes] = await Promise.allSettled([
+            hasFields ? update.mutateAsync({ id: rec.id, values: patch }) : Promise.resolve(null),
+            descDraft.commit(),
+        ]);
+        if (hasFields && fieldsRes.status === 'fulfilled') {
+            draft.markSaved(patch, fieldsRes.value ?? null);
+            void qc.invalidateQueries({ queryKey: notificationKeys.follow(rec.id) });
         }
+        const failed = fieldsRes.status === 'rejected' ? (fieldsRes.reason as unknown) : descRes.status === 'rejected' ? (descRes.reason as unknown) : null;
+        // A8 — canceló el cierre de algo bloqueado: el borrador queda como estaba.
+        if (failed === null || isCloseCancelled(failed)) return;
+        if (failed instanceof ApiError && (failed.status === 404 || failed.status === 410)) void record.refetch();
+        const out = describeSaveError(failed, fields.data ?? [], titleField?.slug);
+        flushSync(() => {
+            setError(out.message);
+            setFieldErrors(out.fieldErrors);
+            setFieldsOpen(true);
+        });
+        if (focusFirstFieldError(rootRef.current, fields.data ?? [], out.fieldErrors, titleField?.slug)) return;
+        rootRef.current?.querySelector('[data-testid="imcrm-description-conflict"]')?.scrollIntoView({ block: 'center' });
+    };
+
+    const handleDiscard = async (): Promise<void> => {
+        const ok = await confirm({
+            title: __('¿Descartar los cambios?'),
+            description: __('Se pierde lo que cambiaste en este registro y todavía no guardaste.'),
+            confirmLabel: __('Descartar cambios'),
+            cancelLabel: __('Seguir editando'),
+            destructive: true,
+        });
+        if (!ok) return;
+        draft.reset();
+        descDraft.discard();
+        setError(null);
+        setFieldErrors({});
     };
 
     return (
-        <div className="imcrm-flex imcrm-flex-col imcrm-gap-4">
+        <PendingUploadsProvider tracker={uploads.tracker}>
+        <div ref={rootRef} className="imcrm-flex imcrm-flex-col imcrm-gap-4">
             {/* Dos filas: navegación + acciones arriba y el título abajo, a todo
                 el ancho. En una sola fila, a 1440px «Guardar cambios» se caía
                 a un segundo renglón y el #id quedaba flotando. */}
@@ -356,7 +429,7 @@ export function RecordPage(): JSX.Element {
                                 />
                             </RecordActionsMenu>
                         </div>
-                        {(!storeRules || goneInSource) && !isGuest && (
+                        {(!storeRules || goneInSource) && canDeleteRecord && (
                             <Button aria-label={goneInSource ? __('Quitar de la app') : __('Eliminar')}
                                 variant="ghost"
                                 size="sm"
@@ -369,18 +442,21 @@ export function RecordPage(): JSX.Element {
                                 <span className="imcrm-hidden sm:imcrm-inline">{goneInSource ? __('Quitar de la app') : __('Eliminar')}</span>
                             </Button>
                         )}
-                        {(!isGuest || canEditRecords) && (
-                            <Button size="sm" onClick={() => void handleSave()} disabled={!dirty || update.isPending || descDraft.saving} className="imcrm-gap-2 imcrm-whitespace-nowrap" data-testid="imcrm-record-save">
+                        {canEditRecords && (
+                            <Button size="sm" onClick={() => void handleSave()} disabled={!dirty || uploading || goneNotice !== null || update.isPending || descDraft.saving} className="imcrm-gap-2 imcrm-whitespace-nowrap" data-testid="imcrm-record-save">
                                 <Save className="imcrm-h-4 imcrm-w-4" />
-                                {update.isPending || descDraft.saving ? __('Guardando…') : __('Guardar cambios')}
+                                {uploading ? __('Subiendo archivo…') : update.isPending || descDraft.saving ? __('Guardando…') : __('Guardar cambios')}
                             </Button>
                         )}
                     </div>
                 </div>
+                {goneNotice}
+                <SaveErrorNotice message={error} className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-px-3" />
                 {/* El título ES el campo primario y se edita aquí (v0.1.136). */}
                 <div className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-2">
                     <RecordTitleInput
                         field={titleField}
+                        error={titleField ? fieldErrors[titleField.slug] : undefined}
                         value={titleField ? values[titleField.slug] : undefined}
                         onChange={(next) =>
                             titleField && setValues((v) => ({ ...v, [titleField.slug]: next }))
@@ -393,9 +469,6 @@ export function RecordPage(): JSX.Element {
                         #{rec.id}
                     </Badge>
                 </div>
-                {titleField && fieldErrors[titleField.slug] !== undefined && (
-                    <p className="imcrm-text-xs imcrm-text-destructive">{fieldErrors[titleField.slug]}</p>
-                )}
             </header>
 
             <div className="imcrm-grid imcrm-grid-cols-1 imcrm-gap-6 lg:imcrm-grid-cols-3">
@@ -542,11 +615,6 @@ export function RecordPage(): JSX.Element {
                                 <RecordBacklinks listId={listInfo.id} recordId={id} />
                             </>
                         )}
-                        {error !== null && (
-                            <div className="imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
-                                {error}
-                            </div>
-                        )}
                     </section>
                 </div>
 
@@ -590,7 +658,15 @@ export function RecordPage(): JSX.Element {
                     </div>
                 </aside>
             </div>
+            <UnsavedChangesBar
+                dirty={dirty && (!isGuest || canEditRecords)}
+                saving={update.isPending || descDraft.saving}
+                error={error}
+                onSave={() => void handleSave()}
+                onDiscard={() => void handleDiscard()}
+            />
         </div>
+        </PendingUploadsProvider>
     );
 }
 

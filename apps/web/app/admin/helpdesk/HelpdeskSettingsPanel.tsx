@@ -12,6 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { useFields } from '@/hooks/useFields';
 import { useHelpdeskSettings, useUpdateHelpdeskSettings } from '@/hooks/useHelpdesk';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -24,6 +25,11 @@ type Draft = Omit<HelpdeskSettings, 'sla'>;
 function draftOf(s: HelpdeskSettings): Draft {
     const { sla: _sla, ...rest } = s;
     return rest;
+}
+
+/** Lo editado, comparable: distinto de lo guardado = hay cambios. */
+function editedKey(draft: Draft, blocked: string): string {
+    return JSON.stringify([draft, blocked]);
 }
 
 /** Campos de la lista de estos tipos, para un select de mapeo. */
@@ -45,6 +51,7 @@ export function HelpdeskSettingsPanel({ listId }: { listId: number }): JSX.Eleme
     const toast = useToast();
     const [draft, setDraft] = useState<Draft | null>(null);
     const [blocked, setBlocked] = useState('');
+    const [savedKey, setSavedKey] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const loaded = settingsQ.data?.settings;
@@ -52,8 +59,12 @@ export function HelpdeskSettingsPanel({ listId }: { listId: number }): JSX.Eleme
         if (loaded && draft === null) {
             setDraft(draftOf(loaded));
             setBlocked(loaded.blocked_senders.join('\n'));
+            setSavedKey(editedKey(draftOf(loaded), loaded.blocked_senders.join('\n')));
         }
     }, [loaded, draft]);
+
+    // v0.1.525 — cambiar de sección o salir sin guardar pregunta.
+    useUnsavedChangesGuard(draft !== null && editedKey(draft, blocked) !== savedKey);
 
     const fields = useMemo(() => fieldsQ.data ?? [], [fieldsQ.data]);
     const statusField = useMemo(() => fields.find((f) => f.id === draft?.status_field_id) ?? null, [fields, draft?.status_field_id]);
@@ -84,6 +95,7 @@ export function HelpdeskSettingsPanel({ listId }: { listId: number }): JSX.Eleme
             onSuccess: (s) => {
                 setDraft(draftOf(s));
                 setBlocked(s.blocked_senders.join('\n'));
+                setSavedKey(editedKey(draftOf(s), s.blocked_senders.join('\n')));
                 toast.success(__('Mesa de ayuda guardada'));
             },
             onError: (err) => {

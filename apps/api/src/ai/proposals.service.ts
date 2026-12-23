@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { type AiProposal } from '@imagina-base/shared';
 import { AuditService } from '../audit/audit.service';
 import { ConversationsStore } from './conversations.store';
@@ -9,6 +9,7 @@ import { DataTools } from './tools/data-tools';
 import { StructureTools } from './tools/structure-tools';
 import { AiToolRegistry, type AiToolContext } from './tools/registry';
 import { can } from '../authz/can';
+import { missingCapability } from '../authz/capability-phrases';
 
 /**
  * Aplicar una propuesta del asistente (ADR-S21). Es el ÚNICO punto por el
@@ -48,11 +49,7 @@ export class ProposalsService {
             throw new ConflictException({ code: 'ai_proposal_applied', message: 'Esta propuesta ya se aplicó', data: { status: 409 } });
         }
         if (stored.capability && !can(ctx, stored.capability)) {
-            throw new ForbiddenException({
-                code: 'ai_proposal_forbidden',
-                message: `Tu rol no tiene permiso para aplicar esta propuesta (requiere ${stored.capability})`,
-                data: { status: 403 },
-            });
+            throw missingCapability([stored.capability], 'ai_proposal_forbidden');
         }
         const applier = this.registry?.applierFor(stored.kind) ?? (DataTools.KINDS.has(stored.kind)
             ? this.data

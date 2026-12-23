@@ -9,6 +9,7 @@ import { IconSquare } from '@/admin/lists/FolderBadge';
 import { Card } from '@/components/ui/card';
 import { __, sprintf } from '@/lib/i18n';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 
@@ -28,7 +29,7 @@ export function MyApprovalsTab({ query }: { query: UseQueryResult<MyApprovalsDto
             </p>
         );
     }
-    if (query.isError || !query.data) return <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las aprobaciones.')}</p>;
+    if (loadFailed(query) || !query.data) return <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las aprobaciones.')}</p>;
     const { pending, requested } = query.data;
     if (pending.length === 0 && requested.length === 0) {
         return (

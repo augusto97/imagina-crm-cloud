@@ -10,14 +10,21 @@ import { applyDocumentTitle } from '@/lib/favicon';
  */
 let appName: string | null = null;
 let section: string | null = null;
+/** v0.1.525 — la empresa: para una persona invitada, eso es lo que reconoce (no el nombre de la app). */
+let company: string | null = null;
 
 function paint(): void {
     if (typeof document === 'undefined') return;
-    applyDocumentTitle(appName, section);
+    applyDocumentTitle(company ?? appName, section);
 }
 
 export function setTitleAppName(name: string | null): void {
     appName = name;
+    paint();
+}
+
+export function setTitleCompany(name: string | null): void {
+    company = name;
     paint();
 }
 

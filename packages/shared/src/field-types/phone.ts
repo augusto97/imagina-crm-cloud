@@ -358,6 +358,73 @@ export function splitPhone(value: string): PhoneParts {
     return { country: best, dial: best.dial, national: digits.slice(best.dial.length) };
 }
 
+/**
+ * v0.1.525 — Cuántos dígitos lleva un número SIN indicativo en los países
+ * donde lo sabemos con certeza ([mínimo, máximo], celulares y fijos). Sirve
+ * para reconocer un número que ya venía con su indicativo pero sin el `+`
+ * («57 300 111 2233», «58 412 123 4567»): antes se le anteponía otro y quedaba
+ * `+57573001112233`, un teléfono que no existe y al que no sale ningún mensaje.
+ * Un país que no está aquí se comporta como siempre (no se adivina).
+ */
+const NATIONAL_LENGTHS: Readonly<Record<string, readonly [number, number]>> = {
+    CO: [10, 10], VE: [10, 10], MX: [10, 11], AR: [10, 11], CL: [9, 9], PE: [8, 9],
+    EC: [8, 9], BO: [8, 8], PY: [8, 9], UY: [8, 8], BR: [10, 11], PA: [7, 8],
+    CR: [8, 8], GT: [8, 8], SV: [8, 8], HN: [8, 8], NI: [8, 8], CU: [8, 8],
+    US: [10, 10], CA: [10, 10], ES: [9, 9], PT: [9, 9], FR: [9, 9], GB: [9, 10],
+};
+
+/** Territorios del plan norteamericano con prefijo de 4 dígitos (`1809`): 7 dígitos después del prefijo. */
+const isNanpTerritory = (c: CountryDialCode): boolean => c.dial.length === 4 && c.dial.startsWith('1');
+
+function nationalRange(iso2: string): readonly [number, number] | null {
+    const c = countryByIso2(iso2);
+    if (c !== null && isNanpTerritory(c)) return [7, 7];
+    return NATIONAL_LENGTHS[iso2.toUpperCase()] ?? null;
+}
+
+const fits = (n: number, r: readonly [number, number]): boolean => n >= r[0] && n <= r[1];
+
+/**
+ * Los dígitos COMPLETOS (indicativo + número) de un teléfono escrito sin `+`,
+ * o `null` si no hay certeza de que ya traía indicativo. Primero manda el país
+ * del campo: si el largo es el de un número local, es local.
+ */
+export function detectDialedDigits(digits: string, defaultCountry: string | null | undefined): string | null {
+    const home = countryByIso2(defaultCountry ?? null);
+    if (home === null) return null;
+    const range = nationalRange(home.iso2);
+    if (range === null) return null;
+    if (isNanpTerritory(home)) {
+        // «809 555 1234» o «1 809 555 1234» ya traen el área: sólo falta el 1.
+        if (digits.length === 10) return `1${digits}`;
+        if (digits.length === 11 && digits.startsWith('1')) return digits;
+    }
+    if (fits(digits.length, range)) return null;
+    if (digits.startsWith(home.dial) && fits(digits.length - home.dial.length, range)) return digits;
+    // Con MENOS dígitos de los que lleva es un número incompleto o un fijo
+    // viejo, no uno de otro país.
+    if (digits.length < range[0]) return null;
+    for (const iso2 of Object.keys(NATIONAL_LENGTHS)) {
+        const dial = dialCodeFor(iso2) as string;
+        if (digits.startsWith(dial) && fits(digits.length - dial.length, NATIONAL_LENGTHS[iso2]!)) return digits;
+    }
+    return null;
+}
+
+/**
+ * Por qué un teléfono guardado no puede ser real (le faltan o le sobran
+ * dígitos para su país), o `null` si parece bien o no lo sabemos. Lo usan las
+ * páginas públicas para pedirle a la persona que lo revise ANTES de enviar.
+ */
+export function phoneLengthIssue(value: string): string | null {
+    const { country, national } = splitPhone(value);
+    if (country === null) return null;
+    const range = nationalRange(country.iso2);
+    if (range === null || fits(national.length, range)) return null;
+    const count = range[0] === range[1] ? `${range[0]}` : `${range[0]} o ${range[1]}`;
+    return `Revisa el número: en ${country.name} son ${count} dígitos. Si es de otro país, empieza con + y su indicativo.`;
+}
+
 export type PhoneNormalization =
     | { ok: true; value: string }
     | { ok: false; error: string };
@@ -367,7 +434,8 @@ export type PhoneNormalization =
  * espacios, guiones, paréntesis y puntos se descartan, `00` inicial se
  * traduce a `+`, y un número SIN indicativo toma el del país configurado
  * en el campo (si el campo no configuró ninguno se guarda tal cual: mejor
- * conservar el dato del cliente que inventarle un país).
+ * conservar el dato del cliente que inventarle un país), salvo que se note que
+ * ya lo traía escrito sin el `+` (`detectDialedDigits`).
  */
 export function normalizePhone(raw: unknown, defaultCountry?: string | null): PhoneNormalization {
     if (typeof raw !== 'string' && typeof raw !== 'number') {
@@ -384,7 +452,11 @@ export function normalizePhone(raw: unknown, defaultCountry?: string | null): Ph
 
     if (hasPlus) {
         if (digits.length < MIN_DIGITS) return { ok: false, error: 'El teléfono es demasiado corto.' };
-        return { ok: true, value: `+${digits}` };
+        // Un indicativo puesto dos veces (`+57573001112233`, guardado así
+        // antes de v0.1.525) se arregla al volver a pasar por aquí.
+        const { country, national } = splitPhone(`+${digits}`);
+        const twice = country === null ? null : detectDialedDigits(national, country.iso2);
+        return { ok: true, value: `+${twice ?? digits}` };
     }
     const dial = dialCodeFor(defaultCountry ?? null);
     if (dial !== null) {
@@ -392,6 +464,8 @@ export function normalizePhone(raw: unknown, defaultCountry?: string | null): Ph
         // en formato internacional.
         const national = digits.replace(/^0+/, '');
         if (national.length < 4) return { ok: false, error: 'El teléfono es demasiado corto.' };
+        const complete = detectDialedDigits(national, defaultCountry);
+        if (complete !== null) return { ok: true, value: `+${complete}` };
         if (dial.length + national.length > MAX_DIGITS) {
             return { ok: false, error: 'El teléfono tiene demasiados dígitos.' };
         }

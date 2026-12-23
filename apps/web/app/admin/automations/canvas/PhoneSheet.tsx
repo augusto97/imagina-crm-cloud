@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { __ } from '@/lib/i18n';
 
 import './canvas.css';
@@ -103,26 +104,4 @@ export function PhoneSheet({
             </Dialog.Portal>
         </Dialog.Root>
     );
-}
-
-/** Lo que tapa el teclado del teléfono: lo que está fijo abajo no sube solo. */
-function useKeyboardHeight(active: boolean): number {
-    const [height, setHeight] = useState(0);
-    useEffect(() => {
-        const vv = window.visualViewport;
-        if (!vv || !active) return;
-        const measure = (): void => {
-            // Acercar con dos dedos también achica el área visible: eso no es el teclado.
-            const covered = vv.scale > 1.05 ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop);
-            setHeight(covered > 80 ? covered : 0);
-        };
-        measure();
-        vv.addEventListener('resize', measure);
-        vv.addEventListener('scroll', measure);
-        return () => {
-            vv.removeEventListener('resize', measure);
-            vv.removeEventListener('scroll', measure);
-        };
-    }, [active]);
-    return height;
 }

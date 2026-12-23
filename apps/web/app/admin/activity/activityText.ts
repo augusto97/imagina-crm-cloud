@@ -1,7 +1,9 @@
 import { formatDuration, formatPhone, readAgentActivity, type DurationFormat } from '@imagina-base/shared';
 import { formatFieldNumber } from '@/lib/fieldNumberFormat';
+import { daysFromToday } from '@/lib/calendarDay';
 import { __, sprintf } from '@/lib/i18n';
 import { formatDateStr, formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
+import { parseUtcDate } from '@/lib/utcDate';
 import type { FieldEntity } from '@/types/field';
 import type { ActivityEntity } from '@/types/activity';
 
@@ -559,7 +561,7 @@ export function changeSentence(change: FieldChange): {
 
 /** Fecha relativa corta ("hace 7 min", "ayer"); la exacta va en el title. */
 export function relativeTime(iso: string): string {
-    const t = new Date(iso.includes('Z') || iso.includes('+') ? iso : iso.replace(' ', 'T') + 'Z');
+    const t = parseUtcDate(iso);
     const ms = Date.now() - t.getTime();
     if (Number.isNaN(ms)) return '';
     const min = Math.round(ms / 60000);
@@ -567,7 +569,9 @@ export function relativeTime(iso: string): string {
     if (min < 60) return sprintf(/* translators: %d: minutes */ __('hace %d min'), min);
     const hours = Math.round(min / 60);
     if (hours < 24) return sprintf(/* translators: %d: hours */ __('hace %d h'), hours);
-    const days = Math.round(hours / 24);
+    // v0.1.525 — pasado un día se cuentan DÍAS del calendario: a la 1 de la
+    // mañana, lo de hace 30 horas no fue «ayer» sino anteayer.
+    const days = Math.max(1, -(daysFromToday(iso) ?? 0));
     if (days === 1) return __('ayer');
     if (days < 30) return sprintf(/* translators: %d: days */ __('hace %d días'), days);
     const months = Math.round(days / 30);

@@ -1,4 +1,7 @@
 import {
+    installZodEs,
+    zodErrorMap,
+    zodErrorSummary,
     type PressButtonResult,
     updateDataConsentSchema,
     type DataConsentRecordDto,
@@ -410,6 +413,7 @@ import {
     type View,
 } from '@imagina-base/shared';
 import { z } from 'zod';
+import { appFetch, failureText, readJson } from '@/lib/http';
 import { createSseParser } from '@/lib/sse';
 
 /**
@@ -439,6 +443,20 @@ export class CloudApiError extends Error {
         super(message);
         this.name = 'CloudApiError';
     }
+}
+
+installZodEs();
+
+/**
+ * v0.1.525 — Revisa lo que se va a enviar con el mismo esquema del servidor y,
+ * si algo no va, lo dice como lo diría el servidor. Antes lanzaba el error
+ * crudo de Zod: «Crea tu cuenta» respondía «Error inesperado» con una
+ * contraseña corta y Miembros mostraba el JSON en inglés.
+ */
+function valid<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
+    const r = schema.safeParse(input);
+    if (r.success) return r.data as z.output<S>;
+    throw new CloudApiError(zodErrorSummary(r.error), 400, 'validation_failed', zodErrorMap(r.error));
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -479,7 +497,7 @@ export class CloudClient {
     }
     register(input: RegisterInput): Promise<AuthSession> {
         return this.request('POST', '/auth/register', {
-            body: registerInputSchema.parse(input),
+            body: valid(registerInputSchema, input),
             schema: authSessionSchema,
         });
     }
@@ -489,14 +507,14 @@ export class CloudClient {
      */
     login(input: LoginInput): Promise<LoginResponse> {
         return this.request('POST', '/auth/login', {
-            body: loginInputSchema.parse(input),
+            body: valid(loginInputSchema, input),
             schema: loginResponseSchema,
         });
     }
     /** Segundo paso del login: código de la app o de respaldo. */
     loginTwoFactor(input: VerifyTwoFactorInput): Promise<AuthSession> {
         return this.request('POST', '/auth/login/2fa', {
-            body: verifyTwoFactorSchema.parse(input),
+            body: valid(verifyTwoFactorSchema, input),
             schema: authSessionSchema,
         });
     }
@@ -514,7 +532,7 @@ export class CloudClient {
     // --- seguridad de la cuenta (v0.1.116) ---
     changePassword(input: ChangePasswordInput): Promise<ChangePasswordResult> {
         return this.request('POST', '/auth/change-password', {
-            body: changePasswordSchema.parse(input),
+            body: valid(changePasswordSchema, input),
             schema: changePasswordResultSchema,
         });
     }
@@ -527,7 +545,7 @@ export class CloudClient {
     /** SEC-46 — cerrar las demás sesiones pide la contraseña. */
     revokeOtherSessions(password: string): Promise<{ revoked_sessions: number }> {
         return this.request('DELETE', '/auth/sessions', {
-            body: confirmPasswordSchema.parse({ password }),
+            body: valid(confirmPasswordSchema, { password }),
             schema: z.object({ revoked_sessions: z.number() }),
         });
     }
@@ -545,7 +563,7 @@ export class CloudClient {
     }
     deleteAccount(password: string): Promise<void> {
         return this.request('POST', '/me/delete-account', {
-            body: deleteAccountSchema.parse({ password }),
+            body: valid(deleteAccountSchema, { password }),
         });
     }
 
@@ -558,25 +576,25 @@ export class CloudClient {
     /** SEC-46 — empezar el alta, activarla y pedir códigos nuevos piden la contraseña. */
     setupTwoFactor(password: string): Promise<TotpSetup> {
         return this.request('POST', '/auth/2fa/setup', {
-            body: confirmPasswordSchema.parse({ password }),
+            body: valid(confirmPasswordSchema, { password }),
             schema: totpSetupSchema,
         });
     }
     enableTwoFactor(code: string, password: string): Promise<BackupCodes> {
         return this.request('POST', '/auth/2fa/enable', {
-            body: enableTwoFactorSchema.parse({ code, password }),
+            body: valid(enableTwoFactorSchema, { code, password }),
             schema: backupCodesSchema,
         });
     }
     regenerateBackupCodes(password: string): Promise<BackupCodes> {
         return this.request('POST', '/auth/2fa/backup-codes', {
-            body: confirmPasswordSchema.parse({ password }),
+            body: valid(confirmPasswordSchema, { password }),
             schema: backupCodesSchema,
         });
     }
     disableTwoFactor(password: string): Promise<void> {
         return this.request('POST', '/auth/2fa/disable', {
-            body: disableTwoFactorSchema.parse({ password }),
+            body: valid(disableTwoFactorSchema, { password }),
         });
     }
     me(): Promise<AuthSession> {
@@ -602,11 +620,11 @@ export class CloudClient {
         return this.request('GET', `/lists/${idOrSlug}`, { schema: listSchema });
     }
     createList(input: CreateListInput): Promise<List> {
-        return this.request('POST', '/lists', { body: createListSchema.parse(input), schema: listSchema });
+        return this.request('POST', '/lists', { body: valid(createListSchema, input), schema: listSchema });
     }
     updateList(idOrSlug: string | number, patch: UpdateListInput): Promise<List> {
         return this.request('PATCH', `/lists/${idOrSlug}`, {
-            body: updateListSchema.parse(patch),
+            body: valid(updateListSchema, patch),
             schema: listSchema,
         });
     }
@@ -620,13 +638,13 @@ export class CloudClient {
     }
     createField(list: string | number, input: CreateFieldInput): Promise<Field> {
         return this.request('POST', `/lists/${list}/fields`, {
-            body: createFieldSchema.parse(input),
+            body: valid(createFieldSchema, input),
             schema: fieldSchema,
         });
     }
     updateField(list: string | number, field: string | number, patch: UpdateFieldInput): Promise<Field> {
         return this.request('PATCH', `/lists/${list}/fields/${field}`, {
-            body: updateFieldSchema.parse(patch),
+            body: valid(updateFieldSchema, patch),
             schema: fieldSchema,
         });
     }
@@ -651,13 +669,13 @@ export class CloudClient {
     }
     createRecord(list: string | number, input: CreateRecordInput): Promise<RecordDto> {
         return this.request('POST', `/lists/${list}/records`, {
-            body: createRecordSchema.parse(input),
+            body: valid(createRecordSchema, input),
             schema: recordSchema,
         });
     }
     updateRecord(list: string | number, id: number, input: UpdateRecordInput): Promise<RecordDto> {
         return this.request('PATCH', `/lists/${list}/records/${id}`, {
-            body: updateRecordSchema.parse(input),
+            body: valid(updateRecordSchema, input),
             schema: recordSchema,
         });
     }
@@ -671,13 +689,13 @@ export class CloudClient {
     }
     createView(list: string | number, input: CreateViewInput): Promise<View> {
         return this.request('POST', `/lists/${list}/views`, {
-            body: createViewSchema.parse(input),
+            body: valid(createViewSchema, input),
             schema: viewSchema,
         });
     }
     updateView(list: string | number, id: number, patch: UpdateViewInput): Promise<View> {
         return this.request('PATCH', `/lists/${list}/views/${id}`, {
-            body: updateViewSchema.parse(patch),
+            body: valid(updateViewSchema, patch),
             schema: viewSchema,
         });
     }
@@ -703,7 +721,7 @@ export class CloudClient {
     }
     createComment(list: string | number, recordId: number, input: CreateCommentInput): Promise<CommentDto> {
         return this.request('POST', `/lists/${list}/records/${recordId}/comments`, {
-            body: createCommentSchema.parse(input),
+            body: valid(createCommentSchema, input),
             schema: commentSchema,
         });
     }
@@ -714,7 +732,7 @@ export class CloudClient {
         patch: UpdateCommentInput,
     ): Promise<CommentDto> {
         return this.request('PATCH', `/lists/${list}/records/${recordId}/comments/${id}`, {
-            body: updateCommentSchema.parse(patch),
+            body: valid(updateCommentSchema, patch),
             schema: commentSchema,
         });
     }
@@ -745,13 +763,13 @@ export class CloudClient {
     }
     createAutomation(list: string | number, input: CreateAutomationInput): Promise<Automation> {
         return this.request('POST', `/lists/${list}/automations`, {
-            body: createAutomationSchema.parse(input),
+            body: valid(createAutomationSchema, input),
             schema: automationSchema,
         });
     }
     updateAutomation(list: string | number, id: number, patch: UpdateAutomationInput): Promise<Automation> {
         return this.request('PATCH', `/lists/${list}/automations/${id}`, {
-            body: updateAutomationSchema.parse(patch),
+            body: valid(updateAutomationSchema, patch),
             schema: automationSchema,
         });
     }
@@ -774,13 +792,13 @@ export class CloudClient {
     }
     addMember(input: AddMemberInput): Promise<AddMemberResult> {
         return this.request('POST', '/workspaces/current/members', {
-            body: addMemberSchema.parse(input),
+            body: valid(addMemberSchema, input),
             schema: addMemberResultSchema,
         });
     }
     updateMemberRole(userId: number, input: UpdateMemberRoleInput): Promise<WorkspaceMember> {
         return this.request('PATCH', `/workspaces/current/members/${userId}`, {
-            body: updateMemberRoleSchema.parse(input),
+            body: valid(updateMemberRoleSchema, input),
             schema: workspaceMemberSchema,
         });
     }
@@ -805,7 +823,7 @@ export class CloudClient {
     }
     updateBranding(patch: UpdateBrandingInput): Promise<BrandingResponse> {
         return this.request('PATCH', '/workspaces/current/branding', {
-            body: updateBrandingSchema.parse(patch),
+            body: valid(updateBrandingSchema, patch),
             schema: brandingResponseSchema,
         });
     }
@@ -816,7 +834,7 @@ export class CloudClient {
     }
     updateTenantFormat(patch: UpdateTenantFormatInput): Promise<TenantFormat> {
         return this.request('PATCH', '/workspaces/current/format', {
-            body: updateTenantFormatSchema.parse(patch),
+            body: valid(updateTenantFormatSchema, patch),
             schema: tenantFormatSchema,
         });
     }
@@ -878,7 +896,7 @@ export class CloudClient {
     }
     tenantSmtpSet(input: SmtpConfig): Promise<SmtpConfigPublic> {
         return this.request('PATCH', '/workspaces/current/smtp', {
-            body: smtpConfigSchema.parse(input),
+            body: valid(smtpConfigSchema, input),
             schema: smtpConfigPublicSchema,
         });
     }
@@ -897,7 +915,7 @@ export class CloudClient {
      */
     tenantSmtpDiagnose(input: SmtpDiagnoseInput): Promise<SmtpDiagnostic> {
         return this.request('POST', '/workspaces/current/smtp/diagnose', {
-            body: smtpDiagnoseInputSchema.parse(input),
+            body: valid(smtpDiagnoseInputSchema, input),
             schema: smtpDiagnosticSchema,
         });
     }
@@ -909,7 +927,7 @@ export class CloudClient {
     }
     captchaKeysSet(scope: 'tenant' | 'platform', input: CaptchaKeysInput): Promise<CaptchaKeysStatus> {
         return this.request('PUT', scope === 'tenant' ? '/workspaces/current/captcha' : '/system/captcha', {
-            body: captchaKeysInputSchema.parse(input),
+            body: valid(captchaKeysInputSchema, input),
             schema: captchaKeysStatusSchema,
         });
     }
@@ -946,7 +964,7 @@ export class CloudClient {
     /** Configura el dominio propio (sólo admin; 400 `domain_reserved` / 409 `domain_taken`). */
     tenantDomainSet(input: CustomDomainInput, kind: DomainKind = 'app'): Promise<TenantDomain> {
         return this.request('PATCH', this.domainPath(kind), {
-            body: customDomainInputSchema.parse(input),
+            body: valid(customDomainInputSchema, input),
             schema: tenantDomainSchema,
         });
     }
@@ -970,7 +988,7 @@ export class CloudClient {
         return this.request('GET', `/shops/${shopId}/domain`, { schema: tenantDomainSchema });
     }
     shopDomainSet(shopId: number, input: CustomDomainInput): Promise<TenantDomain> {
-        return this.request('PATCH', `/shops/${shopId}/domain`, { body: customDomainInputSchema.parse(input), schema: tenantDomainSchema });
+        return this.request('PATCH', `/shops/${shopId}/domain`, { body: valid(customDomainInputSchema, input), schema: tenantDomainSchema });
     }
     shopDomainClear(shopId: number): Promise<TenantDomain> {
         return this.request('DELETE', `/shops/${shopId}/domain`, { schema: tenantDomainSchema });
@@ -992,13 +1010,13 @@ export class CloudClient {
         if (tenantId !== null && tenantId !== undefined) headers['X-Tenant-Id'] = String(tenantId);
         const form = new FormData();
         form.append('file', file);
-        const response = await fetch(`${this.baseUrl}/files`, {
+        const response = await appFetch(`${this.baseUrl}/files`, {
             method: 'POST',
             headers,
             credentials: 'include',
             body: form,
         });
-        const payload: unknown = await response.json().catch(() => null);
+        const payload: unknown = await readJson(response);
         if (!response.ok) throw toApiError(payload, response.status);
         return z.object({ id: z.number().int().positive() }).parse(payload);
     }
@@ -1451,13 +1469,13 @@ export class CloudClient {
         const headers: Record<string, string> = { 'Content-Type': 'application/json', ...this.getExtraHeaders() };
         const tenantId = this.getTenantId();
         if (tenantId !== null && tenantId !== undefined) headers['X-Tenant-Id'] = String(tenantId);
-        const res = await fetch(buildUrl(this.baseUrl, `/lists/${list}/labels`), {
+        const res = await appFetch(buildUrl(this.baseUrl, `/lists/${list}/labels`), {
             method: 'POST',
             headers,
             credentials: 'include',
             body: JSON.stringify(input),
         });
-        if (!res.ok) throw toApiError(await res.json().catch(() => null), res.status);
+        if (!res.ok) throw toApiError(await readJson(res), res.status);
         const cd = res.headers.get('content-disposition') ?? '';
         const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
         const plain = /filename="?([^";]+)"?/i.exec(cd)?.[1];
@@ -1565,7 +1583,7 @@ export class CloudClient {
     }
     aiSettingsSet(input: UpdateTenantAiSettingsInput): Promise<TenantAiSettings> {
         return this.request('PATCH', '/ai/settings', {
-            body: updateTenantAiSettingsSchema.parse(input),
+            body: valid(updateTenantAiSettingsSchema, input),
             schema: tenantAiSettingsSchema,
         });
     }
@@ -1580,7 +1598,7 @@ export class CloudClient {
         const headers: Record<string, string> = { Accept: 'text/event-stream', 'Content-Type': 'application/json' };
         const tenantId = this.getTenantId();
         if (tenantId !== null && tenantId !== undefined) headers['X-Tenant-Id'] = String(tenantId);
-        const response = await fetch(`${this.baseUrl}/ai/chat`, {
+        const response = await appFetch(`${this.baseUrl}/ai/chat`, {
             method: 'POST',
             headers,
             credentials: 'include',
@@ -1588,7 +1606,7 @@ export class CloudClient {
             signal,
         });
         if (!response.ok || !response.body) {
-            const payload: unknown = await response.json().catch(() => null);
+            const payload: unknown = await readJson(response);
             throw toApiError(payload, response.status);
         }
         const reader = response.body.getReader();
@@ -1617,7 +1635,7 @@ export class CloudClient {
         return this.unwrap(this.request('GET', '/me/tokens', { schema: dataArray(personalTokenSchema) }));
     }
     createPersonalToken(input: Omit<CreatePersonalTokenInput, 'use'> & { use?: CreatePersonalTokenInput['use'] }): Promise<CreatedPersonalToken> {
-        return this.request('POST', '/me/tokens', { body: createPersonalTokenSchema.parse(input), schema: createdPersonalTokenSchema });
+        return this.request('POST', '/me/tokens', { body: valid(createPersonalTokenSchema, input), schema: createdPersonalTokenSchema });
     }
     revokePersonalToken(id: number): Promise<PersonalToken> {
         return this.request('DELETE', `/me/tokens/${id}`, { schema: personalTokenSchema });
@@ -1671,7 +1689,7 @@ export class CloudClient {
         return this.request('GET', `/oauth/authorize/${encodeURIComponent(id)}`, { schema: oauthAuthorizationRequestSchema });
     }
     oauthApprove(id: string, input: OauthApproveInput): Promise<OauthDecision> {
-        return this.request('POST', `/oauth/authorize/${encodeURIComponent(id)}/approve`, { body: oauthApproveInputSchema.parse(input), schema: oauthDecisionSchema });
+        return this.request('POST', `/oauth/authorize/${encodeURIComponent(id)}/approve`, { body: valid(oauthApproveInputSchema, input), schema: oauthDecisionSchema });
     }
     oauthDeny(id: string): Promise<OauthDecision> {
         return this.request('POST', `/oauth/authorize/${encodeURIComponent(id)}/deny`, { schema: oauthDecisionSchema });
@@ -1683,7 +1701,7 @@ export class CloudClient {
     }
     platformAiSet(input: UpdatePlatformAiSettingsInput): Promise<PlatformAiSettings> {
         return this.request('PATCH', '/platform/ai', {
-            body: updatePlatformAiSettingsSchema.parse(input),
+            body: valid(updatePlatformAiSettingsSchema, input),
             schema: platformAiSettingsSchema,
         });
     }
@@ -1732,7 +1750,7 @@ export class CloudClient {
     }
     backupsSetSettings(patch: UpdateBackupsSettingsInput): Promise<BackupsSettings> {
         return this.request('PATCH', '/system/backups/settings', {
-            body: updateBackupsSettingsSchema.parse(patch),
+            body: valid(updateBackupsSettingsSchema, patch),
             schema: backupsSettingsSchema,
         });
     }
@@ -1754,7 +1772,7 @@ export class CloudClient {
         return this.request('GET', '/system/backups/drive', { schema: backupDriveStatusSchema });
     }
     backupDriveUpdate(patch: UpdateBackupDriveInput): Promise<BackupDriveStatus> {
-        return this.request('PATCH', '/system/backups/drive', { body: updateBackupDriveSchema.parse(patch), schema: backupDriveStatusSchema });
+        return this.request('PATCH', '/system/backups/drive', { body: valid(updateBackupDriveSchema, patch), schema: backupDriveStatusSchema });
     }
     backupDriveConnect(): Promise<DriveConnectPoll> {
         return this.request('POST', '/system/backups/drive/connect', { schema: driveConnectPollSchema });
@@ -1854,13 +1872,13 @@ export class CloudClient {
     async transferUpload(file: File): Promise<{ file: string }> {
         const form = new FormData();
         form.append('file', file);
-        const response = await fetch(`${this.baseUrl}/platform/transfers/upload`, {
+        const response = await appFetch(`${this.baseUrl}/platform/transfers/upload`, {
             method: 'POST',
             headers: { Accept: 'application/json' },
             credentials: 'include',
             body: form,
         });
-        const payload: unknown = await response.json().catch(() => null);
+        const payload: unknown = await readJson(response);
         if (!response.ok) throw toApiError(payload, response.status);
         return z.object({ file: z.string() }).parse(payload);
     }
@@ -1870,7 +1888,7 @@ export class CloudClient {
         return this.request('GET', '/system/smtp', { schema: smtpConfigPublicSchema });
     }
     smtpSet(input: SmtpConfig): Promise<void> {
-        return this.request('PUT', '/system/smtp', { body: smtpConfigSchema.parse(input) });
+        return this.request('PUT', '/system/smtp', { body: valid(smtpConfigSchema, input) });
     }
     smtpTest(to: string): Promise<void> {
         return this.request('POST', '/system/smtp/test', { body: { to } });
@@ -1962,7 +1980,7 @@ export class CloudClient {
     }
     createCheckout(input: CreateCheckoutInput): Promise<CheckoutResult> {
         return this.request('POST', '/billing/checkout', {
-            body: createCheckoutSchema.parse(input),
+            body: valid(createCheckoutSchema, input),
             schema: checkoutResultSchema,
         });
     }
@@ -1978,7 +1996,7 @@ export class CloudClient {
     }
     platformPaymentsUpdate(input: UpdatePlatformPaymentsInput): Promise<PlatformPaymentsView> {
         return this.request('PATCH', '/platform/payments', {
-            body: updatePlatformPaymentsSchema.parse(input),
+            body: valid(updatePlatformPaymentsSchema, input),
             schema: platformPaymentsViewSchema,
         });
     }
@@ -1996,7 +2014,7 @@ export class CloudClient {
     }
     importRows(list: string | number, input: ImportRowsInput): Promise<ImportResult> {
         return this.request('POST', `/lists/${list}/import`, {
-            body: importRowsSchema.parse(input),
+            body: valid(importRowsSchema, input),
             schema: importResultSchema,
         });
     }
@@ -2004,14 +2022,14 @@ export class CloudClient {
     // --- portal ---
     issueMagicLink(list: string | number, input: IssueMagicLinkInput): Promise<MagicLinkResult> {
         return this.request('POST', `/lists/${list}/portal/magic-link`, {
-            body: issueMagicLinkSchema.parse(input),
+            body: valid(issueMagicLinkSchema, input),
             schema: magicLinkResultSchema,
         });
     }
     /** Portal público: canjea el token de un solo uso y abre la sesión client. */
     consumePortal(token: string): Promise<void> {
         return this.request('POST', '/portal/consume', {
-            body: consumeMagicLinkSchema.parse({ token }),
+            body: valid(consumeMagicLinkSchema, { token }),
         });
     }
     /**
@@ -2020,7 +2038,7 @@ export class CloudClient {
      */
     portalRequestAccess(email: string, empresa?: string | null): Promise<void> {
         return this.request('POST', '/portal/request-access', {
-            body: portalRequestAccessSchema.parse({ email, ...(empresa ? { empresa } : {}) }),
+            body: valid(portalRequestAccessSchema, { email, ...(empresa ? { empresa } : {}) }),
         });
     }
     /**
@@ -2064,7 +2082,7 @@ export class CloudClient {
     }
     dataConsentSet(input: UpdateDataConsentInput): Promise<DataConsentState> {
         return this.request('PUT', '/workspaces/current/data-consent', {
-            body: updateDataConsentSchema.parse(input),
+            body: valid(updateDataConsentSchema, input),
             schema: z.custom<DataConsentState>(),
         });
     }
@@ -2085,11 +2103,11 @@ export class CloudClient {
         const headers: Record<string, string> = { ...this.getExtraHeaders() };
         const tenantId = this.getTenantId();
         if (tenantId !== null && tenantId !== undefined) headers['X-Tenant-Id'] = String(tenantId);
-        const res = await fetch(buildUrl(this.baseUrl, '/workspaces/current/data-consent/records/export', query), {
+        const res = await appFetch(buildUrl(this.baseUrl, '/workspaces/current/data-consent/records/export', query), {
             headers,
             credentials: 'include',
         });
-        if (!res.ok) throw toApiError(await res.json().catch(() => null), res.status);
+        if (!res.ok) throw toApiError(await readJson(res), res.status);
         const filename = /filename="?([^";]+)"?/i.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'autorizaciones-datos.csv';
         return { blob: await res.blob(), filename };
     }
@@ -2193,7 +2211,7 @@ export class CloudClient {
         if (tenantId !== null && tenantId !== undefined) headers['X-Tenant-Id'] = String(tenantId);
         if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
 
-        const response = await fetch(buildUrl(this.baseUrl, path, opts.query), {
+        const response = await appFetch(buildUrl(this.baseUrl, path, opts.query), {
             method,
             headers,
             credentials: 'include',
@@ -2204,7 +2222,7 @@ export class CloudClient {
             return undefined;
         }
 
-        const payload: unknown = await response.json().catch(() => null);
+        const payload: unknown = await readJson(response);
         if (!response.ok) {
             throw toApiError(payload, response.status);
         }
@@ -2231,11 +2249,11 @@ function toApiError(payload: unknown, status: number): CloudApiError {
     const parsed = apiErrorSchema.safeParse(payload);
     if (parsed.success) {
         return new CloudApiError(
-            parsed.data.message,
+            failureText(parsed.data.data.status, parsed.data),
             parsed.data.data.status,
             parsed.data.code,
             parsed.data.data.errors ?? {},
         );
     }
-    return new CloudApiError('Error de red o respuesta inesperada', status, 'network_error');
+    return new CloudApiError(failureText(status, null), status, 'network_error');
 }

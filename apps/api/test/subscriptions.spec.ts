@@ -537,6 +537,33 @@ describe('Suscripciones de las empresas — Mercado Pago (v0.1.367)', () => {
         await expect(subs.createForRecord(tenantId, admin, c.slug, c.recordId, { plan_id: p.id, payer_email: 'otro@x.test' })).rejects.toThrow(/ya tiene una suscripción/);
     });
 
+    it('v0.1.525 — quien no ve el nombre ni el correo no los recibe en la ficha, en la lista ni en el resumen de suscripciones', async () => {
+        fakeMercadoPago();
+        const connId = await connectMp();
+        const p = await plan(connId);
+        const c = await seedClient();
+        await subs.setupFields(tenantId, admin, c.slug);
+        await subs.createForRecord(tenantId, admin, c.slug, c.recordId, { plan_id: p.id, payer_email: 'otro@correo.test' });
+        await listsService.updatePermissions(tenantId, c.slug, {
+            permissions: { manager: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: ['nombre', 'correo'] } },
+        });
+        const [jefa] = await pg.db.insert(users).values({ email: 'jefa@acme.test', passwordHash: 'x', name: 'Eva' }).returning();
+        const manager = { userId: jefa!.id, role: 'manager' as const };
+
+        const panel = await subs.recordSubscriptions(tenantId, manager, c.slug, c.recordId);
+        expect(JSON.stringify(panel.suggested)).not.toMatch(/Panader/);
+        expect(panel.suggested.payer_email).toBeNull();
+        // Quien conectó la cuenta la administra aunque no sea admin.
+        await withTenant(pg.db, tenantId, (tx) => tx.update(connections).set({ visibility: 'private', ownerUserId: manager.userId }).where(eq(connections.id, connId)));
+        const seen = JSON.stringify([await subs.overview(tenantId, manager, connId), await subs.listForList(tenantId, manager, c.slug)]);
+        expect(seen).not.toContain('Panadería Sol');
+        // En su lugar, el nombre de la propia suscripción.
+        expect(seen).toContain('"record_title":"Mantenimiento mensual"');
+        // Quien sí ve la columna recibe lo de siempre.
+        expect(JSON.stringify(await subs.overview(tenantId, { ...manager, role: 'admin' }, connId))).toContain('Panadería Sol');
+        expect(JSON.stringify(await subs.listForList(tenantId, admin, c.slug))).toContain('Panadería Sol');
+    });
+
     it('un cobro rechazado: reintentando, después en mora, y vencida pasados los días de gracia (con «cancelar al vencer»)', async () => {
         const mp = fakeMercadoPago();
         const connId = await connectMp();

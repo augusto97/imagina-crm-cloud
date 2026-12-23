@@ -6,15 +6,16 @@ import type { FieldEntity } from '@/types/field';
 import type { ListSummary } from '@/types/list';
 import type { RecordEntity } from '@/types/record';
 
-import { RecordLayoutView } from './RecordLayoutView';
+import type { SaveState } from '../saveQueue';
+import { RecordLayoutView, type RecordSaveControl } from './RecordLayoutView';
 
 export interface DrawerDesignedBodyProps {
     list: ListSummary;
     record: RecordEntity;
     fields: FieldEntity[];
     previewTemplate?: AutoLayoutFlavor;
-    onSavingChange: (saving: boolean) => void;
-    flushRef: MutableRefObject<(() => Promise<void>) | null>;
+    onSaveStateChange: (state: SaveState) => void;
+    saveRef: MutableRefObject<RecordSaveControl | null>;
     onConversationInLayout: (has: boolean) => void;
     onOpenRecord?: (id: number) => void;
     onDelete: () => void;
@@ -42,8 +43,8 @@ export default function DrawerDesignedBody(props: DrawerDesignedBodyProps): JSX.
             onDelete={props.onDelete}
             deleting={props.deleting}
             previewTemplate={props.previewTemplate}
-            onSavingChange={props.onSavingChange}
-            flushRef={props.flushRef}
+            onSaveStateChange={props.onSaveStateChange}
+            saveRef={props.saveRef}
             onConversationInLayout={props.onConversationInLayout}
             onOpenRecord={props.onOpenRecord}
         />

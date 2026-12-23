@@ -40,6 +40,7 @@ import {
 } from '@imagina-base/shared';
 import { randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { SerializeByKey } from '../common/serialize-by-key';
 import { ActivityService, computeDiff } from '../activity/activity.service';
 import { AuditService } from '../audit/audit.service';
 import { AutomationDispatcher } from '../automations/automation-dispatcher.service';
@@ -53,7 +54,7 @@ import { collectionHooks, connections, fields, lists, paymentLinks, records, ten
 import { parseTenantTimeZone } from '../tenancy/tenant-time-zone.service';
 import { IncidentHub } from '../incidents/incident-hub';
 import { FieldsService } from '../fields/fields.service';
-import { listRowInScope } from '../lists/list-acl';
+import { hiddenFieldsFor, listRowInScope } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { RecordsRepository } from '../records/records.repository';
@@ -246,6 +247,9 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
     private subscriptionSink: SubscriptionNoticeSink | null = null;
     /** v0.1.372 — La API de PayPal con el token de cada empresa en memoria. */
     readonly paypal = new PaypalClient(() => this.bases);
+
+    /** v0.1.525 — preparar columnas y listas de a uno por lista (dos clics no duplican). */
+    private readonly columnsInOrder = new SerializeByKey();
 
     constructor(
         private readonly tenantDb: TenantDb,
@@ -779,7 +783,7 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
             .from(collectionHooks)
             .where(eq(collectionHooks.connectionId, connectionId))
             .limit(1);
-        return this.tenantDb.withTenant(tenantId, async (tx) => {
+        const { conn, rows, totals } = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const [conn] = await tx
                 .select({
                     id: connections.id,
@@ -793,7 +797,7 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
                 .where(and(eq(connections.tenantId, tenantId), eq(connections.id, connectionId)))
                 .limit(1);
             const rows = await tx
-                .select({ link: paymentLinks, listName: lists.name, listSlug: lists.slug, listSettings: lists.settings, data: records.data })
+                .select({ link: paymentLinks, listName: lists.name, listSlug: lists.slug, listSettings: lists.settings, data: records.data, createdBy: records.createdBy })
                 .from(paymentLinks)
                 .innerJoin(lists, eq(lists.id, paymentLinks.listId))
                 .innerJoin(records, eq(records.id, paymentLinks.recordId))
@@ -808,58 +812,38 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
                 })
                 .from(paymentLinks)
                 .where(and(eq(paymentLinks.tenantId, tenantId), eq(paymentLinks.connectionId, connectionId)));
-            const listIds = [...new Set(rows.map((r) => r.link.listId))];
-            const titleFields = await this.titleFieldsFor(tx, tenantId, listIds, rows);
-            const links: PaymentLinkRow[] = rows.map((r) => ({
-                ...toDto(r.link, conn?.name ?? null),
-                list_name: r.listName,
-                list_slug: r.listSlug,
-                record_title: recordTitle(titleFields.get(r.link.listId) ?? null, r.data, r.link.recordId),
-            }));
-            const secrets = (conn?.secrets ?? {}) as Record<string, unknown>;
-            return {
-                connection: toConnection({
-                    id: connectionId,
-                    name: conn?.name ?? editable.name,
-                    provider,
-                    config: (conn?.config ?? {}) as Record<string, unknown>,
-                    visibility: conn?.visibility,
-                }),
-                hook_url: hookUrl,
-                hook_needs_setup: provider === 'wompi' || (provider === 'paypal' && !paypalHook?.id),
-                hook_auto: provider === 'paypal' && !!paypalHook?.id,
-                hook_error: provider === 'paypal' ? (paypalHook?.error ?? null) : null,
-                events_secret_set: typeof secrets.signing_secret === 'string' && secrets.signing_secret !== '',
-                last_hook_at: hook?.lastHookAt ? hook.lastHookAt.toISOString() : null,
-                links,
-                totals: {
-                    pending: Number(totals?.pending ?? 0),
-                    approved: Number(totals?.approved ?? 0),
-                    approved_amount: Number(totals?.approvedAmount ?? 0),
-                },
-            };
+            return { conn, rows, totals };
         });
-    }
-
-    private async titleFieldsFor(
-        tx: Tx,
-        tenantId: number,
-        listIds: number[],
-        rows: Array<{ link: { listId: number }; listSettings: Record<string, unknown> }>,
-    ): Promise<Map<number, number | null>> {
-        const out = new Map<number, number | null>();
-        if (listIds.length === 0) return out;
-        const fieldRows = await tx
-            .select({ id: fields.id, type: fields.type, listId: fields.listId })
-            .from(fields)
-            .where(and(eq(fields.tenantId, tenantId), inArray(fields.listId, listIds)))
-            .orderBy(asc(fields.position), asc(fields.id));
-        for (const listId of listIds) {
-            const settings = rows.find((r) => r.link.listId === listId)?.listSettings ?? {};
-            const own = fieldRows.filter((f) => f.listId === listId).map((f) => ({ id: f.id, type: f.type as FieldType }));
-            out.set(listId, resolveTitleFieldId(own, settings));
-        }
-        return out;
+        // v0.1.525 — el título como lo ve quien abre el panel (sin sus campos ocultos).
+        const titleOf = await this.fieldsService?.titleReaderFor(tenantId, actor, rows.map((r) => ({ id: r.link.listId, settings: r.listSettings })));
+        const links: PaymentLinkRow[] = rows.map((r) => ({
+            ...toDto(r.link, conn?.name ?? null),
+            list_name: r.listName,
+            list_slug: r.listSlug,
+            record_title: titleOf?.(r.link.listId, { id: r.link.recordId, createdBy: r.createdBy, data: r.data }) ?? `Registro #${r.link.recordId}`,
+        }));
+        const secrets = (conn?.secrets ?? {}) as Record<string, unknown>;
+        return {
+            connection: toConnection({
+                id: connectionId,
+                name: conn?.name ?? editable.name,
+                provider,
+                config: (conn?.config ?? {}) as Record<string, unknown>,
+                visibility: conn?.visibility,
+            }),
+            hook_url: hookUrl,
+            hook_needs_setup: provider === 'wompi' || (provider === 'paypal' && !paypalHook?.id),
+            hook_auto: provider === 'paypal' && !!paypalHook?.id,
+            hook_error: provider === 'paypal' ? (paypalHook?.error ?? null) : null,
+            events_secret_set: typeof secrets.signing_secret === 'string' && secrets.signing_secret !== '',
+            last_hook_at: hook?.lastHookAt ? hook.lastHookAt.toISOString() : null,
+            links,
+            totals: {
+                pending: Number(totals?.pending ?? 0),
+                approved: Number(totals?.approved ?? 0),
+                approved_amount: Number(totals?.approvedAmount ?? 0),
+            },
+        };
     }
 
     // ── Panel del registro ──────────────────────────────────────────────
@@ -868,6 +852,8 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const ctx = await this.reachable(tenantId, list, recordId, actor, 'view');
         const conns = await this.connectionsFor(tenantId, actor);
+        // v0.1.525 — lo que quien cobra no ve no se le sugiere (ni en el concepto ni en el monto).
+        const hidden = await this.hiddenSlugs(tenantId, list, actor);
         return this.tenantDb.withTenant(tenantId, async (tx) => {
             const rows = await tx
                 .select({ link: paymentLinks, connName: connections.name })
@@ -899,7 +885,7 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
                 connections: conns,
                 fields: hasAny ? mapped : null,
                 can_setup: can(actor, 'manage_fields'),
-                suggested: suggestFrom(fieldRows, list.settings, ctx.data, recordId),
+                suggested: suggestFrom(fieldRows.filter((f) => !hidden.has(f.slug)), list.settings, ctx.data, recordId),
             };
         });
     }
@@ -1924,12 +1910,16 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
      */
     async setupFields(tenantId: number, actor: CollectionActor, listIdOrSlug: string): Promise<CollectionFields> {
         if (!this.fieldsService) throw new Error('FieldsService no disponible');
-        const list = await this.lists.get(tenantId, listIdOrSlug);
-        const current = await this.fieldsService.listByListId(tenantId, list.id);
-        const suggested = suggestCollectionFields(current, readCollectionFields(list.settings));
-        const input: SetCollectionFieldsInput = {};
-        for (const role of COLLECTION_FIELD_ROLES) input[role] = suggested[role] ?? 'create';
-        return this.setFields(tenantId, actor, listIdOrSlug, input);
+        const { id } = await this.lists.get(tenantId, listIdOrSlug);
+        // De a uno por lista: el segundo pedido ve las columnas del primero.
+        return this.columnsInOrder.run(`${tenantId}:${id}`, async () => {
+            const list = await this.lists.get(tenantId, String(id));
+            const current = await this.fieldsService!.listByListId(tenantId, id);
+            const suggested = suggestCollectionFields(current, readCollectionFields(list.settings));
+            const input: SetCollectionFieldsInput = {};
+            for (const role of COLLECTION_FIELD_ROLES) input[role] = suggested[role] ?? 'create';
+            return this.setFieldsNow(tenantId, actor, String(id), input);
+        });
     }
 
     /** Las columnas de cobro de la lista (null = todavía no eligió ninguna). */
@@ -1946,6 +1936,11 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
      * que se escribe se saltearía).
      */
     async setFields(tenantId: number, actor: CollectionActor, listIdOrSlug: string, input: SetCollectionFieldsInput): Promise<CollectionFields> {
+        const list = await this.lists.get(tenantId, listIdOrSlug);
+        return this.columnsInOrder.run(`${tenantId}:${list.id}`, () => this.setFieldsNow(tenantId, actor, String(list.id), input));
+    }
+
+    private async setFieldsNow(tenantId: number, actor: CollectionActor, listIdOrSlug: string, input: SetCollectionFieldsInput): Promise<CollectionFields> {
         if (!this.fieldsService) throw new Error('FieldsService no disponible');
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const current = await this.fieldsService.listByListId(tenantId, list.id);
@@ -2121,6 +2116,12 @@ export class CollectionsService implements OnModuleInit, OnApplicationShutdown {
     }
 
     /** ¿La persona alcanza el registro? (mismo ACL que editar/ver la fila). */
+    /** Los campos que quien pregunta no ve (los suyos y lo que se calcula con ellos). */
+    private async hiddenSlugs(tenantId: number, list: { id: number; settings: Record<string, unknown> }, actor: CollectionActor): Promise<Set<string>> {
+        if (!this.fieldsService) return hiddenFieldsFor(list.settings, actor);
+        return this.fieldsService.hiddenSlugsFor(tenantId, list, await this.fieldsService.listByListId(tenantId, list.id), actor);
+    }
+
     private async reachable(
         tenantId: number,
         list: { id: number; settings: Record<string, unknown> },

@@ -323,7 +323,7 @@ export interface AutoLayoutRelation {
 }
 
 const STAGE_RE = /estado|status|etapa|stage|fase|pipeline|progreso/i;
-const DUE_RE = /venc|entrega|due|l[ií]mite|cierre|pr[oó]xim|deadline|fin\b|fecha/i;
+const DUE_RE = /venc|entrega|due|l[ií]mite|cierre|pr[oó]xim|deadline|plazo|fin\b/i;
 const CONTACT_RE = /contact|whats|tel[eé]f|celular|m[oó]vil|phone|direcci|address/i;
 const NUMERIC: readonly FieldType[] = ['currency', 'number', 'percent', 'rating', 'duration', 'rollup'];
 const CONTACT: readonly FieldType[] = ['email', 'phone', 'url'];
@@ -333,6 +333,16 @@ const KPI_RANK: Partial<Record<FieldType, number>> = { currency: 0, rollup: 1, c
 function optionCount(f: LayoutFieldLite): number {
     const opts = (f.config as { options?: unknown } | undefined)?.options;
     return Array.isArray(opts) ? opts.length : 0;
+}
+
+/**
+ * ¿Es una fecha que VENCE? v0.1.525 — «fecha» a secas ya no cuenta: «Fecha de
+ * ingreso» salía como «Entrega · Vencido hace 630 días». Sí cuenta el campo que
+ * tiene prendido «resaltar si está vencida», se llame como se llame.
+ */
+function isDueDate(f: LayoutFieldLite): boolean {
+    if (f.type !== 'date' && f.type !== 'datetime') return false;
+    return (f.config as { highlight_overdue?: unknown } | undefined)?.highlight_overdue === true || DUE_RE.test(`${f.slug} ${f.label}`);
 }
 
 function titleOf(fields: readonly LayoutFieldLite[]): LayoutFieldLite | undefined {
@@ -419,7 +429,7 @@ export function autoRecordLayout(input: {
 
     // ── Piezas con nombre propio ──
     const stages = take(fields.find((f) => f.type === 'select' && optionCount(f) >= 3 && STAGE_RE.test(hay(f))));
-    const due = fields.find((f) => (f.type === 'date' || f.type === 'datetime') && DUE_RE.test(hay(f)));
+    const due = fields.find(isDueDate);
     const priority = fields.find((f) => f.type === 'select' && PRIORITY_RE.test(hay(f)) && f.id !== stages?.id);
     const numeric = fields
         .filter((f) => f.id !== title?.id && (NUMERIC.includes(f.type) || isNumericComputed(f)))
@@ -590,7 +600,7 @@ export function autoRecordLayout(input: {
                         activity('Comentarios y cambios'),
                     ]),
                     compact<LayoutBlock>([
-                        taskDue ? card(taskDue, 'countdown', 'Entrega') : null,
+                        taskDue ? card(taskDue, 'countdown', taskDue.label) : null,
                         taskProgress ? card(taskProgress, 'bar', taskProgress.label) : null,
                         [...r.selects, ...r.other, ...numeric.filter(free)].length > 0
                             ? group('props', 'Propiedades', 'tag', takeAll([...r.selects, ...r.other, ...numeric.filter(free)]), 'list')
@@ -615,7 +625,7 @@ export function autoRecordLayout(input: {
             const sla = compact<LayoutBlock>([
                 slaPriority ? card(slaPriority, 'big', slaPriority.label) : null,
                 otherSelect ? card(otherSelect, 'big', otherSelect.label) : null,
-                slaDue ? card(slaDue, 'countdown', 'Vencimiento') : null,
+                slaDue ? card(slaDue, 'countdown', slaDue.label) : null,
                 slaScore ? card(slaScore, 'stars', slaScore.label) : null,
                 ...takeAll(numeric.filter(free).slice(0, sla_room(slaPriority, otherSelect, slaDue, slaScore))).map(kpi),
             ]);

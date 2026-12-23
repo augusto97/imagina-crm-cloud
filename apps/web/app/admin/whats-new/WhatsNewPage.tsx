@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useAppName } from '@/hooks/useBranding';
 import { useMarkWhatsNewSeen, useWhatsNewEvent, useWhatsNewHistory } from '@/hooks/useWhatsNew';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
 
@@ -92,7 +93,7 @@ export function WhatsNewPage(): JSX.Element {
                 <div className="imcrm-flex imcrm-justify-center imcrm-py-16">
                     <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" aria-label={__('Cargando…')} />
                 </div>
-            ) : history.isError ? (
+            ) : loadFailed(history) ? (
                 <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las novedades. Inténtalo de nuevo en un momento.')}</p>
             ) : items.length === 0 ? (
                 <div className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-border imcrm-px-6 imcrm-py-14 imcrm-text-center">

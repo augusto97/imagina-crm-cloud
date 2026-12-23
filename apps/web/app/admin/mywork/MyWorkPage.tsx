@@ -4,7 +4,7 @@ import { AlarmClock, Bell, Bot, Check, CheckCircle2, ClipboardCheck, Clock, Eye,
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MyWorkChecklistItem, MyWorkComment, MyWorkItem, ReminderDto } from '@imagina-base/shared';
 
-import { LoadError } from '@/components/LoadError';
+import { LoadError, StaleNotice } from '@/components/LoadError';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
@@ -30,6 +30,7 @@ import { useMyApprovals } from '@/hooks/useApprovals';
 import { MyAgentProposalsTab } from '@/admin/agents/AgentProposals';
 import { useMyAgentProposals } from '@/hooks/useAiAgents';
 import { CAP, useCan } from '@/lib/permissions';
+import { loadFailed } from '@/lib/queryState';
 
 type Tab = 'assigned' | 'teams' | 'hours' | 'approvals' | 'agents' | 'reminders' | 'following';
 
@@ -148,6 +149,8 @@ export function MyWorkPage(): JSX.Element {
                 ))}
             </div>
 
+            {(tab === 'assigned' || tab === 'teams' || tab === 'reminders' || tab === 'following') && !loadFailed(work) && <StaleNotice query={work} />}
+
             {tab === 'hours' ? (
                 <TimesheetTab />
             ) : tab === 'approvals' ? (
@@ -159,7 +162,7 @@ export function MyWorkPage(): JSX.Element {
                     <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : work.isError ? (
+            ) : loadFailed(work) ? (
                 <LoadError query={work} title={__('No se pudo cargar tu trabajo')} />
             ) : tab === 'assigned' ? (
                 counts.assigned === 0 ? (
@@ -367,7 +370,7 @@ function CommentWorkRow({ item }: { item: MyWorkComment }): JSX.Element {
                 <p className="imcrm-flex imcrm-min-w-0 imcrm-items-center imcrm-gap-1 imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground">
                     {item.author_name && <span className="imcrm-truncate">{item.author_name}</span>}
                     {item.author_name && <span aria-hidden>·</span>}
-                    <Link to={`/lists/${item.list_slug}/records/${item.record_id}`} className="imcrm-truncate hover:imcrm-underline">
+                    <Link to={`/lists/${item.list_slug}/records/${item.record_id}?comment=${item.comment_id}`} className="imcrm-truncate hover:imcrm-underline">
                         {item.record_title}
                     </Link>
                     <span aria-hidden>·</span>

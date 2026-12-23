@@ -21,8 +21,10 @@ import {
 } from '@/hooks/useRecurrences';
 import { moduleEnabled } from '@/lib/cloudFeatures';
 import type { GridPickerControl } from '@/lib/gridPicker';
+import { calendarDayOf } from '@/lib/calendarDay';
+import { focusInPanel } from '@/lib/focusPanel';
 import { parseUtcDate } from '@/lib/utcDate';
-import { __ } from '@/lib/i18n';
+import { __, sprintf } from '@/lib/i18n';
 import { getTenantFormat } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -124,6 +126,7 @@ function DateCellEditorPopover({
     }, [grid]);
 
     const isDateTime = field.type === 'datetime';
+    const today = todayFor(isDateTime);
     const parsed = useMemo(() => parseDateValue(value), [value]);
     const [pickedDate, setPickedDate] = useState<Date | undefined>(parsed.date);
     const [pickedTime, setPickedTime] = useState<string>(parsed.time);
@@ -171,7 +174,7 @@ function DateCellEditorPopover({
     };
 
     const applyShortcut = (offset: ShortcutOffset): void => {
-        const next = computeShortcut(offset);
+        const next = computeShortcut(offset, today);
         setPickedDate(next);
         onCommit(formatDateValue(next, pickedTime, isDateTime));
         if (!isDateTime) setOpen(false);
@@ -237,12 +240,17 @@ function DateCellEditorPopover({
                 // quedaba RECORTADA (navegar hacia adelante era imposible
                 // sin scroll horizontal).
                 className="imcrm-w-auto imcrm-max-w-[min(560px,calc(100vw-2rem))] imcrm-p-0"
-                onOpenAutoFocus={(e) => e.preventDefault()}
+                // v0.1.525 — el foco entra al panel: el calendario toma el del
+                // día elegido (o el de hoy) apenas se dibuja, y se recorre con
+                // las flechas. En la tabla sigue yendo al cuadro de la fecha.
+                onOpenAutoFocus={focusInPanel}
+                aria-label={sprintf(__('Elegir fecha: %s'), field.label)}
             >
                 {/* En el celular los atajos van arriba en dos columnas: al lado
                     del calendario no entraban y había que correr de costado. */}
                 <div className="imcrm-flex imcrm-flex-col sm:imcrm-flex-row">
                     <ShortcutsColumn
+                        today={today}
                         onPick={applyShortcut}
                         onClear={clear}
                         hasValue={pickedDate !== undefined}
@@ -265,6 +273,10 @@ function DateCellEditorPopover({
                                 if (e.key === 'Enter') {
                                     e.preventDefault();
                                     commitManual();
+                                } else if (e.key === 'ArrowDown') {
+                                    // Del cuadro al calendario, como en cualquier selector.
+                                    e.preventDefault();
+                                    e.currentTarget.closest('[role="dialog"]')?.querySelector<HTMLElement>('.rdp-day_button[tabindex="0"]')?.focus();
                                 }
                             }}
                             onBlur={() => {
@@ -283,13 +295,18 @@ function DateCellEditorPopover({
                         <Suspense fallback={<div className="imcrm-h-[296px] imcrm-w-[252px]" aria-hidden />}>
                         <CalendarPicker
                             mode="single"
+                            // `required`: Enter sobre el día ya elegido lo confirma;
+                            // antes BORRABA la fecha. Para vaciarla está «Limpiar fecha».
+                            required
+                            autoFocus={!grid}
+                            today={today}
                             selected={pickedDate}
                             onSelect={handleSelect}
                             // El calendario abre en el MES de la fecha del
                             // registro (antes: el mes de hoy — con 30/07 en la
                             // celda se veía "September 2026", justo la captura
                             // del usuario).
-                            defaultMonth={pickedDate ?? new Date()}
+                            defaultMonth={pickedDate ?? today}
                             modifiers={{
                                 recurrence: existingRecurrence
                                     ? computeUpcomingOccurrences(
@@ -317,6 +334,7 @@ function DateCellEditorPopover({
                                 </Label>
                                 <Input
                                     type="time"
+                                    aria-label={__('Hora')}
                                     value={pickedTime}
                                     onChange={(e) => setTime(e.target.value)}
                                     className="imcrm-h-8 imcrm-w-32"
@@ -386,24 +404,26 @@ interface ShortcutDef {
     id: ShortcutOffset;
     label: string;
     /** Sub-label gris a la derecha (ej. "mar." / "10:52 pm"). */
-    hint: () => string;
+    hint: (today: Date) => string;
 }
 
 const SHORTCUTS: ShortcutDef[] = [
-    { id: 'today', label: __('Hoy'), hint: () => weekdayShort(new Date()) },
-    { id: 'tomorrow', label: __('Mañana'), hint: () => weekdayShort(addDays(new Date(), 1)) },
-    { id: 'this_weekend', label: __('Este fin de semana'), hint: () => weekdayShort(nextWeekday(6)) },
-    { id: 'next_week', label: __('Próxima semana'), hint: () => weekdayShort(nextMonday()) },
-    { id: 'next_weekend', label: __('Próximo fin de semana'), hint: () => dayShort(nextWeekday(6, 7)) },
-    { id: 'two_weeks', label: __('2 semanas'), hint: () => dayShort(addDays(new Date(), 14)) },
-    { id: 'four_weeks', label: __('4 semanas'), hint: () => dayShort(addDays(new Date(), 28)) },
+    { id: 'today', label: __('Hoy'), hint: (t) => weekdayShort(t) },
+    { id: 'tomorrow', label: __('Mañana'), hint: (t) => weekdayShort(addDays(t, 1)) },
+    { id: 'this_weekend', label: __('Este fin de semana'), hint: (t) => weekdayShort(nextWeekday(t, 6)) },
+    { id: 'next_week', label: __('Próxima semana'), hint: (t) => weekdayShort(nextMonday(t)) },
+    { id: 'next_weekend', label: __('Próximo fin de semana'), hint: (t) => dayShort(nextWeekday(t, 6, 7)) },
+    { id: 'two_weeks', label: __('2 semanas'), hint: (t) => dayShort(addDays(t, 14)) },
+    { id: 'four_weeks', label: __('4 semanas'), hint: (t) => dayShort(addDays(t, 28)) },
 ];
 
 function ShortcutsColumn({
+    today,
     onPick,
     onClear,
     hasValue,
 }: {
+    today: Date;
     onPick: (id: ShortcutOffset) => void;
     onClear: () => void;
     hasValue: boolean;
@@ -419,7 +439,7 @@ function ShortcutsColumn({
                 >
                     <span className="imcrm-truncate">{s.label}</span>
                     <span className="imcrm-shrink-0 imcrm-text-[10px] imcrm-text-muted-foreground">
-                        {s.hint()}
+                        {s.hint(today)}
                     </span>
                 </button>
             ))}
@@ -436,19 +456,28 @@ function ShortcutsColumn({
     );
 }
 
-function computeShortcut(id: ShortcutOffset): Date {
-    const now = new Date();
+/**
+ * v0.1.525 — «Hoy» en un campo de fecha es el día de la EMPRESA (como en los
+ * filtros y los vencimientos); en uno de fecha y hora, el del reloj de quien
+ * mira, que es en el que se muestra la hora.
+ */
+function todayFor(isDateTime: boolean): Date {
+    const day = isDateTime ? null : calendarDayOf(new Date());
+    return day === null ? new Date() : new Date(`${day}T00:00:00`);
+}
+
+function computeShortcut(id: ShortcutOffset, now: Date): Date {
     switch (id) {
         case 'today':
             return now;
         case 'tomorrow':
             return addDays(now, 1);
         case 'this_weekend':
-            return nextWeekday(6); // próximo sábado (incluye hoy si es sábado)
+            return nextWeekday(now, 6); // próximo sábado (incluye hoy si es sábado)
         case 'next_week':
-            return nextMonday();
+            return nextMonday(now);
         case 'next_weekend':
-            return nextWeekday(6, 7); // sábado de la semana QUE VIENE
+            return nextWeekday(now, 6, 7); // sábado de la semana QUE VIENE
         case 'two_weeks':
             return addDays(now, 14);
         case 'four_weeks':
@@ -467,16 +496,15 @@ function addDays(d: Date, n: number): Date {
  * a partir de hoy + `minOffset` días. minOffset=7 fuerza "la próxima
  * semana" (no esta).
  */
-function nextWeekday(target: number, minOffset = 0): Date {
-    const now = new Date();
+function nextWeekday(now: Date, target: number, minOffset = 0): Date {
     const start = addDays(now, minOffset);
     const cur = start.getDay();
     const diff = (target - cur + 7) % 7;
     return addDays(start, diff === 0 && minOffset === 0 ? 0 : (diff === 0 ? 7 : diff));
 }
 
-function nextMonday(): Date {
-    return nextWeekday(1, 0); // lunes desde hoy
+function nextMonday(now: Date): Date {
+    return nextWeekday(now, 1, 0); // lunes desde hoy
 }
 
 // Siempre en español (la app lo es), no en el locale del navegador.

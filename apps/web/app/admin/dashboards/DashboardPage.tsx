@@ -128,7 +128,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
     const [shareTab, setShareTab] = useState<ShareTab | null>(null);
     useEffect(() => {
         const wanted = searchParams.get('share');
-        if (wanted !== 'link' && wanted !== 'email') return;
+        if (wanted !== 'team' && wanted !== 'link' && wanted !== 'email') return;
         setShareTab(wanted);
         const next = new URLSearchParams(searchParams);
         next.delete('share');
@@ -581,8 +581,8 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                     variant="outline"
                                     size="sm"
                                     className="imcrm-h-9 imcrm-gap-1.5"
-                                    onClick={() => setShareTab(canEdit ? 'link' : 'email')}
-                                    title={__('Enlace público o envío programado por correo')}
+                                    onClick={() => setShareTab('team')}
+                                    title={__('Con tu equipo, por enlace público o por correo')}
                                     data-testid="imcrm-dashboard-share"
                                     data-tour="dashboard-share"
                                 >
@@ -677,7 +677,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
                                         {__('Presentar en pantalla completa')}
                                     </DropdownMenuItem>
                                     {editing && canManage && (
-                                        <DropdownMenuItem onSelect={() => setShareTab('link')}>
+                                        <DropdownMenuItem onSelect={() => setShareTab('team')}>
                                             <Share2 className="imcrm-h-4 imcrm-w-4" />
                                             {__('Compartir')}
                                         </DropdownMenuItem>
@@ -744,8 +744,7 @@ function DashboardView({ id }: { id: number }): JSX.Element {
             <SaveDashboardTemplateDialog dashboard={d} open={saveTemplateOpen} onOpenChange={setSaveTemplateOpen} />
             {shareTab !== null && canManage && (
                 <ShareDashboardDialog
-                    dashboardId={d.id}
-                    dashboardName={d.name}
+                    dashboard={d}
                     open
                     onOpenChange={(open) => !open && setShareTab(null)}
                     tab={shareTab}

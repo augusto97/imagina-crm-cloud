@@ -14,6 +14,7 @@ import type {
 import { useSession } from '@/cloud/session';
 import { api } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureText, readJson } from '@/lib/http';
 
 /**
  * Fase 7 — Novedades. Un solo pedido alimenta el botón de la barra, el panel,
@@ -75,6 +76,7 @@ function patchItems(qc: QueryClient, fn: (item: WhatsNewItem) => WhatsNewItem): 
 export function useMarkWhatsNewSeen() {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: false },
         mutationFn: async (input: MarkWhatsNewSeenInput) =>
             (await api.post<{ unseen_count: number }>('/me/whats-new/seen', input)).data,
         onSuccess: (res, input) => {
@@ -90,6 +92,7 @@ export function useMarkWhatsNewSeen() {
 export function useWhatsNewEvent() {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: false },
         mutationFn: async ({ id, event }: { id: number; event: WhatsNewEvent }) =>
             (await api.post<{ ok: true }>(`/me/whats-new/${id}/events`, { event })).data,
         onMutate: ({ id, event }) => {
@@ -166,13 +169,13 @@ export async function uploadWhatsNewImage(file: File): Promise<string> {
     const form = new FormData();
     form.append('file', file);
     // Sin Content-Type manual: el navegador arma el multipart.
-    const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/platform/whats-new/images`, {
+    const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/platform/whats-new/images`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' },
         body: form,
     });
-    const payload = (await res.json().catch(() => null)) as { url?: string; message?: string } | null;
-    if (!res.ok || typeof payload?.url !== 'string') throw new Error(payload?.message ?? `HTTP ${res.status}`);
+    const payload = (await readJson(res)) as { url?: string } | null;
+    if (!res.ok || typeof payload?.url !== 'string') throw new Error(failureText(res.status, payload));
     return payload.url;
 }

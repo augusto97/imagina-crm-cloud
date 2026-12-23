@@ -3,6 +3,7 @@ import { USAGE_DAYS, USAGE_MODULES } from '@imagina-base/shared';
 
 import { usePlatformTenantUsage } from '@/hooks/usePlatformUsage';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 import { agoText } from './serverWatch';
 import { countText } from './usageView';
@@ -13,7 +14,7 @@ import { countText } from './usageView';
  */
 export function TenantUsageSection({ tenantId }: { tenantId: number }): JSX.Element | null {
     const usage = usePlatformTenantUsage(tenantId);
-    if (usage.isLoading || usage.isError || !usage.data) return null;
+    if (usage.isLoading || loadFailed(usage) || !usage.data) return null;
     const byKey = new Map(usage.data.modules.map((m) => [m.key, m]));
     const rows = USAGE_MODULES.filter((info) => byKey.has(info.key)).map((info) => ({ info, data: byKey.get(info.key)! }));
     return (

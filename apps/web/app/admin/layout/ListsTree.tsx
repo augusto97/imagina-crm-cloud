@@ -606,7 +606,7 @@ function FolderHeader({
                     draggable={false}
                     className="imcrm-flex imcrm-min-w-0 imcrm-flex-1 imcrm-items-center imcrm-gap-2 imcrm-self-stretch imcrm-text-left lg:imcrm-ml-1"
                 >
-                    <span className="imcrm-truncate imcrm-text-[14px] imcrm-font-medium lg:imcrm-text-[13px]">
+                    <span title={group.name} className="imcrm-truncate imcrm-text-[14px] imcrm-font-medium lg:imcrm-text-[13px]">
                         {group.name}
                     </span>
                     <span className="imcrm-shrink-0 imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground group-hover/gr:imcrm-hidden">

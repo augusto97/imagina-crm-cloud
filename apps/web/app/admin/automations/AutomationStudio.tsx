@@ -38,11 +38,13 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { useAutomationAiDraftStatus } from '@/hooks/useAutomationAiDraft';
 import { automationsKeys, useAutomationActivity, useCreateAutomation, useDuplicateAutomation, useUpdateAutomation } from '@/hooks/useAutomations';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useCompanyHours } from '@/hooks/useCompanyHours';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRelationPaths } from '@/hooks/useRelationPaths';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { api, ApiError } from '@/lib/api';
+import { versionOf } from '@/lib/mergeEdits';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { lazyDialog } from '@/lib/lazyDialog';
 import { formatDateTime, getTenantTimeZone } from '@/lib/tenantFormat';
@@ -136,6 +138,9 @@ export function AutomationStudio({
         });
     }, []);
 
+    const confirm = useConfirm();
+    // v0.1.525 — la versión del servidor sobre la que se está trabajando.
+    const versionRef = useRef(editing?.updated_at);
     const [savedJson, setSavedJson] = useState(() => JSON.stringify(editing ? fromAutomation(editing) : EMPTY_AUTOMATION_STATE));
     const dirty = useMemo(() => JSON.stringify(state) !== savedJson, [state, savedJson]);
     const { confirmLeave } = useUnsavedChangesGuard(dirty, __('Tienes cambios sin guardar en esta automatización. Si sales ahora, se pierden.'));
@@ -412,7 +417,31 @@ export function AutomationStudio({
         };
         try {
             if (editing) {
-                const updated = await update.mutateAsync({ id: editing.id, input: restored ? { ...payload, restored_from: restored.id } : payload });
+                const input = restored ? { ...payload, restored_from: restored.id } : payload;
+                const saveAs = (version: string | undefined, over: Partial<CreateAutomationInput> = {}): Promise<AutomationEntity> =>
+                    update.mutateAsync({ id: editing.id, input: { ...input, ...over, ...(version ? { expected_updated_at: versionOf(version) } : {}) } });
+                const updated = await saveAs(versionRef.current).catch(async (err: unknown) => {
+                    if (!(err instanceof ApiError) || err.code !== 'stale_version') throw err;
+                    // Otra persona guardó mientras se editaba. Si sólo la pausó o
+                    // la activó, no hay nada que pisar; si cambió el flujo, se
+                    // pregunta antes de reemplazarlo.
+                    const now = (await api.get<AutomationEntity>(`/lists/${list.id}/automations/${editing.id}`)).data;
+                    const seen = JSON.parse(savedJson) as AutomationFormState;
+                    const theirs = fromAutomation(now);
+                    if (JSON.stringify({ ...theirs, isActive: seen.isActive }) === savedJson) {
+                        const mineOnOff = state.isActive !== seen.isActive;
+                        return saveAs(now.updated_at, mineOnOff ? {} : { is_active: now.is_active });
+                    }
+                    const replace = await confirm({
+                        title: __('Otra persona cambió esta automatización'),
+                        description: __('Mientras la editabas se guardaron otros cambios. Si guardas la tuya, la reemplaza; la otra queda en «Versiones guardadas» por si hay que recuperarla.'),
+                        confirmLabel: __('Guardar la mía'),
+                        cancelLabel: __('Seguir sin guardar'),
+                    });
+                    return replace ? saveAs(now.updated_at) : null;
+                });
+                if (!updated) return;
+                versionRef.current = updated.updated_at;
                 setRestored(null);
                 // v0.1.110 — el servidor puede generar o cambiar el token del webhook
                 // de entrada al guardar: se refleja sin recargar (también al deshacer).
@@ -421,8 +450,11 @@ export function AutomationStudio({
                     typeof token === 'string' && s.triggerType === state.triggerType && s.triggerConfig.webhook_token !== token
                         ? { ...s, triggerConfig: { ...s.triggerConfig, webhook_token: token } }
                         : s;
-                setHist((h) => mapHistory(h, withToken));
-                setSavedJson(JSON.stringify(withToken(state)));
+                // Si la otra persona la pausó (o la activó) y aquí no se tocó, queda como ella la dejó.
+                const settle = (s: AutomationFormState): AutomationFormState =>
+                    updated.is_active === state.isActive ? withToken(s) : { ...withToken(s), isActive: updated.is_active };
+                setHist((h) => mapHistory(h, settle));
+                setSavedJson(JSON.stringify(settle(state)));
                 toast.success(__('Automatización guardada'));
             } else {
                 const created = await create.mutateAsync(payload);

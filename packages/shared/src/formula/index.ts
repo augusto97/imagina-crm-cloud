@@ -8,6 +8,7 @@ export * from './catalog';
 export * from './parser';
 export * from './refs';
 export * from './analyze';
+export * from './dependents';
 export * from './dates';
 export * from './evaluate';
 export * from './prepare';

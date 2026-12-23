@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import type { FilterCondition, FilterOperator } from '@/types/record';
 
+import { blankFilterValue, isConditionComplete } from './activeFilters';
 import { FilterValueInput } from './FilterValueInput';
 import { valueForOperator } from './filterValue';
 import { isNullaryOperator, operatorsForType } from './operators';
@@ -18,6 +19,8 @@ interface FilterRowProps {
     onRemove: () => void;
     /** v0.1.287 — texto del botón de quitar (la fila también se usa en las reglas de color). */
     removeLabel?: string;
+    /** v0.1.525 — la condición no se aplica hasta tener valor: la fila lo dice. */
+    skipsIncomplete?: boolean;
 }
 
 /**
@@ -34,6 +37,7 @@ export function FilterRow({
     onChange,
     onRemove,
     removeLabel,
+    skipsIncomplete = false,
 }: FilterRowProps): JSX.Element {
     // v0.1.200 — un lookup ya se filtra (el motor le da expresión SQL), salvo
     // el que apunta a un `computed`: ése no tiene operadores y por eso se cae
@@ -56,7 +60,7 @@ export function FilterRow({
             type: 'condition',
             field_id: fieldId,
             op: validOp,
-            value: '',
+            value: blankFilterValue(next),
         });
     };
 
@@ -85,6 +89,8 @@ export function FilterRow({
             <Select
                 value={condition.field_id || ''}
                 onChange={(e) => setField(Number(e.target.value))}
+                aria-label={__('Campo')}
+                data-filter-field=""
                 className="imcrm-h-8 imcrm-min-w-[140px] imcrm-flex-1"
             >
                 <option value="" disabled>
@@ -106,6 +112,7 @@ export function FilterRow({
                 <Select
                     value={condition.op}
                     onChange={(e) => setOp(e.target.value as FilterOperator)}
+                    aria-label={__('Condición')}
                     className="imcrm-h-8 imcrm-min-w-[110px]"
                 >
                     {operators.map((o) => (
@@ -136,6 +143,12 @@ export function FilterRow({
             >
                 <Trash2 className="imcrm-h-3.5 imcrm-w-3.5" />
             </button>
+
+            {skipsIncomplete && selected && !isConditionComplete(condition) && (
+                <p className="imcrm-w-full imcrm-text-[11px] imcrm-text-muted-foreground" data-testid="imcrm-filter-incomplete">
+                    {__('Falta el valor: este filtro todavía no se aplica.')}
+                </p>
+            )}
         </div>
     );
 }

@@ -239,7 +239,7 @@ export const articles: LearnArticle[] = [
             { t: 'h', text: 'Cambiar el tipo de un campo' },
             {
                 t: 'p',
-                md: 'En los ajustes del campo, en **Tipo y nombre interno**, eliges otro tipo. La lista te avisa en cada opción si la conversión es **segura** o tiene **posible pérdida** de datos: pasar de texto a texto largo es seguro; de texto a número, lo que no sea un número queda vacío. Al convertir a **Selección**, las opciones se crean solas a partir de los valores que ya había. Los campos **Relación**, **Archivo** y los calculados no se pueden convertir.',
+                md: 'En los ajustes del campo, en **Tipo y nombre interno**, eliges otro tipo. Antes de guardar te dice cuántos valores se conservan y cuántos quedarían vacíos, con ejemplos: de texto a número, lo que no sea un número queda vacío. Si algo se pierde, te pide confirmarlo. Al convertir a **Selección**, las opciones se crean solas a partir de los valores que ya había. Los campos **Relación**, **Archivo** y los calculados no se pueden convertir.',
             },
             {
                 t: 'callout',
@@ -322,9 +322,9 @@ export const articles: LearnArticle[] = [
             {
                 t: 'steps',
                 items: [
-                    'En **Opciones**, escribe la **Etiqueta** que se ve (por ejemplo «En curso»). El **Valor interno** se completa solo.',
+                    'En **Opciones**, toca **Añadir opción** y escribe el nombre (por ejemplo «En curso»). Con Enter agregas la siguiente, y puedes pegar una lista entera, una opción por línea.',
                     'Elige el **Color** (opcional) para que el chip se distinga de lejos.',
-                    'Toca **Añadir opción** para la siguiente. Usa las flechas para ordenarlas: ese orden es el de las columnas del kanban y el de las listas desplegables.',
+                    'En el menú **⋯** de cada opción puedes subirla, bajarla o quitarla: ese orden es el de las columnas del kanban y el de las listas desplegables.',
                 ],
             },
             {

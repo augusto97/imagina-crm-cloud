@@ -51,7 +51,9 @@ import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
-import { countConditions, isEmptyTree, isGroupableField, type FilterTree } from '@/types/record';
+import { countConditions, isGroupableField, type FilterTree } from '@/types/record';
+
+import { activeFilterTree } from '../activeFilters';
 import type { RowDensity, RowFontSize } from '../recordsState';
 
 /** Las tres densidades de fila que puede elegir quien mira la vista. */
@@ -250,7 +252,7 @@ export function ViewSettingsSheet({
     // listan en la tabla.
     const totalColumns = fields.filter((f) => f.type !== 'relation').length + 2;
     const visibleColumns = Math.max(0, totalColumns - hiddenCount);
-    const conditionCount = isEmptyTree(filterTree) ? 0 : countConditions(filterTree);
+    const conditionCount = countConditions(activeFilterTree(filterTree, fields));
     // v0.1.200 — un lookup hacia un `computed` no tiene expresión SQL, así
     // que tampoco se puede agrupar por él: se cae solo de la lista en vez de
     // ofrecer una agrupación que el backend rechaza.
@@ -575,6 +577,7 @@ export function ViewSettingsSheet({
                                 <div className="imcrm-rounded-md imcrm-border imcrm-border-border imcrm-bg-muted/20 imcrm-p-3">
                                     <FiltersPanel
                                         inline
+                                        skipsIncomplete
                                         listId={listId}
                                         fields={fields}
                                         tree={filterTree}

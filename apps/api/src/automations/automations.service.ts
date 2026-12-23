@@ -1,3 +1,4 @@
+import { assertFreshVersion } from '../common/stale-version';
 import { assertApprovalFlowRefs } from '../approvals/approval-refs';
 import { mapLimit } from '../common/map-limit';
 import { assertAgentRefs } from '../ai-agents/agent-refs';
@@ -770,13 +771,15 @@ export class AutomationsService {
         opts: VersionOpts = {},
     ): Promise<Automation> {
         const list = await this.lists.get(tenantId, listIdOrSlug);
-        const { restored_from: restoredFrom, ...rest } = input;
-        let patch: Omit<UpdateAutomationInput, 'restored_from'> = rest;
+        const { restored_from: restoredFrom, expected_updated_at: expectedVersion, ...rest } = input;
+        let patch: Omit<UpdateAutomationInput, 'restored_from' | 'expected_updated_at'> = rest;
         if (patch.actions !== undefined) normalizeEmailDesigns(patch.actions);
         const restoredNote = restoredFrom !== undefined ? await this.restoredNote(tenantId, id, restoredFrom) : null;
         const result = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            if (expectedVersion !== undefined) await this.repo.lock(tx, tenantId, id);
             const current = await this.repo.findById(tx, tenantId, id);
             if (!current || current.listId !== list.id) throw notFound(id);
+            assertFreshVersion(expectedVersion, current.updatedAt);
             // v0.1.288 — una versión restaurada (o una config leída por el MCP)
             // trae los secretos tapados: se completan con los actuales.
             patch = { ...patch, ...restoreRedactedSecrets({ actions: patch.actions, trigger_config: patch.trigger_config }, current) } as typeof patch;

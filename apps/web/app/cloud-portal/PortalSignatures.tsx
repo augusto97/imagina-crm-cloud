@@ -3,6 +3,7 @@ import { CheckCircle2, Download, FileSignature, Loader2 } from 'lucide-react';
 import type { PortalSignature } from '@imagina-base/shared';
 
 import { filenameOf } from '@/cloud-portal/PortalDocuments';
+import { appFetch, failureOf } from '@/lib/http';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { portalAccountHeaders } from '@/portal/portalAccount';
 
@@ -28,11 +29,8 @@ export function PortalSignatures({ signatures }: { signatures: PortalSignature[]
         setBusy(s.id);
         setError(null);
         try {
-            const res = await fetch(`/api/v1/portal/me/signatures/${s.id}/signed.pdf`, { credentials: 'include', headers: portalAccountHeaders() });
-            if (!res.ok) {
-                const body = (await res.json().catch(() => null)) as { message?: string } | null;
-                throw new Error(body?.message || 'No se pudo bajar el documento firmado.');
-            }
+            const res = await appFetch(`/api/v1/portal/me/signatures/${s.id}/signed.pdf`, { credentials: 'include', headers: portalAccountHeaders() });
+            if (!res.ok) throw await failureOf(res);
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

@@ -2,6 +2,7 @@ import { forwardRef, useMemo, useRef, useState } from 'react';
 import { Check, PhoneCall } from 'lucide-react';
 import {
     countryByIso2,
+    detectDialedDigits,
     flagEmoji,
     formatPhoneNational,
     searchCountries,
@@ -41,10 +42,12 @@ interface Props {
     disabled?: boolean;
     className?: string;
     placeholder?: string;
+    /** Nombre del cuadro del número para el lector de pantalla (el del campo). */
+    ariaLabel?: string;
 }
 
 export const PhoneControl = forwardRef<HTMLInputElement, Props>(function PhoneControl(
-    { value, onChange, config, onKeyDown, onBlur, disabled, className, placeholder },
+    { value, onChange, config, onKeyDown, onBlur, disabled, className, placeholder, ariaLabel },
     ref,
 ) {
     const [open, setOpen] = useState(false);
@@ -76,6 +79,21 @@ export const PhoneControl = forwardRef<HTMLInputElement, Props>(function PhoneCo
             return;
         }
         onChange(nextDial === '' ? digits : `+${nextDial}${digits}`);
+    };
+
+    // v0.1.525 — Lo escrito o pegado en el número puede venir con SU indicativo
+    // («+58 424…», «0058…», «57 300 111 2233»): entonces manda ése y la bandera
+    // cambia sola, en vez de quedar detrás del país del campo.
+    const typeNumber = (text: string): void => {
+        const trimmed = text.trim();
+        const digits = trimmed.replace(/\D/g, '');
+        if ((trimmed.startsWith('+') || trimmed.startsWith('00')) && digits.length > 4) {
+            onChange(`+${digits.replace(/^00/, '')}`);
+            return;
+        }
+        const full = detectDialedDigits(digits, country?.iso2 ?? null);
+        if (full !== null) onChange(`+${full}`);
+        else compose(dial, text);
     };
 
     const pick = (c: CountryDialCode): void => {
@@ -170,9 +188,10 @@ export const PhoneControl = forwardRef<HTMLInputElement, Props>(function PhoneCo
                 ref={ref}
                 type="tel"
                 inputMode="tel"
+                aria-label={ariaLabel}
                 value={national}
                 disabled={disabled}
-                onChange={(e) => compose(dial, e.target.value)}
+                onChange={(e) => typeNumber(e.target.value)}
                 onKeyDown={onKeyDown}
                 placeholder={placeholder ?? '300 111 2233'}
                 className="imcrm-h-7 imcrm-min-w-0 imcrm-flex-1 imcrm-text-sm"

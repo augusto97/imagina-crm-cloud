@@ -316,7 +316,17 @@ describe('Tableros — desglose y tabla dinámica (Postgres real)', () => {
             ],
             viewer,
         );
-        expect((data.v1 as { __error: string }).__error).toMatch(/no pertenece/);
-        expect((data.v2 as { __error: string }).__error).toMatch(/no pertenece/);
+        // v0.1.525 — en palabras (antes «sub_group_by_field_id no pertenece a la lista»).
+        expect((data.v1 as { __error: string }).__error).toMatch(/dato que tu rol no puede ver/);
+        expect((data.v2 as { __error: string }).__error).toMatch(/dato que tu rol no puede ver/);
+        const forecast = await run(
+            [{ id: 'v3', type: 'forecast', list_id: listId, title: 'Oculto', config: { metric_field_id: f.monto!.id, stage_field_id: f.region!.id }, layout }],
+            viewer,
+        );
+        expect((forecast.v3 as { __error: string }).__error).toMatch(/dato que tu rol no puede ver/);
+        const gone = await run([
+            { id: 'g1', type: 'kpi', list_id: listId, title: 'Borrado', config: { metric: 'sum', metric_field_id: 999999 }, layout },
+        ]);
+        expect((gone.g1 as { __error: string }).__error).toBe('Usa un campo que ya no está en la lista.');
     });
 });

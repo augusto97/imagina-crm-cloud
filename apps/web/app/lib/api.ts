@@ -1,6 +1,7 @@
 import { FormulaErrorValue } from '@/lib/formulaError';
 import { getBootData } from '@/lib/boot';
 import { CLOUD_WIRED } from '@/lib/cloudFeatures';
+import { appFetch, failureText, readJson } from '@/lib/http';
 import { rtOriginHeaders } from '@/lib/rtOrigin';
 
 /**
@@ -215,6 +216,11 @@ function fieldMapKey(listKey: string): string {
 
 function storeFieldMap(listKey: string, fields: unknown): FieldKeyMap {
     const map = buildFieldMap(fields);
+    // v0.1.525 — una lista recién creada todavía no tiene campos: guardar ese
+    // mapa vacío dejaba sin traducir los que se creaban después (sin campos no
+    // se sabe de qué lista es, y `rememberFieldKey` no lo encontraba): los
+    // registros nuevos se veían todos en «—» hasta recargar.
+    if (Object.keys(map.toSlug).length === 0) return map;
     fieldMaps.set(fieldMapKey(listKey), map);
     const first = Array.isArray(fields) ? (fields[0] as { list_id?: unknown } | null | undefined) : undefined;
     if (first && typeof first.list_id === 'number') {
@@ -290,11 +296,11 @@ async function ensureFieldMap(listKey: string): Promise<FieldKeyMap> {
         const boot = getBootData();
         const headers: Record<string, string> = { Accept: 'application/json' };
         if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
-        const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${listKey}/fields`, {
+        const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${listKey}/fields`, {
             headers,
             credentials: 'include',
         });
-        const payload = res.ok ? await res.json().catch(() => null) : null;
+        const payload = res.ok ? await readJson(res) : null;
         return storeFieldMap(listKey, (payload as { data?: unknown } | null)?.data);
     } catch {
         return { toSlug: {}, toFid: {} };
@@ -511,7 +517,6 @@ function cloudStub(method: Method, path: string): { data: unknown } | null {
     if (!CLOUD_WIRED.aggregates && /\/records\/aggregates(\?|$)/.test(path)) return { data: { totals: {} } };
     if (!CLOUD_WIRED.recurrences && /\/recurrences(\?|$)/.test(path)) return { data: [] };
     if (!CLOUD_WIRED.dashboards && /^\/dashboards(\/|\?|$)/.test(path)) return { data: [] };
-    if (!CLOUD_WIRED.mentions && /\/me\/mentions(\?|$)/.test(path)) return { data: [] };
     if (!CLOUD_WIRED.automations && /^\/(triggers|actions)(\?|$)/.test(path)) return { data: [] };
     return null;
 }
@@ -556,7 +561,7 @@ async function request<T>(method: Method, path: string, opts: RequestOptions = {
         body = JSON.stringify(payload);
     }
 
-    const response = await fetch(url, {
+    const response = await appFetch(url, {
         method,
         headers,
         body,
@@ -566,12 +571,10 @@ async function request<T>(method: Method, path: string, opts: RequestOptions = {
 
     const contentType = response.headers.get('Content-Type') ?? '';
     const isJson = contentType.includes('application/json');
-    const payload = isJson ? await response.json().catch(() => null) : null;
+    const payload = isJson ? ((await readJson(response)) as object | null) : null;
 
     if (!response.ok) {
-        const message =
-            (payload && typeof payload === 'object' && 'message' in payload && String(payload.message)) ||
-            `HTTP ${response.status}`;
+        const message = failureText(response.status, payload);
         const code =
             (payload && typeof payload === 'object' && 'code' in payload && String(payload.code)) ||
             'imcrm_http_error';

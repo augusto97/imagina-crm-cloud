@@ -7,11 +7,12 @@ import { withThumbWidth } from '@/lib/fileThumbs';
 import { colorFromString, pickPrimaryField } from '@/lib/recordCategorize';
 import { __ } from '@/lib/i18n';
 import { LayoutGrid } from 'lucide-react';
-import { EmptyState, NewRecordAction } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import type { RecordEntity } from '@/types/record';
 import { proxiedImageUrl } from '@/lib/imageProxy';
+
+import { RecordsEmpty } from './RecordsEmpty';
 
 /**
  * Vista Cards (Fase 12.A+): grid de tarjetas. Cada tarjeta muestra:
@@ -75,14 +76,7 @@ export function CardsView({
     const attachments = useAttachments(coverIds);
 
     if (records.length === 0) {
-        return (
-            <EmptyState
-                icon={LayoutGrid}
-                title={__('No hay registros para mostrar')}
-                description={__('Cuando la lista tenga registros (o cambies los filtros), aparecen aquí como tarjetas.')}
-                action={onAddRecord ? <NewRecordAction onClick={onAddRecord} /> : undefined}
-            />
-        );
+        return <RecordsEmpty icon={LayoutGrid} variant="card" onAddRecord={onAddRecord} />;
     }
 
     return (

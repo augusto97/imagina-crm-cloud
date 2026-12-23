@@ -4,13 +4,17 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { SafeOutlet } from '@/admin/layout/SafeOutlet';
 import { FileText, Inbox, Info, Settings, X } from 'lucide-react';
 
+import { useCachedRecordTitle } from '@/admin/layout/RouteTracker';
 import { Topbar } from '@/admin/layout/Topbar';
 import { WhatsNewNoticeBanner } from '@/admin/whats-new/WhatsNewNoticeBanner';
 import { useSession } from '@/cloud/session';
 import { useSharedWithMe } from '@/hooks/useGuests';
+import { setTitleCompany, setTitleSection } from '@/lib/documentTitle';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+import { guestRoute, guestTitle } from './guestTitle';
 
 /**
  * C3 — El shell de una persona INVITADA de afuera. Sin riel de la empresa
@@ -25,6 +29,20 @@ export function GuestShell(): JSX.Element {
     const shared = useSharedWithMe();
 
     useEffect(() => setMobileOpen(false), [location.pathname]);
+
+    const route = guestRoute(location.pathname, location.search);
+    const openList = shared.data?.lists.find((l) => l.slug === route.list || String(l.id) === route.list);
+    const loadedTitle = useCachedRecordTitle(route.list === null ? [] : [route.list, ...(openList ? [String(openList.id), openList.slug] : [])], route.recordId);
+    const title = guestTitle(location.pathname, location.search, shared.data, loadedTitle);
+    useEffect(() => setTitleSection(title), [title]);
+    useEffect(() => setTitleCompany(tenantName === '' ? null : tenantName), [tenantName]);
+    useEffect(
+        () => () => {
+            setTitleSection(null);
+            setTitleCompany(null);
+        },
+        [],
+    );
 
     const nav = (
         <nav aria-label={__('Compartido conmigo')} className="imcrm-flex imcrm-flex-col imcrm-gap-4 imcrm-p-3">

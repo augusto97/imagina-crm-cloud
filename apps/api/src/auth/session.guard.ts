@@ -14,7 +14,7 @@ import { PersonalTokensService, TOKEN_PREFIX } from '../ai/tokens.service';
 import { routePath, type RoutePathSource } from '../common/route-path';
 import { REDIS } from '../redis/redis.module';
 import { apiTokenRouteAllowed, checkApiBudget } from './api-token';
-import { SessionService } from './session.service';
+import { SessionService, type SessionData } from './session.service';
 
 export const SESSION_COOKIE = 'imbase_session';
 /**
@@ -59,7 +59,7 @@ export class SessionGuard implements CanActivate {
 
     async canActivate(context: ExecutionContext): Promise<boolean> {
         const req = context.switchToHttp().getRequest<FastifyRequest>();
-        if (isPortalApiPath(req)) return this.activatePortal(req);
+        if (isPortalApiPath(req)) return this.activatePortal(req, context);
         const token = this.extractToken(req);
         if (!token) {
             throw new UnauthorizedException('Sesión requerida');
@@ -91,7 +91,17 @@ export class SessionGuard implements CanActivate {
                 });
             }
         }
+        if (req.cookies?.[SESSION_COOKIE] === token) await this.renewCookie(context, SESSION_COOKIE, token, session);
         return true;
+    }
+
+    /** v0.1.525 — La cookie se desliza con el uso, igual que la sesión (ver `SessionService.renewCookie`). */
+    private async renewCookie(context: ExecutionContext, name: string, token: string, session: SessionData): Promise<void> {
+        // Que Redis falle justo aquí no puede dejar sin responder un pedido válido.
+        const options = await this.sessions.renewCookie(token, session).catch(() => null);
+        if (!options) return;
+        const reply = context.switchToHttp().getResponse<FastifyReply | undefined>();
+        if (typeof reply?.setCookie === 'function') void reply.setCookie(name, token, options);
     }
 
     /**
@@ -100,7 +110,7 @@ export class SessionGuard implements CanActivate {
      * cookie general. Una sesión de trabajo (contraseña, impersonación) nunca
      * ve un portal: el portal de una persona se abre con SU enlace.
      */
-    private async activatePortal(req: FastifyRequest): Promise<boolean> {
+    private async activatePortal(req: FastifyRequest, context: ExecutionContext): Promise<boolean> {
         const candidates = [req.cookies?.[PORTAL_SESSION_COOKIE], req.cookies?.[SESSION_COOKIE]].filter(
             (t): t is string => typeof t === 'string' && t !== '',
         );
@@ -117,6 +127,8 @@ export class SessionGuard implements CanActivate {
             req.portalTenantId = live.portalTenantId;
             req.portalLinkId = live.portalLinkId;
             req.portalAccount = live.portalAccount === true;
+            const name = req.cookies?.[PORTAL_SESSION_COOKIE] === token ? PORTAL_SESSION_COOKIE : SESSION_COOKIE;
+            await this.renewCookie(context, name, token, live);
             return true;
         }
         throw new UnauthorizedException({

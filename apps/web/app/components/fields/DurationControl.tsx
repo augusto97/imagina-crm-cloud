@@ -20,10 +20,12 @@ interface Props {
     onCancel?: () => void;
     disabled?: boolean;
     className?: string;
+    /** Nombre del cuadro para el lector de pantalla (el del campo). */
+    ariaLabel?: string;
 }
 
 export const DurationControl = forwardRef<HTMLInputElement, Props>(function DurationControl(
-    { value, onCommit, format = 'hm', onCancel, disabled, className },
+    { value, onCommit, format = 'hm', onCancel, disabled, className, ariaLabel },
     ref,
 ) {
     const [draft, setDraft] = useState(() => formatDuration(value, format));
@@ -75,6 +77,7 @@ export const DurationControl = forwardRef<HTMLInputElement, Props>(function Dura
                 invalid && 'imcrm-border-destructive focus-visible:imcrm-ring-destructive',
                 className,
             )}
+            aria-label={ariaLabel}
             aria-invalid={invalid}
             title={invalid ? 'Escribe una duración: 1h 30m, 1:30 o 90' : undefined}
         />

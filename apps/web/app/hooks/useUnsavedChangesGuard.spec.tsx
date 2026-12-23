@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { installUnsavedChangesGuard, useUnsavedChangesGuard } from './useUnsavedChangesGuard';
+import { confirmUnsavedChanges, installUnsavedChangesGuard, useUnsavedChangesGuard } from './useUnsavedChangesGuard';
 
 /** Sin ConfirmProvider el hook cae a `window.confirm`: se controla desde el test. */
 describe('useUnsavedChangesGuard', () => {
@@ -26,6 +26,7 @@ describe('useUnsavedChangesGuard', () => {
     });
 
     afterEach(() => {
+        cleanup();
         anchor.remove();
         confirmSpy.mockRestore();
     });
@@ -84,6 +85,44 @@ describe('useUnsavedChangesGuard', () => {
         await expect(result.current.confirmLeave()).resolves.toBe(true);
         rerender({ dirty: false });
         await expect(result.current.confirmLeave()).resolves.toBe(true);
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('v0.1.525 — al aceptar salir avisa (`onLeave`); al seguir editando, no', async () => {
+        const onLeave = vi.fn();
+        renderHook(() => useUnsavedChangesGuard(true, undefined, onLeave));
+        confirmSpy.mockReturnValueOnce(false);
+        anchor.click();
+        await flush();
+        expect(onLeave).not.toHaveBeenCalled();
+        confirmSpy.mockReturnValueOnce(true);
+        anchor.click();
+        await flush();
+        expect(onLeave).toHaveBeenCalledTimes(1);
+    });
+
+    it('v0.1.525 — con dos editores a medias pregunta UNA vez y avisa a los dos', async () => {
+        const a = vi.fn();
+        const b = vi.fn();
+        renderHook(() => useUnsavedChangesGuard(true, undefined, a));
+        renderHook(() => useUnsavedChangesGuard(true, undefined, b));
+        confirmSpy.mockReturnValue(true);
+        anchor.click();
+        await flush();
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+        expect(navigated).toBe(1);
+        expect(a).toHaveBeenCalledTimes(1);
+        expect(b).toHaveBeenCalledTimes(1);
+    });
+
+    it('v0.1.525 — confirmUnsavedChanges(): un botón de la página pregunta por el editor que tenga cambios', async () => {
+        await expect(confirmUnsavedChanges()).resolves.toBe(true);
+        expect(confirmSpy).not.toHaveBeenCalled();
+        const { rerender } = renderHook(({ dirty }) => useUnsavedChangesGuard(dirty), { initialProps: { dirty: true } });
+        confirmSpy.mockReturnValueOnce(false);
+        await expect(confirmUnsavedChanges()).resolves.toBe(false);
+        rerender({ dirty: false });
+        await expect(confirmUnsavedChanges()).resolves.toBe(true);
         expect(confirmSpy).toHaveBeenCalledTimes(1);
     });
 });

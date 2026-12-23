@@ -23,8 +23,8 @@ export type NotifyEvent =
            */
           mentionedTeams?: Array<{ teamId: number; name: string; userIds: number[] }>;
           commentId?: number;
-          /** `client` = el cliente del portal también lo ve. */
-          visibility?: 'internal' | 'client';
+          /** `client` = el cliente del portal también lo ve; `guest` = el invitado de afuera. */
+          visibility?: 'internal' | 'client' | 'guest';
           /**
            * Lo escribió el CLIENTE desde su portal (no un miembro del equipo):
            * el aviso dice «El cliente comentó…» y a él no se lo pone a seguir.
@@ -155,6 +155,15 @@ export type NotifyEvent =
           userIds: number[];
           title: string;
           body: string;
+      }
+    | {
+          /** v0.1.525 — llegó una respuesta de un formulario: a quienes eligió el formulario, kind `form`. */
+          type: 'form';
+          tenantId: number;
+          listId: number;
+          recordId: number;
+          userIds: number[];
+          formName: string;
       }
     | {
           type: 'description_mention';

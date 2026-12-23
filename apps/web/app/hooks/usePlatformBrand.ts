@@ -14,6 +14,7 @@ import {
 import { useSession } from '@/cloud/session';
 import { api } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureText, readJson } from '@/lib/http';
 import {
     analyzeIconImage,
     loadImageFile,
@@ -53,17 +54,16 @@ export async function uploadBrandPng(blob: Blob, name: string): Promise<Platform
     const boot = getBootData();
     const form = new FormData();
     form.append('file', new File([blob], name, { type: 'image/png' }));
-    const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/platform/brand/images`, {
+    const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/platform/brand/images`, {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' },
         body: form,
     });
-    const payload = (await res.json().catch(() => null)) as unknown;
+    const payload = await readJson(res);
     const parsed = platformBrandImageSchema.safeParse(payload);
     if (!res.ok || !parsed.success) {
-        const message = (payload as { message?: string } | null)?.message;
-        throw new Error(message ?? `No se pudo subir la imagen (HTTP ${res.status})`);
+        throw new Error(res.ok ? 'No se pudo subir la imagen. Inténtalo de nuevo.' : failureText(res.status, payload));
     }
     return parsed.data;
 }

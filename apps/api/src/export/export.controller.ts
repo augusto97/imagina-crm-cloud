@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, ForbiddenException, Get, HttpException, HttpStatus, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, ForbiddenException, Get, HttpException, HttpStatus, Logger, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { filterTreeSchema, type FilterGroup } from '@imagina-base/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SessionGuard } from '../auth/session.guard';
@@ -32,6 +32,8 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
 @Controller('lists/:list/export')
 @UseGuards(SessionGuard, TenantGuard, CapabilitiesGuard)
 export class ExportController {
+    private readonly logger = new Logger(ExportController.name);
+
     constructor(private readonly exportService: ExportService) {}
 
     private readonly slots = new ExportSlots();
@@ -71,7 +73,14 @@ export class ExportController {
             await this.run(req, list, reply, format, fields, delimiter, withBom, rawFilterTree, search, sort, subtasks, sheet, withId, freeze);
         } catch (err) {
             // Cerraron la pestaña a mitad de la descarga: se deja de armar el archivo.
-            if (!(err instanceof ExportAborted)) throw err;
+            if (err instanceof ExportAborted) return;
+            // v0.1.525 — el archivo ya había empezado a bajar: no se puede
+            // responder otra cosa, así que se corta la conexión y el navegador
+            // marca la descarga como fallida (antes quedaba «descargando» para
+            // siempre, sin decir nada).
+            if (!reply.raw.headersSent) throw err;
+            this.logger.error(`Exportación de la lista ${list} cortada a mitad: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
+            reply.raw.destroy();
         } finally {
             release();
         }
@@ -171,16 +180,21 @@ export class ExportController {
                 data: { status: 403 },
             });
         }
-        reply.raw.writeHead(200, {
-            'content-type': 'application/json; charset=utf-8',
-            'content-disposition': 'attachment; filename="export.json"',
-        });
         // `new Date()` aquí es válido (código de app, no workflow script).
         await this.exportService.streamExport(
             req.tenant!.tenantId,
             list,
             new Date().toISOString(),
-            (chunk) => writeWithBackpressure(reply.raw, chunk),
+            (chunk) => {
+                // Con el primer pedazo: si la lista no existe, todavía se puede decir.
+                if (!reply.raw.headersSent) {
+                    reply.raw.writeHead(200, {
+                        'content-type': 'application/json; charset=utf-8',
+                        'content-disposition': 'attachment; filename="export.json"',
+                    });
+                }
+                return writeWithBackpressure(reply.raw, chunk);
+            },
         );
         reply.raw.end();
     }
@@ -224,7 +238,7 @@ function parseFilterTree(raw: string | undefined): FilterGroup | undefined {
 function invalidFilter(): BadRequestException {
     return new BadRequestException({
         code: 'invalid_filter',
-        message: 'El parámetro filter_tree debe ser un árbol de filtros JSON válido',
+        message: 'El filtro no se pudo leer. Quítalo y vuelve a armarlo.',
         data: { status: 400 },
     });
 }

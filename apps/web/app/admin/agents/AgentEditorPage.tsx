@@ -12,6 +12,7 @@ import { useAiAgent, useCreateAiAgent, useDeleteAiAgent, useUpdateAiAgent } from
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 
 import { AgentConfigForm, emptyDraft, type AgentDraft } from './AgentConfigForm';
@@ -173,7 +174,7 @@ export function AgentEditorPage(): JSX.Element {
         });
     };
 
-    if (!isNew && agent.isError) {
+    if (!isNew && loadFailed(agent)) {
         return (
             <div className="imcrm-mx-auto imcrm-max-w-3xl imcrm-py-8 imcrm-text-center">
                 <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Ese agente no existe (o lo borraron).')}</p>

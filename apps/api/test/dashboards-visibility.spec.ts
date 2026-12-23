@@ -111,6 +111,19 @@ describe('Dashboards: visibilidad + Branding (Postgres real)', () => {
         expect(updated.allowed_roles).toEqual(['manager']);
     });
 
+    it('dos personas a la vez: el guardado sobre una versión vieja da 409 y no pisa (v0.1.525)', async () => {
+        const boss = asViewer(creatorId, 'manager');
+        const d = await dashboards.create(tenantId, creatorId, { name: 'A dos manos', widgets: [] });
+        const first = await dashboards.update(tenantId, d.id, boss, { name: 'De Ana', expected_updated_at: d.updated_at });
+        await expect(dashboards.update(tenantId, d.id, boss, { name: 'De Luis', expected_updated_at: d.updated_at })).rejects.toMatchObject({
+            response: { code: 'stale_version' },
+        });
+        expect((await dashboards.get(tenantId, d.id, boss)).name).toBe('De Ana');
+        expect((await dashboards.update(tenantId, d.id, boss, { name: 'De Luis', expected_updated_at: first.updated_at })).name).toBe('De Luis');
+        // Sin versión (API, asistente) se guarda como siempre.
+        expect((await dashboards.update(tenantId, d.id, boss, { name: 'Directo' })).name).toBe('Directo');
+    });
+
     it('style presets: vacíos por default, el set persiste y valida el shape', async () => {
         // v0.1.94 — presets de estilo de marca del workspace.
         expect(await branding.getStylePresets(tenantId)).toEqual([]);

@@ -69,6 +69,8 @@ import { useToast } from '@/components/ui/toast';
 import { useAttachments } from '@/hooks/useAttachments';
 import { useBrandingData } from '@/hooks/useBranding';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { calendarDayOf } from '@/lib/calendarDay';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { fieldTypeIcon } from '@/lib/fieldTypeIcons';
 import { __, sprintf } from '@/lib/i18n';
 import { getTenantFormat } from '@/lib/tenantFormat';
@@ -242,6 +244,8 @@ function Builder({ onOpenChange, listId, page, fields, initialGroup = null }: Bo
     const isAdmin = useSession((st) => st.memberships.find((m) => m.tenant_id === st.activeTenantId)?.role === 'admin');
 
     const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+    // v0.1.525 — también con «Atrás», al recargar o con un enlace del menú.
+    const { confirmLeave } = useUnsavedChangesGuard(dirty, __('Tienes cambios que todavía no guardaste en esta agenda. Si sales ahora, se pierden.'));
     const config = draft.config;
     const configRef = useRef(config);
     configRef.current = config;
@@ -447,7 +451,8 @@ function Builder({ onOpenChange, listId, page, fields, initialGroup = null }: Bo
         try {
             const doc = await update.mutateAsync({ id: page.id, body: { name: draft.name.trim() || page.name, config: draft.config, ...extra } });
             const next = { name: doc.name, config: doc.config };
-            setDraft(next);
+            // Lo que se escribió mientras se guardaba sigue pendiente.
+            setDraft((cur) => (cur === draft ? next : cur));
             setSaved(next);
             setCurrent(doc);
             return true;
@@ -494,16 +499,7 @@ function Builder({ onOpenChange, listId, page, fields, initialGroup = null }: Bo
     };
 
     const close = async (): Promise<void> => {
-        if (dirty) {
-            const ok = await confirm({
-                title: __('¿Salir sin guardar?'),
-                description: __('Tienes cambios que todavía no guardaste.'),
-                confirmLabel: __('Salir sin guardar'),
-                destructive: true,
-            });
-            if (!ok) return;
-        }
-        onOpenChange(false);
+        if (await confirmLeave()) onOpenChange(false);
     };
 
     const opts: BookingEditorOptions = options.data ?? { members: [], calendars: [], time_zone: timeZone, time_zone_set: false };
@@ -1458,7 +1454,8 @@ function RulesEditor({ config, onChange }: SectionEditorProps): JSX.Element {
     const r = config.rules;
     const set = (patch: Partial<BookingConfig['rules']>): void => onChange({ ...config, rules: { ...r, ...patch } });
     const minutes = (n: number): string => (n === 0 ? __('Sin aviso mínimo') : n < 60 ? `${n} min` : n % 1440 === 0 ? `${n / 1440} ${n === 1440 ? __('día') : __('días')}` : `${n / 60} h`);
-    const today = new Date().toISOString().slice(0, 10);
+    // v0.1.525 — hoy en la zona de la empresa (antes, el de Londres).
+    const today = calendarDayOf(new Date()) ?? undefined;
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
             <Section title={__('Tiempo entre citas')}>

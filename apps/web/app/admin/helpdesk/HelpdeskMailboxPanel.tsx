@@ -27,6 +27,7 @@ import {
     useSaveHelpdeskMailbox,
     useTestHelpdeskMailbox,
 } from '@/hooks/useHelpdesk';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { ApiError } from '@/lib/api';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/tenantFormat';
@@ -113,6 +114,8 @@ export function HelpdeskMailboxPanel({ listId }: { listId: number }): JSX.Elemen
     useEffect(() => {
         if (current && !editing) setForm(formFrom(current));
     }, [current, editing]);
+    // v0.1.525 — cambiar de sección o salir con el buzón a medias pregunta.
+    useUnsavedChangesGuard((current === null || editing) && JSON.stringify(form) !== JSON.stringify(current ? formFrom(current) : EMPTY));
 
     const set = <K extends keyof Form>(key: K, value: Form[K]): void => setForm((f) => ({ ...f, [key]: value }));
     const choosePreset = (key: ImapPresetKey): void => {

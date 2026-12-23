@@ -7,6 +7,7 @@ import {
 } from '@imagina-base/shared';
 
 import { __ } from '@/lib/i18n';
+import { readNumberText } from '@/lib/numberText';
 import { formatNumber, getTenantFormat, type NumberFormatId } from '@/lib/tenantFormat';
 import type { FieldEntity, FieldTypeSlug } from '@/types/field';
 
@@ -66,19 +67,9 @@ export function numericSourceFields(fields: FieldEntity[]): FieldEntity[] {
  * doce y medio. Vacío o ilegible → null.
  */
 export function parseNumberInput(text: string, format: NumberFormatId = getTenantFormat().number_format): number | null {
-    let s = text.replace(/[\s\u00a0]/g, '').replace(/[$\u20ac%]/g, '');
-    if (s === '' || s === '-') return null;
-    const decimalComma = format === 'dot_comma' || format === 'space_comma';
-    if (decimalComma) {
-        if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-        // Sin coma: un punto con grupos de a tres es de miles; si no, decimal.
-        else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-    } else {
-        s = s.replace(/,/g, '');
-    }
-    if (!/^-?\d*\.?\d+$/.test(s) && !/^-?\d+\.?$/.test(s)) return null;
-    const n = Number(s);
-    return Number.isFinite(n) ? n : null;
+    // v0.1.525 — el mismo lector de la tabla y la ficha (el de aquí leía «12,5»
+    // como 125 en una empresa con coma de miles).
+    return readNumberText(text, { ...getTenantFormat(), number_format: format });
 }
 
 /**

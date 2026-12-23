@@ -18,6 +18,8 @@ import {
 /** El portal con sesión (diseño, gráficos, documentos) en su propio chunk. */
 const loadPortalHome = () => import('@/cloud-portal/PortalHome');
 const PortalHome = lazy(loadPortalHome);
+/** v0.1.525 — sesión cerrada, sin internet y acciones que fallan (aparte: no frena la entrada). */
+const PortalSafety = lazy(() => import('@/cloud-portal/PortalSafety').catch(() => ({ default: () => null })));
 
 /**
  * SPA del portal del cliente (ADR-S: F3 / CONTRACT §9). Dos rutas:
@@ -140,6 +142,7 @@ function AccessPage(): JSX.Element {
 function PortalPage(): JSX.Element {
     const [params, setParams] = useSearchParams();
     const qc = useQueryClient();
+    const loginOptions = useContext(LoginOptionsContext);
     const [loggedOut, setLoggedOut] = useState(false);
     // v0.1.241 — la cuenta elegida vive en la URL (`?cuenta=`), así recargar o
     // compartir la pestaña mantiene lo que se estaba mirando. Se fija ANTES de
@@ -184,18 +187,26 @@ function PortalPage(): JSX.Element {
     if (boot.isError && !boot.data && isUnavailableError(boot.error)) {
         return <ServerUnavailable retrying={boot.isFetching} onRetry={() => void refetchBoot()} />;
     }
-    if (boot.isError && !stale && !isUnavailableError(boot.error)) return <RequestAccessScreen />;
+    // v0.1.525 — con el portal ya abierto, una sesión que se cierra no borra la
+    // pantalla (ni lo que se estaba escribiendo): `PortalSafety` pide entrar encima.
+    const expiredHere = boot.data !== undefined && boot.error instanceof CloudApiError && boot.error.status === 401;
+    if (boot.isError && !stale && !expiredHere && !isUnavailableError(boot.error)) return <RequestAccessScreen />;
     if (!boot.data) return <Centered>Cargando tu portal…</Centered>;
 
     return (
-        <Suspense fallback={<Centered>Cargando tu portal…</Centered>}>
-            <PortalHome
-                key={boot.data.account_id ?? 0}
-                boot={boot.data}
-                onSelectAccount={(id) => setParams({ cuenta: String(id) })}
-                onLogout={logout}
-            />
-        </Suspense>
+        <>
+            <Suspense fallback={<Centered>Cargando tu portal…</Centered>}>
+                <PortalHome
+                    key={boot.data.account_id ?? 0}
+                    boot={boot.data}
+                    onSelectAccount={(id) => setParams({ cuenta: String(id) })}
+                    onLogout={logout}
+                />
+            </Suspense>
+            <Suspense fallback={null}>
+                <PortalSafety userId={boot.data.user_id} password={loginOptions.password} empresa={loginOptions.empresa} />
+            </Suspense>
+        </>
     );
 }
 

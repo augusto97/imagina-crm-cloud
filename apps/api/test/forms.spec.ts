@@ -292,6 +292,22 @@ describe('v0.1.275 — formularios (Postgres + Redis reales)', () => {
         return { id: dto.id, token: await tokenOf(dto.id), ids };
     }
 
+    it('v0.1.525 — «Avisar de cada respuesta a»: emite el aviso con el registro creado; vacío no avisa', async () => {
+        const events: unknown[] = [];
+        const owner = svc as unknown as { notify?: { emit: (e: unknown) => void } };
+        owner.notify = { emit: (e) => void events.push(e) };
+        try {
+            const quiet = await contactForm();
+            await svc.submit(quiet.token, IP, { values: { [f.nombre!.id]: 'Ana' }, uploads: {}, stamp: oldStamp(quiet.id) });
+            expect(events).toEqual([]);
+            const loud = await contactForm({ notify_user_ids: [7, 8] });
+            await svc.submit(loud.token, IP, { values: { [f.nombre!.id]: 'Luis' }, uploads: {}, stamp: oldStamp(loud.id) });
+            expect(events).toEqual([expect.objectContaining({ type: 'form', tenantId, listId, userIds: [7, 8], formName: 'Escríbenos' })]);
+        } finally {
+            owner.notify = undefined;
+        }
+    });
+
     it('alta con el diseño de arranque: los campos que se preguntan, en orden, sin publicar', async () => {
         const dto = await svc.create(tenantId, 0, 'contactos', { name: 'Rápido' });
         expect(dto.enabled).toBe(false);

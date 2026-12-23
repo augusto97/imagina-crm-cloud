@@ -3,6 +3,7 @@ import { dayToYmd, type GanttBaseline, type GanttBundle, type GanttPdfRequest } 
 
 import { api } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
+import { appFetch, failureOf } from '@/lib/http';
 import type { RecordEntity } from '@/types/record';
 
 import { invalidateForList, keepPreviousForList, recordsKeys } from './useRecords';
@@ -100,16 +101,13 @@ export async function downloadGanttPdf(listId: string | number, input: GanttPdfR
     const boot = getBootData();
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
-    const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${listId}/records/gantt-pdf`, {
+    const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/lists/${listId}/records/gantt-pdf`, {
         method: 'POST',
         headers,
         credentials: 'include',
         body: JSON.stringify(input),
     });
-    if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as { message?: string } | null;
-        throw new Error(body?.message ?? `HTTP ${res.status}`);
-    }
+    if (!res.ok) throw await failureOf(res);
     const blob = await res.blob();
     const cd = res.headers.get('content-disposition') ?? '';
     const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];

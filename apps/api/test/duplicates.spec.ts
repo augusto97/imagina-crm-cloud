@@ -253,6 +253,20 @@ describe('duplicados y fusionar (v0.1.445)', () => {
         expect(page.groups.map((g) => g.ids)).toEqual([[mine1.id, mine2.id]]);
         expect(page.groups[0]!.matched).toEqual(['Teléfono']);
         expect(page.hidden_rules).toBe(1);
+        // v0.1.525 — el título de cada uno tampoco sale de un campo oculto (grupos, ficha y fusión).
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx
+                .update(lists)
+                .set({ settings: { permissions: { permissions: { agent: { view: 'own', create: true, edit: 'own', delete: 'own', fields_hidden: ['nombre'] } } } } })
+                .where(eq(lists.id, clientesId)),
+        );
+        const cut = [
+            await dups.groups(tenantId, agent, 'clientes'),
+            await dups.forRecord(tenantId, agent, 'clientes', mine1.id),
+            await dups.check(tenantId, agent, 'clientes', { telefono: '3001112233' }, { purpose: 'create' }),
+            await merger.preview(tenantId, agent, 'clientes', mine1.id, [mine2.id]),
+        ];
+        for (const c of cut) expect(JSON.stringify(c)).not.toContain('Beta');
         // El aviso al crear tampoco revela registros que no ve.
         expect(await dups.check(tenantId, agent, 'clientes', { correo: 'ventas@acme.co' }, { purpose: 'create' })).toEqual([]);
         // El admin ve los dos grupos.

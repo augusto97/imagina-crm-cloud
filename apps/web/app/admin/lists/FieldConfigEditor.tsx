@@ -1,34 +1,27 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy } from 'react';
 import {
     COUNTRY_DIAL_CODES,
     LOOKUP_TARGET_TYPES,
     ROLLUP_MINMAX_TYPES,
     ROLLUP_NUMERIC_TYPES,
-    optionStatusGroup,
-    type StatusGroup,
 } from '@imagina-base/shared';
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 
 import { FilterGroupView } from '@/admin/records/FilterGroupView';
 import { AiFieldEditor } from './AiFieldEditor';
 import { AutonumberFieldEditor } from './AutonumberFieldEditor';
 import { ButtonFieldEditor } from './ButtonFieldEditor';
 import { FieldRulesEditor } from './FieldRulesEditor';
+import { OptionsEditor } from './OptionsEditor';
 import { makeGroup } from '@/admin/records/filterTree';
 import { Button } from '@/components/ui/button';
-import {
-    ColorPicker,
-    isHexColor,
-    isPresetColor,
-    type OptionColor,
-} from '@/components/ui/color-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { useFields } from '@/hooks/useFields';
 import { useLists } from '@/hooks/useLists';
 import { useRelationPaths, type RelationPath } from '@/hooks/useRelationPaths';
-import { slugify } from '@/lib/slug';
+import { companyCountry, companyCurrency } from '@/lib/newFieldConfig';
 import { __, sprintf } from '@/lib/i18n';
 import type { FieldTypeSlug } from '@/types/field';
 import type { FilterTree } from '@/types/record';
@@ -93,7 +86,7 @@ function TypeConfigEditor({
         return <AutonumberFieldEditor config={config} onChange={onChange} listId={listId} currentFieldId={currentFieldId} />;
     }
     if (type === 'select' || type === 'multi_select') {
-        return <OptionsEditor config={config} onChange={onChange} statusGroups={type === 'select'} />;
+        return <OptionsEditor type={type} config={config} onChange={onChange} listId={listId} currentFieldId={currentFieldId} />;
     }
     // v0.1.300 — el largo máximo de texto vive en "Validaciones" (FieldRulesEditor),
     // con el mínimo y un mensaje propio.
@@ -232,231 +225,6 @@ interface SubProps {
     onChange: (next: Record<string, unknown>) => void;
 }
 
-interface OptionRow {
-    value: string;
-    label: string;
-    color: OptionColor | null;
-    /** v0.1.502 (A17) — abierto, hecho o cerrado (sólo si el campo es el estado). */
-    group: StatusGroup | null;
-}
-
-const GROUP_LABEL: Record<StatusGroup, string> = { open: 'Abierto', done: 'Hecho', closed: 'Cerrado' };
-
-/** Acepta tanto preset names (`'rose'`) como hex (`#rrggbb`). */
-function isAcceptableColor(c: string): boolean {
-    return isPresetColor(c) || isHexColor(c);
-}
-
-function OptionsEditor({ config, onChange, statusGroups = false }: SubProps & { statusGroups?: boolean }): JSX.Element {
-    const options = useMemo<OptionRow[]>(() => {
-        const raw = config.options;
-        if (!Array.isArray(raw)) return [];
-        return raw
-            .filter((o): o is { value?: unknown; label?: unknown; color?: unknown; group?: unknown } =>
-                typeof o === 'object' && o !== null,
-            )
-            .map((o) => ({
-                value: typeof o.value === 'string' ? o.value : String(o.value ?? ''),
-                label: typeof o.label === 'string' ? o.label : String(o.label ?? ''),
-                // Acepta tanto presets nombrados como hex (#rrggbb).
-                // Si el string no matchea ninguno, descartamos (null) —
-                // probablemente venía de un import o config corrupto.
-                color: typeof o.color === 'string' && isAcceptableColor(o.color)
-                    ? o.color
-                    : null,
-                group: o.group === 'open' || o.group === 'done' || o.group === 'closed' ? o.group : null,
-            }));
-    }, [config.options]);
-    // v0.1.502 (A17) — «Es el estado de la lista»: cada opción dice si está
-    // abierta, hecha o cerrada. Lo usan Mi trabajo, los vencidos, el ✓ de la
-    // ficha y el aviso al cerrar (antes se adivinaba por la etiqueta).
-    const isStatus = statusGroups && options.some((o) => o.group !== null);
-    const setStatus = (on: boolean): void =>
-        setOptions(options.map((o) => ({ ...o, group: on ? optionStatusGroup({ value: o.value, label: o.label }) : null })));
-
-    const setOptions = (next: OptionRow[]): void => {
-        // Persistimos `color` solo cuando es no-null para no inflar
-        // el JSON con valores vacíos y no romper opciones legacy.
-        onChange({
-            ...config,
-            options: next.map((o) => ({
-                value: o.value,
-                label: o.label,
-                ...(o.color ? { color: o.color } : {}),
-                ...(o.group ? { group: o.group } : {}),
-            })),
-        });
-    };
-
-    const addRow = (): void => setOptions([...options, { value: '', label: '', color: null, group: isStatus ? 'open' : null }]);
-    const cols = isStatus ? 'imcrm-grid-cols-[2.25rem_1fr_1fr_6.5rem_auto]' : 'imcrm-grid-cols-[2.25rem_1fr_1fr_auto]';
-
-    return (
-        <fieldset className="imcrm-flex imcrm-flex-col imcrm-gap-3 imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-card imcrm-p-4 imcrm-shadow-imcrm-sm">
-            <legend className="imcrm-px-1.5 imcrm-text-[10px] imcrm-font-bold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground">
-                {__('Opciones')}
-            </legend>
-            <p className="imcrm-text-[12px] imcrm-leading-relaxed imcrm-text-muted-foreground">
-                {__('Escribe la etiqueta que se ve; el valor interno se completa solo (puedes cambiarlo). El color es opcional.')}
-            </p>
-            {statusGroups ? (
-                <label className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-[12px]" data-tour="field-status-groups">
-                    <input
-                        type="checkbox"
-                        className="imcrm-mt-0.5"
-                        checked={isStatus}
-                        onChange={(e) => setStatus(e.target.checked)}
-                        data-testid="field-status-groups"
-                    />
-                    <span>
-                        <span className="imcrm-font-medium">{__('Es el estado de la lista')}</span>
-                        <span className="imcrm-block imcrm-text-muted-foreground">
-                            {__('Cada opción dice si el registro sigue abierto, quedó hecho o se cerró. Así Mi trabajo, los vencidos, el ✓ de la ficha y el aviso al cerrar saben cuándo algo está terminado.')}
-                        </span>
-                    </span>
-                </label>
-            ) : null}
-
-            {options.length === 0 ? (
-                <div className="imcrm-rounded-lg imcrm-border imcrm-border-dashed imcrm-border-warning/40 imcrm-bg-warning/5 imcrm-px-3 imcrm-py-3 imcrm-text-[12px] imcrm-text-warning">
-                    {__('Agrega al menos una opción para que el campo se pueda usar.')}
-                </div>
-            ) : (
-                <ul className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                    <li className={`imcrm-grid ${cols} imcrm-gap-2 imcrm-text-[10px] imcrm-font-semibold imcrm-uppercase imcrm-tracking-[0.08em] imcrm-text-muted-foreground`}>
-                        <span>{__('Color')}</span>
-                        <span>{__('Etiqueta')}</span>
-                        <span>{__('Valor interno')}</span>
-                        {isStatus ? <span>{__('Grupo')}</span> : null}
-                        <span aria-hidden />
-                    </li>
-                    {options.map((opt, i) => (
-                        <li
-                            key={i}
-                            className={`imcrm-grid ${cols} imcrm-items-center imcrm-gap-2`}
-                        >
-                            <ColorPicker
-                                value={opt.color}
-                                onChange={(color) => {
-                                    const next = [...options];
-                                    next[i] = { ...next[i]!, color };
-                                    setOptions(next);
-                                }}
-                            />
-                            <Input
-                                value={opt.label}
-                                onChange={(e) => {
-                                    const next = [...options];
-                                    const prev = next[i]!;
-                                    // v0.1.252 — el valor interno se completa SOLO a
-                                    // partir de la etiqueta (mientras nadie lo haya
-                                    // tocado). Antes quedaba vacío y crear el campo
-                                    // fallaba con «Config inválida…».
-                                    const auto = prev.value === '' || prev.value === optionValueFor(prev.label, options, i);
-                                    next[i] = {
-                                        ...prev,
-                                        label: e.target.value,
-                                        value: auto ? optionValueFor(e.target.value, options, i) : prev.value,
-                                    };
-                                    setOptions(next);
-                                }}
-                                placeholder={__('Activo')}
-                                aria-label={__('Etiqueta')}
-                            />
-                            <Input
-                                value={opt.value}
-                                onChange={(e) => {
-                                    const next = [...options];
-                                    next[i] = { ...next[i]!, value: e.target.value };
-                                    setOptions(next);
-                                }}
-                                placeholder="activo"
-                                aria-label={__('Valor interno')}
-                                className="imcrm-font-mono imcrm-text-xs"
-                            />
-                            {isStatus ? (
-                                <select
-                                    value={opt.group ?? 'open'}
-                                    onChange={(e) => {
-                                        const next = [...options];
-                                        next[i] = { ...next[i]!, group: e.target.value as StatusGroup };
-                                        setOptions(next);
-                                    }}
-                                    aria-label={__('Grupo')}
-                                    data-testid={`option-group-${i}`}
-                                    className="imcrm-h-9 imcrm-rounded-md imcrm-border imcrm-border-input imcrm-bg-background imcrm-px-2 imcrm-text-xs"
-                                >
-                                    {(['open', 'done', 'closed'] as const).map((g) => (
-                                        <option key={g} value={g}>
-                                            {__(GROUP_LABEL[g])}
-                                        </option>
-                                    ))}
-                                </select>
-                            ) : null}
-                            <span className="imcrm-flex imcrm-items-center">
-                                {/* v0.1.107 — reordenar opciones: el orden del
-                                  * array ES el orden en popovers, chips y kanban. */}
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={i === 0}
-                                    onClick={() => {
-                                        const next = [...options];
-                                        const [row] = next.splice(i, 1);
-                                        next.splice(i - 1, 0, row!);
-                                        setOptions(next);
-                                    }}
-                                    aria-label={__('Subir opción')}
-                                    title={__('Subir')}
-                                >
-                                    <ChevronUp className="imcrm-h-4 imcrm-w-4" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={i === options.length - 1}
-                                    onClick={() => {
-                                        const next = [...options];
-                                        const [row] = next.splice(i, 1);
-                                        next.splice(i + 1, 0, row!);
-                                        setOptions(next);
-                                    }}
-                                    aria-label={__('Bajar opción')}
-                                    title={__('Bajar')}
-                                >
-                                    <ChevronDown className="imcrm-h-4 imcrm-w-4" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => setOptions(options.filter((_, j) => j !== i))}
-                                    aria-label={__('Eliminar opción')}
-                                >
-                                    <Trash2 className="imcrm-h-4 imcrm-w-4" />
-                                </Button>
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            )}
-
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addRow}
-                className="imcrm-self-start imcrm-gap-2"
-            >
-                <Plus className="imcrm-h-3.5 imcrm-w-3.5" />
-                {__('Añadir opción')}
-            </Button>
-        </fieldset>
-    );
-}
-
 function PrecisionEditor({ config, onChange }: SubProps): JSX.Element {
     const precision = typeof config.precision === 'number' ? config.precision : 0;
     return (
@@ -476,8 +244,10 @@ function PrecisionEditor({ config, onChange }: SubProps): JSX.Element {
 }
 
 function CurrencyEditor({ config, onChange }: SubProps): JSX.Element {
-    const currency = typeof config.currency === 'string' ? config.currency : 'USD';
-    const precision = typeof config.precision === 'number' ? config.precision : 2;
+    // v0.1.525 — sin moneda elegida, la de la empresa (antes, siempre dólares).
+    const fallback = typeof config.currency === 'string' ? null : companyCurrency();
+    const currency = fallback?.currency ?? (config.currency as string);
+    const precision = typeof config.precision === 'number' ? config.precision : fallback?.precision ?? 2;
     return (
         <div className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-2">
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
@@ -506,7 +276,7 @@ function CurrencyEditor({ config, onChange }: SubProps): JSX.Element {
 
 /**
  * Teléfono: qué país se le asume a un número escrito o importado SIN
- * indicativo. Arranca con la región del navegador (un admin colombiano ve
+ * indicativo. Arranca con el país de la empresa (una de Colombia ve
  * Colombia) en vez de imponer un default arbitrario.
  */
 function PhoneEditor({ config, onChange }: SubProps): JSX.Element {
@@ -515,7 +285,7 @@ function PhoneEditor({ config, onChange }: SubProps): JSX.Element {
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
             <Label>{__('País por defecto')}</Label>
             <Select
-                value={current || guessRegion()}
+                value={current || companyCountry()}
                 onChange={(e) => onChange({ ...config, default_country: e.target.value })}
             >
                 {COUNTRY_DIAL_CODES.map((c) => (
@@ -529,18 +299,6 @@ function PhoneEditor({ config, onChange }: SubProps): JSX.Element {
             </p>
         </div>
     );
-}
-
-/** Región del navegador (`es-CO` → `CO`), con EE.UU. como último recurso. */
-function guessRegion(): string {
-    try {
-        const parts = (navigator.language || '').split('-');
-        const region = parts.length > 1 ? String(parts[parts.length - 1]).toUpperCase() : '';
-        if (COUNTRY_DIAL_CODES.some((c) => c.iso2 === region)) return region;
-    } catch {
-        // sin navigator (SSR/tests): al default.
-    }
-    return 'US';
 }
 
 function RatingEditor({ config, onChange }: SubProps): JSX.Element {
@@ -1162,14 +920,4 @@ function ComputedEditor({
             )}
         </div>
     );
-}
-
-/** Valor interno de una opción a partir de su etiqueta, sin chocar con las otras. */
-function optionValueFor(label: string, options: Array<{ value: string }>, index: number): string {
-    const base = slugify(label) || '';
-    if (base === '') return '';
-    const taken = new Set(options.filter((_, j) => j !== index).map((o) => o.value));
-    let candidate = base;
-    for (let n = 2; taken.has(candidate); n++) candidate = `${base}_${n}`;
-    return candidate;
 }

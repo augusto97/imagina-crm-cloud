@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { describeModelChoice, effortLabel, effortLevelsForChoice } from '@/lib/aiModels';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * Card "Asistente IA" de Ajustes del WORKSPACE (ADR-S21). Tres decisiones
@@ -82,7 +83,7 @@ export function AiSettingsPanel(): JSX.Element | null {
         onError: (err) => setNotice({ kind: 'err', text: err instanceof Error ? err.message : __('No se pudo quitar la clave') }),
     });
 
-    if (q.isError) {
+    if (loadFailed(q)) {
         // 403 → no admin (el sidebar ya lo oculta); cualquier otro error se muestra.
         const e = q.error;
         if (e instanceof CloudApiError && e.status === 403) return null;

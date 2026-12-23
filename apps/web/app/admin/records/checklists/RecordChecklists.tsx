@@ -115,7 +115,7 @@ export function RecordChecklists({
     const canEdit = useCanAny(CAP.EDIT_RECORDS, CAP.EDIT_OWN_RECORDS) && !readOnly;
     const store = useStoreRules();
     const canCreate = useCanAny(CAP.CREATE_RECORDS) && !readOnly && !storeManaged && store === null;
-    const canTemplates = useCanAny(CAP.MANAGE_LISTS, CAP.MANAGE_VIEWS, 'workspace_admin') && !readOnly;
+    const canTemplates = useCanAny(CAP.MANAGE_LISTS, CAP.MANAGE_VIEWS) && !readOnly;
     const templates = useRecordTemplates(canEdit ? listId : undefined, 'checklist');
     const [hideDone, setHideDone] = useState(readHideDone);
     const [focusChecklist, setFocusChecklist] = useState<number | null>(null);

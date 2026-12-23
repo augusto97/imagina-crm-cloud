@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { CloudApiError } from '@/lib/cloud/client';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 import { BackupsDrivePanel, DRIVE_STATUS_KEY } from './BackupsDrivePanel';
@@ -213,7 +214,7 @@ export function BackupsPanel(): JSX.Element | null {
     const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
     const [confirmText, setConfirmText] = useState('');
 
-    if (statusQ.isError || !statusQ.data) return null;
+    if (loadFailed(statusQ) || !statusQ.data) return null;
     const s: BackupsStatus = statusQ.data;
     const busy = IN_PROGRESS.includes(s.run.status);
 

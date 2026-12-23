@@ -36,6 +36,7 @@ import { automationsKeys } from '@/hooks/useAutomations';
 import { listsKeys } from '@/hooks/useLists';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { PlanModuleNotice } from '@/components/PlanModuleNotice';
 
 /**
@@ -146,7 +147,7 @@ export function IntegrationsPanel(): JSX.Element | null {
         onError: (err) => setNotice({ kind: 'err', text: errText(err) }),
     });
 
-    if (list.isError) {
+    if (loadFailed(list)) {
         const e = list.error;
         // 403 = el rol no arma automatizaciones; el menú de Ajustes ya lo oculta.
         if (e instanceof CloudApiError && e.status === 403) return null;

@@ -1,3 +1,4 @@
+import { NumberInput } from '@/components/fields/NumberInput';
 import { RatingControl, type RatingIcon } from '@/components/fields/RatingControl';
 import { teamIdsOf } from '@imagina-base/shared';
 import { RelationPicker } from '@/components/fields/RelationPicker';
@@ -17,8 +18,7 @@ import { toValueList } from '../filterValue';
  * El valor de «Poner este valor» en una edición masiva, con el control que
  * corresponde al tipo: las opciones se ELIGEN con sus chips de color, el
  * usuario se busca por nombre, los registros vinculados por su título. Los
- * números se tipean con los separadores de la empresa (los interpreta el
- * backend al validar).
+ * números se escriben y se leen con los separadores de la empresa.
  */
 export function BulkValueInput({
     field,
@@ -96,10 +96,20 @@ export function BulkValueInput({
     if (field.type === 'long_text') {
         return <Textarea rows={3} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
     }
+    if (field.type === 'number' || field.type === 'currency' || field.type === 'percent') {
+        return (
+            <NumberInput
+                value={value === '' ? null : value}
+                onChange={(n) => onChange(n ?? '')}
+                onInvalid={onChange}
+                placeholder={__('Nuevo valor')}
+                aria-label={__('Nuevo valor')}
+            />
+        );
+    }
     return (
         <Input
             value={value === null || value === undefined ? '' : String(value)}
-            inputMode={['number', 'currency', 'percent'].includes(field.type) ? 'decimal' : undefined}
             onChange={(e) => onChange(e.target.value)}
             placeholder={field.type === 'duration' ? __('1h 30m') : __('Nuevo valor')}
         />

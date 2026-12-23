@@ -59,6 +59,7 @@ import {
 import { randomBytes } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type Redis from 'ioredis';
+import { SerializeByKey } from '../common/serialize-by-key';
 import { ActivityService, computeDiff } from '../activity/activity.service';
 import { AuditService } from '../audit/audit.service';
 import { AutomationDispatcher } from '../automations/automation-dispatcher.service';
@@ -89,7 +90,7 @@ import {
 } from '../db/schema';
 import { FieldsService } from '../fields/fields.service';
 import { IncidentHub } from '../incidents/incident-hub';
-import { listRowInScope } from '../lists/list-acl';
+import { hiddenFieldsFor, listRowInScope } from '../lists/list-acl';
 import { ListsService } from '../lists/lists.service';
 import { NotifyHub } from '../notifications/notify-hub';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -240,6 +241,9 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
      * tienda: el pedido queda pagado cuando la persona autoriza la tarjeta).
      */
     private eventSinks: Array<(tenantId: number, sub: { id: number; status: string; listId: number | null; recordId: number | null }, events: SubscriptionEvent[]) => Promise<void>> = [];
+
+    /** v0.1.525 — preparar columnas y listas de a uno por lista (dos clics no duplican). */
+    private readonly columnsInOrder = new SerializeByKey();
 
     constructor(
         private readonly tenantDb: TenantDb,
@@ -513,6 +517,10 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
         const ctx = await this.reachable(tenantId, list, recordId, actor, 'view');
         const canEdit = await this.canReach(tenantId, list, recordId, actor, 'edit');
         const plans = (await this.listPlans(tenantId, actor)).filter((p) => p.active);
+        // v0.1.525 — ni el título ni el correo que quien mira no ve se le sugieren.
+        const hidden = this.fieldsService
+            ? await this.fieldsService.hiddenSlugsFor(tenantId, list, await this.fieldsService.listByListId(tenantId, list.id), actor)
+            : hiddenFieldsFor(list.settings, actor);
         return this.tenantDb.withTenant(tenantId, async (tx) => {
             const subs = await tx
                 .select({ s: subscriptions, connName: connections.name })
@@ -537,9 +545,10 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
             const slugOf = (id: number | null): string | null => (id ? (fieldRows.find((f) => f.id === id)?.slug ?? null) : null);
             const mapped = mapping ? Object.fromEntries(SUBSCRIPTION_FIELD_ROLES.map((r) => [r, slugOf(mapping[r])])) : null;
             const hasAny = mapped !== null && Object.values(mapped).some((v) => v !== null);
-            const titleId = resolveTitleFieldId(fieldRows.map((f) => ({ id: f.id, type: f.type as FieldType })), list.settings);
+            const visible = fieldRows.filter((f) => !hidden.has(f.slug));
+            const titleId = resolveTitleFieldId(visible.map((f) => ({ id: f.id, type: f.type as FieldType })), list.settings);
             const title = titleId ? ctx.data[jsonbKeyForField(titleId)] : null;
-            const email = fieldRows.find((f) => f.type === 'email' && typeof ctx.data[jsonbKeyForField(f.id)] === 'string');
+            const email = visible.find((f) => f.type === 'email' && typeof ctx.data[jsonbKeyForField(f.id)] === 'string');
             return {
                 subscriptions: subs.map((r) => ({
                     ...toDto(r.s, r.connName ?? null),
@@ -1905,9 +1914,9 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
         const conn = await this.connectors.editableConnection(tenantId, actor.userId, actor.role, connectionId);
         if (!isSubscriptionProvider(conn.provider)) badRequest('not_subscription_provider', 'Las suscripciones son de Mercado Pago o PayPal.');
         const plans = await this.listPlans(tenantId, actor, connectionId).catch(() => [] as SubscriptionPlan[]);
-        return this.tenantDb.withTenant(tenantId, async (tx) => {
+        const { rows, chargeRows, since } = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const rows = await tx
-                .select({ s: subscriptions, listName: lists.name, listSlug: lists.slug, listSettings: lists.settings, data: records.data })
+                .select({ s: subscriptions, listName: lists.name, listSlug: lists.slug, listSettings: lists.settings, data: records.data, createdBy: records.createdBy })
                 .from(subscriptions)
                 .leftJoin(lists, eq(lists.id, subscriptions.listId))
                 .leftJoin(records, eq(records.id, subscriptions.recordId))
@@ -1922,56 +1931,60 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
                 .where(and(eq(subscriptionCharges.tenantId, tenantId), eq(subscriptions.connectionId, connectionId)))
                 .orderBy(desc(subscriptionCharges.createdAt))
                 .limit(100);
-            const titles = await this.titlesFor(tx, tenantId, rows.map((r) => ({ listId: r.s.listId, settings: r.listSettings ?? {}, data: r.data ?? {} })));
-            const recordTitle = (listId: number | null, data: Record<string, unknown> | null, recordId: number | null): string | null => {
-                if (recordId === null || listId === null || data === null) return null;
-                const id = titles.get(listId) ?? null;
-                const v = id ? data[jsonbKeyForField(id)] : null;
-                return typeof v === 'string' && v.trim() !== '' ? v : `Registro #${recordId}`;
-            };
-            const live = rows.filter((r) => isLiveSubscriptionStatus(r.s.status as SubscriptionStatus));
-            const currencies = new Map<string, number>();
-            for (const r of live) currencies.set(r.s.currency, (currencies.get(r.s.currency) ?? 0) + 1);
-            const currency = [...currencies.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? plans[0]?.currency ?? 'COP';
-            const monthly = live
-                .filter((r) => r.s.currency === currency && ['active', 'retrying', 'past_due'].includes(r.s.status))
-                .reduce((sum, r) => sum + monthlySubscriptionAmount(Number(r.s.amount), r.s.frequency, r.s.frequencyType as SubscriptionFrequencyType), 0);
-            const count = (st: SubscriptionStatus) => rows.filter((r) => r.s.status === st).length;
-            const subRows: SubscriptionRow[] = rows.map((r) => ({
-                ...toDto(r.s, conn.name),
-                list_name: r.listName ?? null,
-                list_slug: r.listSlug ?? null,
-                record_title: recordTitle(r.s.listId, r.data ?? null, r.s.recordId),
-            }));
-            const recent = chargeRows.map((r) => ({
-                ...chargeToDto(r.c),
-                record_title: recordTitle(r.s.listId, rows.find((x) => x.s.id === r.s.id)?.data ?? null, r.s.recordId),
-                list_slug: rows.find((x) => x.s.id === r.s.id)?.listSlug ?? null,
-                record_id: r.s.recordId,
-                plan_name: r.s.planName,
-            }));
-            return {
-                plans,
-                totals: {
-                    live: live.length,
-                    active: count('active'),
-                    retrying: count('retrying'),
-                    past_due: count('past_due'),
-                    expired: count('expired'),
-                    pending: count('pending'),
-                    cancelled_30d: rows.filter((r) => r.s.status === 'cancelled' && r.s.cancelledAt && r.s.cancelledAt >= since).length,
-                    monthly: Math.round(monthly * 100) / 100,
-                    currency,
-                    charged_30d: chargeRows
-                        .filter((r) => r.c.status === 'approved' && r.c.currency === currency && (r.c.paidAt ?? r.c.createdAt) >= since)
-                        .reduce((s, r) => s + Number(r.c.amount), 0),
-                    failed_30d: chargeRows.filter((r) => r.c.status === 'rejected' && r.c.createdAt >= since).length,
-                },
-                subscriptions: subRows,
-                charges: recent,
-                invoice_read: conn.provider === 'mercadopago' ? await this.lastInvoiceRead(tenantId, connectionId) : null,
-            };
+            return { rows, chargeRows, since };
         });
+        // v0.1.525 — el título como lo ve quien abre el resumen (sin sus campos ocultos).
+        const read = await this.fieldsService?.titleReaderFor(
+            tenantId,
+            actor,
+            rows.flatMap((r) => (r.s.listId !== null && r.listSettings ? [{ id: r.s.listId, settings: r.listSettings }] : [])),
+        );
+        const titleOf = (r: (typeof rows)[number] | undefined): string | null => {
+            if (!r || r.s.recordId === null || r.s.listId === null || r.data === null || r.createdBy === null) return null;
+            return read?.(r.s.listId, { id: r.s.recordId, createdBy: r.createdBy, data: r.data }) ?? `Registro #${r.s.recordId}`;
+        };
+        const live = rows.filter((r) => isLiveSubscriptionStatus(r.s.status as SubscriptionStatus));
+        const currencies = new Map<string, number>();
+        for (const r of live) currencies.set(r.s.currency, (currencies.get(r.s.currency) ?? 0) + 1);
+        const currency = [...currencies.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? plans[0]?.currency ?? 'COP';
+        const monthly = live
+            .filter((r) => r.s.currency === currency && ['active', 'retrying', 'past_due'].includes(r.s.status))
+            .reduce((sum, r) => sum + monthlySubscriptionAmount(Number(r.s.amount), r.s.frequency, r.s.frequencyType as SubscriptionFrequencyType), 0);
+        const count = (st: SubscriptionStatus) => rows.filter((r) => r.s.status === st).length;
+        const subRows: SubscriptionRow[] = rows.map((r) => ({
+            ...toDto(r.s, conn.name),
+            list_name: r.listName ?? null,
+            list_slug: r.listSlug ?? null,
+            record_title: titleOf(r),
+        }));
+        const recent = chargeRows.map((r) => ({
+            ...chargeToDto(r.c),
+            record_title: titleOf(rows.find((x) => x.s.id === r.s.id)),
+            list_slug: rows.find((x) => x.s.id === r.s.id)?.listSlug ?? null,
+            record_id: r.s.recordId,
+            plan_name: r.s.planName,
+        }));
+        return {
+            plans,
+            totals: {
+                live: live.length,
+                active: count('active'),
+                retrying: count('retrying'),
+                past_due: count('past_due'),
+                expired: count('expired'),
+                pending: count('pending'),
+                cancelled_30d: rows.filter((r) => r.s.status === 'cancelled' && r.s.cancelledAt && r.s.cancelledAt >= since).length,
+                monthly: Math.round(monthly * 100) / 100,
+                currency,
+                charged_30d: chargeRows
+                    .filter((r) => r.c.status === 'approved' && r.c.currency === currency && (r.c.paidAt ?? r.c.createdAt) >= since)
+                    .reduce((s, r) => s + Number(r.c.amount), 0),
+                failed_30d: chargeRows.filter((r) => r.c.status === 'rejected' && r.c.createdAt >= since).length,
+            },
+            subscriptions: subRows,
+            charges: recent,
+            invoice_read: conn.provider === 'mercadopago' ? await this.lastInvoiceRead(tenantId, connectionId) : null,
+        };
     }
 
     /**
@@ -1989,6 +2002,7 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
         const perSub = Math.min(Math.max(opts.chargesPerSub ?? 3, 0), 12);
+        const titleOf = await this.fieldsService?.titleReaderFor(tenantId, actor, [{ id: list.id, settings: list.settings ?? {} }]);
         return this.tenantDb.withTenant(tenantId, async (tx) => {
             const conds = [eq(subscriptions.tenantId, tenantId), eq(subscriptions.listId, list.id), isNull(records.deletedAt)];
             if (opts.statuses && opts.statuses.length > 0) conds.push(inArray(subscriptions.status, [...opts.statuses]));
@@ -2008,8 +2022,6 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
             const page = visible.slice(0, limit);
             const byStatus: Partial<Record<SubscriptionStatus, number>> = {};
             for (const r of visible) byStatus[r.s.status as SubscriptionStatus] = (byStatus[r.s.status as SubscriptionStatus] ?? 0) + 1;
-            const titles = await this.titlesFor(tx, tenantId, [{ listId: list.id, settings: list.settings ?? {} }]);
-            const titleId = titles.get(list.id) ?? null;
             const charges =
                 page.length > 0 && perSub > 0
                     ? await tx
@@ -2022,44 +2034,18 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
                 list: { id: list.id, slug: list.slug, name: list.name },
                 matched: visible.length,
                 byStatus,
-                rows: page.map((r) => {
-                    const v = titleId ? (r.data as Record<string, unknown> | null)?.[jsonbKeyForField(titleId)] : null;
-                    return {
-                        ...toDto(r.s, r.connName ?? null),
-                        list_name: list.name,
-                        list_slug: list.slug,
-                        record_title: typeof v === 'string' && v.trim() !== '' ? v : `Registro #${r.s.recordId}`,
-                        charges: charges
-                            .filter((c) => c.subscriptionId === r.s.id)
-                            .slice(0, perSub)
-                            .map(chargeToDto),
-                    };
-                }),
+                rows: page.map((r) => ({
+                    ...toDto(r.s, r.connName ?? null),
+                    list_name: list.name,
+                    list_slug: list.slug,
+                    record_title: titleOf?.(list.id, { id: r.s.recordId!, createdBy: r.createdBy, data: r.data }) ?? `Registro #${r.s.recordId}`,
+                    charges: charges
+                        .filter((c) => c.subscriptionId === r.s.id)
+                        .slice(0, perSub)
+                        .map(chargeToDto),
+                })),
             };
         });
-    }
-
-    private async titlesFor(
-        tx: Tx,
-        tenantId: number,
-        rows: Array<{ listId: number | null; settings: Record<string, unknown> }>,
-    ): Promise<Map<number, number | null>> {
-        const out = new Map<number, number | null>();
-        const listIds = [...new Set(rows.map((r) => r.listId).filter((id): id is number => id !== null))];
-        if (listIds.length === 0) return out;
-        const fieldRows = await tx
-            .select({ id: fields.id, type: fields.type, listId: fields.listId })
-            .from(fields)
-            .where(and(eq(fields.tenantId, tenantId), inArray(fields.listId, listIds)))
-            .orderBy(asc(fields.position), asc(fields.id));
-        for (const listId of listIds) {
-            const settings = rows.find((r) => r.listId === listId)?.settings ?? {};
-            out.set(
-                listId,
-                resolveTitleFieldId(fieldRows.filter((f) => f.listId === listId).map((f) => ({ id: f.id, type: f.type as FieldType })), settings),
-            );
-        }
-        return out;
     }
 
     // ── Columnas de la suscripción en la lista ──────────────────────────
@@ -2071,12 +2057,16 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
 
     async setupFields(tenantId: number, actor: CollectionActor, listIdOrSlug: string): Promise<SubscriptionFields> {
         if (!this.fieldsService) throw new Error('FieldsService no disponible');
-        const list = await this.lists.get(tenantId, listIdOrSlug);
-        const current = await this.fieldsService.listByListId(tenantId, list.id);
-        const suggested = suggestSubscriptionFields(current, readSubscriptionFields(list.settings));
-        const input: SetSubscriptionFieldsInput = {};
-        for (const role of SUBSCRIPTION_FIELD_ROLES) input[role] = suggested[role] ?? 'create';
-        return this.setFields(tenantId, actor, listIdOrSlug, input);
+        const { id } = await this.lists.get(tenantId, listIdOrSlug);
+        // De a uno por lista: el segundo pedido ve las columnas del primero.
+        return this.columnsInOrder.run(`${tenantId}:${id}`, async () => {
+            const list = await this.lists.get(tenantId, String(id));
+            const current = await this.fieldsService!.listByListId(tenantId, id);
+            const suggested = suggestSubscriptionFields(current, readSubscriptionFields(list.settings));
+            const input: SetSubscriptionFieldsInput = {};
+            for (const role of SUBSCRIPTION_FIELD_ROLES) input[role] = suggested[role] ?? 'create';
+            return this.setFieldsNow(tenantId, actor, String(id), input);
+        });
     }
 
     /**
@@ -2085,6 +2075,11 @@ export class SubscriptionsService implements OnModuleInit, OnApplicationShutdown
      * estado en una lista de opciones recibe las opciones que le falten.
      */
     async setFields(tenantId: number, actor: CollectionActor, listIdOrSlug: string, input: SetSubscriptionFieldsInput): Promise<SubscriptionFields> {
+        const { id } = await this.lists.get(tenantId, listIdOrSlug);
+        return this.columnsInOrder.run(`${tenantId}:${id}`, () => this.setFieldsNow(tenantId, actor, String(id), input));
+    }
+
+    private async setFieldsNow(tenantId: number, actor: CollectionActor, listIdOrSlug: string, input: SetSubscriptionFieldsInput): Promise<SubscriptionFields> {
         if (!this.fieldsService) throw new Error('FieldsService no disponible');
         const list = await this.lists.get(tenantId, listIdOrSlug);
         const current = await this.fieldsService.listByListId(tenantId, list.id);

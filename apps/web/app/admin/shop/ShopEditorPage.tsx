@@ -29,6 +29,7 @@ import { useToast } from '@/components/ui/toast';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 
@@ -97,7 +98,7 @@ export function ShopEditorPage(): JSX.Element {
             </Shell>
         );
     }
-    if (shop.isError || !shop.data || !options.data) {
+    if (loadFailed(shop) || !shop.data || !options.data) {
         return (
             <Shell>
                 <div className="imcrm-flex imcrm-flex-1 imcrm-flex-col imcrm-items-center imcrm-justify-center imcrm-gap-3 imcrm-p-6 imcrm-text-center">

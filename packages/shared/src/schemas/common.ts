@@ -18,7 +18,18 @@ export function allSafeIds(csv: string, sep = ','): boolean {
 
 /** Fechas SIEMPRE UTC/ISO en storage y en el API; el cliente formatea. */
 export const isoDateTimeSchema = z.string().datetime({ offset: true });
-export const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha ISO (YYYY-MM-DD)');
+
+/** ¿El día existe en el calendario? (`2026-02-31` y `9999-99-99` no). */
+export function isRealDate(ymd: string): boolean {
+    const [y, m, d] = ymd.split('-').map(Number) as [number, number, number];
+    if (m < 1 || m > 12 || d < 1) return false;
+    return d <= new Date(Date.UTC(2000, m, 0)).getUTCDate() && (m !== 2 || d < 29 || (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)));
+}
+
+export const isoDateSchema = z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha va como AAAA-MM-DD.')
+    .refine(isRealDate, 'Esa fecha no existe en el calendario.');
 
 /**
  * Shape de error del contrato REST (CONTRACT.md §1):

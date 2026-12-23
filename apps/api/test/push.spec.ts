@@ -110,6 +110,7 @@ describe('H1 — manifiesto (puro)', () => {
             subscription: false,
             // v0.1.412 — un pedido nuevo de la tienda: hay que despacharlo.
             shop: true,
+            form: true,
             // v0.1.446 — alguien firmó (o no quiso firmar) lo que pediste.
             signature: true,
             // v0.1.455 — «Avisar en la app» de una automatización: a quien se eligió.
@@ -271,7 +272,7 @@ describe('H1 — notificaciones push (Postgres + Redis reales)', () => {
     it('una mención llega por push: cifrado para ESE navegador, título, una línea y la URL del registro', async () => {
         const b = await subscribe(beto, 'https://push.test/beto-1');
         const id = await create({ [`f${f.titulo!.id}`]: 'Cotización Acme' });
-        await comments.create(tenantId, { userId: ana, role: 'admin' }, 'tareas', id, {
+        const said = await comments.create(tenantId, { userId: ana, role: 'admin' }, 'tareas', id, {
             body: '@beto@acme.test mira esto, el cliente pide el descuento del 15% y\nla entrega antes del viernes; confirma por favor si se puede hacer. ' + 'x'.repeat(300),
             kind: 'note',
         });
@@ -288,7 +289,8 @@ describe('H1 — notificaciones push (Postgres + Redis reales)', () => {
             v: 1,
             kind: 'mention',
             title: 'Ana te mencionó en «Cotización Acme»',
-            url: `/#/lists/tareas/records/${id}`,
+            // v0.1.525 — lleva al comentario, no al tope de la ficha.
+            url: `/#/lists/tareas/records/${id}?comment=${said.id}`,
             tenant_id: tenantId,
             tag: `rec-${id}-mention`,
         });
@@ -335,7 +337,7 @@ describe('H1 — notificaciones push (Postgres + Redis reales)', () => {
         await withTenant(pg.db, tenantId, (tx) => tx.insert(memberships).values({ tenantId, userId: invitado, role: 'guest' }));
         const id = await create({ [`f${f.titulo!.id}`]: 'Compartido' });
         const [rec] = await withTenant(pg.db, tenantId, (tx) => tx.select({ listId: records.listId }).from(records).where(eq(records.id, id)));
-        await withTenant(pg.db, tenantId, (tx) => tx.insert(recordShares).values({ tenantId, listId: rec!.listId, recordId: id, userId: invitado, level: 'comment' }));
+        await withTenant(pg.db, tenantId, (tx) => tx.insert(recordShares).values({ tenantId, listId: rec!.listId, recordId: id, userId: invitado, level: 'comment', createdBy: ana }));
         // Aunque tuviera una suscripción (no puede crearla: el TenantGuard le cierra /me/push).
         await subscribe(invitado, 'https://push.test/invitado');
         await notif.deliver(tenantId, 'mention', [invitado], { listId: rec!.listId, recordId: id, actorId: ana, title: 'Ana te mencionó', body: 'hola' });

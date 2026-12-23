@@ -974,7 +974,7 @@ function Notice({ children, testId }: { children: ReactNode; testId: string }): 
 
 function Warn({ children }: { children: ReactNode }): JSX.Element {
     return (
-        <p className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-warning-foreground">
+        <p className="imcrm-flex imcrm-items-start imcrm-gap-1.5 imcrm-text-xs imcrm-text-warning">
             <AlertTriangle className="imcrm-mt-0.5 imcrm-h-3.5 imcrm-w-3.5 imcrm-shrink-0 imcrm-text-warning" aria-hidden />
             <span>{children}</span>
         </p>

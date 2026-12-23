@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { StatTile } from '@/components/ui/stat-tile';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -75,7 +76,7 @@ export function FormStatsSheet({
                     </div>
 
                     {stats.isLoading || !data ? (
-                        stats.isError ? (
+                        loadFailed(stats) ? (
                             <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar las estadísticas.')}</p>
                         ) : (
                             <p className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm imcrm-text-muted-foreground">

@@ -45,7 +45,7 @@ function assertAdmin(req: FastifyRequest): void {
     if (req.tenant!.role !== 'admin') {
         throw new ForbiddenException({
             code: 'admin_only',
-            message: 'Sólo el admin del workspace puede ver y editar la autorización de datos personales',
+            message: 'Sólo un administrador de la empresa puede ver y editar la autorización de datos personales',
             data: { status: 403 },
         });
     }

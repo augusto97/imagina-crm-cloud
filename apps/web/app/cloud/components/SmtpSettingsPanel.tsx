@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SmtpConfigPublic } from '@imagina-base/shared';
 import { CloudApiError } from '@/lib/cloud/client';
+import { loadFailed } from '@/lib/queryState';
 import { Mail } from 'lucide-react';
 import { api } from '@/cloud/session';
 import { formatSmtpRate, parseSmtpRate } from './smtpHelp';
@@ -83,7 +84,7 @@ export function SmtpSettingsPanel(): JSX.Element | null {
     });
 
     // 403 (no superadmin) o cualquier error → ocultar el panel.
-    if (smtpQ.isError) {
+    if (loadFailed(smtpQ)) {
         if (smtpQ.error instanceof CloudApiError) {
             // 403 esperado para no-superadmin; otros errores tampoco bloquean.
         }

@@ -397,7 +397,8 @@ describe('IA en el día a día (Postgres + Redis reales, modelo falso)', () => {
         expect(await used()).toBe(2);
 
         // Vera sólo mira: no redacta en la descripción (para su rol el registro no es editable).
-        await expect(ai.write(tenantA, vera, 'clientes', r.id, { mode: 'compose', prompt: 'Escribe algo' })).rejects.toBeInstanceOf(NotFoundException);
+        // v0.1.525 — lo ve pero no lo puede cambiar: se le dice eso (403), no que no existe.
+        await expect(ai.write(tenantA, vera, 'clientes', r.id, { mode: 'compose', prompt: 'Escribe algo' })).rejects.toBeInstanceOf(ForbiddenException);
         expect(model.calls).toHaveLength(2);
     });
 

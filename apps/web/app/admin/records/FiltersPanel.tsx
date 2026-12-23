@@ -7,11 +7,13 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import { focusInPanel } from '@/lib/focusPanel';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import { countConditions, isEmptyTree, type FilterTree } from '@/types/record';
 
+import { activeFilterTree } from './activeFilters';
 import { FilterGroupView } from './FilterGroupView';
 import { SavedFiltersDropdown } from './SavedFiltersDropdown';
 
@@ -28,6 +30,11 @@ interface FiltersPanelProps {
      * inline en el form lateral del widget).
      */
     inline?: boolean;
+    /**
+     * v0.1.525 — quien usa el panel ignora las condiciones sin valor hasta que
+     * lo tengan (`activeFilterTree`): cada una lo dice en su fila y no cuenta.
+     */
+    skipsIncomplete?: boolean;
 }
 
 /**
@@ -44,9 +51,10 @@ export function FiltersPanel({
     tree,
     onChange,
     inline = false,
+    skipsIncomplete = false,
 }: FiltersPanelProps): JSX.Element {
     const [open, setOpen] = useState(false);
-    const count = isEmptyTree(tree) ? 0 : countConditions(tree);
+    const count = countConditions(skipsIncomplete ? activeFilterTree(tree, fields) : tree);
 
     if (inline) {
         return (
@@ -79,6 +87,7 @@ export function FiltersPanel({
                     fields={fields}
                     listId={listId}
                     onRootChange={onChange}
+                    skipsIncomplete={skipsIncomplete}
                 />
 
                 {!isEmptyTree(tree) && (
@@ -127,7 +136,7 @@ export function FiltersPanel({
                 sideOffset={8}
                 collisionPadding={16}
                 className="imcrm-w-[min(720px,calc(100vw-2rem))] imcrm-p-4 imcrm-text-foreground"
-                onOpenAutoFocus={(e) => e.preventDefault()}
+                onOpenAutoFocus={(e) => focusInPanel(e, '[data-filter-field], [data-filter-add]')}
             >
                 <div className="imcrm-mb-3 imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-3">
                     <h3 className="imcrm-flex imcrm-items-center imcrm-gap-1.5 imcrm-text-sm imcrm-font-semibold imcrm-text-foreground">
@@ -167,6 +176,7 @@ export function FiltersPanel({
                     fields={fields}
                     listId={listId}
                     onRootChange={onChange}
+                    skipsIncomplete={skipsIncomplete}
                 />
 
                 {!isEmptyTree(tree) && (

@@ -156,7 +156,7 @@ export function PanelListLink({
                         className="imcrm-h-1.5 imcrm-w-1.5 imcrm-shrink-0 imcrm-rounded-full imcrm-bg-current imcrm-opacity-50"
                     />
                 )}
-                <span className="imcrm-truncate">{name}</span>
+                <span className="imcrm-truncate" title={name}>{name}</span>
             </a>
             <div className="imcrm-absolute imcrm-right-1 imcrm-top-1/2 imcrm-flex -imcrm-translate-y-1/2 imcrm-items-center lg:imcrm-right-1.5">
                 <button

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Plus, X } from 'lucide-react';
 import type { PortalBoot, PortalCreatableList } from '@imagina-base/shared';
 
+import { NumberInput } from '@/components/fields/NumberInput';
 import { portalApi } from '@/cloud-portal/portalClient';
 import { CloudApiError } from '@/lib/cloud/client';
 
@@ -159,13 +160,15 @@ function FieldInput({ field, value, onChange }: { field: Field; value: unknown; 
         case 'percent':
         case 'rating':
         case 'duration':
+            // v0.1.525 — «1.250.000,50» se lee con el formato de la empresa. La
+            // duración se guarda en minutos.
             return (
-                <input
-                    type="number"
-                    inputMode="decimal"
+                <NumberInput
                     className={INPUT}
-                    value={typeof value === 'number' ? value : ''}
-                    onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+                    value={value}
+                    onChange={onChange}
+                    onInvalid={onChange}
+                    placeholder={field.type === 'duration' ? 'En minutos' : undefined}
                 />
             );
         case 'date':

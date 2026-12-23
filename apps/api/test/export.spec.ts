@@ -212,6 +212,43 @@ describe('ExportService (Postgres real)', () => {
         expect(searched.trimEnd().split('\r\n')).toEqual(['Nombre', 'Globo Ácido', 'Globex']);
     });
 
+    it('ordenada por un campo: si alguien cambia valores a mitad de la descarga no falta ni se repite nadie (v0.1.525)', async () => {
+        const list = await listsService.create(tenantId, { name: 'Ordenada' });
+        const nombre = await fieldsService.create(tenantId, 'ordenada', { label: 'Nombre', type: 'text', slug: 'nombre' });
+        const monto = await fieldsService.create(tenantId, 'ordenada', { label: 'Monto', type: 'number', slug: 'monto' });
+        await withTenant(pg.db, tenantId, (tx) =>
+            tx.execute(sql`
+                INSERT INTO records (tenant_id, list_id, created_by, data)
+                SELECT ${tenantId}, ${list.id}, 1, jsonb_build_object(${`f${nombre.id}`}::text, 'R' || i, ${`f${monto.id}`}::text, i)
+                FROM generate_series(1, 450) i`),
+        );
+        let csv = '';
+        let moved = false;
+        await exportService.streamCsvExport(
+            tenantId,
+            admin,
+            'ordenada',
+            { fieldIds: [nombre.id], delimiter: ',', withBom: false, sort: `field_${monto.id}:asc` },
+            () => {},
+            async (c) => {
+                csv += c;
+                if (moved || !csv.includes('R100')) return;
+                moved = true;
+                // R1 (ya exportado) pasa al final y R449 (pendiente) al principio.
+                await withTenant(pg.db, tenantId, (tx) =>
+                    tx.execute(sql`
+                        UPDATE records SET data = data || jsonb_build_object(${`f${monto.id}`}::text, CASE WHEN data->>${`f${nombre.id}`} = 'R1' THEN 9999 ELSE 0 END)
+                        WHERE list_id = ${list.id} AND data->>${`f${nombre.id}`} IN ('R1', 'R449')`),
+                );
+            },
+        );
+        const names = csv.trimEnd().split('\r\n').slice(1);
+        expect(moved).toBe(true);
+        expect(names).toHaveLength(450);
+        expect(new Set(names).size).toBe(450);
+        expect(names.slice(0, 3)).toEqual(['R1', 'R2', 'R3']);
+    });
+
     it('streamCsvExport: etiquetas, nombre de la persona, Sí/No (v0.1.252)', async () => {
         await listsService.create(tenantId, { name: 'Legibles' });
         const nombre = await fieldsService.create(tenantId, 'legibles', { label: 'Nombre', type: 'text', slug: 'nombre' });

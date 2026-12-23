@@ -4,15 +4,16 @@ import 'reflect-metadata';
 import fastifyCompress from '@fastify/compress';
 import fastifyMultipart from '@fastify/multipart';
 import fastifyCookie from '@fastify/cookie';
-import fastifyRateLimit from '@fastify/rate-limit';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { FastifyInstance } from 'fastify';
 import { AppModule } from './app.module';
+import { SessionService } from './auth/session.service';
 import { isBlockedCrossSite, isFormBodyOnOperatorRoute, ownOriginOf } from './common/cross-site';
 import { ApiExceptionFilter } from './common/http-exception.filter';
 import { registerRequestInputHooks } from './common/request-input';
-import { isRateLimitExempt, RATE_LIMIT_CACHE_SIZE, rateLimitKeyFor, rateLimitMaxFor } from './common/rate-limit-policy';
+import { registerRateLimits } from './common/rate-limit';
 import { routePath } from './common/route-path';
 import { registerShopSiteRoutes } from './shop/shop-site.routes';
 import { ShopSiteService } from './shop/shop-site.service';
@@ -59,24 +60,13 @@ async function bootstrap(): Promise<void> {
         { rawBody: true },
     );
 
-    // Rate limiting por IP (SEC-05): bucket general + uno estricto para las
-    // rutas sensibles (login/registro/reset/portal) para frenar fuerza bruta,
-    // credential stuffing y el DoS de CPU del verify argon2. Store en memoria
-    // (por nodo) → no acopla la disponibilidad del login a Redis.
-    // Qué límite le toca a cada ruta, en qué bolsa cuenta y qué no se limita:
-    // `common/rate-limit-policy.ts`.
-    await app.register(fastifyRateLimit, {
-        global: true,
-        max: (req) => rateLimitMaxFor(req, env),
-        timeWindow: '1 minute',
-        cache: RATE_LIMIT_CACHE_SIZE,
-        // Una red IPv6 (/64) cuenta como un solo visitante: rotar direcciones dentro
-        // del bloque no esquiva el límite. Cada clase de ruta (login, OAuth, avisos,
-        // salud, el resto) cuenta en su propia bolsa.
-        keyGenerator: (req) => rateLimitKeyFor(req),
-        // Las sondas de salud de esta máquina, la de «vivo» y el `ask` de Caddy.
-        allowList: (req) => isRateLimitExempt(req),
-    });
+    // Límite de pedidos (SEC-05): por persona con sesión, por IP sin ella, y uno
+    // estricto para las rutas sensibles (login/registro/reset/portal) que frena
+    // fuerza bruta, credential stuffing y el DoS de CPU del verify argon2. Los
+    // contadores viven en memoria (por nodo) → no acoplan la disponibilidad del
+    // login a Redis. Qué límite le toca a cada ruta y qué no se limita:
+    // `common/rate-limit-policy.ts`; quién es cada quien: `common/rate-limit.ts`.
+    await registerRateLimits(app.getHttpAdapter().getInstance() as unknown as FastifyInstance, env, app.get(SessionService));
 
     // Compresión de respuestas (gzip/deflate/brotli). Las respuestas JSON del
     // API (listas de records, aggregates, activity) viajan por WAN al navegador;

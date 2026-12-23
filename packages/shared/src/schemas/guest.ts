@@ -67,6 +67,11 @@ export interface RecordShareDto {
     name: string;
     email: string;
     level: GuestLevel;
+    /**
+     * v0.1.525 — lo que vale HOY: nunca más que lo que puede quien lo compartió.
+     * `null` = nada (esa persona ya no está o ya no ve este registro).
+     */
+    effective: GuestLevel | null;
     /** Todavía no definió su contraseña. */
     pending: boolean;
     created_at: string;
@@ -86,7 +91,7 @@ export interface GuestSummary {
     email: string;
     pending: boolean;
     lists: Array<{ list_id: number; list_slug: string; list_name: string; level: GuestLevel }>;
-    records: Array<{ share_id: number; record_id: number; list_id: number; list_slug: string; list_name: string; title: string; level: GuestLevel }>;
+    records: Array<{ share_id: number; record_id: number; list_id: number; list_slug: string; list_name: string; title: string; level: GuestLevel; effective: GuestLevel | null }>;
 }
 
 /** Lo que ve un invitado: «Compartido conmigo». */

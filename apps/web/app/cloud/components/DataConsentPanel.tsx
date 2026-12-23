@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
@@ -93,7 +94,7 @@ export function DataConsentPanel(): JSX.Element | null {
     const missing = useMemo(() => (draft ? dataConsentMissing({ ...draft, current_version: null }, ctx) : []), [draft, ctx]);
     const recommended = useMemo(() => (draft ? dataConsentRecommended({ ...draft, current_version: null }) : []), [draft]);
 
-    if (q.isError) {
+    if (loadFailed(q)) {
         return (
             <p className="imcrm-text-sm imcrm-text-muted-foreground">
                 {q.error instanceof CloudApiError ? q.error.message : __('No se pudo cargar la autorización de datos.')}

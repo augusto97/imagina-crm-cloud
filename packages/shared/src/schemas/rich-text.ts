@@ -406,8 +406,54 @@ export const richDocSchema = richNodeSchema.superRefine((doc, ctx) => {
 export const updateRecordDescriptionSchema = z.object({
     /** `null` borra la descripción. */
     description: richDocSchema.nullable(),
+    /**
+     * v0.1.525 — La versión (`richDocVersion`) de la descripción que se estaba
+     * editando. Si mientras tanto otra persona la cambió, el servidor responde
+     * 409 en vez de pisarla. Opcional: sin ella se guarda como siempre (las
+     * integraciones que ya usaban la ruta no cambian).
+     */
+    base_version: z.string().max(64).optional(),
 });
 export type UpdateRecordDescriptionInput = z.infer<typeof updateRecordDescriptionSchema>;
+
+/** Código del 409: la descripción cambió desde que se abrió. */
+export const DESCRIPTION_CONFLICT_CODE = 'description_conflict';
+
+/** JSON con las claves ordenadas: Postgres (JSONB) las devuelve en otro orden. */
+function sortedJson(v: unknown): string {
+    if (Array.isArray(v)) return `[${v.map(sortedJson).join(',')}]`;
+    if (v !== null && typeof v === 'object') {
+        const o = v as Record<string, unknown>;
+        return `{${Object.keys(o)
+            .filter((k) => o[k] !== undefined)
+            .sort()
+            .map((k) => `${JSON.stringify(k)}:${sortedJson(o[k])}`)
+            .join(',')}}`;
+    }
+    return JSON.stringify(v ?? null);
+}
+
+/**
+ * v0.1.525 — Huella corta de un documento guardado: dice si dos versiones son
+ * la misma sin mandar el documento entero ni una columna nueva. La calculan el
+ * navegador (de lo que vio) y el servidor (de lo que hay): tienen que partir
+ * del documento que devolvió el servidor, no del que tiene el editor.
+ */
+export function richDocVersion(doc: RichDoc | null | undefined): string {
+    if (doc === null || doc === undefined) return 'empty';
+    const text = sortedJson(doc);
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 2654435761);
+        h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    const hex = (n: number): string => (n >>> 0).toString(16).padStart(8, '0');
+    return `${text.length.toString(36)}-${hex(h2)}${hex(h1)}`;
+}
 
 /**
  * IDs de usuario mencionados en el documento (v0.1.134).

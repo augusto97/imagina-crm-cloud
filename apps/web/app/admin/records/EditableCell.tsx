@@ -2,7 +2,7 @@ import { createContext, forwardRef, memo, useContext, useEffect, useLayoutEffect
 import { editableCellPropsEqual } from './cellMemo';
 import { createPortal } from 'react-dom';
 import { Lock, RefreshCw } from 'lucide-react';
-import { formatDuration, parseDuration, parseNumberText, teamIdsOf, validateFieldValue, type DurationFormat } from '@imagina-base/shared';
+import { formatDuration, parseDuration, teamIdsOf, validateFieldValue, type DurationFormat } from '@imagina-base/shared';
 
 import { PhoneControl } from '@/components/fields/PhoneControl';
 import { RatingControl, type RatingIcon } from '@/components/fields/RatingControl';
@@ -17,7 +17,7 @@ import { useRecurrencesForRecord } from '@/hooks/useRecurrences';
 import { useUpdateRecord } from '@/hooks/useRecords';
 import { ApiError } from '@/lib/api';
 import type { GridPickerControl } from '@/lib/gridPicker';
-import { getTenantFormat } from '@/lib/tenantFormat';
+import { numberEditText, readNumberText } from '@/lib/numberText';
 import { parseUtcDate } from '@/lib/utcDate';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -34,6 +34,7 @@ import { useRelationTitlesFor } from './relationTitlesContext';
 import { useWrapText } from './wrapText';
 import { useManagedLock } from '@/admin/records/managedFields';
 import { useReadonlyLock } from '@/admin/records/fieldAccess';
+import { recordEditReason, useRecordReach } from '@/admin/records/listAccess';
 import { useRecordFinished } from './doneRuleContext';
 
 interface EditableCellProps {
@@ -98,18 +99,18 @@ const READ_ONLY_TYPES = ['file', 'computed', 'lookup', 'rollup', 'ai', 'time_tra
 const PICKER_TYPES = ['select', 'multi_select', 'date', 'datetime', 'user', 'team', 'relation'];
 const NUMERIC_TEXT_TYPES = ['number', 'currency', 'percent'];
 
+/** ¿El servidor rechazó el VALOR (una regla del campo)? Si no, no hay nada que corregir. */
+function isValueProblem(err: unknown): boolean {
+    return err instanceof ApiError && (Object.keys(err.errors).length > 0 || err.status === 400 || err.status === 409 || err.status === 422);
+}
+
 function isEmptyCellValue(v: unknown): boolean {
     return v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 }
 
 /** El texto con el que arranca el editor (números con el decimal de la empresa, sin miles). */
 export function editDraftFor(field: FieldEntity, value: unknown): unknown {
-    if (NUMERIC_TEXT_TYPES.includes(field.type)) {
-        if (typeof value !== 'number' || !Number.isFinite(value)) return value === null || value === undefined ? '' : String(value);
-        const fmt = getTenantFormat().number_format;
-        const s = String(value);
-        return fmt === 'comma_dot' ? s : s.replace('.', ',');
-    }
+    if (NUMERIC_TEXT_TYPES.includes(field.type)) return numberEditText(value);
     if (field.type === 'duration') {
         return formatDuration(value, (field.config as { format?: DurationFormat }).format);
     }
@@ -134,7 +135,7 @@ export function parseCellDraft(field: FieldEntity, draft: unknown): { ok: true; 
             if (!parsed.ok) return { ok: false, error: __('Escribe una duración: 1h 30m, 1:30 o 90') };
             value = parsed.value;
         } else {
-            const n = parseNumberText(field.type === 'percent' ? text.replace(/%/g, '') : text, getTenantFormat().number_format);
+            const n = readNumberText(text);
             if (n === null) return { ok: false, error: sprintf(__('«%s» no es un número'), text) };
             value = n;
         }
@@ -161,7 +162,9 @@ function EditableCellInner({
     const managedLock = useManagedLock(field.id);
     // C4 — lo que quien mira ve pero no puede cambiar en esta lista.
     const readonlyLock = useReadonlyLock(field.id);
-    const lockedReason = lockedReasonProp ?? managedLock ?? readonlyLock;
+    // v0.1.525 — ni un registro que su alcance en la lista no le deja cambiar.
+    const reach = useRecordReach(record);
+    const lockedReason = lockedReasonProp ?? managedLock ?? readonlyLock ?? (reach.edit ? null : recordEditReason());
     // v0.1.502 (A17) — un registro terminado no pinta su fecha como vencida.
     const finished = useRecordFinished(record);
     const canEditByUser = canEditByCaps && lockedReason === null;
@@ -179,6 +182,9 @@ function EditableCellInner({
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState<unknown>(value);
     const [error, setError] = useState<string | null>(null);
+    // v0.1.525 — ¿el valor está mal, o no se pudo guardar (sin internet, el
+    // servidor falló)? En lo segundo no hay nada que corregir: se reintenta.
+    const [retryable, setRetryable] = useState(false);
     /** En la tabla: el selector abierto por la tabla (y lo tecleado para abrirlo). */
     const [picker, setPicker] = useState<{ token: number; seed: string | null } | null>(null);
     /** El último pedido de edición ya atendido (estado, no ref: se lee al dibujar). */
@@ -233,6 +239,7 @@ function EditableCellInner({
         const parsed = parseCellDraft(field, raw);
         if (!parsed.ok) {
             setError(parsed.error);
+            setRetryable(false);
             return;
         }
         const next = parsed.value;
@@ -275,6 +282,7 @@ function EditableCellInner({
                     ? err.message
                     : __('Error');
             setError(msg);
+            setRetryable(!isValueProblem(err));
             // Mantenemos el modo edición para que el usuario corrija.
         } finally {
             setPending(false);
@@ -562,7 +570,7 @@ function EditableCellInner({
                 invalid={error !== null}
             />
             {error !== null && (
-                <CellErrorBubble anchor={editorBoxRef} message={error} hint={gridMode ? __('Corrígelo o pulsa Esc para descartar.') : null} />
+                <CellErrorBubble anchor={editorBoxRef} message={error} hint={!gridMode ? null : retryable ? __('Pulsa Enter para reintentar o Esc para descartar.') : __('Corrígelo o pulsa Esc para descartar.')} />
             )}
         </div>
     );
@@ -837,6 +845,15 @@ function CellEditor({ field, value, onChange, onCommit, onCancel, isPending, gri
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // v0.1.525 — mientras se guarda, el editor se apaga y pierde el foco: si el
+    // guardado falla hay que devolvérselo, o ni Enter ni Esc (lo que dice el
+    // aviso) hacían nada. Si la persona ya está en otra parte, no se le quita.
+    useLayoutEffect(() => {
+        if (!invalid || isPending) return;
+        const active = document.activeElement;
+        if (active === null || active === document.body) ref.current?.focus({ preventScroll: true });
+    }, [invalid, isPending]);
+
     const handleKeyDown = (
         e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
     ): void => {
@@ -859,6 +876,8 @@ function CellEditor({ field, value, onChange, onCommit, onCancel, isPending, gri
         onKeyDown: handleKeyDown,
         onBlur: () => onCommit(value, 'blur'),
         disabled: isPending,
+        // v0.1.525 — el cuadro dice de qué columna es (la cabecera es otra tabla).
+        'aria-label': field.label,
         'aria-invalid': invalid || undefined,
         className: cn('imcrm-h-7 imcrm-text-sm', invalid && 'imcrm-border-destructive focus-visible:imcrm-ring-destructive'),
     };
@@ -874,6 +893,7 @@ function CellEditor({ field, value, onChange, onCommit, onCancel, isPending, gri
                     onKeyDown={handleKeyDown}
                     onBlur={() => onCommit(value, 'blur')}
                     disabled={isPending}
+                    aria-label={field.label}
                     aria-invalid={invalid || undefined}
                     className={cn('imcrm-min-h-[60px] imcrm-text-sm', invalid && 'imcrm-border-destructive')}
                     rows={3}
@@ -884,6 +904,7 @@ function CellEditor({ field, value, onChange, onCommit, onCancel, isPending, gri
                 <input
                     ref={ref as React.RefObject<HTMLInputElement>}
                     type="checkbox"
+                    aria-label={field.label}
                     checked={isCheckedValue(value)}
                     onChange={(e) => {
                         onChange(e.target.checked);
@@ -941,6 +962,7 @@ function CellEditor({ field, value, onChange, onCommit, onCancel, isPending, gri
                     ref={ref as React.RefObject<HTMLInputElement>}
                     value={typeof value === 'string' ? value : null}
                     config={field.config}
+                    ariaLabel={field.label}
                     onChange={onChange}
                     onKeyDown={handleKeyDown}
                     onBlur={() => onCommit(value, 'blur')}

@@ -33,6 +33,7 @@ import { useToast } from '@/components/ui/toast';
 import { ViewSwitch } from '@/components/ui/view-switch';
 import { useIncidents, useResolveIncident } from '@/hooks/useNotifications';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 const SOURCE_ICON: Record<IncidentSource, LucideIcon> = {
@@ -97,7 +98,7 @@ export function IncidentsPanel(): JSX.Element {
 
             {q.isLoading ? (
                 <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando…')}</p>
-            ) : q.isError ? (
+            ) : loadFailed(q) ? (
                 <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudieron cargar los problemas.')}</p>
             ) : items.length === 0 ? (
                 <div

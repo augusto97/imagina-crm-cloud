@@ -32,6 +32,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useRecurrencesBatch } from '@/hooks/useRecurrences';
 import { useUpdateSavedView } from '@/hooks/useSavedViews';
 import { __, sprintf } from '@/lib/i18n';
+import { calendarDayOf } from '@/lib/calendarDay';
 import { formatDateStr } from '@/lib/tenantFormat';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { titleFieldOf, untitledLabel } from '@/lib/recordTitle';
@@ -44,6 +45,7 @@ import type { SavedViewEntity } from '@/types/view';
 
 import { ROW_COLOR_HEX } from '../grid/colorRules';
 import { useBatchUpdateRecords, type BatchCell } from '../grid/useBatchUpdate';
+import { recordEditReason, useRecordReachFn } from '../listAccess';
 import { useStoreRules } from '../storeRules';
 import { AgendaView } from './calendar/AgendaView';
 import type { CalendarActions } from './calendar/calendarActions';
@@ -391,9 +393,11 @@ export function CalendarView({
             const src = sources[0];
             const f = src ? fieldsById.get(src.endFieldId ?? src.startFieldId) : undefined;
             const v = f ? r.fields[f.slug] : null;
-            return typeof v === 'string' && v !== '' ? sprintf(__('Venció el %s'), formatDateStr(v.slice(0, 10))) : null;
+            // v0.1.525 — con hora, el día es el de la empresa (no el de Londres).
+            const day = calendarDayOf(v, timeZone);
+            return day !== null ? sprintf(__('Venció el %s'), formatDateStr(day)) : null;
         },
-        [sources, fieldsById],
+        [sources, fieldsById, timeZone],
     );
     const scheduleFromTray = useEventCallback((record: RecordEntity, kind: TrayKind, day: string): void => {
         const src = sources[0];
@@ -428,8 +432,9 @@ export function CalendarView({
     const [dayOpen, setDayOpen] = useState<string | null>(null);
     const [moving, setMoving] = useState<CalendarEvent | null>(null);
     const [moveError, setMoveError] = useState<string | null>(null);
+    const reachOf = useRecordReachFn();
     const lockedReason = useEventCallback((ev: CalendarEvent, what: 'move' | 'resize'): string | null =>
-        calendarLockReason(ev, what, { canEdit, fieldsById, storeRules }),
+        reachOf(ev.record).edit ? calendarLockReason(ev, what, { canEdit, fieldsById, storeRules }) : recordEditReason(),
     );
     const canCreate = onAddRecord !== undefined && sources.length > 0;
     const actions: CalendarActions = useMemo(

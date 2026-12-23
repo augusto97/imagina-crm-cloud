@@ -1,4 +1,4 @@
-import { sanitizeRichDoc, type RichDoc } from '@imagina-base/shared';
+import { richDocVersion, sanitizeRichDoc, type RichDoc } from '@imagina-base/shared';
 import { attachments, memberships, mentions, users } from '../src/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -133,6 +133,39 @@ describe('Descripción del registro (v0.1.133)', () => {
         expect(await recs.getDescription(tenantId, admin, 'tareas', rec.id)).toBeNull();
         const page2 = await recs.list(tenantId, admin, 'tareas', { limit: 50, sort_dir: 'asc' });
         expect(page2.data.find((r) => r.id === rec.id)!.has_description).toBe(false);
+    });
+
+    it('v0.1.525: si otra persona la cambió mientras se editaba, responde 409 y no pisa su texto', async () => {
+        const rec = await create();
+        const ana: Actor = { userId: 3, role: 'admin' };
+        const read = () => recs.getDescription(tenantId, admin, 'tareas', rec.id);
+        const text = async () => (await read())?.content?.[0]?.content?.[0]?.text;
+
+        // Los dos abren la ficha vacía; Ana guarda primero.
+        const seen = richDocVersion(await read());
+        await recs.updateDescription(tenantId, ana, 'tareas', rec.id, { description: doc('Lo de Ana'), base_version: seen });
+        await expect(
+            recs.updateDescription(tenantId, admin, 'tareas', rec.id, { description: doc('Lo mío'), base_version: seen }),
+        ).rejects.toMatchObject({ status: 409, response: { code: 'description_conflict' } });
+        expect(await text()).toBe('Lo de Ana');
+
+        // Con la versión que se vio después (quedarme con la mía), se guarda.
+        await recs.updateDescription(tenantId, admin, 'tareas', rec.id, { description: doc('Lo mío'), base_version: richDocVersion(await read()) });
+        expect(await text()).toBe('Lo mío');
+
+        // Autoguardados seguidos: la versión de la respuesta sirve para el siguiente
+        // (la base devuelve las claves en otro orden: la huella no depende de él).
+        const rich: RichDoc = {
+            type: 'doc',
+            content: [{ type: 'heading', attrs: { level: 2, textAlign: null }, content: [{ type: 'text', text: 'Plan', marks: [{ type: 'bold' }] }] }],
+        };
+        const saved = await recs.updateDescription(tenantId, admin, 'tareas', rec.id, { description: rich, base_version: richDocVersion(await read()) });
+        expect(richDocVersion(JSON.parse(JSON.stringify(saved)) as RichDoc)).toBe(richDocVersion(await read()));
+        // Guardar lo mismo que ya está no es un conflicto, aunque la versión sea vieja.
+        await recs.updateDescription(tenantId, admin, 'tareas', rec.id, { description: rich, base_version: seen });
+        // Sin versión (integraciones), se guarda como siempre.
+        await recs.updateDescription(tenantId, ana, 'tareas', rec.id, { description: null });
+        expect(await read()).toBeNull();
     });
 
     it('la búsqueda encuentra lo escrito en la descripción (v0.1.188), plana y agrupada', async () => {

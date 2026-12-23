@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { cn } from '@/lib/utils';
 import { OTHERS_GROUP_KEY, type PivotData, type WidgetSpec } from '@/types/dashboard';
 
@@ -77,7 +78,7 @@ export function PivotWidget({ dashboardId, widget }: { dashboardId: number; widg
                     <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                     </div>
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : model !== null && model.rows.length > 0 ? (
                     <PivotTable

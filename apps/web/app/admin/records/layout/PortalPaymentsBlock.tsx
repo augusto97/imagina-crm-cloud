@@ -17,6 +17,7 @@ import { frequencyText, statusOption } from '@/cloud/components/subscriptions/su
 import { portalApi } from '@/cloud-portal/portalClient';
 import { api } from '@/cloud/session';
 import { CloudApiError } from '@/lib/cloud/client';
+import { calendarDayOf } from '@/lib/calendarDay';
 import { formatDateStr, formatDateTimeStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -193,7 +194,7 @@ export function PortalPaymentsBlockView({
 export function clientSubscriptionSentence(
     sub: Pick<PortalSubscription, 'status' | 'next_charge_at' | 'paid_until'> & { provider?: PortalSubscription['provider'] },
 ): string {
-    const next = sub.next_charge_at ? formatDateStr(sub.next_charge_at.slice(0, 10)) : null;
+    const next = sub.next_charge_at ? formatDateStr(calendarDayOf(sub.next_charge_at) ?? '') : null;
     const paypal = sub.provider === 'paypal';
     switch (sub.status) {
         case 'pending':
@@ -263,7 +264,7 @@ function PortalSubscriptionsList({ subs, onAuthorize }: { subs: PortalSubscripti
                             <ul className="imcrm-divide-y imcrm-divide-border imcrm-rounded-md imcrm-bg-muted/40" aria-label="Últimos cobros">
                                 {sub.charges.map((c, i) => (
                                     <li key={i} className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-x-3 imcrm-gap-y-0.5 imcrm-px-3 imcrm-py-1.5 imcrm-text-xs" data-testid="portal-subscription-charge">
-                                        <span className="imcrm-text-muted-foreground">{c.date ? formatDateStr(c.date.slice(0, 10)) : '—'}</span>
+                                        <span className="imcrm-text-muted-foreground">{c.date ? formatDateStr(calendarDayOf(c.date) ?? '') : '—'}</span>
                                         <span className="imcrm-font-medium imcrm-tabular-nums">{formatMoney(c.amount, c.currency)}</span>
                                         <span
                                             className={cn(

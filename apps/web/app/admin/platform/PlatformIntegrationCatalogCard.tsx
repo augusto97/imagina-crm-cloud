@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/components/ui/toast';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -92,7 +93,7 @@ export function PlatformIntegrationCatalogCard(): JSX.Element {
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-text-sm imcrm-text-muted-foreground">
                         <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> {__('Cargando…')}
                     </div>
-                ) : q.isError ? (
+                ) : loadFailed(q) ? (
                     <p className="imcrm-text-sm imcrm-text-destructive">{__('No se pudo cargar la lista de apps.')}</p>
                 ) : (
                     <>

@@ -46,6 +46,7 @@ import { fieldsKeys, useFields } from '@/hooks/useFields';
 import { useLists } from '@/hooks/useLists';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -120,7 +121,7 @@ export function SheetSyncPage(): JSX.Element {
                 )}
             </header>
 
-            {syncs.isError && <p className="imcrm-text-sm imcrm-text-destructive">{errText(syncs.error)}</p>}
+            {loadFailed(syncs) && <p className="imcrm-text-sm imcrm-text-destructive">{errText(syncs.error)}</p>}
 
             {editing !== null && <SyncEditor connectionId={id} sync={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
 
@@ -163,10 +164,10 @@ function SyncCard({ sync: s, connectionId, onEdit }: { sync: SheetSync; connecti
     const [showConflicts, setShowConflicts] = useState(false);
     const refresh = (): void => void qc.invalidateQueries({ queryKey: ['sheet-syncs', connectionId] });
 
-    const run = useMutation({ mutationFn: () => api.sheetSyncRun(s.id), onSuccess: refresh });
-    const toggle = useMutation({ mutationFn: () => api.sheetSyncUpdate(s.id, { enabled: !s.enabled }), onSuccess: refresh });
+    const run = useMutation({ meta: { errorNotice: __('No se pudo sincronizar') }, mutationFn: () => api.sheetSyncRun(s.id), onSuccess: refresh });
+    const toggle = useMutation({ meta: { errorNotice: __('No se pudo cambiar la sincronización') }, mutationFn: () => api.sheetSyncUpdate(s.id, { enabled: !s.enabled }), onSuccess: refresh });
     const preview = useMutation({ mutationFn: () => api.sheetSyncDryRun(s.id), onSuccess: setDry });
-    const remove = useMutation({ mutationFn: () => api.sheetSyncRemove(s.id), onSuccess: refresh });
+    const remove = useMutation({ meta: { errorNotice: __('No se pudo quitar la sincronización') }, mutationFn: () => api.sheetSyncRemove(s.id), onSuccess: refresh });
 
     const st = s.status;
     const r = st.last_result;

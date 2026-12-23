@@ -28,7 +28,7 @@ export function DuplicateTemplatePanel({ list }: { list: ListSummary }): JSX.Ele
                     {__('Una copia con sus campos, vistas y automatizaciones, o una plantilla reutilizable en la galería de "Nueva lista".')}
                 </p>
             </div>
-            <div className="imcrm-flex imcrm-shrink-0 imcrm-flex-wrap imcrm-gap-2">
+            <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-2">
                 <Button variant="outline" onClick={() => setDupOpen(true)} className="imcrm-gap-2">
                     <Copy className="imcrm-h-4 imcrm-w-4" />
                     {__('Duplicar lista')}

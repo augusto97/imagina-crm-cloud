@@ -6,7 +6,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { doneRuleFor, isDoneValue, pickStatusField, readListFeatures, type AutoLayoutFlavor, type ListFeatureKey } from '@imagina-base/shared';
 import {
     Activity,
-    Check,
     ChevronDown,
     ChevronRight,
     ChevronUp,
@@ -14,7 +13,6 @@ import {
     ChevronsRight,
     ExternalLink,
     FileText,
-    Loader2,
     MessageSquare,
     Paintbrush,
     Save,
@@ -24,6 +22,7 @@ import {
 
 import { ActivityPanel } from '@/admin/activity/ActivityPanel';
 import { CommentsPanel } from '@/admin/comments/CommentsPanel';
+import { isGoneError } from '@/lib/queryState';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
@@ -60,8 +59,10 @@ import { useGuestAccess } from '@/hooks/useGuests';
 import { IssuedDocumentsSection } from '@/admin/documents/IssuedDocuments';
 import { RecordDataConsentLine } from '@/cloud/components/RecordDataConsentLine';
 import { RecordBacklinks } from './RecordBacklinks';
-import { RecordDescription, useDescriptionDraft } from './description/RecordDescription';
+import { RecordDescription } from './description/RecordDescription';
+import { useDescriptionDraft } from './description/descriptionDraft';
 import { RecordFieldsForm } from './RecordFieldsForm';
+import { RecordGoneNotice } from './RecordGone';
 import { RecordSubtasks } from './RecordSubtasks';
 import { isCloseCancelled } from './dependencies/closeGuard';
 import { RecordDependencies } from './dependencies/RecordDependencies';
@@ -85,16 +86,22 @@ import { RecordDuplicateBanner } from './duplicates/DuplicateHints';
 import { RecordMetaGrid } from './RecordMetaGrid';
 import { parseUtcDate } from '@/lib/utcDate';
 import { useRecordDraft } from './recordDraft';
+import { PendingUploadsProvider, usePendingUploads } from './pendingUploads';
+import { describeSaveError, focusFirstFieldError, SaveErrorNotice } from './saveErrors';
+import type { SaveState } from './saveQueue';
 
 import { formatLongDate } from '@/lib/tenantFormat';
 import { managedLockedReasons, useManagedFields } from '@/admin/records/managedFields';
 import { readonlyLockedReasons, useReadonlyFieldIds } from '@/admin/records/fieldAccess';
+import { useRecordReach } from '@/admin/records/listAccess';
 import {
     designRecordHref,
     recordSidePanel,
     shouldOfferDesignedLayout,
     usesDesignedLayout,
 } from './layout/recordModalMode';
+import type { RecordSaveControl } from './layout/RecordLayoutView';
+import { SaveStatus } from './layout/SaveStatus';
 import { loadDesignedBody, warmDescriptionEditor, warmDesignedRecord } from './layout/warmRecordChunks';
 import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } from './recordPanelsLazy';
 
@@ -130,6 +137,8 @@ interface RecordDetailDrawerProps {
     canNext?: boolean;
     /** Abrir OTRO registro en este mismo modal (subtareas, su padre). */
     onOpenRecord?: (id: number) => void;
+    /** v0.1.525 — La página ya sabe que el registro no existe (o no se puede ver). */
+    gone?: boolean;
     /**
      * v0.1.470 — La lista (con sus ajustes): con `record_layout: 'crm'` la
      * ventana muestra la ficha diseñada. Sin ella, se pide.
@@ -192,6 +201,7 @@ export function RecordDetailDrawer({
     canPrev = false,
     canNext = false,
     onOpenRecord,
+    gone = false,
     list,
 }: RecordDetailDrawerProps): JSX.Element {
     const update = useUpdateRecord(listId);
@@ -201,7 +211,10 @@ export function RecordDetailDrawer({
     // edita sólo con «Puede editar» (la lista entera o este registro).
     const isGuest = useIsGuest();
     const guestAccess = useGuestAccess(listId, record?.id);
-    const canEditRecords = canEditByCaps && (!isGuest || guestAccess.record === 'edit');
+    // v0.1.525 — y que el registro caiga en lo que su acceso a la lista le deja cambiar o borrar.
+    const reach = useRecordReach(record);
+    const canEditRecords = canEditByCaps && reach.edit && (!isGuest || guestAccess.record === 'edit');
+    const canDeleteByAccess = useCanAny(CAP.DELETE_RECORDS, CAP.DELETE_OWN_RECORDS) && reach.delete && !isGuest;
     const confirm = useConfirm();
     const toast = useToast();
     const trashed = useTrashedToast();
@@ -216,11 +229,18 @@ export function RecordDetailDrawer({
     const { values, setValues } = draft;
     // v0.1.420 — La descripción se guarda con «Guardar cambios», como los campos.
     const descDraft = useDescriptionDraft(listSlug ?? listId, record?.id ?? null);
+    // v0.1.525 — Un archivo subiendo cuenta como cambio: «Guardar» lo espera.
+    const uploads = usePendingUploads();
+    const uploading = uploads.count > 0;
     const dirty = draft.dirty || descDraft.dirty;
     // Atrás del navegador (que cierra el modal: `?record=`), un enlace de la
     // app o cerrar la pestaña con cambios sin guardar → pregunta antes.
-    useUnsavedChangesGuard(open && dirty);
+    useUnsavedChangesGuard(open && (dirty || uploading), uploading ? __('Un archivo todavía se está subiendo. Si sales ahora, no queda en el registro.') : undefined, uploads.cancelAll);
     const view = useRecordView(listId, record?.id, open && record !== null);
+    // v0.1.525 — se borró mientras se miraba: lo dice la página, la ficha al
+    // abrir o el propio «Guardar» (sin tiempo real, es el primero en enterarse).
+    const [lostId, setLostId] = useState<number | null>(null);
+    const isGone = gone || isGoneError(view.error) || (record !== null && lostId === record.id);
     const managedLocks = useManagedFields();
     // v0.1.457 (C4) — lo que quien mira ve pero no puede cambiar.
     const readonlyIds = useReadonlyFieldIds();
@@ -234,6 +254,12 @@ export function RecordDetailDrawer({
     );
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+    // Ya no hay nada sin guardar: el error de antes no tiene de qué hablar.
+    useEffect(() => {
+        if (dirty) return;
+        setError(null);
+        setFieldErrors({});
+    }, [dirty]);
     const [tab, setTab] = useState<'comments' | 'activity'>('comments');
     const [fieldsOpen, setFieldsOpen] = useState(true);
     // Aside de Actividad colapsable (persistido en localStorage).
@@ -266,6 +292,7 @@ export function RecordDetailDrawer({
         setMobileTab('details');
         update.reset();
         remove.reset();
+        uploads.cancelAll();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [record?.id]);
 
@@ -296,9 +323,10 @@ export function RecordDetailDrawer({
         if (designed) warmDesignedRecord();
         warmDescriptionEditor();
     }, [open, designed]);
-    // La ficha diseñada se guarda sola: la barra dice «Guardando…/Guardado».
-    const [designedSaving, setDesignedSaving] = useState(false);
-    const flushRef = useRef<(() => Promise<void>) | null>(null);
+    // La ficha diseñada se guarda sola: la barra dice «Guardando…/Guardado» o
+    // «Sin guardar · Reintentar».
+    const [designedState, setDesignedState] = useState<SaveState>('saved');
+    const saveRef = useRef<RecordSaveControl | null>(null);
     // ¿El diseño ya trae la conversación? (sin panel al costado). `null` = carga.
     const [hasConversation, setHasConversation] = useState<boolean | null>(null);
     const onConversationInLayout = useCallback((has: boolean) => setHasConversation(has), []);
@@ -348,35 +376,45 @@ export function RecordDetailDrawer({
     /** ¿Se pueden perder cambios? Pregunta y descarta si la persona acepta. */
     const dirtyRef = useRef(dirty);
     dirtyRef.current = dirty;
+    const uploadingRef = useRef(uploading);
+    uploadingRef.current = uploading;
     const confirmDiscard = async (): Promise<boolean> => {
-        if (!dirtyRef.current) return true;
-        const ok = await confirm({
-            title: __('¿Descartar los cambios?'),
-            description: __('Hay cambios sin guardar en este registro. Si sales ahora, se pierden.'),
-            confirmLabel: __('Descartar cambios'),
-            cancelLabel: __('Seguir editando'),
-            destructive: true,
-        });
+        if (!dirtyRef.current && !uploadingRef.current) return true;
+        const ok = await confirm(
+            uploadingRef.current
+                ? {
+                      title: __('¿Salir sin esperar el archivo?'),
+                      description: dirtyRef.current
+                          ? __('Un archivo todavía se está subiendo y hay cambios sin guardar. Si sales ahora, se pierden.')
+                          : __('Un archivo todavía se está subiendo. Si sales ahora, no queda en el registro.'),
+                      confirmLabel: __('Salir igual'),
+                      cancelLabel: __('Seguir aquí'),
+                      destructive: true,
+                  }
+                : {
+                      title: __('¿Descartar los cambios?'),
+                      description: __('Hay cambios sin guardar en este registro. Si sales ahora, se pierden.'),
+                      confirmLabel: __('Descartar cambios'),
+                      cancelLabel: __('Seguir editando'),
+                      destructive: true,
+                  },
+        );
         // flushSync: la guardia de «cambios sin guardar» se apaga ANTES de que
         // el cierre mueva el historial (si no, «Atrás» preguntaba dos veces).
         if (ok)
             flushSync(() => {
                 draft.reset();
                 descDraft.discard();
+                uploads.cancelAll();
             });
         return ok;
     };
     /**
      * Antes de salir del registro: la ficha diseñada descarga lo pendiente de
-     * su autoguardado; la simple pregunta si hay cambios sin guardar.
+     * su autoguardado (y pregunta si algo no se pudo guardar); la simple
+     * pregunta si hay cambios sin guardar.
      */
-    const prepareLeave = async (): Promise<boolean> => {
-        if (designedRef.current) {
-            await flushRef.current?.();
-            return true;
-        }
-        return confirmDiscard();
-    };
+    const prepareLeave = async (): Promise<boolean> => (designedRef.current ? ((await saveRef.current?.leave()) ?? true) : confirmDiscard());
     const requestClose = async (): Promise<void> => {
         if (await prepareLeave()) onOpenChange(false);
     };
@@ -488,28 +526,37 @@ export function RecordDetailDrawer({
         // otra persona mientras tanto NO se pisa).
         const patch = draft.patch();
         const hasFields = Object.keys(patch).length > 0;
-        if (!hasFields && !descDraft.dirty) return;
+        if (uploading || (!hasFields && !descDraft.dirty)) return;
 
-        try {
-            // La descripción (v0.1.420) y los campos, a la vez.
-            const [saved] = await Promise.all([
-                hasFields ? update.mutateAsync({ id: record.id, values: patch }) : Promise.resolve(null),
-                descDraft.commit(),
-            ]);
-            if (hasFields) flushSync(() => draft.markSaved(patch, saved ?? null));
+        // La descripción (v0.1.420) y los campos, a la vez. Si uno falla, lo
+        // que sí se guardó deja de estar pendiente. (v0.1.525)
+        const [fieldsRes, descRes] = await Promise.allSettled([
+            hasFields ? update.mutateAsync({ id: record.id, values: patch }) : Promise.resolve(null),
+            descDraft.commit(),
+        ]);
+        if (hasFields && fieldsRes.status === 'fulfilled') {
+            flushSync(() => draft.markSaved(patch, fieldsRes.value ?? null));
             // Asignarse un registro te suscribe a él (ADR-S40).
-            if (hasFields) void qc.invalidateQueries({ queryKey: notificationKeys.follow(record.id) });
-            onOpenChange(false);
-        } catch (err) {
-            // A8 — canceló el cierre de algo bloqueado: el borrador queda como estaba.
-            if (isCloseCancelled(err)) return;
-            if (err instanceof ApiError) {
-                setError(err.message);
-                setFieldErrors(err.errors);
-            } else if (err instanceof Error) {
-                setError(err.message);
-            }
+            void qc.invalidateQueries({ queryKey: notificationKeys.follow(record.id) });
         }
+        const failed = fieldsRes.status === 'rejected' ? fieldsRes.reason as unknown : descRes.status === 'rejected' ? descRes.reason as unknown : null;
+        if (failed === null) {
+            onOpenChange(false);
+            return;
+        }
+        // A8 — canceló el cierre de algo bloqueado: el borrador queda como estaba.
+        if (isCloseCancelled(failed)) return;
+        if (failed instanceof ApiError && (failed.status === 404 || failed.status === 410)) setLostId(record.id);
+        const out = describeSaveError(failed, fields, titleField?.slug);
+        // El campo con error tiene que estar a la vista: «Campos» desplegado y en «Detalles».
+        flushSync(() => {
+            setError(out.message);
+            setFieldErrors(out.fieldErrors);
+            setFieldsOpen(true);
+            setMobileTab('details');
+        });
+        if (focusFirstFieldError(contentRef.current, fields, out.fieldErrors, titleField?.slug)) return;
+        contentRef.current?.querySelector('[data-testid="imcrm-description-conflict"]')?.scrollIntoView({ block: 'center' });
     };
 
     // v0.1.502 (K3) — el estado arriba: se guarda al instante (no espera a
@@ -568,8 +615,11 @@ export function RecordDetailDrawer({
         // la lista y el aviso del socket volvían a pedir el registro, su
         // descripción y sus comentarios (404 de un registro que ya no existe).
         const id = record.id;
+        saveRef.current?.discard();
         flushSync(() => {
             draft.reset();
+            descDraft.discard();
+            uploads.cancelAll();
             onOpenChange(false);
         });
         markLocalRecordsChange(qc, listId);
@@ -622,7 +672,7 @@ export function RecordDetailDrawer({
         setPreview(null);
         dismissHint.mutate(listId);
     };
-    const canDeleteHere = !((storeRules && !goneInSource) || isGuest);
+    const canDeleteHere = canDeleteByAccess && !(storeRules && !goneInSource);
 
     // v0.1.471 — Las acciones del registro: «Seguir» y «Recordarme» quedan a la
     // vista (dicen el estado); el resto va en el menú «Acciones», cada una con su
@@ -689,6 +739,7 @@ export function RecordDetailDrawer({
 
     return (
         <RecordFinishedContext.Provider value={recordFinished}>
+        <PendingUploadsProvider tracker={uploads.tracker}>
         <Sheet
             open={open}
             onOpenChange={(next) => {
@@ -785,7 +836,7 @@ export function RecordDetailDrawer({
                                     formatCreatedDate(record.created_at),
                                 )}
                             </span>
-                            {designed && <AutosaveStatus saving={designedSaving} />}
+                            {designed && <SaveStatus state={designedState} onRetry={() => saveRef.current?.retry()} idleText={__('Guardado')} />}
                             {view.ready && actionsBar}
                             {designed && canDesign && !phoneBar && (
                                 <Tip label={__('Diseñar esta ficha')} hint={designHint}>
@@ -832,6 +883,14 @@ export function RecordDetailDrawer({
                                 </DialogPrimitive.Close>
                             </Tip>
                         </div>
+
+                        {isGone && (
+                            <RecordGoneNotice
+                                unsaved={dirty || (designed && designedState === 'unsaved')}
+                                onBack={() => void requestClose()}
+                                className="imcrm-shrink-0 imcrm-border-b imcrm-border-destructive/30"
+                            />
+                        )}
 
                         {side === 'tabs' && (
                             <div
@@ -890,8 +949,8 @@ export function RecordDetailDrawer({
                                                     record={record}
                                                     fields={fields}
                                                     previewTemplate={preview ?? undefined}
-                                                    onSavingChange={setDesignedSaving}
-                                                    flushRef={flushRef}
+                                                    onSaveStateChange={setDesignedState}
+                                                    saveRef={saveRef}
                                                     onConversationInLayout={onConversationInLayout}
                                                     onOpenRecord={openOther}
                                                     onDelete={() => void handleDelete()}
@@ -936,6 +995,7 @@ export function RecordDetailDrawer({
                                         <div className="imcrm-mt-2" data-tour="record-title">
                                             <RecordTitleInput
                                                 field={titleField}
+                                                error={titleField ? fieldErrors[titleField.slug] : undefined}
                                                 value={titleField ? values[titleField.slug] : undefined}
                                                 onChange={(next) =>
                                                     titleField
@@ -945,9 +1005,6 @@ export function RecordDetailDrawer({
                                                 editable={canEditRecords && !(titleField && lockedReasons[titleField.slug])}
                                                 className="imcrm--ml-1.5"
                                             />
-                                            {titleField && fieldErrors[titleField.slug] !== undefined && (
-                                                <p className="imcrm-mt-1 imcrm-text-xs imcrm-text-destructive">{fieldErrors[titleField.slug]}</p>
-                                            )}
                                         </div>
                                     </SheetTitle>
 
@@ -1038,7 +1095,7 @@ export function RecordDetailDrawer({
                                             showTypeIcon
                                             lockedReasons={lockedReasons}
                                             readOnly={!canEditRecords}
-                                            hiddenSlugs={[...(titleField ? [titleField.slug] : []), ...(hideEmpty ? emptySlugs : [])]}
+                                            hiddenSlugs={[...(titleField ? [titleField.slug] : []), ...(hideEmpty ? emptySlugs.filter((slug) => fieldErrors[slug] === undefined) : [])]}
                                             history={{
                                                 canRestore: canEditRecords,
                                                 // Lo restaurado ya está guardado: el borrador no lo cuenta como cambio.
@@ -1139,18 +1196,15 @@ export function RecordDetailDrawer({
 
                                     {view.ready && !isGuest && <RecordBacklinks listId={listId} recordId={record.id} />}
 
-                                    {error !== null && (
-                                        <div className="imcrm-mt-4 imcrm-rounded-md imcrm-border imcrm-border-destructive/40 imcrm-bg-destructive/10 imcrm-p-3 imcrm-text-sm imcrm-text-destructive">
-                                            {error}
-                                        </div>
-                                    )}
                                 </div>
 
+                                <SaveErrorNotice message={error} className="imcrm-shrink-0 imcrm-border-t imcrm-border-destructive/30" />
                                 <SheetFooter>
-                                    {(storeRules && !goneInSource) || isGuest ? (
+                                    {!canDeleteHere ? (
                                         // Los registros de una tienda (o un sitio) se borran allá
-                                        // —lo que ya se borró allá sí se quita, v0.1.336—;
-                                        // un invitado de afuera nunca borra.
+                                        // —lo que ya se borró allá sí se quita, v0.1.336—; un
+                                        // invitado de afuera nunca borra, y quien no puede borrar
+                                        // este registro tampoco ve el botón.
                                         <span className="imcrm-mr-auto" />
                                     ) : (
                                         <Button
@@ -1167,17 +1221,19 @@ export function RecordDetailDrawer({
                                         </Button>
                                     )}
                                     <Button variant="outline" onClick={() => void requestClose()}>
-                                        {__('Cancelar')}
+                                        {canEditRecords ? __('Cancelar') : __('Cerrar')}
                                     </Button>
-                                    <Button onClick={() => void handleSave()} disabled={!dirty || update.isPending || descDraft.saving} className="imcrm-gap-2" data-testid="imcrm-record-save">
-                                        <Save className="imcrm-h-4 imcrm-w-4" />
-                                        {update.isPending || descDraft.saving ? __('Guardando…') : (
-                                            <>
-                                                <span className="sm:imcrm-hidden">{__('Guardar')}</span>
-                                                <span className="imcrm-hidden sm:imcrm-inline">{__('Guardar cambios')}</span>
-                                            </>
-                                        )}
-                                    </Button>
+                                    {canEditRecords && (
+                                        <Button onClick={() => void handleSave()} disabled={!dirty || uploading || isGone || update.isPending || descDraft.saving} className="imcrm-gap-2" data-testid="imcrm-record-save">
+                                            <Save className="imcrm-h-4 imcrm-w-4" />
+                                            {uploading ? __('Subiendo archivo…') : update.isPending || descDraft.saving ? __('Guardando…') : (
+                                                <>
+                                                    <span className="sm:imcrm-hidden">{__('Guardar')}</span>
+                                                    <span className="imcrm-hidden sm:imcrm-inline">{__('Guardar cambios')}</span>
+                                                </>
+                                            )}
+                                        </Button>
+                                    )}
                                 </SheetFooter>
                                 </>
                                 )}
@@ -1291,27 +1347,8 @@ export function RecordDetailDrawer({
                 </div>
             </DialogPrimitive.Portal>
         </Sheet>
+        </PendingUploadsProvider>
         </RecordFinishedContext.Provider>
-    );
-}
-
-/** v0.1.470 — la ficha diseñada se guarda sola: lo que dice la barra. */
-function AutosaveStatus({ saving }: { saving: boolean }): JSX.Element {
-    return (
-        <span
-            className="imcrm-inline-flex imcrm-shrink-0 imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-text-muted-foreground"
-            data-testid="imcrm-record-autosave"
-            data-state={saving ? 'saving' : 'saved'}
-            aria-live="polite"
-            title={saving ? __('Guardando…') : __('Guardado: los cambios se guardan solos')}
-        >
-            {saving ? (
-                <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" aria-hidden />
-            ) : (
-                <Check className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
-            )}
-            <span className="imcrm-hidden sm:imcrm-inline">{saving ? __('Guardando…') : __('Guardado')}</span>
-        </span>
     );
 }
 

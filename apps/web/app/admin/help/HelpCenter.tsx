@@ -1,5 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { useLocation } from 'react-router';
+
 import { InstallOffer } from '@/components/pwa/InstallOffer';
 import { useAppName } from '@/hooks/useBranding';
 import { useLists } from '@/hooks/useLists';
@@ -38,8 +40,10 @@ export function HelpCenter({ onShowShortcuts }: { onShowShortcuts?: () => void }
     const panel = useHelpPanel();
     const updateProgress = useUpdateGuideProgress();
 
+    const openList = /^\/lists\/([^/]+)/.exec(useLocation().pathname)?.[1] ?? null;
     const ctx = useMemo<TourContext>(() => {
-        const first = lists.data?.[0] ?? null;
+        // «Ir ahí» y los recorridos usan la lista que la persona tiene abierta.
+        const first = lists.data?.find((l) => l.slug === openList || String(l.id) === openList) ?? lists.data?.[0] ?? null;
         return {
             can: (cap) => viewer.caps.has(cap),
             role: viewer.role,
@@ -51,7 +55,7 @@ export function HelpCenter({ onShowShortcuts }: { onShowShortcuts?: () => void }
             appName: appName?.trim() || __('la app'),
             canInstall: installMode !== null,
         };
-    }, [viewer, lists.data, isMobile, appName, installMode]);
+    }, [viewer, lists.data, openList, isMobile, appName, installMode]);
 
     const ctxRef = useRef(ctx);
     ctxRef.current = ctx;

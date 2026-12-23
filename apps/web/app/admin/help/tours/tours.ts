@@ -829,7 +829,7 @@ export const TOURS: TourDef[] = [
                 placement: 'bottom',
                 art: 'tab-compartir',
                 title: 'Compártelo',
-                body: 'Con **Compartir** publicas un enlace que se abre sin entrar a la app, o programas un envío por correo cada día, semana o mes.',
+                body: 'Con **Compartir** eliges quién de tu equipo lo ve, publicas un enlace que se abre sin entrar a la app o programas un envío por correo cada día, semana o mes.',
             },
         ],
     },

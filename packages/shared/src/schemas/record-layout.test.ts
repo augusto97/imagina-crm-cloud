@@ -149,7 +149,7 @@ describe('plantillas v3 de la ficha', () => {
         expect(task.header.avatar).toEqual({ kind: 'none' });
         expect(task.header.chip_field_ids[0]).toBe(13);
         expect(col(task, 'work', 0).map((b) => b.type)).toEqual(['description', 'fields', 'divider', 'activity']);
-        expect(col(task, 'work', 1)[0]).toMatchObject({ title: 'Entrega', config: { display: 'countdown' } });
+        expect(col(task, 'work', 1)[0]).toMatchObject({ title: 'fin', config: { display: 'countdown' } });
 
         // Ticket: franja de SLA gris, la conversación como protagonista y el historial del cliente.
         expect(support.pages[0]!.sections[0]!.style).toEqual({ tone: 'muted' });

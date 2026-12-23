@@ -25,6 +25,7 @@ import { useToast } from '@/components/ui/toast';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __, sprintf } from '@/lib/i18n';
 import { parseLocalAmount } from '@/lib/money';
+import { loadFailed } from '@/lib/queryState';
 import { formatDate, formatDateTimeStr } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -62,7 +63,7 @@ export function SubscriptionsSection({
     const [editing, setEditing] = useState<SubscriptionPlan | 'new' | null>(null);
 
     if (q.isLoading) return <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Cargando las suscripciones…')}</p>;
-    if (q.isError || !q.data) {
+    if (loadFailed(q) || !q.data) {
         return <p className="imcrm-text-sm imcrm-text-destructive">{q.error instanceof CloudApiError ? q.error.message : __('No se pudieron cargar las suscripciones.')}</p>;
     }
     const d = q.data;

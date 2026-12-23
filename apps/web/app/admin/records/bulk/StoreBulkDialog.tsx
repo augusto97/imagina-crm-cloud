@@ -19,6 +19,7 @@ import { useFields } from '@/hooks/useFields';
 import { useStoreAttributeTerms, useStoreBulkApply, useStoreBulkCatalog, useStoreBulkPreview } from '@/hooks/useStoreBulk';
 import { ApiError } from '@/lib/api';
 import { __, _n, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FilterTree } from '@/types/record';
@@ -201,7 +202,7 @@ export function StoreBulkDialog({
                                         {__('Leyendo categorías, etiquetas y atributos de la tienda…')}
                                     </p>
                                 )}
-                                {catalog.isError && (
+                                {loadFailed(catalog) && (
                                     <p className="imcrm-rounded-md imcrm-bg-destructive/10 imcrm-px-3 imcrm-py-2 imcrm-text-sm imcrm-text-destructive" role="alert">
                                         {catalog.error instanceof Error ? catalog.error.message : __('No pudimos leer la tienda.')}
                                     </p>

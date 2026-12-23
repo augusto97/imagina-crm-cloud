@@ -11,6 +11,7 @@ import { ViewSwitch } from '@/components/ui/view-switch';
 import { useToast } from '@/components/ui/toast';
 import { usePlatformUsage, usePlatformUsageModule, useRefreshPlatformUsage } from '@/hooks/usePlatformUsage';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -77,7 +78,7 @@ export function PlatformUsageCard(): JSX.Element {
                     <div className="imcrm-flex imcrm-items-center imcrm-gap-2 imcrm-py-6 imcrm-text-sm imcrm-text-muted-foreground">
                         <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" /> {__('Calculando el uso de cada módulo…')}
                     </div>
-                ) : usage.isError || !data ? (
+                ) : loadFailed(usage) || !data ? (
                     <p className="imcrm-py-4 imcrm-text-sm imcrm-text-destructive">{__('No se pudo calcular el uso. Vuelve a intentar en un momento.')}</p>
                 ) : (
                     <>

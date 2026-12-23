@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { buttonPressOf, changeSentence, changesOf } from '@/admin/activity/activityText';
+import { appFetch, failureOf } from '@/lib/http';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 import type { ActivityEntity } from '@/types/activity';
 import type { FieldEntity } from '@/types/field';
@@ -46,18 +47,18 @@ export function ActivityTimelineBlock({ config, boot }: Props): JSX.Element {
         if (isPreview) return;
         const ac = new AbortController();
         const url = `${boot.rest_root.replace(/\/$/, '')}/portal/me/activity?limit=${limit}`;
-        fetch(url, {
+        appFetch(url, {
             signal: ac.signal,
             credentials: 'same-origin',
             headers: { Accept: 'application/json', ...portalAccountHeaders() },
         })
             .then(async (res) => {
-                if (!res.ok) throw new Error(`http-${res.status}`);
+                if (!res.ok) throw await failureOf(res);
                 const body = (await res.json()) as { data: ActivityItem[] };
                 setItems(body.data);
             })
-            .catch((err: unknown) => {
-                if (err instanceof DOMException && err.name === 'AbortError') return;
+            .catch(() => {
+                if (ac.signal.aborted) return;
                 setError('No se pudo cargar la actividad.');
             });
         return () => ac.abort();

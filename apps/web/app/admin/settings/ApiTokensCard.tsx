@@ -56,6 +56,7 @@ export function ApiTokensCard(): JSX.Element {
         },
     });
     const revoke = useMutation({
+        meta: { errorNotice: __('No se pudo revocar el token') },
         mutationFn: (id: number) => api.revokePersonalToken(id),
         onSuccess: () => void invalidate(),
     });

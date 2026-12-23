@@ -1,9 +1,15 @@
+import { useCallback } from 'react';
+import { withDependentComputed } from '@imagina-base/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { useInRecordScreen } from '@/admin/records/listAccess';
+import { useCachedList } from '@/hooks/useLists';
 import { api, rememberFieldKey } from '@/lib/api';
+import { CAP, useCanAny } from '@/lib/permissions';
 import { canonicalListId, invalidateForList, joinInflight, recordsKeys } from '@/hooks/useRecords';
 import { isDerivedFieldType } from '@/lib/fieldTypeCatalog';
 import type { CreateFieldInput, FieldEntity, UpdateFieldInput } from '@/types/field';
+import { __ } from '@/lib/i18n';
 
 export const fieldsKeys = {
     all: ['fields'] as const,
@@ -14,8 +20,42 @@ export const fieldsKeys = {
     forList: (listId: string | number) => [...fieldsKeys.all, String(listId)] as const,
 };
 
+/**
+ * v0.1.525 — Los campos sin los que quien mira no ve en esta lista, ni los
+ * calculados que salen de ellos (la misma regla del servidor).
+ */
+export function visibleFieldsOf(fields: FieldEntity[], hiddenSlugs: readonly string[] | undefined): FieldEntity[] {
+    if (!hiddenSlugs || hiddenSlugs.length === 0) return fields;
+    const slugs = new Set(hiddenSlugs);
+    const hidden = withDependentComputed(fields, new Set(fields.filter((f) => slugs.has(f.slug)).map((f) => f.id)));
+    return hidden.size === 0 ? fields : fields.filter((f) => !hidden.has(f.id));
+}
+
+/**
+ * Lo que `useFields` tiene que esconder. ÚNICO lugar: la tabla, la ficha, el
+ * alta, los filtros, las tarjetas, exportar y la edición masiva leen de aquí.
+ * Antes un campo oculto se dibujaba vacío y editable («Agregar…») y al guardar
+ * daba error. Quien arma la lista (campos, automatizaciones, formularios…) los
+ * sigue viendo en esas pantallas de ajustes, no en las de registros.
+ */
+function useHiddenSlugs(listId: string | number | undefined): readonly string[] | undefined {
+    const configures = useCanAny(
+        CAP.MANAGE_LISTS,
+        CAP.MANAGE_FIELDS,
+        CAP.MANAGE_AUTOMATIONS,
+        CAP.MANAGE_FORMS,
+        CAP.MANAGE_DOCUMENTS,
+        CAP.MANAGE_AI_AGENTS,
+    );
+    const inRecords = useInRecordScreen();
+    const hidden = useCachedList(listId)?.my_access?.hidden_field_slugs;
+    return hidden !== undefined && hidden.length > 0 && (inRecords || !configures) ? hidden : undefined;
+}
+
 export function useFields(listId: string | number | undefined) {
     const qc = useQueryClient();
+    const hiddenKey = useHiddenSlugs(listId)?.join(',') ?? '';
+    const visible = useCallback((all: FieldEntity[]) => visibleFieldsOf(all, hiddenKey.split(',')), [hiddenKey]);
     // Regla de oro nº 7: key por el ID si el índice de listas ya lo sabe (una
     // sola query por lista, la abran por slug o por id).
     const key = listId === undefined || listId === '' ? '' : canonicalListId(qc, listId);
@@ -35,6 +75,7 @@ export function useFields(listId: string | number | undefined) {
         // Schema changes son raros dentro de una sesión; evitamos
         // refetch en cada mount de RecordsPage/ListBuilder. (Fase 16.D)
         staleTime: 60_000,
+        select: hiddenKey === '' ? undefined : visible,
     });
 }
 
@@ -124,6 +165,7 @@ export function useCreateField(listId: string | number) {
 export function useUpdateField(listId: string | number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo guardar el campo') },
         mutationFn: async ({ id, input }: { id: number | string; input: UpdateFieldInput }) => {
             const res = await api.patch<FieldEntity>(`/lists/${listId}/fields/${id}`, input);
             return res.data;
@@ -159,6 +201,7 @@ export function useReorderFields(listId: string | number) {
         // El backend NestJS espera PATCH con `{ field_ids: [...] }` (lista
         // ordenada de ids). Se acepta el array ordenado o el shape legado
         // `[{id, position}]` (se ordena por position y se extraen los ids).
+        meta: { errorNotice: __('No se pudo guardar el orden de los campos') },
         mutationFn: async (order: number[] | Array<{ id: number; position: number }>) => {
             const fieldIds =
                 typeof order[0] === 'number'

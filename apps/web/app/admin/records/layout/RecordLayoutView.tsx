@@ -1,11 +1,18 @@
-import { Fragment, useEffect, useMemo, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, Check, Loader2, Paintbrush, Trash2 } from 'lucide-react';
+
+import { COMMENT_PARAM } from '@/admin/comments/commentFocus';
+import { ArrowLeft, Loader2, Paintbrush, Trash2 } from 'lucide-react';
 import { readRecordStyle, readUnplacedFieldsOpen, unplacedLayoutFields, type AutoLayoutFlavor, type LayoutSection, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
 
 import { useContainerWidth } from '@/admin/dashboards/widgets/useContainerWidth';
 import { Button } from '@/components/ui/button';
+import { useConfirm } from '@/components/ui/confirm-dialog';
+import { useToast } from '@/components/ui/toast';
 import { WidgetDataOverrideContext } from '@/hooks/useDashboards';
+import { useBeforeUnloadGuard, useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import { recordTitleFor } from '@/hooks/useTrash';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { useGuestAccess } from '@/hooks/useGuests';
@@ -23,20 +30,37 @@ import { RecordBookingPanel } from '@/admin/booking/RecordBookingPanel';
 import { RecordShopOrderPanel } from '@/admin/shop/RecordShopOrderPanel';
 import { RecordAgentProposals } from '@/admin/agents/AgentProposals';
 import { RecordAgentRuns, RecordAiSummaryCard } from '@/admin/records/ai/RecordAi';
+import { useDescriptionDraft } from '../description/descriptionDraft';
 import { RecordDuplicateBanner } from '../duplicates/DuplicateHints';
+import { PendingUploadsProvider, usePendingUploads } from '../pendingUploads';
+import type { SaveState } from '../saveQueue';
 import { lockedReasonsFor, recordGoneInSource, useStoreRules } from '../storeRules';
 import { LayoutBlockView } from './LayoutBlocks';
 import { LayoutContext, useConditionHiddenIds, useLayoutCtx, useLayoutFeatures, type LayoutCtx } from './LayoutContext';
 import { designRecordHref, layoutHasConversation, readUnplacedOpenPref, writeUnplacedOpenPref } from './recordModalMode';
 import { LayoutHeader } from './LayoutHeader';
 import { layoutRootProps, resolveTheme, tint, useLayoutFonts } from './layoutTheme';
+import { SaveStatus } from './SaveStatus';
 import { planSection } from './sectionPlan';
 import { useLayoutData } from './useLayoutData';
 import { useRecordAutosave } from './useRecordAutosave';
 import { useRecordLayout, type LayoutOrigin } from './useRecordLayout';
 import { managedLockedReasons, useManagedFields } from '@/admin/records/managedFields';
 import { readonlyLockedReasons, useReadonlyFieldIdsOf } from '@/admin/records/fieldAccess';
+import { useRecordReach } from '@/admin/records/listAccess';
 import { RecordPaymentsPanel, RecordSignaturesPanel, RecordSubscriptionPanel } from '../recordPanelsLazy';
+
+/** v0.1.525 — El autoguardado de la ficha, para quien la abre. */
+export interface RecordSaveControl {
+    /** Antes de salir: manda lo pendiente y, si algo no se pudo guardar, pregunta. `false` = se queda. */
+    leave: () => Promise<boolean>;
+    retry: () => void;
+    /** El registro se borró: ya no hay nada que guardar. */
+    discard: () => void;
+}
+
+/** Cuánto se espera a que termine de guardar antes de preguntar si salir igual. */
+const LEAVE_WAIT_MS = 8000;
 
 interface Props {
     list: ListSummary;
@@ -58,10 +82,10 @@ interface Props {
      * suya).
      */
     embedded?: boolean;
-    /** Avisa si hay un cambio guardándose (la barra de la ventana lo dice). */
-    onSavingChange?: (saving: boolean) => void;
-    /** La ventana descarga lo pendiente antes de cerrar o pasar a otro registro. */
-    flushRef?: MutableRefObject<(() => Promise<void>) | null>;
+    /** Avisa cómo va el autoguardado (la barra de la ventana lo dice). */
+    onSaveStateChange?: (state: SaveState) => void;
+    /** Lo que la ventana (o la página) hace con el autoguardado de la ficha. */
+    saveRef?: MutableRefObject<RecordSaveControl | null>;
     /** Le dice a la ventana si el diseño ya trae la conversación (sin panel al costado). */
     onConversationInLayout?: (has: boolean) => void;
     /** «Probar»: la ficha con esta plantilla integrada, SIN guardarla. */
@@ -87,8 +111,8 @@ export function RecordLayoutView({
     deleting,
     actions,
     embedded = false,
-    onSavingChange,
-    flushRef,
+    onSaveStateChange,
+    saveRef,
     onConversationInLayout,
     previewTemplate,
     onOpenRecord,
@@ -97,10 +121,18 @@ export function RecordLayoutView({
     const canEditByCaps = useCanAny(CAP.EDIT_RECORDS, CAP.EDIT_OWN_RECORDS);
     // C3 — un invitado edita sólo con «Puede editar» y nunca borra.
     const guest = useGuestAccess(list.id, record.id);
-    const canEdit = canEditByCaps && (!guest.isGuest || guest.record === 'edit');
+    // v0.1.525 — y sólo lo que su acceso a la lista le deja con ESTE registro.
+    const reach = useRecordReach(record);
+    const canEdit = canEditByCaps && reach.edit && (!guest.isGuest || guest.record === 'edit');
+    const canDelete = useCanAny(CAP.DELETE_RECORDS, CAP.DELETE_OWN_RECORDS) && reach.delete && !guest.isGuest;
     const canDesign = useCanAny(CAP.MANAGE_LISTS);
     const storeRules = useStoreRules();
-    const save = useRecordAutosave(list.id, record);
+    const recordTitle = recordTitleFor(fields, record.fields) ?? sprintf(__('Registro #%d'), record.id);
+    const save = useRecordAutosave(list.id, record, recordTitle, fields);
+    const description = useDescriptionDraft(list.slug, record.id, { auto: true, title: recordTitle });
+    const uploads = usePendingUploads();
+    const confirm = useConfirm();
+    const toast = useToast();
     const { query, override } = useLayoutData(list.id, list.slug, record.id, layout);
     const managedLocks = useManagedFields();
     // v0.1.457 (C4) — lo que quien mira ve pero no puede cambiar.
@@ -118,17 +150,72 @@ export function RecordLayoutView({
     const theme = resolveTheme(layout?.theme, readRecordStyle(list.settings as Record<string, unknown> | undefined));
     useLayoutFonts(theme.style);
 
+    // v0.1.525 — Los campos y la descripción se guardan por separado, pero la
+    // persona ve UN estado; y nada se cierra con algo sin guardar sin preguntar.
+    const states = [save.state, description.state];
+    const saveState: SaveState = states.includes('unsaved') ? 'unsaved' : states.includes('saving') ? 'saving' : 'saved';
+    const uploading = uploads.count > 0;
+    const leaveText = uploading
+        ? __('Un archivo todavía se está subiendo. Si sales ahora, no queda en el registro.')
+        : __('Hay cambios de este registro que no se pudieron guardar. Si sales ahora, se pierden.');
+    const { discard: discardFields, flush: flushFields, retry: retryFields } = save;
+    const { discard: discardDescription, flush: flushDescription, retry: retryDescription } = description;
+    const { cancelAll: cancelUploads } = uploads;
+    const inConflict = description.conflict !== null;
+    const discardAll = useCallback((): void => {
+        discardFields();
+        discardDescription();
+        cancelUploads();
+    }, [discardFields, discardDescription, cancelUploads]);
+    const retryAll = useCallback((): void => {
+        void retryFields();
+        if (!inConflict) {
+            void retryDescription();
+            return;
+        }
+        // Reintentar volvería a chocar: lo que falta es elegir con cuál quedarse.
+        const notice = document.querySelector<HTMLElement>('[data-testid="imcrm-description-conflict"]');
+        if (notice) {
+            notice.scrollIntoView({ block: 'center' });
+            notice.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });
+        } else {
+            toast.warning(__('Revisa la descripción'), __('Otra persona la cambió mientras escribías: ábrela y elige con cuál te quedas.'));
+        }
+    }, [retryFields, retryDescription, inConflict, toast]);
+    const leave = async (): Promise<boolean> => {
+        const saved = await Promise.race([
+            Promise.all([flushFields(), flushDescription()]).then((r) => r.every(Boolean)),
+            new Promise<boolean>((r) => window.setTimeout(() => r(false), LEAVE_WAIT_MS)),
+        ]);
+        if (saved && !uploading) return true;
+        const ok = await confirm({
+            title: uploading ? __('¿Salir sin esperar el archivo?') : __('¿Salir sin guardar?'),
+            description: leaveText,
+            confirmLabel: uploading ? __('Salir igual') : __('Salir sin guardar'),
+            cancelLabel: __('Seguir aquí'),
+            destructive: true,
+        });
+        // flushSync: la guardia se apaga ANTES de que el cierre mueva el historial.
+        if (ok) flushSync(discardAll);
+        return ok;
+    };
+    useUnsavedChangesGuard(saveState === 'unsaved' || uploading, leaveText, discardAll);
+    // Lo que se está guardando se manda solo aunque se salga de la ficha; lo
+    // único que lo corta es cerrar la pestaña.
+    useBeforeUnloadGuard(saveState !== 'saved');
+
     // v0.1.470 — lo que la ventana flotante necesita saber de la ficha.
     useEffect(() => {
-        onSavingChange?.(save.saving);
-    }, [save.saving, onSavingChange]);
+        onSaveStateChange?.(saveState);
+    }, [saveState, onSaveStateChange]);
     useEffect(() => {
-        if (!flushRef) return;
-        flushRef.current = save.flush;
+        if (!saveRef) return;
+        const control: RecordSaveControl = { leave, retry: retryAll, discard: () => flushSync(discardAll) };
+        saveRef.current = control;
         return () => {
-            if (flushRef.current === save.flush) flushRef.current = null;
+            if (saveRef.current === control) saveRef.current = null;
         };
-    }, [flushRef, save.flush]);
+    });
     const hasConversation = layout === null ? null : layoutHasConversation(layout);
     useEffect(() => {
         if (hasConversation !== null) onConversationInLayout?.(hasConversation);
@@ -149,19 +236,22 @@ export function RecordLayoutView({
         isAdmin,
         data: query.data,
         dataLoading: query.isLoading,
+        description,
     };
 
     return (
         <LayoutContext.Provider value={ctx}>
+            <PendingUploadsProvider tracker={uploads.tracker}>
             <WidgetDataOverrideContext.Provider value={override}>
                 <div className="imcrm-lay-root imcrm-flex imcrm-flex-col" {...layoutRootProps(theme)} data-testid="imcrm-record-layout">
                     {!embedded && (
                     <Toolbar
                         list={list}
                         recordId={record.id}
-                        saving={save.saving}
+                        saveState={saveState}
+                        onRetry={retryAll}
                         // v0.1.336 — en una lista de la tienda o del sitio, sólo lo que la fuente ya borró.
-                        onDelete={(storeRules && !recordGoneInSource(storeRules, record)) || guest.isGuest ? null : onDelete}
+                        onDelete={(storeRules && !recordGoneInSource(storeRules, record)) || !canDelete ? null : onDelete}
                         deleteLabel={storeRules ? __('Quitar de la app') : __('Eliminar')}
                         deleting={deleting}
                         canDesign={canDesign}
@@ -198,6 +288,7 @@ export function RecordLayoutView({
                     )}
                 </div>
             </WidgetDataOverrideContext.Provider>
+            </PendingUploadsProvider>
         </LayoutContext.Provider>
     );
 }
@@ -405,6 +496,16 @@ export function LayoutBody({ layout, pageId: controlled, onPageChange, renderHea
         // El estado de la entrada (la ventana flotante marca la suya) se conserva.
         setParams(next, { replace: true, state: location.state });
     };
+    // v0.1.525 — un aviso de un comentario (`?comment=`) abre la pestaña donde
+    // está la conversación; el hilo se encarga de llegar hasta él.
+    const talkPage =
+        controlled === undefined && params.has(COMMENT_PARAM)
+            ? layout.pages.find((p) => p.sections.some((x) => x.blocks.flat().some((b) => b.type === 'activity')))?.id
+            : undefined;
+    useEffect(() => {
+        if (talkPage !== undefined && talkPage !== page.id) goTo(talkPage);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [talkPage]);
     return (
         <>
             {renderHeader ? renderHeader(header) : header}
@@ -542,7 +643,8 @@ export function SectionTitle({ text }: { text: string }): JSX.Element {
 function Toolbar({
     list,
     recordId,
-    saving,
+    saveState,
+    onRetry,
     onDelete,
     deleteLabel,
     deleting,
@@ -552,7 +654,8 @@ function Toolbar({
 }: {
     list: ListSummary;
     recordId: number;
-    saving: boolean;
+    saveState: SaveState;
+    onRetry: () => void;
     onDelete: (() => void) | null;
     deleteLabel?: string;
     deleting: boolean;
@@ -570,19 +673,7 @@ function Toolbar({
                 </Link>
             </Button>
             <div className="imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-justify-end imcrm-gap-1">
-                <span className="imcrm-mr-2 imcrm-inline-flex imcrm-items-center imcrm-gap-1 imcrm-text-xs imcrm-text-muted-foreground" aria-live="polite">
-                    {saving ? (
-                        <>
-                            <Loader2 className="imcrm-h-3.5 imcrm-w-3.5 imcrm-animate-spin" />
-                            <span className="imcrm-hidden sm:imcrm-inline">{__('Guardando…')}</span>
-                        </>
-                    ) : (
-                        <>
-                            <Check className="imcrm-h-3.5 imcrm-w-3.5" />
-                            <span className="imcrm-hidden sm:imcrm-inline">{__('Se guarda solo')}</span>
-                        </>
-                    )}
-                </span>
+                <SaveStatus state={saveState} onRetry={onRetry} idleText={__('Se guarda solo')} className="imcrm-mr-2" />
                 {actions}
                 {canDesign && (
                     <Button

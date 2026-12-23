@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { CloudApiError } from '@/lib/cloud/client';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
 
 export const TRANSFERS_DRIVE_KEY = ['tenant-transfers-drive'] as const;
@@ -74,7 +75,7 @@ export function PlatformTransfersDrive({ onFetched }: { onFetched: () => void })
         onError: (e: unknown) => setError(e instanceof CloudApiError ? e.message : 'No se pudo borrar.'),
     });
 
-    if (q.isError || !s) return null;
+    if (loadFailed(q) || !s) return null;
     const running = s.run?.status === 'running';
 
     return (

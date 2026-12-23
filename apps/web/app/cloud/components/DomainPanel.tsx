@@ -6,6 +6,7 @@ import { Check, Copy, Globe, UsersRound } from 'lucide-react';
 import { api, useSession } from '@/cloud/session';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
+import { loadFailed } from '@/lib/queryState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -177,7 +178,7 @@ export function DomainPanel({
     };
 
     // 403 o error de red → ocultar la card (mismo patrón que el panel SMTP).
-    if (domainQ.isError || !domainQ.data) return null;
+    if (loadFailed(domainQ) || !domainQ.data) return null;
 
     const d = domainQ.data;
     const busy = save.isPending || clear.isPending || verify.isPending;

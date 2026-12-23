@@ -2825,7 +2825,7 @@ export class ConnectorsService {
         if (!this.canEdit(row, userId, role)) {
             throw new ForbiddenException({
                 code: 'connection_forbidden',
-                message: 'Sólo el admin del workspace puede editar las conexiones del equipo',
+                message: 'Sólo un administrador de la empresa puede editar las conexiones del equipo',
                 data: { status: 403 },
             });
         }
@@ -2852,7 +2852,7 @@ export class ConnectorsService {
                 throw new ForbiddenException({
                     code: 'connection_admin_only',
                     message:
-                        'Sólo el admin del workspace puede crear conexiones del equipo. Pídele que la cree, o usa una conexión privada si están habilitadas.',
+                        'Sólo un administrador de la empresa puede crear conexiones del equipo. Pídele que la cree, o usa una conexión privada si están habilitadas.',
                     data: { status: 403 },
                 });
             }

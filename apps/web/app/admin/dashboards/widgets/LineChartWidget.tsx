@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { useWidgetData } from '@/hooks/useDashboards';
 import { useFields } from '@/hooks/useFields';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { OTHERS_GROUP_KEY, type WidgetSpec } from '@/types/dashboard';
 
 import { WidgetError } from './WidgetError';
@@ -115,7 +116,7 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
         return (
             <div className="imcrm-flex imcrm-h-full imcrm-flex-col imcrm-gap-2 imcrm-min-h-0">
                 <WidgetHeader title={widget.title || __('Tendencia mensual')} subtitle={subtitle} right={<CompareBadge compare={compare} />} />
-                {data.isError ? (
+                {loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : model.groups.length > 0 ? (
                     <BreakdownLines
@@ -149,7 +150,7 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                     ) : null
                 }
             />
-            {hero && heroValue && !data.isLoading && !data.isError && (
+            {hero && heroValue && !data.isLoading && !loadFailed(data) && (
                 <HeroFigure value={heroValue.value} previous={heroValue.previous} compare={ready} format={fmt} />
             )}
 
@@ -158,7 +159,7 @@ export function LineChartWidget({ dashboardId, widget, area }: LineChartWidgetPr
                     <div className="imcrm-flex imcrm-flex-1 imcrm-items-center imcrm-justify-center">
                         <Loader2 className="imcrm-h-5 imcrm-w-5 imcrm-animate-spin imcrm-text-muted-foreground" />
                     </div>
-                ) : data.isError ? (
+                ) : loadFailed(data) ? (
                     <WidgetError error={data.error} />
                 ) : ready && compared && compared.length > 0 ? (
                     <ComparedSparkLine points={compared} area={area ?? false} showLabels={showLabels} format={fmt} compare={ready} hideLegend={hero} notes={notes} />

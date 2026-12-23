@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { FieldEntity } from '@/types/field';
 
-import { daysFromToday, pctOf, relativeLabel } from './FieldDisplay';
+import { daysFromToday } from '@/lib/calendarDay';
+import { pctOf, relativeLabel } from './FieldDisplay';
 import { fieldEditable, type LayoutCtx } from './LayoutContext';
 import { isFigureField, pickHeaderFigure } from './LayoutHeader';
 import { resolveTheme } from './layoutTheme';

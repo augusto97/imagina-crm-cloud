@@ -128,8 +128,31 @@ describe('sugerencia de la ficha diseñada: «Ahora no» por persona (Postgres r
                 users: { [String(beto)]: { view: 'all', edit: 'all', delete: 'none', create: true, fields_hidden: ['margen'] } },
             },
         };
-        expect(myListAccess(settings, 'agent')).toEqual({ readonly_field_ids: [4], hidden_field_slugs: ['costo', 'margen'] });
+        expect(myListAccess(settings, 'agent')).toEqual({
+            readonly_field_ids: [4],
+            hidden_field_slugs: ['costo', 'margen'],
+            // v0.1.525 — y qué registros ve, crea, cambia y borra.
+            view: 'all',
+            create: true,
+            edit: 'all',
+            delete: 'none',
+        });
         expect(myListAccess(settings, 'agent', beto).hidden_field_slugs).toEqual(['margen']);
-        expect(myListAccess(settings, 'admin')).toEqual({ readonly_field_ids: [], hidden_field_slugs: [] });
+        expect(myListAccess(settings, 'admin')).toEqual({
+            readonly_field_ids: [],
+            hidden_field_slugs: [],
+            view: 'all',
+            create: true,
+            edit: 'all',
+            delete: 'all',
+        });
+    });
+
+    it('v0.1.525 — my_access avisa a quien sólo ve los registros que le tocan', () => {
+        const settings = {
+            permissions: { permissions: { agent: { view: 'own', edit: 'own', delete: 'none', create: true, fields_hidden: [] } } },
+        };
+        expect(myListAccess(settings, 'agent')).toMatchObject({ view: 'own', edit: 'own', delete: 'none', create: true });
+        expect(myListAccess(settings, 'admin')).toMatchObject({ view: 'all' });
     });
 });

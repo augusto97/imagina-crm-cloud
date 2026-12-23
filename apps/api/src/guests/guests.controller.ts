@@ -177,7 +177,7 @@ export class SharedWithMeController {
     @Get()
     @AllowGuest()
     async mine(@Req() req: FastifyRequest): Promise<{ data: SharedWithMeDto }> {
-        return { data: await this.guests.sharedWithMe(req.tenant!.tenantId, req.authUserId!) };
+        return { data: await this.guests.sharedWithMe(req.tenant!.tenantId, actor(req)) };
     }
 }
 

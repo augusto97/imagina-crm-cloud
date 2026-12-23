@@ -7,10 +7,12 @@ import { isPlainClick, toPreviewFile } from '@/components/files/openAttachments'
 import { useAttachments, type AttachmentDto, type ResolvedAttachment } from '@/hooks/useAttachments';
 import { getBootData } from '@/lib/boot';
 import { thumbSources } from '@/lib/fileThumbs';
+import { appFetch, failureText, readJson } from '@/lib/http';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
 import { normalizeFileIds } from './fileIds';
+import { useUploadTracker } from './pendingUploads';
 
 /** Límite de upload del backend (ADR-S16) — espejo para cortar antes del POST. */
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -25,18 +27,18 @@ export async function uploadOne(file: File): Promise<number> {
     if (boot.tenantId !== null) headers['X-Tenant-Id'] = String(boot.tenantId);
     const form = new FormData();
     form.append('file', file);
-    const res = await fetch(`${boot.restRoot.replace(/\/$/, '')}/files`, {
+    const res = await appFetch(`${boot.restRoot.replace(/\/$/, '')}/files`, {
         method: 'POST',
         headers,
         credentials: 'include',
         body: form,
     });
-    const payload = (await res.json().catch(() => null)) as (Partial<AttachmentDto> & { code?: string; message?: string }) | null;
+    const payload = (await readJson(res)) as (Partial<AttachmentDto> & { code?: string }) | null;
     if (!res.ok || typeof payload?.id !== 'number') {
         throw new Error(
             payload?.code === 'file_too_large'
                 ? __('El archivo supera el tamaño máximo (20 MB).')
-                : payload?.message ?? `HTTP ${res.status}`,
+                : failureText(res.status, payload),
         );
     }
     return payload.id;
@@ -72,6 +74,12 @@ export function FileFieldControl({ id, value, onChange, maxFiles, compact = fals
     const ids = normalizeFileIds(value);
     const idsRef = useRef(ids);
     idsRef.current = ids;
+    // Mientras sube, la persona sigue llenando la ficha: al terminar se avisa
+    // con el `onChange` de AHORA (el de cuando empezó traía los demás campos
+    // como estaban y los devolvía a su valor viejo). v0.1.525
+    const onChangeRef = useRef(onChange);
+    onChangeRef.current = onChange;
+    const tracker = useUploadTracker();
     const attachments = useAttachments(ids);
     const [busy, setBusy] = useState(0);
     const [uploadError, setUploadError] = useState<string | null>(null);
@@ -103,17 +111,23 @@ export function FileFieldControl({ id, value, onChange, maxFiles, compact = fals
             setUploadError(sprintf(/* translators: %d: max files */ __('Se agregaron sólo los que entran: el campo admite como máximo %d archivos.'), max ?? 0));
         }
         setBusy((n) => n + take.length);
+        // Cuenta como un cambio sin guardar: «Guardar» espera y cerrar pregunta.
+        const upload = tracker.begin();
         const uploaded: number[] = [];
-        for (const file of take) {
-            try {
-                uploaded.push(await uploadOne(file));
-            } catch (e) {
-                setUploadError(e instanceof Error ? e.message : __('No se pudo subir el archivo.'));
-            } finally {
-                setBusy((n) => n - 1);
+        try {
+            for (const file of take) {
+                try {
+                    uploaded.push(await uploadOne(file));
+                } catch (e) {
+                    setUploadError(e instanceof Error ? e.message : __('No se pudo subir el archivo.'));
+                } finally {
+                    setBusy((n) => n - 1);
+                }
             }
+            if (uploaded.length > 0 && !upload.cancelled) onChangeRef.current([...idsRef.current, ...uploaded]);
+        } finally {
+            upload.done();
         }
-        if (uploaded.length > 0) onChange([...idsRef.current, ...uploaded]);
         // Reset para que elegir el mismo archivo dos veces vuelva a disparar.
         if (inputRef.current) inputRef.current.value = '';
     };
@@ -318,7 +332,11 @@ export function FileFieldControl({ id, value, onChange, maxFiles, compact = fals
                         : sprintf(/* translators: %d: max files */ __('Máximo %d archivos: quita uno para subir otro.'), max)}
                 </span>
             )}
-            {uploadError !== null && <span className="imcrm-text-xs imcrm-text-destructive">{uploadError}</span>}
+            {uploadError !== null && (
+                <span className="imcrm-text-xs imcrm-text-destructive" role="alert">
+                    {uploadError}
+                </span>
+            )}
         </div>
     );
 }

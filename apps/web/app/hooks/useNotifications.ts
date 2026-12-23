@@ -13,6 +13,7 @@ import type {
 } from '@imagina-base/shared';
 
 import { api } from '@/lib/api';
+import { __ } from '@/lib/i18n';
 
 /**
  * v0.1.276 (ADR-S40) — Bandeja de avisos, «Mi trabajo», seguir y
@@ -65,6 +66,7 @@ export function useNotifications(unread = false) {
 export function useMarkNotifications() {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudieron marcar los avisos') },
         mutationFn: async (input: MarkNotificationsInput) => (await api.post<{ unread: number }>('/me/notifications/read', input)).data,
         // v0.1.286 — sólo la bandeja: marcar un aviso como leído no cambia
         // «Mi trabajo», los problemas, las preferencias ni los recordatorios
@@ -127,6 +129,7 @@ export function useFollowState(listId: number | undefined, recordId: number | un
 export function useSetFollow(listId: number, recordId: number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el seguimiento') },
         mutationFn: async (following: boolean) =>
             (await api.post<FollowStateDto>(`/lists/${listId}/records/${recordId}/follow`, { following })).data,
         onSuccess: (state) => {
@@ -156,6 +159,7 @@ export function useCreateReminder() {
 export function useUpdateReminder() {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el recordatorio') },
         mutationFn: async (input: { id: number; body: UpdateReminderInput }) =>
             (await api.patch<ReminderDto>(`/me/reminders/${input.id}`, input.body)).data,
         onSuccess: () => void qc.invalidateQueries({ queryKey: notificationKeys.all }),
@@ -165,6 +169,7 @@ export function useUpdateReminder() {
 export function useDeleteReminder() {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo borrar el recordatorio') },
         mutationFn: async (id: number) => {
             await api.delete(`/me/reminders/${id}`);
         },

@@ -11,7 +11,7 @@ import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 
-import { GuestInviteForm, GuestLevelSelect, guestInvitedNotice } from './GuestAccess';
+import { GuestInviteForm, GuestLevelSelect, ShareReduced, guestInvitedNotice } from './GuestAccess';
 import { RecordAction } from '@/admin/records/actions/RecordAction';
 
 /**
@@ -136,6 +136,7 @@ function RecordShareDialog({
                                                 )}
                                             </span>
                                             <span className="imcrm-truncate imcrm-text-xs imcrm-text-muted-foreground">{s.email}</span>
+                                            <ShareReduced level={s.level} effective={s.effective} />
                                         </span>
                                         <GuestLevelSelect
                                             value={s.level}

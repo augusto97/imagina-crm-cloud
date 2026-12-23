@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CommentReactionEmoji, CommentReactionSummary, FollowStateDto } from '@imagina-base/shared';
 
 import { toggleReactionLocally } from '@/admin/comments/commentThreads';
+import { notNotifiedText } from '@/admin/comments/mentionToken';
+import { useToast } from '@/components/ui/toast';
 
 import { notificationKeys } from '@/hooks/useNotifications';
 import { markLocalRecordsChange } from '@/hooks/useRecords';
@@ -31,11 +33,11 @@ export function toApiComment(input: {
     content: string;
     metadata?: CommentMetadata;
     parent_id?: number | null;
-    visibility?: 'internal' | 'client';
+    visibility?: CommentEntity['visibility'];
 }): Record<string, unknown> {
     return {
         body: input.content,
-        ...(input.visibility === 'client' ? { visibility: 'client' } : {}),
+        ...(input.visibility && input.visibility !== 'internal' ? { visibility: input.visibility } : {}),
         ...(input.metadata?.kind ? { kind: input.metadata.kind } : {}),
         ...(input.parent_id ? { parent_id: input.parent_id } : {}),
         ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
@@ -81,6 +83,7 @@ export function useCreateComment(
     recordId: number,
 ) {
     const qc = useQueryClient();
+    const toast = useToast();
     return useMutation({
         mutationFn: async (input: CreateCommentInput) => {
             const res = await api.post<ApiComment>(
@@ -89,7 +92,11 @@ export function useCreateComment(
             );
             return fromApiComment(res.data);
         },
-        onSuccess: () => {
+        onSuccess: (created) => {
+            // v0.1.525 — se mencionó a alguien que no puede ver el registro: aquí,
+            // para que lo digan todas las pantallas donde se comenta.
+            const missed = notNotifiedText(created.not_notified);
+            if (missed !== null) toast.warning(__('Comentario publicado, pero falta avisar'), missed);
             void qc.invalidateQueries({ queryKey: commentsKeys.forRecord(listId, recordId) });
             // El aviso de realtime de este cambio es nuestro (no refrescar dos veces).
             markLocalRecordsChange(qc, listId);
@@ -109,6 +116,7 @@ export function useUpdateComment(
 ) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo guardar el comentario') },
         mutationFn: async ({
             id,
             content,
@@ -138,6 +146,7 @@ export function useUpdateComment(
 export function useAssignComment(listId: string | number, recordId: number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo asignar el comentario') },
         mutationFn: async ({ id, userId }: { id: number; userId: number | null }) =>
             fromApiComment((await api.post<ApiComment>(`/lists/${listId}/records/${recordId}/comments/${id}/assign`, { user_id: userId })).data),
         onSuccess: () => {
@@ -151,6 +160,7 @@ export function useAssignComment(listId: string | number, recordId: number) {
 export function useResolveComment(listId: string | number, recordId: number) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo cambiar el comentario') },
         mutationFn: async ({ id, resolved }: { id: number; resolved: boolean }) =>
             fromApiComment((await api.post<ApiComment>(`/lists/${listId}/records/${recordId}/comments/${id}/resolve`, { resolved })).data),
         onSuccess: () => {
@@ -193,6 +203,7 @@ export function useDeleteComment(
 ) {
     const qc = useQueryClient();
     return useMutation({
+        meta: { errorNotice: __('No se pudo borrar el comentario') },
         mutationFn: async (id: number) => {
             await api.delete(`/lists/${listId}/records/${recordId}/comments/${id}`);
         },

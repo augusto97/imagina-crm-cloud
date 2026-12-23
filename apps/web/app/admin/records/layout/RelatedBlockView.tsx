@@ -5,12 +5,15 @@ import { ArrowUpRight, Loader2, Plus } from 'lucide-react';
 import { defaultTotalFieldIds, readMirrorListMarker, type LayoutBlock, type LayoutDataSource } from '@imagina-base/shared';
 
 import { EditableRelatedTable, type EditableRow } from '@/admin/records/EditableRelatedTable';
+import { ListAccessById } from '@/admin/records/listAccess';
 import { RecordCreateDialog } from '@/admin/records/RecordCreateDialog';
 import { OptionChip, renderCellValue } from '@/admin/records/renderCellValue';
 import { Button } from '@/components/ui/button';
 import { useList } from '@/hooks/useLists';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
+import { calendarDayOf } from '@/lib/calendarDay';
 import { __, sprintf } from '@/lib/i18n';
+import { CAP, useCan } from '@/lib/permissions';
 import { formatDateStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -57,11 +60,20 @@ export function RelatedBlockView({ block }: { block: LayoutBlock }): JSX.Element
 
     // v0.1.290 — «Tabla editable»: los ítems se cambian en línea, con su
     // propio «Agregar ítem» y la fila de totales (no usa la barra de arriba).
-    if (view === 'editable') return <EditableView block={block} data={data} titleField={titleField} />;
+    // v0.1.525 — son registros de OTRA lista: valen los permisos de esa lista.
+    if (view === 'editable') {
+        return (
+            <ListAccessById listId={data.list.id}>
+                <EditableView block={block} data={data} titleField={titleField} />
+            </ListAccessById>
+        );
+    }
 
     return (
         <div className="imcrm-flex imcrm-min-w-0 imcrm-flex-col">
-            <RelatedToolbar block={block} data={data} />
+            <ListAccessById listId={data.list.id}>
+                <RelatedToolbar block={block} data={data} />
+            </ListAccessById>
             {data.rows.length === 0 ? (
                 <p className="imcrm-px-4 imcrm-pb-5 imcrm-pt-2 imcrm-text-sm imcrm-text-muted-foreground">
                     {sprintf(__('Todavía no hay registros de «%s» vinculados.'), data.list.name)}
@@ -120,7 +132,8 @@ function RelatedToolbar({ block, data }: { block: LayoutBlock; data: RelatedBloc
     const otherList = useList(ctx.mode === 'portal' ? undefined : data.list.id);
     const relField = source?.kind === 'related' ? data.fields.find((f) => f.id === source.field_id) : undefined;
     // Sólo hacia adentro: el nuevo registro de la otra lista nace apuntando a éste.
-    const canAdd = ctx.mode !== 'portal' && relField !== undefined && !ctx.preview && readMirrorListMarker(otherList.data?.settings) === null;
+    const canCreate = useCan(CAP.CREATE_RECORDS);
+    const canAdd = canCreate && ctx.mode !== 'portal' && relField !== undefined && !ctx.preview && readMirrorListMarker(otherList.data?.settings) === null;
     const initialValues = useMemo(() => (relField ? { [relField.slug]: [ctx.record.id] } : undefined), [relField, ctx.record.id]);
     return (
         <div className="imcrm-flex imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-px-4 imcrm-pb-2">
@@ -288,7 +301,7 @@ function TimelineView({ data, rows, columns, titleOf, href, block }: ViewProps):
                 <li key={r.id} className="imcrm-relative">
                     <span className="imcrm-absolute imcrm--left-[17px] imcrm-top-1 imcrm-h-2.5 imcrm-w-2.5 imcrm-rounded-full imcrm-ring-4 imcrm-ring-card" style={{ background: ctx.theme.accent }} aria-hidden />
                     <span className="imcrm-text-[11px] imcrm-font-medium imcrm-uppercase imcrm-tracking-wide imcrm-text-muted-foreground">
-                        {dateOf(r) ? formatDateStr(dateOf(r).slice(0, 10)) : '—'}
+                        {formatDateStr(calendarDayOf(dateOf(r)) ?? '—')}
                     </span>
                     <RowLink to={href(r)} className="imcrm-block imcrm-truncate imcrm-text-sm imcrm-font-medium imcrm-text-foreground hover:imcrm-underline">
                         {titleOf(r)}

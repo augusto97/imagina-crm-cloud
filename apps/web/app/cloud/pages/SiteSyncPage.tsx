@@ -48,6 +48,7 @@ import { Select } from '@/components/ui/select';
 import { listsKeys } from '@/hooks/useLists';
 import { CloudApiError } from '@/lib/cloud/client';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -152,7 +153,7 @@ export function SiteSyncPage(): JSX.Element {
             </div>
         );
     }
-    if (query.isError || !data) {
+    if (loadFailed(query) || !data) {
         return (
             <div className="imcrm-mx-auto imcrm-max-w-3xl imcrm-p-6">
                 <BackLink />
@@ -253,7 +254,7 @@ function Setup({ connectionId, onDone }: { connectionId: number; onDone: (s: Sit
             </section>
         );
     }
-    if (discover.isError || !discover.data) {
+    if (loadFailed(discover) || !discover.data) {
         return (
             <section className="imcrm-space-y-3 imcrm-rounded-lg imcrm-border imcrm-border-destructive/30 imcrm-bg-destructive/5 imcrm-p-5 imcrm-text-sm" data-testid="imcrm-site-sync-discover-error">
                 <p className="imcrm-flex imcrm-items-start imcrm-gap-2 imcrm-text-destructive">
@@ -1115,7 +1116,7 @@ function AddObjects({ status, connectionId, onQueued }: { status: SiteSyncStatus
             {open && (
                 <div className="imcrm-mt-3 imcrm-space-y-3">
                     {discover.isLoading && <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('Revisando qué tiene tu sitio…')}</p>}
-                    {discover.isError && <p className="imcrm-text-xs imcrm-text-destructive">{errText(discover.error)}</p>}
+                    {loadFailed(discover) && <p className="imcrm-text-xs imcrm-text-destructive">{errText(discover.error)}</p>}
                     {discover.data && options.length === 0 && <p className="imcrm-text-xs imcrm-text-muted-foreground">{__('Ya se trae todo lo que tiene el sitio.')}</p>}
                     <div className="imcrm-grid imcrm-gap-2 sm:imcrm-grid-cols-2">
                         {options.map((o) => (

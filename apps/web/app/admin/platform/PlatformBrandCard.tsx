@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils';
 
 import { IconStudio } from './IconStudio';
+import { loadFailed } from '@/lib/queryState';
 
 /**
  * v0.1.327 — Plataforma → Marca: cómo se presenta la app ante las empresas
@@ -34,7 +35,7 @@ function errorText(err: unknown): string {
 
 export function PlatformBrandCard(): JSX.Element {
     const q = usePlatformBrandAdmin();
-    if (q.isError) return <p className="imcrm-text-sm imcrm-text-destructive">{errorText(q.error)}</p>;
+    if (loadFailed(q)) return <p className="imcrm-text-sm imcrm-text-destructive">{errorText(q.error)}</p>;
     if (!q.data) {
         return (
             <Card>

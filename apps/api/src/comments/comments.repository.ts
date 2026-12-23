@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { COMMENT_REACTION_EMOJIS, type CommentReactionEmoji, type CommentReactionSummary } from '@imagina-base/shared';
+import { COMMENT_REACTION_EMOJIS, type CommentReactionEmoji, type CommentReactionSummary, type CommentVisibility } from '@imagina-base/shared';
 import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { commentReactions, comments, users } from '../db/schema';
+import { commentsVisibleTo, type CommentViewer } from './comment-visibility';
 
 export type CommentRow = typeof comments.$inferSelect;
 /** Comentario + el nombre visible de su autor (leftJoin, como la actividad). */
@@ -53,6 +54,7 @@ export class CommentsRepository {
         tx: Tx,
         tenantId: number,
         recordId: number,
+        viewer: CommentViewer,
         limit?: number,
     ): Promise<CommentWithAuthorRow[]> {
         const base = tx
@@ -82,6 +84,7 @@ export class CommentsRepository {
                     eq(comments.tenantId, tenantId),
                     eq(comments.recordId, recordId),
                     visibleOrThreadAnchor,
+                    commentsVisibleTo(viewer),
                 ),
             );
         if (limit === undefined) return base.orderBy(asc(comments.id));
@@ -191,7 +194,7 @@ export class CommentsRepository {
     }
 
     /** La visibilidad de un raíz alcanza a sus respuestas (nunca quedan más abiertas que él). */
-    async setRepliesVisibility(tx: Tx, tenantId: number, rootId: number, visibility: 'internal' | 'client'): Promise<void> {
+    async setRepliesVisibility(tx: Tx, tenantId: number, rootId: number, visibility: CommentVisibility): Promise<void> {
         await tx
             .update(comments)
             .set({ visibility })
@@ -230,6 +233,18 @@ export class CommentsRepository {
             )
             .limit(1);
         return row ?? null;
+    }
+
+    /** v0.1.525 — ¿Quien mira ve este comentario? (el registro ya lo comprobó quien llama). */
+    async isVisibleTo(tx: Tx, tenantId: number, id: number, viewer: CommentViewer): Promise<boolean> {
+        const rule = commentsVisibleTo(viewer);
+        if (!rule) return true;
+        const [row] = await tx
+            .select({ id: comments.id })
+            .from(comments)
+            .where(and(eq(comments.tenantId, tenantId), eq(comments.id, id), rule))
+            .limit(1);
+        return row !== undefined;
     }
 
     async insert(tx: Tx, values: typeof comments.$inferInsert): Promise<CommentRow> {

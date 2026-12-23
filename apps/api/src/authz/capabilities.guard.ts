@@ -8,6 +8,7 @@ import { Reflector } from '@nestjs/core';
 import type { Capability } from '@imagina-base/shared';
 import type { FastifyRequest } from 'fastify';
 import { canAny } from './can';
+import { missingCapability } from './capability-phrases';
 import { REQUIRE_CAPABILITY } from './require-capability.decorator';
 
 /**
@@ -36,7 +37,7 @@ export class CapabilitiesGuard implements CanActivate {
         // OR: basta con tener una de las capabilities aceptadas. C2 — las
         // EFECTIVAS (rol propio o base), resueltas por el TenantGuard.
         if (!canAny(tenant, required)) {
-            throw new ForbiddenException(`Tu rol no tiene ninguna de: ${required.join(', ')}`);
+            throw missingCapability(required);
         }
         return true;
     }

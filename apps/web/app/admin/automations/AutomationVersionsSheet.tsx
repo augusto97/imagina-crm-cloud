@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/sheet';
 import { useAutomationVersions } from '@/hooks/useAutomations';
 import { __, sprintf } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatDateTime } from '@/lib/tenantFormat';
 import { parseUtcDate } from '@/lib/utcDate';
 import type { ActionMeta, ActionSpec, TriggerConfig } from '@/types/automation';
@@ -123,7 +124,7 @@ export function AutomationVersionsSheet({
                                 <div key={i} className="imcrm-h-16 imcrm-animate-pulse imcrm-rounded-md imcrm-bg-muted/40" />
                             ))}
                         </div>
-                    ) : versions.isError ? (
+                    ) : loadFailed(versions) ? (
                         <p className="imcrm-text-sm imcrm-text-destructive">{(versions.error as Error).message}</p>
                     ) : list.length === 0 ? (
                         <p className="imcrm-text-sm imcrm-text-muted-foreground">{__('Todavía no hay versiones guardadas.')}</p>

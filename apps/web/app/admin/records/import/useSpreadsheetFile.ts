@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { XlsxSheetInfo } from '@imagina-base/shared';
 
 import { __ } from '@/lib/i18n';
+import { readTextFile } from '@/lib/readTextFile';
 import { getTenantFormat } from '@/lib/tenantFormat';
 
 import type { OpenedBook } from './readSpreadsheet';
@@ -124,7 +125,7 @@ export function useSpreadsheetFile(onReady: (prepared: PreparedSpreadsheet) => v
                 return;
             }
             if (!isExcelFile(file)) {
-                const text = await file.text().catch(() => '');
+                const text = await readTextFile(file);
                 if (text === '') {
                     setError('El archivo está vacío o no se pudo leer como texto.');
                     return;

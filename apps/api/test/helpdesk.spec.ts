@@ -96,6 +96,10 @@ async function eventually<T>(fn: () => Promise<T | null | undefined | false>, ms
 }
 
 const SECRET = 'clave-de-test-32-bytes-o-lo-que-sea';
+type Notice = Parameters<NotificationsService['deliver']>[3];
+/** El título del aviso como lo arma `deliver` para quien ve todos los campos. */
+const shownTitle = (p: Notice): string => (typeof p.title === 'string' ? p.title : p.title(p.ctx?.title ?? '', new Set()));
+
 const SUPPORT = 'soporte@acme.test';
 const PASS = 'clave123';
 
@@ -174,8 +178,8 @@ describe('Mesa de ayuda (Postgres + Redis + IMAP reales)', () => {
         const queue = new HelpdeskQueue();
         config = new HelpdeskConfigService(tenantDb, env, lists, fieldsSvc, new AuditService(tenantDb), imapReader, queue, incidents);
         const notifications = {
-            deliver: (_t: number, kind: string, userIds: number[], p: { title: string }) => {
-                delivered.push({ kind, users: [...userIds].sort((a, b) => a - b), title: p.title });
+            deliver: (_t: number, kind: string, userIds: number[], p: Notice) => {
+                delivered.push({ kind, users: [...userIds].sort((a, b) => a - b), title: shownTitle(p) });
                 return Promise.resolve();
             },
         } as unknown as NotificationsService;
@@ -242,7 +246,7 @@ describe('Mesa de ayuda (Postgres + Redis + IMAP reales)', () => {
             closed_statuses: ['resuelto'],
             reopen_status: 'en_curso',
             blocked_senders: ['@spam.test'],
-            reply_templates: [{ id: 'gracias', name: 'Gracias', body: 'Hola {{cliente.nombre}}, ya lo revisamos ({{ticket.numero}}).' }],
+            reply_templates: [{ id: 'gracias', name: 'Gracias', body: 'Hola {{cliente.nombre}}, ya lo revisamos ({{ticket.numero}}).' }, { id: 'datos', name: 'Datos', body: '«{{nombre}}» · «{{asunto}}»' }],
             include_signature: false,
         });
     });
@@ -406,6 +410,13 @@ describe('Mesa de ayuda (Postgres + Redis + IMAP reales)', () => {
         const id = first!.id;
         const tpl = await reply.renderTemplate(tenantId, ana, 'soporte', id, 'gracias');
         expect(tpl.body).toBe(`Hola Ana Pérez, ya lo revisamos (#${id}).`);
+        // v0.1.525 — quien no ve el nombre del cliente no lo recibe en la plantilla resuelta.
+        await lists.updatePermissions(tenantId, 'soporte', {
+            permissions: { agent: { view: 'all', create: true, edit: 'all', delete: 'none', fields_hidden: ['nombre', 'asunto'] } },
+        });
+        expect((await reply.renderTemplate(tenantId, juan, 'soporte', id, 'datos')).body).toBe('«» · «»');
+        expect((await reply.renderTemplate(tenantId, ana, 'soporte', id, 'datos')).body).toContain('«Ana Pérez»');
+        await lists.updatePermissions(tenantId, 'soporte', { permissions: {} });
         const res = await reply.reply(tenantId, ana, 'soporte', id, { body: tpl.body, set_status: 'esperando' });
         expect(res.ok).toBe(true);
         expect(mail.sent).toHaveLength(1);

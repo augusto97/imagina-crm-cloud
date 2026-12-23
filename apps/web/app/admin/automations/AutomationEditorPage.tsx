@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 
 import { LoadError } from '@/components/LoadError';
+import { loadFailed } from '@/lib/queryState';
 import { Button } from '@/components/ui/button';
 import { useActionCatalog, useAutomations, useTriggerCatalog } from '@/hooks/useAutomations';
 import { useFields } from '@/hooks/useFields';
@@ -77,6 +78,13 @@ export function AutomationEditorPage(): JSX.Element {
                 backTo={`/lists/${list.data.slug}/automations`}
             />
         );
+    }
+
+    // v0.1.525 — abrir el editor sin sus campos o su catálogo mostraba los pasos
+    // vacíos, y guardar así los habría borrado.
+    const missing = [fields, triggers, actionsCatalog].find((q) => loadFailed(q));
+    if (missing) {
+        return <LoadError query={missing} title={__('No se pudo cargar la automatización')} back={{ to: `/lists/${list.data.slug}/automations`, label: __('Volver a automatizaciones') }} />;
     }
 
     if (automations.isError && editing === undefined) {

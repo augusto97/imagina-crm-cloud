@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { ApiError } from '@/lib/api';
 import { __ } from '@/lib/i18n';
+import { loadFailed } from '@/lib/queryState';
 import { formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
 
@@ -142,7 +143,7 @@ export function AgencyPage(): JSX.Element {
                     <Loader2 className="imcrm-h-4 imcrm-w-4 imcrm-animate-spin" />
                     {__('Cargando…')}
                 </p>
-            ) : clients.isError ? (
+            ) : loadFailed(clients) ? (
                 <LoadError query={clients} title={__('No se pudieron cargar las empresas cliente')} />
             ) : (clients.data ?? []).length === 0 ? (
                 <Card className="imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-2 imcrm-p-8 imcrm-text-center" data-testid="agency-empty">

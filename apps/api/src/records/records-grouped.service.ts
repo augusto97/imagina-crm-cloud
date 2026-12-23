@@ -170,8 +170,10 @@ export class RecordsGroupedService {
         // estaban abiertos antes y ya no tienen filas no cuestan nada.
         const present = new Set(buckets.map((b) => b.value ?? NULL_KEY));
         const collapsed = new Set(opts.collapsed ?? []);
+        // v0.1.525 — se abren solos los PRIMEROS del catálogo; cerrar uno de
+        // ellos no abre el que sigue más abajo.
         const keys = opts.expandAll
-            ? buckets.map((b) => b.value ?? NULL_KEY).filter((k) => !collapsed.has(k)).slice(0, MAX_AUTO_EXPANDED)
+            ? buckets.slice(0, MAX_AUTO_EXPANDED).map((b) => b.value ?? NULL_KEY).filter((k) => !collapsed.has(k))
             : [...new Set(opts.expanded)].filter((k) => present.has(k));
 
         const [rowsByGroup, footer] = await Promise.all([
@@ -528,7 +530,7 @@ export class RecordsGroupedService {
         const fields = await this.fields.list(tenantId, String(list.id));
         const gf = fields.find((f) => f.id === groupBy);
         if (!gf) {
-            throw new BadRequestException({ code: 'invalid_group_by', message: 'group_by no pertenece a la lista', data: { status: 400 } });
+            throw new BadRequestException({ code: 'invalid_group_by', message: 'El campo por el que se agrupa ya no está en la lista.', data: { status: 400 } });
         }
         return {
             meta: { group_by_field_id: gf.id, group_by_slug: gf.slug, group_by_type: gf.type, total_groups: 0, total_records: 0 },

@@ -1,6 +1,8 @@
+import type { FieldConversionFit } from '@imagina-base/shared';
+
 import { Select } from '@/components/ui/select';
 import { useFieldTypes } from '@/hooks/useFieldTypes';
-import { allowedTargetsFor, riskOf, type TypeRisk } from '@/lib/fieldTypeMigration';
+import { conversionFit } from '@/lib/fieldTypeMigration';
 import { __ } from '@/lib/i18n';
 import type { FieldTypeSlug } from '@/types/field';
 
@@ -8,41 +10,35 @@ interface FieldTypeSelectProps {
     value: FieldTypeSlug | '';
     onChange: (slug: FieldTypeSlug) => void;
     disabled?: boolean;
+    id?: string;
     /**
-     * Si está presente, el dropdown limita las opciones disponibles
-     * al tipo actual + las transiciones permitidas. Útil al editar
-     * un field existente: cambiar a un tipo arbitrario podría
-     * corromper la columna; solo se ofrecen conversiones seguras o
-     * con riesgo controlado.
+     * Si está presente, el campo ya existe: se ofrecen su tipo y los tipos a
+     * los que el servidor lo sabe convertir, agrupados por lo que pasa con los
+     * datos que ya tiene.
      */
     editingFromType?: FieldTypeSlug;
 }
 
-const RISK_LABELS: Record<TypeRisk, string> = {
-    safe: '✓ seguro',
-    lossy: '⚠ posible pérdida',
-    destructive: '✗ pérdida significativa',
-};
+const FIT_GROUPS: ReadonlyArray<{ fit: FieldConversionFit; label: string }> = [
+    { fit: 'all', label: 'Conserva los datos' },
+    { fit: 'some', label: 'Conserva los datos que encajen' },
+    { fit: 'none', label: 'Deja el campo vacío' },
+];
 
 export function FieldTypeSelect({
     value,
     onChange,
     disabled,
+    id,
     editingFromType,
 }: FieldTypeSelectProps): JSX.Element {
     const { data: types, isLoading } = useFieldTypes();
-
-    // Modo edición: solo mostramos el tipo actual + las transiciones
-    // permitidas. El backend rechaza el resto, así que mejor no
-    // ofrecerlo en la UI.
-    const visibleTypes = (() => {
-        if (! editingFromType || ! types) return types;
-        const allowed = new Set(allowedTargetsFor(editingFromType).map((t) => t.type));
-        return types.filter((t) => t.slug === editingFromType || allowed.has(t.slug));
-    })();
+    const current = editingFromType ? types?.find((t) => t.slug === editingFromType) : undefined;
 
     return (
         <Select
+            id={id}
+            aria-label={id === undefined ? __('Tipo de campo') : undefined}
             value={value}
             disabled={disabled || isLoading}
             onChange={(e) => onChange(e.target.value as FieldTypeSlug)}
@@ -50,20 +46,30 @@ export function FieldTypeSelect({
             <option value="" disabled>
                 {isLoading ? __('Cargando…') : __('Elige un tipo')}
             </option>
-            {visibleTypes?.map((t) => {
-                let label: string = t.label;
-                if (editingFromType && t.slug !== editingFromType) {
-                    const risk = riskOf(editingFromType, t.slug);
-                    if (risk) {
-                        label = `${t.label} — ${RISK_LABELS[risk]}`;
-                    }
-                }
-                return (
+            {editingFromType === undefined ? (
+                types?.map((t) => (
                     <option key={t.slug} value={t.slug}>
-                        {label}
+                        {t.label}
                     </option>
-                );
-            })}
+                ))
+            ) : (
+                <>
+                    {current ? <option value={current.slug}>{current.label}</option> : null}
+                    {FIT_GROUPS.map(({ fit, label }) => {
+                        const group = types?.filter((t) => t.slug !== editingFromType && conversionFit(editingFromType, t.slug) === fit) ?? [];
+                        if (group.length === 0) return null;
+                        return (
+                            <optgroup key={fit} label={__(label)}>
+                                {group.map((t) => (
+                                    <option key={t.slug} value={t.slug}>
+                                        {t.label}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        );
+                    })}
+                </>
+            )}
         </Select>
     );
 }

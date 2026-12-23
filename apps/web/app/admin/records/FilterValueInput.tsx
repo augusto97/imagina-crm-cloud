@@ -1,3 +1,4 @@
+import { NumberInput } from '@/components/fields/NumberInput';
 import { RatingControl, type RatingIcon } from '@/components/fields/RatingControl';
 import { RelationPicker } from '@/components/fields/RelationPicker';
 import { AutocompleteInput } from '@/components/ui/autocomplete-input';
@@ -159,13 +160,14 @@ export function FilterValueInput({
         case 'computed':
             // v0.1.158 — percent/duration son números: el filtro compara el
             // VALOR guardado (0-100, minutos).
+            // v0.1.525 — «1.000.000» se lee con el formato de la empresa. Lo que no
+            // se entiende deja la condición sin valor (y se avisa), no con otro número.
             return (
-                <Input
-                    type="number"
-                    step="any"
+                <NumberInput
                     aria-label={__('Valor')}
-                    value={value === null || value === undefined ? '' : String(value)}
-                    onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))}
+                    value={numericFilterValue(value)}
+                    onChange={(n) => onChange(n ?? '')}
+                    onInvalid={() => onChange('')}
                 />
             );
         default:
@@ -192,4 +194,11 @@ export function FilterValueInput({
                 />
             );
     }
+}
+
+/** Un filtro guardado puede traer el número como texto («1000»): se muestra igual. */
+function numericFilterValue(value: unknown): unknown {
+    if (value === '' || value === null || value === undefined) return null;
+    if (typeof value === 'string' && Number.isFinite(Number(value))) return Number(value);
+    return value;
 }

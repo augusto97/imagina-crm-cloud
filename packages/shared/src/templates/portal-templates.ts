@@ -493,7 +493,7 @@ export function portalTemplateLayout(kind: PortalTemplateKind, input: PortalTemp
             const pMoney = take(money);
             const heroBlocks = compact<LayoutBlock>([
                 pProgress ? card(pProgress, 'ring', pProgress.label) : null,
-                pDue ? card(pDue, 'countdown', 'Entrega') : null,
+                pDue ? card(pDue, 'countdown', pDue.label) : null,
                 work ? kpi(work, 'kpi-work', work.name, 'briefcase', 'count') : null,
                 pMoney ? card(pMoney, 'big', pMoney.label) : null,
             ]);

@@ -88,6 +88,15 @@ describe('FieldsService (Postgres real + RLS)', () => {
         const same = await service.appendOption(tenantA, 'clientes', 'estado', { value: 'Oferta Verano' });
         expect((same.config as { options: unknown[] }).options).toHaveLength(2);
         const nombre = await service.create(tenantA, 'clientes', { label: 'Nombre', type: 'text' });
+        // v0.1.525 — varias personas creando opciones a la vez: quedan todas
+        // (cada una guardaba la lista que había leído y pisaba a las demás).
+        const many = Array.from({ length: 8 }, (_, i) => `Nueva ${i}`);
+        await Promise.all(many.map((value) => service.appendOption(tenantA, 'clientes', String(estado.id), { value })));
+        const after = await service.get(tenantA, 'clientes', String(estado.id));
+        const labels = (after.config as { options: Array<{ label: string }> }).options.map((o) => o.label);
+        expect(labels).toEqual(expect.arrayContaining(many));
+        expect(labels).toHaveLength(new Set(labels).size);
+
         await expect(service.appendOption(tenantA, 'clientes', String(nombre.id), { value: 'x' })).rejects.toThrow(/selección/);
         // Otra empresa no la alcanza.
         await expect(service.appendOption(tenantB, 'clientes', String(estado.id), { value: 'x' })).rejects.toThrow();

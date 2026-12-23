@@ -1,11 +1,12 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { readDashboardPeriodFields } from '@imagina-base/shared';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { getBootData } from '@/lib/boot';
 import { CAP, useCan, useCanAny } from '@/lib/permissions';
 import { useIsGuest } from '@/lib/guest';
+import { mergeById, mergeObject, versionOf } from '@/lib/mergeEdits';
 import type {
     CreateDashboardInput,
     DashboardEntity,
@@ -134,16 +135,36 @@ export function widgetsDataChanged(prev: readonly WidgetSpec[], next: readonly W
 
 export function useUpdateDashboard(id: number) {
     const qc = useQueryClient();
+    /** Lo que se veía al hacer cada cambio (antes de pintarlo). */
+    const basesRef = useRef(new WeakMap<UpdateDashboardInput, DashboardEntity>());
     return useMutation({
+        // v0.1.525 — viaja la versión que se estaba viendo. Si otra persona guardó
+        // mientras tanto (agregó un widget en su pantalla), el servidor no pisa
+        // nada: se juntan los dos cambios y se guarda de nuevo, solo.
         mutationFn: async (input: UpdateDashboardInput) => {
-            const res = await api.patch<DashboardEntity>(`/dashboards/${id}`, input);
-            return res.data;
+            const seen = basesRef.current.get(input);
+            let body = seen ? { ...input, expected_updated_at: versionOf(seen.updated_at) } : input;
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    return (await api.patch<DashboardEntity>(`/dashboards/${id}`, body)).data;
+                } catch (err) {
+                    if (!(err instanceof ApiError) || err.code !== 'stale_version' || !seen || attempt >= 3) throw err;
+                    const now = (await api.get<DashboardEntity>(`/dashboards/${id}`)).data;
+                    body = {
+                        ...input,
+                        ...(input.widgets ? { widgets: mergeById(seen.widgets, input.widgets, now.widgets) } : {}),
+                        ...(input.settings ? { settings: mergeObject(seen.settings, input.settings, now.settings) } : {}),
+                        expected_updated_at: versionOf(now.updated_at),
+                    };
+                }
+            }
         },
         // v0.1.286 — optimista: soltar un widget lo deja donde quedó al
         // instante (antes volvía a su lugar hasta que llegaba la respuesta).
         onMutate: async (input) => {
             await qc.cancelQueries({ queryKey: dashboardsKeys.one(id), exact: true });
             const prev = qc.getQueryData<DashboardEntity>(dashboardsKeys.one(id));
+            if (prev) basesRef.current.set(input, prev);
             if (prev) qc.setQueryData<DashboardEntity>(dashboardsKeys.one(id), { ...prev, ...(input as Partial<DashboardEntity>) });
             return { prev };
         },

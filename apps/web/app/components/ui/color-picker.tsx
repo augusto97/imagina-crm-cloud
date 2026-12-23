@@ -225,6 +225,8 @@ interface ColorPickerProps {
     className?: string;
     /** Si `true`, no muestra la opción "sin color" (limpiar). */
     requireColor?: boolean;
+    /** De qué es el color, para el lector de pantalla (hay uno por opción). */
+    label?: string;
 }
 
 export function ColorPicker({
@@ -232,6 +234,7 @@ export function ColorPicker({
     onChange,
     className,
     requireColor,
+    label,
 }: ColorPickerProps): JSX.Element {
     const [hexDraft, setHexDraft] = useState(
         value && isHexColor(value) ? value : '',
@@ -265,7 +268,7 @@ export function ColorPicker({
             <PopoverTrigger asChild>
                 <button
                     type="button"
-                    aria-label={__('Elegir color')}
+                    aria-label={label ?? __('Elegir color')}
                     title={swatchLabel}
                     className={cn(
                         'imcrm-flex imcrm-h-9 imcrm-w-9 imcrm-shrink-0 imcrm-items-center imcrm-justify-center imcrm-rounded-lg imcrm-border imcrm-border-input imcrm-bg-card imcrm-shadow-imcrm-sm imcrm-transition-colors hover:imcrm-border-primary',

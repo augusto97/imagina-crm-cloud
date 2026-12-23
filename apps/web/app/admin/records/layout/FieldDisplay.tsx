@@ -13,8 +13,8 @@ import { isFormulaError } from '@/lib/formulaError';
 import { effectiveAffixes, withAffixes } from '@/lib/affixes';
 import { formatFieldNumber } from '@/lib/fieldNumberFormat';
 import { __ } from '@/lib/i18n';
+import { calendarDayOf, daysFromToday } from '@/lib/calendarDay';
 import { formatDateStr, formatNumber } from '@/lib/tenantFormat';
-import { parseUtcDate } from '@/lib/utcDate';
 import { cn } from '@/lib/utils';
 import { extractFieldOptions, type FieldOption } from '@/admin/records/fieldOptions';
 import type { FieldEntity } from '@/types/field';
@@ -264,18 +264,6 @@ function Gauge({ pct, label, accent }: { pct: number; label: string; accent: str
     );
 }
 
-/** Días enteros entre hoy y la fecha (negativo = ya pasó). */
-export function daysFromToday(value: unknown): number | null {
-    if (typeof value !== 'string' || value === '') return null;
-    const d = value.length <= 10 ? new Date(`${value}T00:00:00`) : parseUtcDate(value);
-    if (Number.isNaN(d.getTime())) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const day = new Date(d);
-    day.setHours(0, 0, 0, 0);
-    return Math.round((day.getTime() - today.getTime()) / 86_400_000);
-}
-
 export function relativeLabel(value: unknown): string | null {
     const d = daysFromToday(value);
     if (d === null) return null;
@@ -296,7 +284,7 @@ function Countdown({ value }: { value: unknown }): JSX.Element {
         return (
             <span className="imcrm-inline-flex imcrm-flex-col imcrm-gap-0.5">
                 <span className="imcrm-inline-flex imcrm-w-fit imcrm-rounded-md imcrm-bg-muted imcrm-px-2 imcrm-py-0.5 imcrm-text-sm imcrm-font-semibold imcrm-text-muted-foreground">{__('Terminado')}</span>
-                <span className="imcrm-text-xs imcrm-text-muted-foreground">{formatDateStr(String(value).slice(0, 10))}</span>
+                <span className="imcrm-text-xs imcrm-text-muted-foreground">{formatDateStr(calendarDayOf(value) ?? String(value))}</span>
             </span>
         );
     }
@@ -305,7 +293,7 @@ function Countdown({ value }: { value: unknown }): JSX.Element {
     return (
         <span className="imcrm-inline-flex imcrm-flex-col imcrm-gap-0.5">
             <span className={cn('imcrm-inline-flex imcrm-w-fit imcrm-rounded-md imcrm-px-2 imcrm-py-0.5 imcrm-text-sm imcrm-font-semibold', tone)}>{text}</span>
-            <span className="imcrm-text-xs imcrm-text-muted-foreground">{formatDateStr(String(value).slice(0, 10))}</span>
+            <span className="imcrm-text-xs imcrm-text-muted-foreground">{formatDateStr(calendarDayOf(value) ?? String(value))}</span>
         </span>
     );
 }
@@ -314,9 +302,9 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 function CalendarTile({ value, accent }: { value: unknown; accent: string }): JSX.Element {
-    const s = String(value);
-    const d = s.length <= 10 ? new Date(`${s}T00:00:00`) : parseUtcDate(s);
-    if (Number.isNaN(d.getTime())) return <span className="imcrm-text-muted-foreground">—</span>;
+    const day = calendarDayOf(value);
+    if (day === null) return <span className="imcrm-text-muted-foreground">—</span>;
+    const d = new Date(`${day}T00:00:00`);
     return (
         <span className="imcrm-inline-flex imcrm-items-center imcrm-gap-3">
             <span className="imcrm-flex imcrm-w-14 imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-lg imcrm-border imcrm-border-border imcrm-bg-card imcrm-text-center imcrm-shadow-imcrm-sm">
