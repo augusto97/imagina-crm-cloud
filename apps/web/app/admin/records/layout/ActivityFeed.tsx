@@ -32,7 +32,7 @@ import type { ActivityEntity } from '@/types/activity';
 import type { CommentEntity, CommentKind, CommentMetadata } from '@/types/comment';
 import type { FieldEntity } from '@/types/field';
 
-import { buildFeed, groupByDay, type FeedFilter, type FeedItem } from './activityFeedModel';
+import { buildFeed, groupByDay, netChanges, type FeedFilter, type FeedItem } from './activityFeedModel';
 
 /**
  * v0.1.234 — Actividad y comentarios de la ficha, rediseñados (reemplaza al
@@ -443,7 +443,11 @@ function ChangeRow({
               : Pencil;
     // Lo que cambió de un registro recién creado son TODOS sus valores: el
     // alta se lee mejor como una frase sola.
-    const shown = created ? [] : dedupeChanges(changes);
+    const net = created ? { kept: [], undone: [] } : netChanges(changes);
+    // Cambiar un valor y devolverlo no es «20h → 20h»: se cuenta con palabras, o
+    // se calla si en el mismo rato hubo cambios que sí quedaron (v0.1.526).
+    const undone = net.kept.length === 0 && net.undone.length > 0 ? net.undone : null;
+    const shown = net.kept;
     return (
         <li className="imcrm-relative imcrm-flex imcrm-gap-2.5 imcrm-py-1.5">
             <span
@@ -461,7 +465,11 @@ function ChangeRow({
                         <span className="imcrm-font-medium imcrm-text-foreground">{actor}</span>{' '}
                         {created
                             ? verb
-                            : shown.length === 0
+                            : undone
+                              ? undone.length === 1
+                                  ? sprintf(__('cambió «%s» y lo dejó como estaba'), undone[0]!.label)
+                                  : sprintf(__('cambió %d campos y los dejó como estaban'), undone.length)
+                              : shown.length === 0
                               ? verb
                               : shown.length === 1 && shown[0]!.description
                                 ? descriptionSentence(shown[0]!)
@@ -487,19 +495,6 @@ function ChangeRow({
             </div>
         </li>
     );
-}
-
-/** Si un mismo campo cambió varias veces en el grupo, se ve del primer valor al último. */
-function dedupeChanges(changes: FieldChange[]): FieldChange[] {
-    // `changes` viene de lo más nuevo a lo más viejo.
-    const byLabel = new Map<string, FieldChange>();
-    for (const c of changes) {
-        // La descripción no se confunde con un campo que se llame igual.
-        const key = c.description ? '\u0000description' : c.label;
-        const prev = byLabel.get(key);
-        byLabel.set(key, prev ? { ...prev, from: c.from } : c);
-    }
-    return [...byLabel.values()];
 }
 
 function ChangeLine({

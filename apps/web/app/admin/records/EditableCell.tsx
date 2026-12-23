@@ -203,11 +203,11 @@ function EditableCellInner({
     const busy = editing || pending || picker !== null;
     useLayoutEffect(() => (store && busy ? store.hold(gridKey) : undefined), [store, busy, gridKey]);
 
+    // El borrador NO se sincroniza aquí: se pone al abrir el editor. Un `setDraft`
+    // que no cambia nada queda en la cola de React y, al abrirlo por primera vez,
+    // pisaba el texto («1200» en vez de «20h») (v0.1.526).
     useEffect(() => {
-        if (!editing) {
-            setDraft(value);
-            setError(null);
-        }
+        if (!editing) setError(null);
     }, [value, editing]);
 
     // Combinación de dos checks:

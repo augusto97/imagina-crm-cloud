@@ -1965,6 +1965,10 @@ aquí, en el apéndice de `docs/historial.md`.
   contraste mínimo; el botón «Duplicar» de un tablero se usa con el teclado; las
   cantidades de la papelera llevan separador de miles; deshacer un cambio masivo es una
   sola línea en la auditoría, con el nombre de la lista.
+  Corregido además un fallo viejo de la tabla: la PRIMERA vez que se abría una celda
+  con Enter o doble click, una duración mostraba «1200» en vez de «20h» y un número
+  con decimales salía con punto (`editableCellDraft.test.tsx`).
+  El historial ya no dice «20h → 20h» cuando alguien cambia un valor y lo devuelve.
   **Desarrollo**: `slot.sh stop` espera y cierra de verdad Vite (seguía sirviendo la
   copia vieja).
 

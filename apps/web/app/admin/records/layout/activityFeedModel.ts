@@ -1,3 +1,4 @@
+import type { FieldChange } from '@/admin/activity/activityText';
 import { parseUtcDate } from '@/lib/utcDate';
 import type { ActivityEntity } from '@/types/activity';
 import type { CommentEntity } from '@/types/comment';
@@ -78,6 +79,36 @@ function canMerge(a: ActivityEntity, b: ActivityEntity, tsA: number, tsB: number
         Math.abs(tsA - tsB) <= MERGE_WINDOW_MS &&
         dayKey(tsA) === dayKey(tsB)
     );
+}
+
+/**
+ * Lo que quedó de varias ediciones seguidas (vienen de lo más nuevo a lo más
+ * viejo): cada campo va del primer valor al último. `undone` son los que
+ * cambiaron y volvieron a su valor — «20h → 20h» no le dice nada a nadie.
+ */
+export function netChanges(changes: readonly FieldChange[]): { kept: FieldChange[]; undone: FieldChange[] } {
+    const byField = new Map<string, { change: FieldChange; moved: boolean }>();
+    for (const c of changes) {
+        // La descripción no se confunde con un campo que se llame igual.
+        const key = c.description ? '\u0000description' : c.label;
+        const prev = byField.get(key);
+        byField.set(key, {
+            change: prev ? { ...prev.change, from: c.from } : c,
+            moved: (prev?.moved ?? false) || !sameValue(c.from, c.to),
+        });
+    }
+    const kept: FieldChange[] = [];
+    const undone: FieldChange[] = [];
+    for (const { change, moved } of byField.values()) {
+        // De la descripción sólo se guarda un adelanto: no alcanza para comparar.
+        if (moved && !change.description && sameValue(change.from, change.to)) undone.push(change);
+        else kept.push(change);
+    }
+    return { kept, undone };
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+    return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
 export function groupByDay(items: readonly FeedItem[], now: number = Date.now()): FeedDay[] {

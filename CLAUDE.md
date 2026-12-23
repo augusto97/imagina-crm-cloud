@@ -262,6 +262,7 @@ futuro, se agrega aquí en UNA línea.
 - queryKeys: el id en el índice 1 e invalidar con `invalidateForList` (id y slug): la clase de bug más repetida (v0.1.68, 81, 83, 85, 105, 149).
 - Interruptores y casillas: optimistas, con el valor fijado en el evento; atados sólo a la respuesta del servidor «no se mueven» (v0.1.207 y otras 8 veces).
 - Un objeto de mutación en las deps de un `useEffect` → bucle infinito (v0.1.68).
+- Un `setState` en un efecto que no cambia nada queda en la cola de React y puede pisar uno hecho al dibujar: no sincronizar con efectos lo que se pone al abrir (v0.1.526).
 - `lib/api.ts` desenvuelve cualquier `{data}` de primer nivel y traduce `f{id}`↔slug: un endpoint nuevo puede necesitar su caso (v0.1.135, 301, 310).
 - Radix: un Popover dentro de otro se auto-descarta → div sin portal (v0.1.85); los portales mueven el DOM pero los eventos burbujean por el árbol de React (v0.1.92); un menú que abre un diálogo lo abre en el tick siguiente y no devuelve el foco (v0.1.461); la ventana bloquea la rueda fuera de su contenido → `PopoverContent` corta la propagación (v0.1.473).
 - Radix avisa del click afuera DESPUÉS del click: un aviso que se quita al tocarlo lleva la marca `data-imcrm-popup` en sí mismo, no en su contenedor (v0.1.526).
