@@ -55,7 +55,7 @@ export function RecordShareButton({
     );
 }
 
-function RecordShareDialog({
+export function RecordShareDialog({
     listId,
     recordId,
     title,

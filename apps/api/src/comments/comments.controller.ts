@@ -22,6 +22,7 @@ import {
     type CommentDto,
     type CommentReactionSummary,
     type CreateCommentInput,
+    type MentionAccess,
     type ToggleCommentReactionInput,
     type UpdateCommentInput,
 } from '@imagina-base/shared';
@@ -128,12 +129,24 @@ function actor(req: FastifyRequest): Actor {
 /**
  * v0.1.507 (C11) — «Asignar a…» y «Resolver» un comentario. En un controlador
  * aparte SIN `@AllowGuest`: un invitado comenta lo que le compartieron, pero no
- * reparte trabajo al equipo (el guardia lo rechaza, fail-closed).
+ * reparte trabajo al equipo (el guardia lo rechaza, fail-closed). Tampoco ve a
+ * quién del equipo le llega o no una mención (ADR-S128).
  */
 @Controller('lists/:list/records/:recordId/comments')
 @UseGuards(SessionGuard, TenantGuard, CapabilitiesGuard)
 export class CommentAssignController {
     constructor(private readonly comments: CommentsService) {}
+
+    /** ADR-S128 — a quién no le llegaría una mención aquí (las sugerencias de «@»). */
+    @Get('mention-access')
+    @RequireCapability('create_records', 'edit_records', 'edit_own_records')
+    async mentionAccess(
+        @Req() req: FastifyRequest,
+        @Param('list') list: string,
+        @Param('recordId', ParseIntPipe) recordId: number,
+    ): Promise<MentionAccess> {
+        return this.comments.mentionAccess(req.tenant!.tenantId, actor(req), list, recordId);
+    }
 
     /** v0.1.507 (C11) — «Asignar a…» (user_id null = quitar). */
     @Post(':id/assign')

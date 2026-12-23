@@ -21,11 +21,13 @@ export function CommentAssignBar({
     recordId,
     comment,
     canAssign,
+    className,
 }: {
     listId: number | string;
     recordId: number;
     comment: CommentEntity;
     canAssign: boolean;
+    className?: string;
 }): JSX.Element | null {
     const assign = useAssignComment(listId, recordId);
     const resolve = useResolveComment(listId, recordId);
@@ -44,7 +46,7 @@ export function CommentAssignBar({
     };
 
     return (
-        <div className="imcrm-mt-2 imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-text-xs" data-testid="comment-assign-bar">
+        <div className={cn('imcrm-mt-2 imcrm-flex imcrm-flex-wrap imcrm-items-center imcrm-gap-2 imcrm-text-xs', className)} data-testid="comment-assign-bar">
             {assignedTo !== null && (
                 <span
                     className={cn(

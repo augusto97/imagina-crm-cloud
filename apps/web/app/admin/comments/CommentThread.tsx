@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, CornerDownRight, Loader2, Reply } from 'lucide-react';
 import type { CommentReactionEmoji } from '@imagina-base/shared';
 
@@ -9,7 +9,6 @@ import { MentionTextarea } from '@/admin/comments/MentionTextarea';
 import { hasCommentDraft, useCommentDraft } from '@/admin/comments/useCommentDraft';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-import { Textarea } from '@/components/ui/textarea';
 import { SuggestReplyButton } from '@/admin/comments/SuggestReplyButton';
 import { useToast } from '@/components/ui/toast';
 import { useCreateComment, useDeleteComment, useToggleCommentReaction, useUpdateComment } from '@/hooks/useComments';
@@ -36,6 +35,7 @@ export function CommentThreadFooter({
     authorOf,
     canEdit,
     focusId = null,
+    actions = null,
 }: {
     listId: number;
     recordId: number;
@@ -45,6 +45,12 @@ export function CommentThreadFooter({
     canEdit: (c: CommentEntity) => boolean;
     /** v0.1.525 — el comentario al que llegó un aviso: si es una respuesta, el hilo se abre. */
     focusId?: number | null;
+    /**
+     * ADR-S128 — lo que se le puede hacer al comentario (editar, asignar…), en
+     * la misma línea que «Responder»: en una propia, y visible sólo al pasar el
+     * mouse, dejaba un hueco vacío debajo de cada comentario.
+     */
+    actions?: ReactNode;
 }): JSX.Element {
     const react = useToggleCommentReaction(listId, recordId);
     const toast = useToast();
@@ -99,6 +105,7 @@ export function CommentThreadFooter({
                         {sprintf(_n('%d respuesta', '%d respuestas', count), count)}
                     </button>
                 )}
+                {actions}
             </div>
 
             {(expanded || replying) && (count > 0 || replying) && (
@@ -196,7 +203,7 @@ function ReplyItem({
                 </p>
                 {editing ? (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-2">
-                        <Textarea rows={2} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label={__('Editar respuesta')} autoFocus={!restored} />
+                        <MentionTextarea rows={2} value={draft} onChange={setDraft} onSubmit={() => void save()} audience={reply.visibility} aria-label={__('Editar respuesta')} autoFocus={!restored} />
                         <div className="imcrm-flex imcrm-gap-2">
                             <Button size="sm" className="imcrm-h-7" onClick={() => void save()} disabled={draft.trim() === '' || update.isPending}>
                                 {__('Guardar')}
@@ -216,7 +223,7 @@ function ReplyItem({
                     </div>
                 ) : (
                     <div className="imcrm-text-sm imcrm-text-foreground">
-                        <CommentContent content={reply.content} />
+                        <CommentContent content={reply.content} className="imcrm-m-0" />
                     </div>
                 )}
                 {!editing && (
@@ -286,9 +293,10 @@ function ReplyComposer({
             <MentionTextarea
                 // Un borrador que vuelve solo no le quita el foco a la ficha.
                 autoFocus={!restored}
+                audience={audience}
                 rows={2}
                 value={draft}
-                placeholder={__('Escribe una respuesta… Usa @ para mencionar.')}
+                placeholder={isGuest ? __('Escribe una respuesta…') : __('Escribe una respuesta… Usa @ para mencionar.')}
                 aria-label={__('Respuesta')}
                 onChange={setDraft}
                 onSubmit={() => void submit()}

@@ -2,6 +2,7 @@ import { teamHandle } from '@imagina-base/shared';
 
 import { TeamGlyph } from '@/components/fields/TeamChip';
 import { useTeams } from '@/hooks/useTeams';
+import { cn } from '@/lib/utils';
 
 /**
  * Renderer del contenido de un comentario con menciones `@usuario`
@@ -12,7 +13,7 @@ import { useTeams } from '@/hooks/useTeams';
  */
 export const MENTION_RE = /(^|\s)@([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|[A-Za-z0-9._-]{1,60})/g;
 
-export function CommentContent({ content: rawContent }: { content: string }): JSX.Element {
+export function CommentContent({ content: rawContent, className = 'imcrm-mt-2' }: { content: string; className?: string }): JSX.Element {
     // C1 — `@ventas` de un equipo se dibuja con el color del equipo.
     const teams = useTeams();
     const teamByHandle = new Map((teams.data ?? []).map((t) => [teamHandle(t.name), t]));
@@ -63,7 +64,7 @@ export function CommentContent({ content: rawContent }: { content: string }): JS
     }
 
     return (
-        <p className="imcrm-mt-2 imcrm-whitespace-pre-wrap imcrm-text-sm imcrm-text-foreground">
+        <p className={cn('imcrm-whitespace-pre-wrap imcrm-break-words imcrm-text-sm imcrm-text-foreground', className)}>
             {parts}
         </p>
     );

@@ -7,10 +7,11 @@ import type {
     CommentReactionEmoji,
     CommentReactionSummary,
     CreateCommentInput,
+    MentionAccess,
     Role,
     UpdateCommentInput,
 } from '@imagina-base/shared';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { memberships, mentions, recordFollows, records, users } from '../db/schema';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -23,6 +24,9 @@ import { TeamsService } from '../teams/teams.service';
 import { canCommentOn, sharesInList } from '../lists/list-acl';
 import { loadGuestShares } from '../guests/guest-shares';
 import { commentVisibility, type CommentViewer } from './comment-visibility';
+
+/** Tope de personas que mira `mentionAccess` (una empresa, no un directorio sin fin). */
+const MAX_REACH_PEOPLE = 2000;
 
 @Injectable()
 export class CommentsService {
@@ -177,39 +181,7 @@ export class CommentsService {
     ): Promise<CommentNotNotified[]> {
         const ids = [...new Set([...mentioned, ...teams.flatMap((t) => t.userIds)])].filter((id) => id !== authorId);
         if (ids.length === 0) return [];
-        const { people, teamsOf, shares } = await this.tenantDb.withTenant(tenantId, async (tx) => ({
-            people: await tx
-                .select({
-                    userId: memberships.userId,
-                    role: memberships.role,
-                    customRoleId: memberships.customRoleId,
-                    name: users.name,
-                    email: users.email,
-                    disabledAt: users.disabledAt,
-                })
-                .from(memberships)
-                .innerJoin(users, eq(users.id, memberships.userId))
-                .where(and(eq(memberships.tenantId, tenantId), inArray(memberships.userId, ids))),
-            teamsOf: this.teams ? await this.teams.teamIdsByUser(tx, tenantId, ids) : new Map<number, number[]>(),
-            shares: await loadGuestShares(tx, tenantId, ids, recordId),
-        }));
-        const viewers = await this.records.viewersOf(
-            tenantId,
-            listId,
-            recordId,
-            people
-                .filter((p) => p.role !== 'client' && !p.disabledAt)
-                .map((p) => {
-                    const own = p.role === 'guest' ? shares.get(p.userId) : undefined;
-                    return {
-                        userId: p.userId,
-                        role: p.role as Role,
-                        teamIds: teamsOf.get(p.userId) ?? [],
-                        customRoleId: p.customRoleId ?? null,
-                        ...(own ? { shares: own } : {}),
-                    };
-                }),
-        );
+        const { people, viewers } = await this.reach(tenantId, listId, recordId, ids);
         const out: CommentNotNotified[] = [];
         for (const p of people) {
             if (!mentioned.includes(p.userId)) continue;
@@ -230,6 +202,72 @@ export class CommentsService {
             if (missing > 0) out.push({ name: t.name, kind: 'team', missing, total: members.length });
         }
         return out;
+    }
+
+    /** Estas personas (`null` = toda la empresa) y cuáles pueden ver el registro. */
+    private async reach(tenantId: number, listId: number, recordId: number, only: readonly number[] | null) {
+        const { people, teamsOf, shares } = await this.tenantDb.withTenant(tenantId, async (tx) => {
+            const people = await tx
+                .select({
+                    userId: memberships.userId,
+                    role: memberships.role,
+                    customRoleId: memberships.customRoleId,
+                    name: users.name,
+                    email: users.email,
+                    disabledAt: users.disabledAt,
+                })
+                .from(memberships)
+                .innerJoin(users, eq(users.id, memberships.userId))
+                .where(and(eq(memberships.tenantId, tenantId), only ? inArray(memberships.userId, [...only]) : ne(memberships.role, 'client')))
+                .limit(only ? only.length : MAX_REACH_PEOPLE);
+            const ids = people.map((p) => p.userId);
+            return {
+                people,
+                teamsOf: this.teams ? await this.teams.teamIdsByUser(tx, tenantId, ids) : new Map<number, number[]>(),
+                shares: await loadGuestShares(tx, tenantId, people.filter((p) => p.role === 'guest').map((p) => p.userId), recordId),
+            };
+        });
+        const viewers = await this.records.viewersOf(
+            tenantId,
+            listId,
+            recordId,
+            people
+                .filter((p) => p.role !== 'client' && !p.disabledAt)
+                .map((p) => {
+                    const own = p.role === 'guest' ? shares.get(p.userId) : undefined;
+                    return {
+                        userId: p.userId,
+                        role: p.role as Role,
+                        teamIds: teamsOf.get(p.userId) ?? [],
+                        customRoleId: p.customRoleId ?? null,
+                        ...(own ? { shares: own } : {}),
+                    };
+                }),
+        );
+        return { people, viewers };
+    }
+
+    /**
+     * ADR-S128 — A quién no le llegaría una mención en este registro: las
+     * sugerencias de «@» lo dicen ANTES de elegir. Un pedido por ficha, para
+     * toda la empresa. La ruta no la alcanza una persona invitada.
+     */
+    async mentionAccess(tenantId: number, actor: Actor, listIdOrSlug: string, recordId: number): Promise<MentionAccess> {
+        const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId);
+        const { people, viewers } = await this.reach(tenantId, listId, recordId, null);
+        const teams = this.teams;
+        const members = teams
+            ? await this.tenantDb.withTenant(tenantId, async (tx) => teams.membersOf(tx, tenantId, [...(await teams.infos(tx, tenantId)).keys()]))
+            : new Map<number, number[]>();
+        return {
+            blocked_user_ids: people.filter((p) => !viewers.has(p.userId) && p.userId !== actor.userId).map((p) => p.userId),
+            guest_ids: people.filter((p) => p.role === 'guest').map((p) => p.userId),
+            teams: [...members].flatMap(([id, all]) => {
+                const others = all.filter((u) => u !== actor.userId);
+                const missing = others.filter((u) => !viewers.has(u)).length;
+                return missing > 0 ? [{ id, missing, total: others.length }] : [];
+            }),
+        };
     }
 
     /**
@@ -367,6 +405,11 @@ export class CommentsService {
         patch: UpdateCommentInput,
     ): Promise<CommentDto> {
         const listId = await this.resolveRecord(tenantId, actor, listIdOrSlug, recordId, { comment: true });
+        // ADR-S128 — a quién se SUMÓ al editar (antes una mención agregada al
+        // corregir un comentario no le llegaba a nadie, y nadie lo sabía).
+        let fresh: number[] = [];
+        let named: number[] = [];
+        let freshTeams: Array<{ teamId: number; name: string; userIds: number[] }> = [];
         const row = await this.tenantDb.withTenant(tenantId, async (tx) => {
             const current = await this.repo.findById(tx, tenantId, id);
             if (!current || current.recordId !== recordId || !(await this.repo.isVisibleTo(tx, tenantId, id, actor))) throw commentNotFound(id);
@@ -406,11 +449,39 @@ export class CommentsService {
             if (patch.visibility !== undefined) {
                 await this.repo.setRepliesVisibility(tx, tenantId, id, patch.visibility);
             }
+            if (updated.body !== current.body || updated.visibility !== current.visibility) {
+                const all = await this.storeMentions(tx, tenantId, updated);
+                fresh = all.added;
+                // Se dice sólo de quien no estaba nombrado en el texto anterior.
+                const before = new Set(await this.namedIn(tx, tenantId, current.body));
+                named = [...all.reached, ...all.leftOut].filter((u) => !before.has(u));
+                const had = new Set((await this.teamMentions(tx, tenantId, current.body)).map((t) => t.teamId));
+                freshTeams = (await this.teamMentions(tx, tenantId, updated.body)).filter((t) => !had.has(t.teamId));
+            }
             const reactions = (await this.repo.reactionsFor(tx, tenantId, [id])).get(id);
             return { row: updated, name: await this.repo.authorNameOf(tx, updated.userId), reactions };
         });
         this.realtime.records(tenantId, listId);
-        return toComment(row.row, row.name, undefined, row.reactions);
+        // Otro tipo de aviso que el de publicar: editar no cuenta como un
+        // comentario nuevo (ni a quien sigue el registro, ni a las
+        // automatizaciones, ni al portal). Sólo a quien se sumó.
+        if (fresh.length > 0 || freshTeams.length > 0) {
+            this.notify?.emit({
+                type: 'comment_mention',
+                tenantId,
+                listId,
+                recordId,
+                actorId: actor.userId,
+                body: row.row.body,
+                mentioned: fresh,
+                mentionedTeams: freshTeams,
+                commentId: id,
+            });
+        }
+        const dto = toComment(row.row, row.name, undefined, row.reactions);
+        if (actor.role === 'guest' || actor.role === 'client') return dto;
+        const missed = await this.notNotified(tenantId, listId, recordId, id, actor.userId, named, freshTeams);
+        return missed.length > 0 ? { ...dto, not_notified: missed } : dto;
     }
 
     /**
@@ -521,57 +592,66 @@ export class CommentsService {
         return editors.has(actor.userId);
     }
 
-    /** Resuelve la lista y verifica que el record exista/sea visible al actor. */
+    /** Las personas de la empresa nombradas con `@correo` en un texto. */
+    private async membersNamed(tx: Tx, tenantId: number, body: string): Promise<Array<{ userId: number; role: string }>> {
+        const tokens = Array.from(body.matchAll(/@([\w.+-]+@[\w.-]+\.\w+)/g), (m) => m[1]!.toLowerCase());
+        const unique = Array.from(new Set(tokens));
+        if (unique.length === 0) return [];
+        return tx
+            .select({ userId: memberships.userId, role: memberships.role })
+            .from(memberships)
+            .innerJoin(users, eq(users.id, memberships.userId))
+            .where(and(eq(memberships.tenantId, tenantId), inArray(sql`lower(${users.email})`, unique)));
+    }
+
+    private async namedIn(tx: Tx, tenantId: number, body: string): Promise<number[]> {
+        return (await this.membersNamed(tx, tenantId, body)).map((m) => m.userId);
+    }
+
     /**
      * Extrae los tokens `@login` del body, los matchea contra los emails de
      * los MIEMBROS del workspace (case-insensitive; jamás usuarios ajenos) y
-     * persiste una mención por usuario (sin auto-mención, dedupe). El aviso
+     * deja una mención por usuario (sin auto-mención, dedupe). El aviso
      * sale por el hub, que sí mira si la persona puede ver el registro.
+     *
+     * Al EDITAR se vuelve a llamar: quien ya tenía la suya no se repite (sólo
+     * se le actualiza el pedazo de texto), a quien se quitó del texto se le
+     * quita, y `added` son los que se suman (a ésos se les avisa).
      */
-    private async storeMentions(tx: Tx, tenantId: number, row: CommentRow): Promise<{ reached: number[]; leftOut: number[] }> {
-        const tokens = Array.from(row.body.matchAll(/@([\w.+-]+@[\w.-]+\.\w+)/g), (m) => m[1]!.toLowerCase());
-        const unique = Array.from(new Set(tokens));
-        if (unique.length === 0) return { reached: [], leftOut: [] };
-        const members = await tx
-            .select({ userId: memberships.userId, email: users.email, role: memberships.role })
-            .from(memberships)
-            .innerJoin(users, eq(users.id, memberships.userId))
-            .where(
-                and(
-                    eq(memberships.tenantId, tenantId),
-                    inArray(sql`lower(${users.email})`, unique),
-                ),
-            );
-        const targets: typeof members = [];
+    private async storeMentions(tx: Tx, tenantId: number, row: CommentRow): Promise<{ reached: number[]; leftOut: number[]; added: number[] }> {
+        const reached: number[] = [];
         const leftOut: number[] = [];
-        for (const m of members) {
+        for (const m of await this.membersNamed(tx, tenantId, row.body)) {
             if (m.userId === row.userId) continue;
             // v0.1.525 — nombrar a un invitado en un comentario que no ve no se
             // lo cuenta (la mención guarda un pedazo del texto).
-            if (m.role === 'guest' && !(await this.repo.isVisibleTo(tx, tenantId, row.id, { userId: m.userId, role: 'guest' }))) {
-                leftOut.push(m.userId);
-                continue;
-            }
-            targets.push(m);
+            const sees = m.role !== 'guest' || (await this.repo.isVisibleTo(tx, tenantId, row.id, { userId: m.userId, role: 'guest' }));
+            (sees ? reached : leftOut).push(m.userId);
         }
-        const out = { reached: targets.map((m) => m.userId), leftOut };
-        if (targets.length === 0) return out;
         // v0.1.466 — una automatización no tiene cuenta (la mención guarda el
         // autor como cuenta): el aviso sale igual por el hub, sin fila aquí.
-        if (row.userId <= 0) return out;
+        if (row.userId <= 0) return { reached, leftOut, added: reached };
+        const mine = and(eq(mentions.tenantId, tenantId), eq(mentions.commentId, row.id));
+        const had = new Set((await tx.select({ userId: mentions.mentionedUserId }).from(mentions).where(mine)).map((m) => m.userId));
+        const gone = [...had].filter((u) => !reached.includes(u));
+        const added = reached.filter((u) => !had.has(u));
         const snippet = row.body.slice(0, 180);
-        await tx.insert(mentions).values(
-            targets.map((m) => ({
-                tenantId,
-                commentId: row.id,
-                listId: row.listId,
-                recordId: row.recordId,
-                mentionedUserId: m.userId,
-                authorUserId: row.userId,
-                snippet,
-            })),
-        );
-        return out;
+        if (gone.length > 0) await tx.delete(mentions).where(and(mine, inArray(mentions.mentionedUserId, gone)));
+        if (had.size > gone.length) await tx.update(mentions).set({ snippet }).where(mine);
+        if (added.length > 0) {
+            await tx.insert(mentions).values(
+                added.map((userId) => ({
+                    tenantId,
+                    commentId: row.id,
+                    listId: row.listId,
+                    recordId: row.recordId,
+                    mentionedUserId: userId,
+                    authorUserId: row.userId,
+                    snippet,
+                })),
+            );
+        }
+        return { reached, leftOut, added };
     }
 
     /**
@@ -603,6 +683,7 @@ export class CommentsService {
         return hit.map((id) => ({ teamId: id, name: all.get(id)!.name, userIds: members.get(id) ?? [] }));
     }
 
+    /** Resuelve la lista y verifica que el record exista/sea visible al actor. */
     private async resolveRecord(
         tenantId: number,
         actor: Actor,

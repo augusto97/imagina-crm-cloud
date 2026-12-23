@@ -4,6 +4,7 @@ import type { CommentReactionEmoji, CommentReactionSummary, FollowStateDto } fro
 
 import { toggleReactionLocally } from '@/admin/comments/commentThreads';
 import { notNotifiedText } from '@/admin/comments/mentionToken';
+import { useMissedMentionToast } from '@/admin/comments/useMissedMentions';
 import { useToast } from '@/components/ui/toast';
 
 import { notificationKeys } from '@/hooks/useNotifications';
@@ -78,12 +79,27 @@ export function useComments(
     });
 }
 
+/**
+ * A quién no le llegó el aviso, con «Dar acceso» a la lista. Si lo que falta es
+ * que el comentario sea para la persona invitada, el acceso no lo arregla.
+ */
+function useTellMissed(listId: string | number): (title: string, missed: CommentEntity['not_notified']) => void {
+    const toast = useToast();
+    const tell = useMissedMentionToast();
+    return (title, missed) => {
+        const text = notNotifiedText(missed);
+        if (text === null) return;
+        if (missed?.every((m) => m.kind === 'guest')) toast.warning(title, text);
+        else tell(title, text, { kind: 'list', listId });
+    };
+}
+
 export function useCreateComment(
     listId: string | number,
     recordId: number,
 ) {
     const qc = useQueryClient();
-    const toast = useToast();
+    const tellMissed = useTellMissed(listId);
     return useMutation({
         mutationFn: async (input: CreateCommentInput) => {
             const res = await api.post<ApiComment>(
@@ -95,8 +111,7 @@ export function useCreateComment(
         onSuccess: (created) => {
             // v0.1.525 — se mencionó a alguien que no puede ver el registro: aquí,
             // para que lo digan todas las pantallas donde se comenta.
-            const missed = notNotifiedText(created.not_notified);
-            if (missed !== null) toast.warning(__('Comentario publicado, pero falta avisar'), missed);
+            tellMissed(__('Comentario publicado, pero falta avisar'), created.not_notified);
             void qc.invalidateQueries({ queryKey: commentsKeys.forRecord(listId, recordId) });
             // El aviso de realtime de este cambio es nuestro (no refrescar dos veces).
             markLocalRecordsChange(qc, listId);
@@ -115,6 +130,7 @@ export function useUpdateComment(
     recordId: number,
 ) {
     const qc = useQueryClient();
+    const tellMissed = useTellMissed(listId);
     return useMutation({
         meta: { errorNotice: __('No se pudo guardar el comentario') },
         mutationFn: async ({
@@ -134,7 +150,9 @@ export function useUpdateComment(
             );
             return fromApiComment(res.data);
         },
-        onSuccess: () => {
+        onSuccess: (saved) => {
+            // ADR-S128 — sólo de quien se sumó en esta edición.
+            tellMissed(__('Comentario guardado, pero falta avisar'), saved.not_notified);
             void qc.invalidateQueries({ queryKey: commentsKeys.forRecord(listId, recordId) });
             // El aviso de realtime de este cambio es nuestro (no refrescar dos veces).
             markLocalRecordsChange(qc, listId);

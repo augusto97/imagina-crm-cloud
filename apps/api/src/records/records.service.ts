@@ -69,6 +69,7 @@ import {
 } from '@imagina-base/shared';
 import { and, eq, inArray, isNotNull, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { ActivityService, computeDiff } from '../activity/activity.service';
+import { canAny } from '../authz/can';
 import type { Tx } from '../db/client';
 import { disableJitForTx, groupKeyHasSubquery } from '../db/no-jit';
 import { attachments, memberships, mentions, records, subscriptions, teams } from '../db/schema';
@@ -78,6 +79,7 @@ import {
     assignmentKeys,
     effectivePermissions,
     guestExtraHidden,
+    readonlyFieldIdsFor,
     sharesInList,
     hiddenFieldIds,
     hiddenFieldsFor,
@@ -578,6 +580,28 @@ export class RecordsService {
         });
         if (!found) return new Set();
         return new Set(actors.filter((a) => this.aclCanReach(found.list, a, 'view', found.row)).map((a) => a.userId));
+    }
+
+    /**
+     * ADR-S128 — Lo que `actor` alcanza de un registro para la PRESENCIA: qué
+     * campos ve y cuáles puede cambiar (ids). `null` = no lo ve (o no existe).
+     * El mismo criterio que `get`, sin leer los valores.
+     */
+    async reachOf(tenantId: number, actor: Actor, listId: number, recordId: number): Promise<{ sees: Set<number>; edits: Set<number>; canEdit: boolean } | null> {
+        if (!canAny(actor, ['view_records', 'view_own_records'])) return null;
+        const who = sharesInList(actor, listId);
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const list = await this.lists.getWithinTx(tx, tenantId, String(listId)).catch(() => null);
+            if (!list) return null;
+            const row = await this.repo.findById(tx, tenantId, list.id, recordId);
+            if (!row || !this.aclCanReach(list, who, 'view', row)) return null;
+            const fields = await this.fields.listByListIdWithinTx(tx, tenantId, list.id);
+            const hidden = await this.hiddenKeysFor(tx, tenantId, list, fields, who);
+            const sees = new Set(fields.map((f) => f.id).filter((id) => !hidden.has(jsonbKeyForField(id))));
+            const canEdit = canAny(who, ['edit_records', 'edit_own_records']) && this.aclCanReach(list, who, 'edit', row);
+            const locked = readonlyFieldIdsFor(list.settings, who);
+            return { sees, canEdit, edits: canEdit ? new Set([...sees].filter((id) => !locked.has(id))) : new Set<number>() };
+        });
     }
 
     /**

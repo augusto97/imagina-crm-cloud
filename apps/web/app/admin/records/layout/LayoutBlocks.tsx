@@ -53,6 +53,8 @@ import { PortalPaymentsBlockView, PortalPaymentsPreview } from './PortalPayments
 import { renderMarkdown } from '@/admin/records/crm/blocks/SimpleBlockViews';
 import { RecordDescription } from '@/admin/records/description/RecordDescription';
 import { useDescriptionDraft } from '@/admin/records/description/descriptionDraft';
+import { PresenceMark } from '@/admin/records/presence/PresenceMark';
+import { useEditPresence } from '@/admin/records/presence/RecordPresence';
 import { RecordSubtasks } from '@/admin/records/RecordSubtasks';
 import { RecordDependencies } from '@/admin/records/dependencies/RecordDependencies';
 import { RecordApprovals } from '@/admin/approvals/RecordApprovals';
@@ -229,7 +231,9 @@ export function LayoutBlockView({
             data-block={block.type}
             data-testid={testId}
             className={cn(
-                'imcrm-lay-card imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-overflow-hidden',
+                // Un menú abierto («@», «/», el enlace) sale de la tarjeta: con una
+                // descripción corta quedaba recortado y no se veía qué elegir.
+                'imcrm-lay-card imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-overflow-hidden [&:has([data-imcrm-floating-menu])]:imcrm-overflow-visible',
                 fill && 'imcrm-flex-1',
                 !styled && (look === 'spotlight' ? 'imcrm-lay-soft' : surfaceClass(ctx.theme.surface)),
                 blockStyleClass(style),
@@ -548,20 +552,24 @@ function FieldBlock({ block }: { block: LayoutBlock }): JSX.Element | null {
     const ctx = useLayoutCtx();
     const conditionHidden = useConditionHiddenIds();
     const field = ctx.fieldsById.get(Number(block.config.field_id));
+    const [editing, setEditing] = useState(false);
+    const presence = useEditPresence(ctx.mode === 'portal' || ctx.preview ? undefined : field?.id);
     if (!field) return <MissingField />;
     // A7 — «Mostrar sólo si…»: no aparece hasta que se cumple su condición.
     if (conditionHidden.has(field.id)) return null;
     const c = block.config;
     if (field.type === 'button') return <ButtonFieldBlock block={block} field={field} />;
     const value = ctx.values[field.slug];
-    const locked = ctx.lockedReasons[field.slug] ?? null;
-    void locked;
     const editable = fieldEditable(ctx, field);
     const Icon = fieldIconOf(field);
     const showLabel = c.label !== 'hidden';
     // Un botón de acción (escribir, llamar, abrir) sin dato no tiene nada que
     // hacer: en la ficha no se dibuja (en el editor sí, para poder elegirlo).
     const actionButton = c.display === 'button' && !showLabel && c.card !== true;
+    const openEditor = (open: boolean): void => {
+        setEditing(open);
+        presence.setEditing(open);
+    };
     return (
         <div className="imcrm-group imcrm-relative imcrm-flex imcrm-min-w-0 imcrm-flex-col imcrm-gap-2">
             {showLabel && (
@@ -572,19 +580,33 @@ function FieldBlock({ block }: { block: LayoutBlock }): JSX.Element | null {
                         palabra larga se corta en sílabas con guion donde el
                         navegador sabe hacerlo (celulares) y, si no, donde haga falta. */}
                     <span className="imcrm-line-clamp-2 imcrm-hyphens-auto imcrm-break-words">{block.title || field.label}</span>
+                    <PresenceMark people={presence.others} />
                 </span>
             )}
             <div className="imcrm-min-w-0">
-                <FieldDisplay
-                    field={field}
-                    value={value}
-                    display={typeof c.display === 'string' ? c.display : undefined}
-                    goal={typeof c.goal === 'number' ? c.goal : undefined}
-                    prefix={typeof c.prefix === 'string' ? c.prefix : undefined}
-                    suffix={typeof c.suffix === 'string' ? c.suffix : undefined}
-                    accent={ctx.theme.accent}
-                    fullWidth={actionButton}
-                />
+                {editable && !ctx.preview && !actionButton && isBlankValue(value) ? (
+                    // ADR-S128 — sin dato se invita a ponerlo (como en la cabecera):
+                    // un «—» o una barra en 0 % no decían que se podía editar.
+                    <button
+                        type="button"
+                        onClick={() => openEditor(true)}
+                        className="imcrm--mx-1.5 imcrm-min-h-[28px] imcrm-rounded-md imcrm-px-1.5 imcrm-text-left imcrm-text-sm imcrm-text-muted-foreground imcrm-transition-colors hover:imcrm-bg-accent hover:imcrm-text-foreground"
+                        aria-label={sprintf(/* translators: %s: campo */ __('Agregar %s'), field.label)}
+                    >
+                        {__('Agregar')}
+                    </button>
+                ) : (
+                    <FieldDisplay
+                        field={field}
+                        value={value}
+                        display={typeof c.display === 'string' ? c.display : undefined}
+                        goal={typeof c.goal === 'number' ? c.goal : undefined}
+                        prefix={typeof c.prefix === 'string' ? c.prefix : undefined}
+                        suffix={typeof c.suffix === 'string' ? c.suffix : undefined}
+                        accent={ctx.theme.accent}
+                        fullWidth={actionButton}
+                    />
+                )}
             </div>
             {ctx.mode !== 'portal' && !ctx.preview && isDataField(field.type) && (
                 // v0.1.291 — el historial de este campo, junto al lápiz.
@@ -598,11 +620,12 @@ function FieldBlock({ block }: { block: LayoutBlock }): JSX.Element | null {
                 />
             )}
             {editable && (
-                <Popover>
+                <Popover open={editing} onOpenChange={openEditor}>
                     <PopoverTrigger asChild>
                         <button
                             type="button"
-                            className="imcrm-absolute imcrm-right-0 imcrm-top-0 imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground imcrm-opacity-0 imcrm-transition-opacity hover:imcrm-bg-accent hover:imcrm-text-foreground focus-visible:imcrm-opacity-100 group-hover:imcrm-opacity-100"
+                            // En un táctil no hay hover: queda a la vista, tenue (como el historial).
+                            className="imcrm-absolute imcrm-right-0 imcrm-top-0 imcrm-rounded-md imcrm-p-1 imcrm-text-muted-foreground imcrm-opacity-60 imcrm-transition-opacity data-[state=open]:imcrm-opacity-100 [@media(hover:hover)]:imcrm-opacity-0 [@media(hover:hover)]:data-[state=open]:imcrm-opacity-100 [@media(hover:hover)]:group-hover:imcrm-opacity-100 [@media(hover:hover)]:focus-visible:imcrm-opacity-100 hover:imcrm-bg-accent hover:imcrm-text-foreground focus-visible:imcrm-opacity-100"
                             aria-label={`${__('Editar')} ${field.label}`}
                             title={`${__('Editar')} ${field.label}`}
                         >

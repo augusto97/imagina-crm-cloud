@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CheckCircle2, Info, TriangleAlert, X, XCircle } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { POPUP_ATTR } from '@/lib/escapeGuard';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -157,6 +158,9 @@ function ToastViewport({
         <div
             role="region"
             aria-label={__('Notificaciones')}
+            // Vacío y con `aria-live`: una ventana modal abierta oculta al lector de
+            // pantalla todo lo de afuera MENOS las regiones vivas (los avisos).
+            aria-live="off"
             className="imcrm-above-tabbar imcrm-pointer-events-none imcrm-fixed imcrm-bottom-4 imcrm-right-4 imcrm-z-[100000] imcrm-flex imcrm-w-[calc(100%-2rem)] imcrm-max-w-sm imcrm-flex-col imcrm-gap-2"
         >
             {toasts.map((t) => (
@@ -177,6 +181,10 @@ function ToastItem({
     const Icon = ICONS[toast.variant];
     return (
         <div
+            // ADR-S128 — con la ficha abierta en la ventana, tocar el botón de un
+            // aviso («Dar acceso», «Deshacer») contaba como click afuera y la
+            // cerraba. Va en cada aviso: al tocarlo se quita, y Radix pregunta después.
+            {...{ [POPUP_ATTR]: '' }}
             role={toast.variant === 'error' ? 'alert' : 'status'}
             aria-live={toast.variant === 'error' ? 'assertive' : 'polite'}
             className={cn(

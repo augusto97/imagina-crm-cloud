@@ -14,7 +14,6 @@ import { EmailCommentMeta, emailOf } from '@/admin/helpdesk/EmailCommentMeta';
 import { TicketMailPanel } from '@/admin/helpdesk/TicketMailPanel';
 import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/components/ui/confirm-dialog';
-import { Textarea } from '@/components/ui/textarea';
 import {
     isAutomationComment,
     useCommentAuthors,
@@ -130,7 +129,10 @@ export function CommentsPanel({
                     <EmptyState />
                 ) : (
                     <ul className="imcrm-flex imcrm-flex-col imcrm-gap-3">
-                        {threads.map(({ root: c, replies }) => (
+                        {threads.map(({ root: c, replies }) => {
+                            const assigned = (c.assigned_to ?? null) !== null;
+                            const assignBar = <CommentAssignBar listId={listId} recordId={recordId} comment={c} canAssign={canPost && !isGuest} className={assigned ? undefined : 'imcrm-mt-0'} />;
+                            return (
                             <CommentItem
                                 key={c.id}
                                 listId={listId}
@@ -145,7 +147,7 @@ export function CommentsPanel({
                                     update.mutateAsync({ id: c.id, content })
                                 }
                                 onDelete={() => remove.mutateAsync(c.id)}
-                                assignBar={<CommentAssignBar listId={listId} recordId={recordId} comment={c} canAssign={canPost && !isGuest} />}
+                                assignBar={assigned ? assignBar : null}
                                 footer={
                                     <CommentThreadFooter
                                         listId={listId}
@@ -155,10 +157,12 @@ export function CommentsPanel({
                                         authorOf={authorOf}
                                         canEdit={canEditComment}
                                         focusId={focusId}
+                                        actions={assigned ? null : assignBar}
                                     />
                                 }
                             />
-                        ))}
+                            );
+                        })}
                     </ul>
                 )}
             </div>
@@ -174,7 +178,8 @@ export function CommentsPanel({
             >
                 <MentionTextarea
                     ref={textareaRef}
-                    placeholder={__('Escribe un comentario… Usa @ para mencionar.')}
+                    audience={audience}
+                    placeholder={isGuest ? __('Escribe un comentario…') : __('Escribe un comentario… Usa @ para mencionar.')}
                     aria-label={__('Comentario')}
                     rows={3}
                     value={draft}
@@ -351,10 +356,12 @@ function CommentItem({
 
             {editing ? (
                 <div className="imcrm-mt-2 imcrm-flex imcrm-flex-col imcrm-gap-2">
-                    <Textarea
+                    <MentionTextarea
                         rows={3}
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
+                        onChange={setDraft}
+                        onSubmit={() => void handleSave()}
+                        audience={comment.visibility}
                         aria-label={__('Editar comentario')}
                         // Un borrador que vuelve solo no le quita el foco a la ficha.
                         autoFocus={!restored}

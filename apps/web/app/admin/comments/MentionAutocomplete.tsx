@@ -4,11 +4,15 @@ import { AtSign } from 'lucide-react';
 import { teamHandle } from '@imagina-base/shared';
 
 import { TeamGlyph } from '@/components/fields/TeamChip';
+import { useMentionAccess } from '@/hooks/useMentionAccess';
 import { useTeams } from '@/hooks/useTeams';
 
 import { api } from '@/lib/api';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+
+import { mentionReach, type MentionPlace } from './mentionReach';
+import { MentionReachNote } from './MentionReachNote';
 
 interface UserHit {
     id: number;
@@ -29,6 +33,8 @@ interface MentionAutocompleteProps {
      * `top: 'top'` lo coloca debajo (drop-down).
      */
     anchor: { top: 'top' | 'bottom'; left: number } | null;
+    /** Dónde se menciona: a quien no le llegaría se lo marca antes de elegir. */
+    place?: MentionPlace;
     onSelect: (user: UserHit) => void;
     onClose: () => void;
 }
@@ -42,9 +48,11 @@ interface MentionAutocompleteProps {
 export function MentionAutocomplete({
     query,
     anchor,
+    place = 'internal',
     onSelect,
     onClose,
 }: MentionAutocompleteProps): JSX.Element | null {
+    const access = useMentionAccess(anchor !== null);
     const debounced = useDebouncedValue(query, 120);
     const [highlight, setHighlight] = useState(0);
 
@@ -88,6 +96,13 @@ export function MentionAutocomplete({
         setHighlight(0);
     }, [debounced]);
 
+    // Cerca del borde de abajo el menú se abría fuera de la vista.
+    const box = useRef<HTMLDivElement>(null);
+    const open = anchor !== null;
+    useEffect(() => {
+        if (open) box.current?.scrollIntoView?.({ block: 'nearest' });
+    }, [open, hits.length]);
+
     // Teclado global mientras el popover está abierto.
     useEffect(() => {
         if (anchor === null) return;
@@ -128,6 +143,7 @@ export function MentionAutocomplete({
 
     return (
         <div
+            ref={box}
             role="listbox"
             aria-label={__('Sugerencias de menciones')}
             // Menú propio abierto: Esc lo cierra a él, no a la ficha.
@@ -176,11 +192,12 @@ export function MentionAutocomplete({
                                     <span className="imcrm-truncate imcrm-text-sm">
                                         {hit.display_name || hit.login}
                                     </span>
-                                    <span className="imcrm-truncate imcrm-text-[10px] imcrm-text-muted-foreground">
+                                    <span className="imcrm-truncate imcrm-text-[11px] imcrm-text-muted-foreground">
                                         {hit.kind === 'team'
                                             ? sprintf(__('Equipo · avisa a %d personas'), hit.team?.member_count ?? 0)
                                             : `@${hit.login}`}
                                     </span>
+                                    <MentionReachNote note={mentionReach(access, hit.kind === 'team' ? { kind: 'team', id: -hit.id } : hit, place)} />
                                 </div>
                             </button>
                         </li>

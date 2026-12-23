@@ -3,6 +3,8 @@ import { formatElapsed, isDataField, pickStatusField, statusOptionsOf, type Layo
 
 import { CompactFieldRow } from '@/admin/records/crm/CompactFieldRow';
 import { FieldHistoryButton } from '@/admin/records/history/FieldHistory';
+import { PresenceMark } from '@/admin/records/presence/PresenceMark';
+import { useEditPresence } from '@/admin/records/presence/RecordPresence';
 import { RecordTitleInput } from '@/admin/records/RecordTitleInput';
 import { renderCellValue } from '@/admin/records/renderCellValue';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -52,7 +54,7 @@ export function LayoutHeader({ header }: { header: HeaderSpec }): JSX.Element {
                 onChange={(next) => titleField && ctx.setValue(titleField.slug, next)}
                 fallback={titleText}
                 editable={titleEditable}
-                className={cn('imcrm-lay-title imcrm--ml-1.5 imcrm-min-w-0 imcrm-flex-1', className)}
+                className={cn('imcrm-lay-title imcrm-min-w-0 imcrm-flex-1', className)}
             />
         ),
         titleText,
@@ -430,6 +432,9 @@ function HeaderChip({ field }: { field: FieldEntity }): JSX.Element {
     );
 }
 
+/** Quién lo está editando, en la esquina del dato (no mueve nada). */
+const MARK_AT = 'imcrm-absolute imcrm-right-1 imcrm-top-1';
+
 /**
  * Un dato de la cabecera que se edita ahí mismo (click → el control en una
  * ventanita). Quien no puede editarlo lo ve igual, con su historial.
@@ -438,12 +443,14 @@ function FieldPopover({ field, className, hover = 'hover:imcrm-bg-accent', child
     const ctx = useLayoutCtx();
     const value = ctx.values[field.slug];
     const editable = fieldEditable(ctx, field);
+    const { others, setEditing } = useEditPresence(ctx.mode === 'portal' || ctx.preview ? undefined : field.id);
     if (!editable) {
         // v0.1.291 — quien sólo mira igual puede ver el historial del campo.
         const withHistory = ctx.mode !== 'portal' && !ctx.preview && isDataField(field.type);
         return (
-            <div className={cn(className, withHistory && 'imcrm-group imcrm-relative imcrm-pr-7')}>
+            <div className={cn(className, 'imcrm-relative', withHistory && 'imcrm-group imcrm-pr-7')}>
                 {children}
+                <PresenceMark people={others} className={cn(MARK_AT, withHistory && 'imcrm-right-7')} />
                 {withHistory && (
                     <FieldHistoryButton
                         listId={ctx.list.id}
@@ -458,14 +465,15 @@ function FieldPopover({ field, className, hover = 'hover:imcrm-bg-accent', child
         );
     }
     return (
-        <Popover>
+        <Popover onOpenChange={setEditing}>
             <PopoverTrigger asChild>
                 <button
                     type="button"
-                    className={cn(className, 'imcrm-transition-colors focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring', hover)}
+                    className={cn(className, 'imcrm-relative imcrm-transition-colors focus-visible:imcrm-outline-none focus-visible:imcrm-ring-2 focus-visible:imcrm-ring-ring', hover)}
                     title={`${__('Editar')} ${field.label}`}
                 >
                     {children}
+                    <PresenceMark people={others} className={MARK_AT} />
                 </button>
             </PopoverTrigger>
             <PopoverContent align="start" className="imcrm-w-[360px] imcrm-p-1">
