@@ -26,16 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.499-pdf-tableros',
-        version: '0.1.499',
-        date: '2026-12-14',
-        kind: 'improvement',
-        title: 'El PDF y el correo de tus tableros, con aspecto de informe',
-        summary: 'El PDF de un tablero y el resumen que llega por correo se ven más profesionales: portada con el color de tu marca, indicadores en tarjetas iguales y cada gráfico a lo ancho, sin nombres cortados.',
-        media: { illustration: 'tab-hero' },
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.500-pdf-como-tablero',
         version: '0.1.500',
         date: '2026-12-14',
@@ -594,6 +584,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
         body: [
             '- **Personas en el registro**: sus iniciales aparecen junto al título, y el campo que alguien está cambiando lo dice.',
             '- **Menciones que sí llegan**: si escribes @ y esa persona no puede ver el registro, te avisa antes de enviar y puedes darle acceso ahí mismo.',
+        ].join('\n'),
+        action: { label: 'Ver mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.527-buscar-vinculados',
+        version: '0.1.527',
+        date: '2026-12-23',
+        kind: 'improvement',
+        title: 'La búsqueda también mira los registros vinculados',
+        summary: 'Escribe el nombre de un cliente y aparecen sus facturas, sus pedidos y todo lo que tenga vinculado.',
+        media: { illustration: 'pp-buscar' },
+        body: [
+            '- **En cada lista y en el buscador de arriba**: encuentra por el nombre del registro vinculado y por los campos que traes de su lista.',
+            '- **Combina palabras**: «acme pagada» trae las facturas pagadas del cliente Acme.',
+            '- El buscador de arriba te dice por qué apareció («Cliente: Acme») y pone primero al cliente.',
+            '- Cada persona busca sólo por lo que puede ver.',
         ].join('\n'),
         action: { label: 'Ver mis listas', href: '/lists' },
     },

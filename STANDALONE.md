@@ -12017,7 +12017,15 @@ una tiene que aparecer en algún campo.
   por campo costaba +90). Los patrones viajan siempre como parámetros y las claves
   salen de los ids de campo (regla 4).
 - Sólo participan campos y nombres que la persona puede ver, y el resultado dice en
-  cuál coincidió. No busca dentro de los registros vinculados.
+  cuál coincidió.
+- **Registros vinculados** (v0.1.527, `search-linked.ts`): cada palabra puede estar en
+  la fila o en un vinculado, por lo que la fila MUESTRA de él — el título en una relación
+  (sólo de los que la persona alcanza en la otra lista) y el campo que trae un lookup
+  (sólo con la otra lista completa, SEC-36). Un salto; lo que apunta a un registro sin
+  que su fila lo muestre no cuenta. Es una subconsulta por relación que Postgres corre
+  una vez (+10 ms con 60.000 filas y vínculos, sin índice nuevo). En el buscador de
+  arriba lo que coincide sólo por un vinculado va al final: el cliente antes que sus
+  facturas.
 - `scope.where()` pasó a ser asíncrono: quien lo use tiene que esperarlo.
 
 ### ADR-S130 — Revisión de accesos (v0.1.526)

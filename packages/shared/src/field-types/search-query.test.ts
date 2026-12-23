@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     explainSearch,
+    locateSearch,
     matchesSearchPlan,
     parseSearch,
     planSearch,
@@ -267,11 +268,23 @@ describe('planSearch + matchesSearchPlan', () => {
 describe('explainSearch', () => {
     const why = (q: string) => explainSearch(plan(q), row(), 1);
     it('dice el campo de cada parte que el título no explica', () => {
-        expect(why('acme')).toEqual({ fields: [], record: false });
-        expect(why('pagada')).toEqual({ fields: [2], record: false });
-        expect(why('acme pagada')).toEqual({ fields: [2], record: false });
-        expect(why('lucía 1.500.000,50')).toEqual({ fields: [4, 6], record: false });
-        expect(why('marzo 2026')).toEqual({ fields: [8], record: false });
-        expect(why('#28')).toEqual({ fields: [], record: true });
+        const nothing = { fields: [], record: false, missing: [] };
+        expect(why('acme')).toEqual(nothing);
+        expect(why('pagada')).toEqual({ ...nothing, fields: [2] });
+        expect(why('acme pagada')).toEqual({ ...nothing, fields: [2] });
+        expect(why('lucía 1.500.000,50')).toEqual({ ...nothing, fields: [4, 6] });
+        expect(why('marzo 2026')).toEqual({ ...nothing, fields: [8] });
+        expect(why('#28')).toEqual({ ...nothing, record: true });
+    });
+
+    it('y qué palabras no están en la fila (se buscan en sus vinculados)', () => {
+        expect(why('pagada globex')).toEqual({ fields: [2], record: false, missing: [{ part: 1, words: [0] }] });
+        // Una fecha escrita en palabras es UNA parte: faltan las dos.
+        expect(why('acme abril 2031')).toEqual({ fields: [], record: false, missing: [{ part: 1, words: [0, 1] }] });
+        const p = plan('pagada globex');
+        expect(locateSearch(p, row(), 0, 0)).toBe(2);
+        expect(locateSearch(p, row(), 1, 0)).toBeNull();
+        expect(locateSearch(plan('marzo 2026'), row(), 0, null)).toBe(8);
+        expect(locateSearch(p, row(), 9, null)).toBeNull();
     });
 });

@@ -21,8 +21,9 @@ import {
 import { eq, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { records, tenants } from '../db/schema';
-import { searchDirectory, type DirectoryViewer } from '../tenancy/member-directory';
+import { searchDirectory } from '../tenancy/member-directory';
 import { systemFieldExpr } from './computed-sql';
+import { linkedIn, linkedSources, type LinkedSource, type SearchViewer } from './search-linked';
 
 /**
  * WHERE de la búsqueda de registros: el listado, la vista agrupada, el pie de
@@ -49,6 +50,11 @@ import { systemFieldExpr } from './computed-sql';
  * jsonpath nunca va lo que alguien escribió: sólo valores de opciones de la
  * configuración, ids, números y fechas ya leídos (regla de oro nº 4).
  *
+ * Los registros VINCULADOS también se miran (v0.1.527): el título que se lee en
+ * la celda de una relación y los campos traídos de la otra lista
+ * (`search-linked.ts`). Cada palabra puede estar en la fila o en un vinculado:
+ * «acme pagada» encuentra las facturas pagadas del cliente Acme.
+ *
  * `fields` son los campos VISIBLES para quien busca (los ocultos no se buscan:
  * sería un oráculo, SEC-25).
  */
@@ -71,7 +77,7 @@ export async function resolveSearch(
     tenantId: number,
     text: string | undefined,
     fields: readonly SearchField[],
-    viewer: DirectoryViewer | undefined,
+    viewer: SearchViewer | undefined,
     opts: { withFormat?: boolean } = {},
 ): Promise<ResolvedSearch | null> {
     const needle = (text ?? '').trim();
@@ -100,14 +106,38 @@ export async function searchWhere(
     tenantId: number,
     text: string | undefined,
     fields: readonly SearchField[],
-    viewer: DirectoryViewer | undefined,
+    viewer: SearchViewer | undefined,
 ): Promise<SQL | undefined> {
-    const search = await resolveSearch(tx, tenantId, text, fields, viewer);
+    if ((text ?? '').trim() === '') return undefined;
+    const [sources = []] = await linkedSources(tx, tenantId, [fields], viewer);
+    const search = await resolveSearch(tx, tenantId, text, [...fields, ...sources.flatMap((s) => s.fields)], viewer);
     if (!search) return undefined;
-    return compileSearchPlan(
-        planSearch(search.parts, fields, { names: search.names, timeZone: search.timeZone }),
-        { description: true },
-    );
+    const opts = { names: search.names, timeZone: search.timeZone };
+    return compileSearchPlan(planSearch(search.parts, fields, opts), {
+        description: true,
+        links: sources.map((s) => searchLink(tenantId, s, planSearch(search.parts, s.fields, opts))),
+    });
+}
+
+/**
+ * Dónde más puede estar lo buscado: la condición de que un registro vinculado
+ * cumpla la palabra `word` de la parte `part` (`null` = la parte entera: el
+ * número, la fecha o su única palabra). `null` = ahí no puede estar.
+ */
+export type SearchLink = (part: number, word: number | null) => SQL | null;
+
+/** El vínculo de una lista: las mismas partes, contra los campos del otro lado. */
+export function searchLink(tenantId: number, source: LinkedSource, plan: SearchPlan): SearchLink {
+    const blob = plan.textFields.length > 0 ? textBlob(plan, false, planHasDigits(plan)) : null;
+    return (i, w) => {
+        const part = plan.parts[i]!;
+        const word = w !== null ? part.words[w]! : part.words.length === 1 ? part.words[0]! : null;
+        const any = [
+            ...probesSql([...(w === null ? part.probes : []), ...(word?.probes ?? [])]),
+            ...(word && blob ? [matchesAll(blob, [searchWordPattern(word.word)])] : []),
+        ];
+        return any.length === 0 ? null : linkedIn(tenantId, source, anyOf(any));
+    };
 }
 
 /** `searchWhere` de una lista, una sola vez por texto (la página, el total y el pie comparten el contexto). */
@@ -117,7 +147,7 @@ export function searchWhereFor(
     tx: Tx,
     tenantId: number,
     fields: readonly SearchField[],
-    viewer: DirectoryViewer | undefined,
+    viewer: SearchViewer | undefined,
 ): SearchWhere {
     const seen = new Map<string, Promise<SQL | undefined>>();
     return (text) => {
@@ -132,44 +162,53 @@ export function searchWhereFor(
 }
 
 /** El plan → una condición sobre `records`. */
-export function compileSearchPlan(plan: SearchPlan, opts: { description: boolean }): SQL {
-    const hasDigits = plan.parts.some((p) => p.words.some((w) => /\d/.test(w.word)));
-    const blob = textBlob(plan, opts.description, hasDigits);
+export function compileSearchPlan(plan: SearchPlan, opts: { description: boolean; links?: readonly SearchLink[] }): SQL {
+    const blob = textBlob(plan, opts.description, planHasDigits(plan));
+    const links = opts.links ?? [];
     // Lo que sólo puede estar en los textos, junto y primero: la cadena de la
     // fila se arma una vez y descarta casi todo antes de mirar lo demás.
     const plain: string[] = [];
     const typed: SQL[] = [];
-    for (const part of plan.parts) {
-        if (isPlain(part)) plain.push(...part.words.map((w) => searchWordPattern(w.word)));
-        else typed.push(partSql(part, blob));
-    }
+    plan.parts.forEach((part, i) => {
+        if (links.length === 0 && isPlain(part)) plain.push(...part.words.map((w) => searchWordPattern(w.word)));
+        else typed.push(partSql(part, blob, (word) => links.map((link) => link(i, word)).filter((x) => x !== null)));
+    });
     const all = [...(plain.length > 0 ? [matchesAll(blob, plain)] : []), ...typed];
     return all.length === 0 ? sql`false` : sql`(${sql.join(all, sql` AND `)})`;
+}
+
+function planHasDigits(plan: SearchPlan): boolean {
+    return plan.parts.some((p) => p.words.some((w) => /\d/.test(w.word)));
 }
 
 function isPlain(part: PlannedPart): boolean {
     return part.recordId === null && part.probes.length === 0 && part.words.every((w) => w.probes.length === 0);
 }
 
-function partSql(part: PlannedPart, blob: SQL): SQL {
+/** Una parte: entera (número, fecha, id) o cada palabra en la fila o en un vinculado (`linked`). */
+function partSql(part: PlannedPart, blob: SQL, linked: (word: number | null) => SQL[]): SQL {
     const whole: SQL[] = part.recordId !== null ? [sql`${records.id} = ${part.recordId}`] : [];
-    const texts: SQL[] = [];
     const only = part.words.length === 1 ? part.words[0]! : null;
     if (only) {
         // Una sola palabra: sus opciones y personas van en el mismo jsonpath.
-        whole.push(...probesSql([...part.probes, ...only.probes]));
-        texts.push(matchesAll(blob, [searchWordPattern(only.word)]));
-    } else {
-        whole.push(...probesSql(part.probes));
-        const plain = part.words.filter((w) => w.probes.length === 0).map((w) => searchWordPattern(w.word));
-        if (plain.length > 0) texts.push(matchesAll(blob, plain));
-        for (const w of part.words) {
-            if (w.probes.length === 0) continue;
-            texts.push(sql`(${sql.join([...probesSql(w.probes), matchesAll(blob, [searchWordPattern(w.word)])], sql` OR `)})`);
-        }
+        return anyOf([...whole, ...probesSql([...part.probes, ...only.probes]), matchesAll(blob, [searchWordPattern(only.word)]), ...linked(null)]);
     }
+    whole.push(...probesSql(part.probes), ...linked(null));
+    const texts: SQL[] = [];
+    const plain: string[] = [];
+    part.words.forEach((w, i) => {
+        const elsewhere = [...probesSql(w.probes), ...linked(i)];
+        const pattern = searchWordPattern(w.word);
+        if (elsewhere.length === 0) plain.push(pattern);
+        else texts.push(anyOf([...elsewhere, matchesAll(blob, [pattern])]));
+    });
+    if (plain.length > 0) texts.unshift(matchesAll(blob, plain));
     const text = texts.length === 1 ? texts[0]! : sql`(${sql.join(texts, sql` AND `)})`;
-    return sql`(${sql.join([...whole, text], sql` OR `)})`;
+    return anyOf([...whole, text]);
+}
+
+function anyOf(conditions: readonly SQL[]): SQL {
+    return sql`(${sql.join([...conditions], sql` OR `)})`;
 }
 
 function matchesAll(blob: SQL, patterns: readonly string[]): SQL {

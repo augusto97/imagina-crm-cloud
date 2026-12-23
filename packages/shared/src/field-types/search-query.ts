@@ -639,36 +639,55 @@ function monthDayIn(at: Date, timeZone: string): string {
     return f.format(at).replace('/', '-');
 }
 
+/** El campo de esta fila donde está la parte `part` entera (`word` = `null`) o una de sus palabras. */
+export function locateSearch(plan: SearchPlan, row: SearchRow, part: number, word: number | null): number | null {
+    const p = plan.parts[part];
+    if (!p) return null;
+    if (word === null) return p.probes.find((x) => probeMatches(x, row))?.field ?? null;
+    const w = p.words[word];
+    if (!w) return null;
+    const inText = plan.textFields.find((id) => patternOf(w.word).test(fieldText(row, id, plan.phoneFields.includes(id))));
+    return inText ?? w.probes.find((x) => probeMatches(x, row))?.field ?? null;
+}
+
+export interface SearchExplanation {
+    fields: number[];
+    /** Coincidió por el número del registro. */
+    record: boolean;
+    /** Las palabras que esta fila no tiene: si apareció, están en un registro vinculado. */
+    missing: Array<{ part: number; words: number[] }>;
+}
+
 /**
  * Los campos que explican por qué apareció la fila, sin contar lo que ya se
- * lee en el título (`skipFields`): uno por cada parte que el título no cumple.
- * `record` = coincidió por el número del registro.
+ * lee en el título (`titleField`): uno por cada parte que el título no cumple.
  */
-export function explainSearch(plan: SearchPlan, row: SearchRow, titleField: number | null): { fields: number[]; record: boolean } {
+export function explainSearch(plan: SearchPlan, row: SearchRow, titleField: number | null): SearchExplanation {
     const title = titleField === null ? '' : fieldText(row, titleField, plan.phoneFields.includes(titleField));
-    const out: number[] = [];
-    let record = false;
+    const out: SearchExplanation = { fields: [], record: false, missing: [] };
     const add = (id: number): void => {
-        if (id !== titleField && !out.includes(id)) out.push(id);
+        if (id !== titleField && !out.fields.includes(id)) out.fields.push(id);
     };
-    for (const p of plan.parts) {
+    plan.parts.forEach((p, part) => {
         const byTitle = (w: string): boolean => title !== '' && patternOf(w).test(title);
-        if (p.words.every((w) => byTitle(w.word))) continue;
-        const whole = p.probes.filter((x) => probeMatches(x, row));
-        if (whole.length > 0) {
-            add(whole[0]!.field);
-            continue;
+        if (p.words.every((w) => byTitle(w.word))) return;
+        const whole = locateSearch(plan, row, part, null);
+        if (whole !== null) {
+            add(whole);
+            return;
         }
         if (p.recordId !== null && p.recordId === row.id) {
-            record = true;
-            continue;
+            out.record = true;
+            return;
         }
-        for (const w of p.words) {
-            if (byTitle(w.word)) continue;
-            const inText = plan.textFields.find((id) => patternOf(w.word).test(fieldText(row, id, plan.phoneFields.includes(id))));
-            const hit = inText ?? w.probes.find((x) => probeMatches(x, row))?.field;
-            if (hit !== undefined) add(hit);
-        }
-    }
-    return { fields: out, record };
+        const words: number[] = [];
+        p.words.forEach((w, i) => {
+            if (byTitle(w.word)) return;
+            const hit = locateSearch(plan, row, part, i);
+            if (hit !== null) add(hit);
+            else words.push(i);
+        });
+        if (words.length > 0) out.missing.push({ part, words });
+    });
+    return out;
 }

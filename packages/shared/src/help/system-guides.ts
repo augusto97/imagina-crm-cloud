@@ -45,8 +45,9 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         body: [
             '1. Haz clic en el buscador de arriba o pulsa **Ctrl+K** (⌘K en Mac).',
             '2. Escribe lo que recuerdes: un nombre, una opción («Pagada»), una persona, un monto, una fecha, un teléfono o el número del registro («#28»). Con varias palabras, se buscan todas; no importan las tildes ni el orden. También encuentra listas, tableros y estas guías.',
-            '3. Debajo de cada registro ves en qué campo coincidió.',
-            '4. Usa las flechas y **Enter** para abrir lo que elijas.',
+            '3. También busca en los registros vinculados: con el nombre de un cliente aparecen sus facturas, y «acme pagada» trae las que ya pagó.',
+            '4. Debajo de cada registro ves en qué campo coincidió.',
+            '5. Usa las flechas y **Enter** para abrir lo que elijas.',
             'Atajos útiles: **?** muestra todos los atajos; **g** y luego una letra te lleva a una sección (**g l** Listas, **g t** Mi trabajo, **g f** Favoritos, **g s** Ajustes).',
         ].join('\n'),
         tip: 'Los atajos de una sola tecla no funcionan mientras escribes en un campo.',

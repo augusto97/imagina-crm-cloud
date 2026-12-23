@@ -366,14 +366,14 @@ function RecordsPageBody(): JSX.Element {
         : false;
 
     // v0.1.188 — la búsqueda in-memory no ve la DESCRIPCIÓN del registro (el
-    // documento no viaja en el listado): si alguna fila la tiene, se busca en
-    // el servidor aunque la lista sea chica.
+    // documento no viaja en el listado) ni los registros VINCULADOS: si alguna
+    // fila los tiene, se busca en el servidor aunque la lista sea chica.
     const hasSearch = state.search.trim() !== '';
     // Buscar por una persona o un equipo necesita sus nombres: se traen al entrar
     // al buscador y, hasta que llegan, busca el servidor (que da lo mismo).
     const [searchUsed, setSearchUsed] = useState(false);
     const isGuest = useIsGuest();
-    const inMemory = isSmallList && canSearchClientSide(baseRecords.data?.data ?? []);
+    const inMemory = isSmallList && canSearchClientSide(baseRecords.data?.data ?? [], fields.data ?? []);
     const localNames = useLocalSearchNames(state.search, baseRecords.data?.data, fields.data, inMemory && (searchUsed || hasSearch), !isGuest);
     const clientSearchable = inMemory && localNames !== null;
 
