@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { parseThemeMode, resolveTheme } from '@/lib/theme';
 import { brandVars, sidebarVars } from '@/hooks/useBranding';
@@ -86,5 +86,49 @@ describe('brandVars + sidebarVars — riel con color propio (v0.1.176)', () => {
         expect(vars['--imcrm-sidebar']).toBe('0 0% 20%');
         // Sin nada → nada.
         expect(brandVars(null, 'light', null)).toEqual({});
+    });
+});
+
+describe('el tema de la cuenta (v0.1.529)', () => {
+    const fresh = async (stored: Record<string, string> = {}): Promise<typeof import('./theme')> => {
+        const data = new Map(Object.entries(stored));
+        vi.stubGlobal('window', {
+            localStorage: { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) },
+        });
+        vi.resetModules();
+        return import('./theme');
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('al entrar toma el de la cuenta, y una consulta posterior no pisa lo que acabas de elegir', async () => {
+        const t = await fresh({ 'imcrm:theme': 'light' });
+        t.adoptAccountTheme(7, 'dark');
+        expect(t.getThemeState()).toMatchObject({ mode: 'dark', resolved: 'dark' });
+        t.setThemeMode('light');
+        t.adoptAccountTheme(7, 'dark');
+        expect(t.getThemeState().mode).toBe('light');
+    });
+
+    it('sin tema en la cuenta, el dispositivo sigue con el suyo y no lo sube', async () => {
+        const t = await fresh({ 'imcrm:theme': 'dark' });
+        const saved: string[] = [];
+        t.bindThemeAccount((m) => saved.push(m));
+        t.adoptAccountTheme(7, null);
+        expect(t.getThemeState().mode).toBe('dark');
+        expect(saved).toEqual([]);
+        t.toggleTheme();
+        expect(saved).toEqual(['light']);
+    });
+
+    it('«Sólo en este dispositivo» ni toma ni guarda; al quitarlo, la cuenta queda con lo que se ve', async () => {
+        const t = await fresh({ 'imcrm:theme': 'dark', 'imcrm:theme-device': '1' });
+        const saved: string[] = [];
+        t.bindThemeAccount((m) => saved.push(m));
+        t.adoptAccountTheme(7, 'light');
+        expect(t.getThemeState()).toMatchObject({ mode: 'dark', deviceOnly: true });
+        t.setThemeMode('system');
+        expect(saved).toEqual([]);
+        t.setThemeDeviceOnly(false);
+        expect(saved).toEqual(['system']);
     });
 });

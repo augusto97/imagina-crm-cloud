@@ -27,3 +27,13 @@ export function readRecordStyle(settings: Record<string, unknown> | null | undef
     const parsed = recordStyleSchema.safeParse((settings ?? {}).record_layout_style);
     return parsed.success ? parsed.data : DEFAULT_RECORD_STYLE;
 }
+
+/**
+ * v0.1.529 — El estilo del portal del cliente (`settings.portal_layout_style`):
+ * los mismos cuatro, elegidos aparte de los de la ficha del equipo. La migración
+ * 0156 dejó en «Clásico» los portales que ya estaban abiertos.
+ */
+export function readPortalStyle(settings: Record<string, unknown> | null | undefined): RecordStyle {
+    const parsed = recordStyleSchema.safeParse((settings ?? {}).portal_layout_style);
+    return parsed.success ? parsed.data : DEFAULT_RECORD_STYLE;
+}

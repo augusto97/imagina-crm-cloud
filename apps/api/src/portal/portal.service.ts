@@ -32,6 +32,8 @@ import {
     managedFieldIds,
     readPortalConfig,
     readPortalLayoutV3,
+    readPortalStyle,
+    type RecordStyle,
     readPortalPaymentsConfig,
     readMirrorListMarker,
     sanitizePortalLayout,
@@ -164,6 +166,8 @@ interface PortalCtx {
     titleFieldId: number | null;
     layout: RecordLayoutV3;
     origin: 'saved' | 'legacy' | 'auto';
+    /** v0.1.529 — estilo con que se dibuja (`settings.portal_layout_style`). */
+    style: RecordStyle;
     editableIds: Set<number>;
     /** Campos del registro que le llegan al cliente. */
     visible: Set<number>;
@@ -1272,6 +1276,7 @@ export class PortalService implements OnModuleInit {
             titleFieldId,
             layout: resolved.layout,
             origin: resolved.origin,
+            style: readPortalStyle(list.settings as Record<string, unknown>),
             editableIds,
             visible,
             conversation: portalConversation(resolved.layout),
@@ -2541,6 +2546,7 @@ export class PortalService implements OnModuleInit {
                     template_page: templatePage,
                     layout: this.signLayoutImages(link.tenantId, ctx.layout),
                     layout_origin: ctx.origin,
+                    layout_style: ctx.style,
                     layout_data: null,
                     editable_field_ids: [...ctx.editableIds],
                     account_id: null,

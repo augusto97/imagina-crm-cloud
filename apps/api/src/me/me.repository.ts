@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, eq, ilike, inArray, isNull, ne, or } from 'drizzle-orm';
 import { memberDisplayName } from '../tenancy/member-names';
+import type { ThemeMode } from '@imagina-base/shared';
 import type { Db, Tx } from '../db/client';
 import { memberships, users } from '../db/schema';
 
@@ -78,6 +79,10 @@ export class MeRepository {
             .where(eq(users.id, userId))
             .limit(1);
         return row?.emailSignature ?? '';
+    }
+
+    async setTheme(db: Db, userId: number, theme: ThemeMode): Promise<void> {
+        await db.update(users).set({ theme, updatedAt: new Date() }).where(eq(users.id, userId));
     }
 
     async setSignature(db: Db, userId: number, signature: string): Promise<void> {

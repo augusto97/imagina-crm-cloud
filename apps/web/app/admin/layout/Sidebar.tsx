@@ -36,6 +36,7 @@ import {
     type FavoritesGrouping,
 } from '@/lib/favoriteSections';
 import { __ } from '@/lib/i18n';
+import { useCompanyModuleOff, useCompanyModulesOff } from '@/lib/companyModules';
 import { CAP, useCan } from '@/lib/permissions';
 import { usePersistedChoice } from '@/lib/usePersistedChoice';
 import { cn } from '@/lib/utils';
@@ -206,7 +207,8 @@ export function Sidebar(): JSX.Element {
     // elementos del riel puede usar cada persona lo dice `useSideNavContext`.
     const canManageLists = useCan(CAP.MANAGE_LISTS);
     // v0.1.521 — todas las automatizaciones de la empresa.
-    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
+    const automationsOff = useCompanyModuleOff('automations');
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations') && !automationsOff;
 
     // Header del panel según la sección del riel: nombre del workspace para
     // los árboles de contenido, título fijo para las navs Ajustes/Plataforma.
@@ -514,6 +516,7 @@ function SettingsPanelNav({
     const canManageTeams = useCan(CAP.MANAGE_TEAMS);
     const canManageForms = useCan(CAP.MANAGE_FORMS);
     const canUseApi = useCan(CAP.USE_API);
+    const moduleOff = useCompanyModulesOff();
     // v0.1.196 — Conectores no es admin-only: quien arma automatizaciones
     // necesita ver el inventario de conexiones para elegir una.
     const groups = settingsSectionGroups({
@@ -522,6 +525,8 @@ function SettingsPanelNav({
         canManageTeams,
         canManageForms,
         canUseApi,
+        moduleOff,
+        keep: requested,
     });
     const active = resolveSettingsSection(groups, requested);
     return (

@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { activeMembership, api as cloudApi, useSession } from '@/cloud/session';
 import { hydrateAdminBoot } from '@/cloud/adminBoot';
 import { useBranding, useFormatPending } from '@/hooks/useBranding';
+import { useThemeAccount } from '@/hooks/useThemeAccount';
 import { lazyWithReload } from '@/lib/lazyWithReload';
 import { LoginPage } from '@/cloud/pages/LoginPage';
 import { Button } from '@/components/ui/button';
@@ -144,6 +145,7 @@ function SessionGate(): JSX.Element {
     // Branding white-label del tenant: aplica `primary_color` a los tokens del
     // tema (una sola vez aquí; el Sidebar lee del mismo query cache).
     useBranding();
+    useThemeAccount(user);
     const formatPending = useFormatPending();
 
     const me = useQuery({ queryKey: ['me'], queryFn: () => cloudApi.me(), ...SESSION_QUERY_RETRY });

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
 import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import { loadFailed } from '@/lib/queryState';
@@ -75,6 +76,8 @@ function RecordSignaturesPanelInner({
     const templates = useDocumentTemplates(listId);
     const toast = useToast();
     const [asking, setAsking] = useState(false);
+    // v0.1.529 (ADR-S134) — sin el módulo no se piden firmas nuevas; las que hay se ven.
+    const signaturesOff = useCompanyModuleOff('signatures');
 
     if (isGuest || q.isLoading || loadFailed(q) || !q.data) return null;
     const items = q.data;
@@ -101,7 +104,7 @@ function RecordSignaturesPanelInner({
     ) : null;
 
     if (items.length === 0) {
-        if (!canEdit || !hasSources) return null;
+        if (!canEdit || !hasSources || signaturesOff) return null;
         return (
             <>
                 <button
@@ -126,7 +129,7 @@ function RecordSignaturesPanelInner({
                     <FileSignature className="imcrm-h-4 imcrm-w-4 imcrm-text-muted-foreground" />
                     {__('Firmas')}
                 </p>
-                {canEdit && (
+                {canEdit && !signaturesOff && (
                     <Button variant="ghost" size="sm" className="imcrm-h-7 imcrm-gap-1.5 imcrm-text-xs" onClick={() => setAsking(true)} data-testid="signature-ask">
                         <Send className="imcrm-h-3.5 imcrm-w-3.5" />
                         {__('Pedir firma')}

@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/toast';
 import { CloudApiError } from '@/lib/cloud/client';
 import { copyText } from '@/lib/copyText';
 import { useIsGuest } from '@/lib/guest';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { formatLongDate } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
@@ -23,9 +24,10 @@ import { RecordAction } from '@/admin/records/actions/RecordAction';
  */
 export function RecordEditLinkButton({ listId, recordId, compact = false }: { listId: number; recordId: number; compact?: boolean }): JSX.Element | null {
     const isGuest = useIsGuest();
-    const forms = useEditLinkForms(isGuest ? undefined : listId);
+    const formsOff = useCompanyModuleOff('forms');
+    const forms = useEditLinkForms(isGuest || formsOff ? undefined : listId);
     const [open, setOpen] = useState(false);
-    if (isGuest || !forms.data || forms.data.length === 0) return null;
+    if (isGuest || formsOff || !forms.data || forms.data.length === 0) return null;
     const label = __('Enlace para actualizar');
     return (
         <>

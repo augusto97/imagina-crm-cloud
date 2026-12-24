@@ -1,5 +1,6 @@
 import {
     Bell,
+    Blocks,
     Braces,
     CalendarCheck,
     Clock,
@@ -28,6 +29,7 @@ import {
     UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { CompanyModule } from '@imagina-base/shared';
 
 /**
  * Secciones de la página de Ajustes — ÚNICA fuente de verdad, compartida por
@@ -47,6 +49,7 @@ export type SettingsSectionId =
     | 'marca'
     | 'formato'
     | 'horario'
+    | 'modulos'
     | 'correo'
     | 'portal'
     | 'widgets'
@@ -76,6 +79,7 @@ const ITEMS: Record<SettingsSectionId, SettingsSectionItem> = {
     marca: { id: 'marca', label: 'Marca', icon: Palette, hint: 'Logo, colores, nombre y dominio propio' },
     formato: { id: 'formato', label: 'Formato regional', icon: Globe, hint: 'Números, fechas y zona horaria' },
     horario: { id: 'horario', label: 'Horario laboral', icon: Clock, hint: 'Qué días y a qué horas trabaja la empresa, y sus festivos' },
+    modulos: { id: 'modulos', label: 'Módulos', icon: Blocks, hint: 'Qué partes de la app usa tu empresa: lo que apagas deja de verse' },
     miembros: { id: 'miembros', label: 'Miembros', icon: Users, hint: 'Invitar a tu equipo y elegir su rol' },
     equipos: { id: 'equipos', label: 'Equipos', icon: UsersRound, hint: 'Grupos como Ventas o Soporte' },
     roles: { id: 'roles', label: 'Roles', icon: KeyRound, hint: 'Qué puede hacer cada rol' },
@@ -101,6 +105,17 @@ const ITEMS: Record<SettingsSectionId, SettingsSectionItem> = {
 };
 
 /**
+ * v0.1.529 (ADR-S134) — De qué módulo es cada sección: se esconde cuando la
+ * empresa apagó TODOS los suyos («Portal y formularios» sirve a los dos).
+ */
+const SECTION_MODULES: Partial<Record<SettingsSectionId, readonly CompanyModule[]>> = {
+    portal: ['portal', 'forms'],
+    widgets: ['widgets'],
+    asistente: ['ai'],
+    calendario: ['booking'],
+};
+
+/**
  * v0.1.342 — Secciones agrupadas por TEMA (antes «Empresa» era una lista
  * plana de 15 cosas): la empresa, las personas, las conexiones, los
  * clientes, el mantenimiento y tu cuenta. El gate de cada sección es el de
@@ -113,6 +128,8 @@ export function settingsSectionGroups({
     canManageForms = false,
     canUseApi = false,
     isGuest = false,
+    moduleOff,
+    keep = null,
 }: {
     isAdmin: boolean;
     /** v0.1.196 — Conectores: quien arma automatizaciones ve el inventario. */
@@ -125,9 +142,17 @@ export function settingsSectionGroups({
     canUseApi?: boolean;
     /** C3 — un invitado de afuera sólo ve SU cuenta. */
     isGuest?: boolean;
+    /** v0.1.529 — ¿la empresa apagó este módulo? (`useCompanyModulesOff`). */
+    moduleOff?: (module: CompanyModule) => boolean;
+    /** La sección pedida por la dirección: un enlace directo abre aunque su módulo esté apagado. */
+    keep?: string | null;
 }): SettingsSectionGroup[] {
+    const unused = (id: SettingsSectionId): boolean => {
+        const mods = SECTION_MODULES[id];
+        return moduleOff !== undefined && id !== keep && mods !== undefined && mods.every(moduleOff);
+    };
     const pick = (...ids: Array<SettingsSectionId | false>): SettingsSectionItem[] =>
-        ids.filter((id): id is SettingsSectionId => id !== false).map((id) => ITEMS[id]);
+        ids.filter((id): id is SettingsSectionId => id !== false && !unused(id)).map((id) => ITEMS[id]);
     if (isGuest) {
         return [{ label: 'Cuenta', items: pick('seguridad', 'avisos', 'datos', 'apariencia') }];
     }
@@ -136,7 +161,7 @@ export function settingsSectionGroups({
         // "Plan y uso" le quedaba en blanco (403).
         // v0.1.467 (E8) — el horario laboral lo ve todo el equipo (lo usan las
         // esperas de las automatizaciones); cambiarlo es del admin.
-        { label: 'Empresa', items: pick(isAdmin && 'plan', isAdmin && 'suscripcion', isAdmin && 'marca', isAdmin && 'formato', 'horario') },
+        { label: 'Empresa', items: pick(isAdmin && 'plan', isAdmin && 'suscripcion', isAdmin && 'marca', isAdmin && 'formato', 'horario', isAdmin && 'modulos') },
         {
             label: 'Personas',
             // C1 — equipos: el admin o quien los gestiona. C2 — roles propios.

@@ -88,24 +88,24 @@ export default [
         steps: [
             {
                 go: '/settings?s=apariencia',
-                wait: 'button[aria-pressed]:has-text("Oscuro")',
-                caption: 'En Ajustes → Apariencia eliges cómo se ve la app en este dispositivo.',
+                wait: '[data-theme-option="dark"]',
+                caption: 'En Ajustes → Apariencia eliges cómo se ve la app en todos tus dispositivos.',
             },
             {
-                click: 'button[aria-pressed]:has-text("Oscuro")',
+                click: '[data-theme-option="dark"]',
                 caption: 'Toca «Oscuro».',
             },
             {
-                shot: 'button[aria-pressed]:has-text("Oscuro")',
+                shot: '[data-theme-option="dark"]',
                 caption: 'Superficies oscuras y menos brillo, con los colores de tu empresa ajustados para leerse bien.',
             },
             {
-                click: 'button[aria-pressed]:has-text("Claro")',
+                click: '[data-theme-option="light"]',
                 caption: 'Para volver, toca «Claro».',
             },
             {
-                shot: 'button[aria-pressed]:has-text("Seguir al sistema")',
-                caption: 'Con «Seguir al sistema» la app cambia sola cuando tu dispositivo pasa a modo oscuro.',
+                shot: '[data-theme-option="system"]',
+                caption: 'Con «Automático» la app cambia sola cuando tu dispositivo pasa a modo oscuro.',
             },
         ],
     },

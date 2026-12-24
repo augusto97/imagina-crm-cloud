@@ -212,7 +212,7 @@ function ExecutiveHeader({ header, title, titleText, subtitle, chips, statusSinc
                             {title('')}
                             {ctx.mode !== 'portal' && <IdBadge />}
                         </div>
-                        <SubtitleLine fields={subtitle} lead={ctx.list.name} className="imcrm-text-[13px] imcrm-text-muted-foreground" />
+                        <SubtitleLine fields={subtitle} lead={ctx.mode === 'portal' ? undefined : ctx.list.name} className="imcrm-text-[13px] imcrm-text-muted-foreground" />
                     </div>
                     {header.show_meta !== false && <HeaderMeta statusSince={statusSince} />}
                 </div>
@@ -317,8 +317,10 @@ function HeroFigure({ field }: { field: FieldEntity }): JSX.Element {
 }
 
 /** La lista (y el #) arriba del título: dónde está uno. */
-function Crumb({ onDark = false }: { onDark?: boolean }): JSX.Element {
+function Crumb({ onDark = false }: { onDark?: boolean }): JSX.Element | null {
     const ctx = useLayoutCtx();
+    // El nombre de la lista es interno («Clientes», «Morosos»): al cliente no se le muestra.
+    if (ctx.mode === 'portal') return null;
     const color = (ctx.list as { color?: string | null }).color ?? ctx.theme.accent;
     return (
         <span
@@ -327,7 +329,7 @@ function Crumb({ onDark = false }: { onDark?: boolean }): JSX.Element {
         >
             <span className="imcrm-h-2 imcrm-w-2 imcrm-shrink-0 imcrm-rounded-full" style={{ background: onDark ? 'rgba(255,255,255,.75)' : color }} aria-hidden />
             <span className="imcrm-truncate">{ctx.list.name}</span>
-            {ctx.mode !== 'portal' && <span className="imcrm-shrink-0 imcrm-tabular-nums">· #{ctx.record.id}</span>}
+            <span className="imcrm-shrink-0 imcrm-tabular-nums">· #{ctx.record.id}</span>
         </span>
     );
 }

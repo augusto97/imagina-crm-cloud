@@ -166,7 +166,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
     <DropdownMenuPrimitive.SubTrigger
         ref={ref}
         className={cn(
-            'imcrm-flex imcrm-cursor-pointer imcrm-select-none imcrm-items-center imcrm-justify-between imcrm-gap-2 imcrm-rounded imcrm-px-2 imcrm-py-1.5 imcrm-text-sm imcrm-outline-none',
+            'imcrm-flex imcrm-cursor-pointer imcrm-select-none imcrm-items-center imcrm-gap-2 imcrm-rounded imcrm-px-2 imcrm-py-1.5 imcrm-text-sm imcrm-outline-none',
             'focus:imcrm-bg-accent focus:imcrm-text-accent-foreground',
             'data-[state=open]:imcrm-bg-accent',
             className,
@@ -174,7 +174,7 @@ export const DropdownMenuSubTrigger = React.forwardRef<
         {...props}
     >
         {children}
-        <span aria-hidden className="imcrm-ml-2 imcrm-text-muted-foreground">›</span>
+        <span aria-hidden className="imcrm-ml-auto imcrm-pl-2 imcrm-text-muted-foreground">›</span>
     </DropdownMenuPrimitive.SubTrigger>
 ));
 DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayName;

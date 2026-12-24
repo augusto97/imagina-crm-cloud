@@ -1,5 +1,7 @@
 import { BookmarkPlus, ToggleRight, CalendarClock, ClipboardCheck, ClipboardList, Columns3, FileText, Globe2, Inbox, Paintbrush, Settings2, ShieldCheck, ShoppingBag, Timer, type LucideIcon } from 'lucide-react';
 
+import type { CompanyModule } from '@imagina-base/shared';
+
 import { __ } from '@/lib/i18n';
 
 /**
@@ -211,6 +213,24 @@ const IDS = new Set<string>(LIST_SETTINGS_SECTIONS.map((s) => s.id));
 /** `?s=` → sección válida. Cualquier valor desconocido cae en "campos". */
 export function resolveListSettingsSection(raw: string | null): ListSettingsSectionId {
     return raw !== null && IDS.has(raw) ? (raw as ListSettingsSectionId) : 'campos';
+}
+
+/**
+ * v0.1.529 (ADR-S134) — De qué módulo de la empresa es cada sección. «Compartir»
+ * no está: además del portal tiene la página pública.
+ */
+const SECTION_MODULE: Partial<Record<ListSettingsSectionId, CompanyModule>> = {
+    documentos: 'documents',
+    formularios: 'forms',
+    agenda: 'booking',
+    tienda: 'shop',
+    aprobaciones: 'approvals',
+    correo: 'helpdesk',
+    sla: 'helpdesk',
+};
+
+export function listSectionModule(id: ListSettingsSectionId): CompanyModule | null {
+    return SECTION_MODULE[id] ?? null;
 }
 
 /** Sección por id, con fallback seguro (evita el índice opcional). */

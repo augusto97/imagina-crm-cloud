@@ -10,6 +10,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { __, sprintf } from '@/lib/i18n';
 import { currentAppName } from '@/lib/pwa/appMeta';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 
 import { BlockView, headingId, type BlockCtx } from './blocks/BlockView';
 import { LEARN_GROUPS, fold, type LearnArticle, type LearnArticleMeta, type LearnModuleMeta } from './content/types';
@@ -608,7 +609,7 @@ function OnThisPage({ headings }: { headings: string[] }): JSX.Element {
                         href={`#${id}`}
                         onClick={(e) => {
                             e.preventDefault();
-                            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            document.getElementById(id)?.scrollIntoView({ behavior: smoothScroll(), block: 'start' });
                         }}
                         className={cn(
                             'imcrm-border-l-2 imcrm-py-1 imcrm-pl-3 imcrm-text-[13px] imcrm-leading-snug hover:imcrm-text-foreground',

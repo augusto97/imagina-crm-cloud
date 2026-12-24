@@ -5,6 +5,7 @@ import type { ListSuggestion, ListSuggestionMode, ListSuggestionsResponse } from
 
 import { ProposalPreview } from '@/admin/assistant/ProposalCard';
 import { ideasThatFit } from '@/admin/ideas/IdeasForList';
+import { visibleIdeas } from '@/admin/ideas/modules';
 import { ToneSquare } from '@/admin/learn/LearnIcon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,12 +20,13 @@ import {
     useUpdateListSuggestionsSettings,
 } from '@/hooks/useListSuggestions';
 import { formatDate } from '@/lib/tenantFormat';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 
-import { CATEGORY_LOOK, aiStageText, ideaSuggestions, splitSuggestions } from './suggestionsModel';
+import { CATEGORY_LOOK, aiStageText, ideaSuggestions, splitSuggestions, usefulSuggestions } from './suggestionsModel';
 
 interface Props {
     open: boolean;
@@ -50,12 +52,13 @@ export function ListSuggestionsSheet({ open, onOpenChange, list, fields }: Props
     const q = useListSuggestions(list.id, open);
     const canAuto = useCan(CAP.MANAGE_AUTOMATIONS);
     const data = q.data;
+    const moduleOff = useCompanyModulesOff();
     const ideas = useMemo(() => {
         if (!canAuto || !data?.enabled) return [];
-        const fit = ideasThatFit(list, fields).filter((i) => i.plan.kind === 'automations');
+        const fit = visibleIdeas(ideasThatFit(list, fields), moduleOff).filter((i) => i.plan.kind === 'automations');
         return ideaSuggestions(fit, list.slug, data.marks ?? {});
-    }, [canAuto, data?.enabled, data?.marks, list, fields]);
-    const split = useMemo(() => (data ? splitSuggestions(data, ideas) : null), [data, ideas]);
+    }, [canAuto, data?.enabled, data?.marks, list, fields, moduleOff]);
+    const split = useMemo(() => (data ? splitSuggestions({ suggestions: usefulSuggestions(data.suggestions, moduleOff) }, ideas) : null), [data, ideas, moduleOff]);
 
     return (
         <Sheet open={open} onOpenChange={onOpenChange}>

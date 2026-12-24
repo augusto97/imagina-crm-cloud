@@ -39,7 +39,7 @@ export const articles: LearnArticle[] = [
                     {
                         name: 'Modo claro / Modo oscuro',
                         what: 'Cambia el aspecto de la app al instante.',
-                        tip: 'Es por dispositivo: puedes tener el computador en claro y el celular en oscuro.',
+                        tip: 'Se guarda en tu cuenta y vale en todos tus dispositivos. Si quieres uno distinto, enciende **Sólo en este dispositivo** en Ajustes → Apariencia.',
                     },
                     {
                         name: 'Instalar la app',
@@ -63,14 +63,15 @@ export const articles: LearnArticle[] = [
                 t: 'steps',
                 items: [
                     'Abre **Ajustes → Apariencia** (o toca el sol/luna de la barra superior para cambiar rápido).',
-                    'Elige **Claro** (la interfaz de siempre), **Oscuro** (superficies oscuras, menos brillo) o **Seguir al sistema** (usa el modo de tu dispositivo y cambia solo si tu teléfono pasa a oscuro de noche).',
-                    'El cambio se aplica al instante y se recuerda en ese dispositivo.',
+                    'Elige **Claro** (la interfaz de siempre), **Oscuro** (superficies oscuras, menos brillo) o **Automático** (usa el modo de tu dispositivo y cambia solo si tu teléfono pasa a oscuro de noche).',
+                    'El cambio se aplica al instante y se guarda en tu cuenta: tus otros dispositivos lo toman la próxima vez que abras la app.',
+                    '¿El computador en claro y el celular en oscuro? En uno de los dos marca **Sólo en este dispositivo** y elige el suyo.',
                 ],
             },
             {
                 t: 'demo',
                 key: 'cuenta-apariencia',
-                caption: 'Ajustes → Apariencia: elegir entre claro, oscuro o el del sistema.',
+                caption: 'Ajustes → Apariencia: elegir entre Claro, Oscuro o Automático.',
                 fallback: 'cuenta-menu',
             },
             {
@@ -104,7 +105,7 @@ export const articles: LearnArticle[] = [
             {
                 t: 'example',
                 title: 'Ejemplo: un asesor que trabaja con dos empresas',
-                md: 'Camilo es asesor contable de Café Aurora y de Ferretería El Sol. Entra una sola vez, con un solo correo y una sola contraseña. En el menú de su avatar, en **Empresa**, cambia de una a otra: cada una tiene sus listas, su campana y sus avisos. Prefiere el modo oscuro en el portátil y el claro en el celular, y la app recuerda cada uno.',
+                md: 'Camilo es asesor contable de Café Aurora y de Ferretería El Sol. Entra una sola vez, con un solo correo y una sola contraseña. En el menú de su avatar, en **Empresa**, cambia de una a otra: cada una tiene sus listas, su campana y sus avisos. Usa el modo oscuro en todos sus dispositivos, menos en el celular: ahí marcó **Sólo en este dispositivo** y lo tiene en claro.',
             },
             {
                 t: 'actions',

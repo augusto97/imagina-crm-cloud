@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_RECORD_STYLE, RECORD_STYLES, readRecordStyle } from './record-style';
+import { DEFAULT_RECORD_STYLE, RECORD_STYLES, readPortalStyle, readRecordStyle } from './record-style';
 
 describe('readRecordStyle', () => {
     it('devuelve el estilo guardado si es válido', () => {
@@ -18,5 +18,14 @@ describe('readRecordStyle', () => {
 
     it('un diseño guardado sin estilo también usa Limpia (la migración 0148 fijó Clásico en los viejos)', () => {
         expect(readRecordStyle({ record_layout: 'crm', record_layout_v3: { v: 3 } })).toBe('clean');
+    });
+});
+
+describe('readPortalStyle', () => {
+    it('es independiente del de la ficha del equipo y cae en el de fábrica', () => {
+        expect(readPortalStyle({ record_layout_style: 'executive', portal_layout_style: 'spotlight' })).toBe('spotlight');
+        expect(readPortalStyle({ record_layout_style: 'executive' })).toBe(DEFAULT_RECORD_STYLE);
+        expect(readPortalStyle({ portal_layout_style: 'neon' })).toBe(DEFAULT_RECORD_STYLE);
+        expect(readPortalStyle(null)).toBe(DEFAULT_RECORD_STYLE);
     });
 });

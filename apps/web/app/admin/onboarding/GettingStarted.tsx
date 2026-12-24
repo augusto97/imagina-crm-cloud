@@ -12,6 +12,7 @@ import { assistantPanel } from '@/admin/assistant/assistantPanelStore';
 import { help, registerHelpHandlers, useHasTour } from '@/admin/help/helpBus';
 import { onboardingKeys, useDeleteSamples, useOnboardingAiStatus, useOnboardingStatus, useUpdateOnboardingPrefs } from '@/hooks/useOnboarding';
 import { useIsGuest } from '@/lib/guest';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __, _n, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { currentAppName } from '@/lib/pwa/appMeta';
@@ -41,7 +42,14 @@ const CELEBRATE_MS = 6000;
 export function GettingStarted({ onCreateList }: { onCreateList: () => void }): JSX.Element | null {
     const isGuest = useIsGuest();
     const status = useOnboardingStatus(!isGuest);
-    const data = status.data;
+    // v0.1.529 (ADR-S134) — los primeros pasos no mandan a algo que la empresa no usa.
+    const moduleOff = useCompanyModulesOff();
+    const data = useMemo(() => {
+        const d = status.data;
+        if (!d) return d;
+        const steps = d.steps.filter((s) => !(s.id === 'automation' && moduleOff('automations')) && !(s.id === 'assistant' && moduleOff('ai')));
+        return steps.length === d.steps.length ? d : { ...d, steps };
+    }, [status.data, moduleOff]);
     const prefs = useUpdateOnboardingPrefs();
     const qc = useQueryClient();
     const location = useLocation();

@@ -594,7 +594,7 @@ export const articles: LearnArticle[] = [
                 rows: [
                     { name: 'Claro', what: 'La interfaz de siempre.', tip: 'Para oficinas con mucha luz.' },
                     { name: 'Oscuro', what: 'Superficies oscuras, menos brillo.', tip: 'Cómodo de noche o si pasas muchas horas frente a la pantalla.' },
-                    { name: 'Seguir al sistema', what: 'Usa el modo de tu dispositivo y cambia solo cuando el sistema cambia.', tip: 'Ideal si tu teléfono pasa a oscuro al atardecer.' },
+                    { name: 'Automático', what: 'Usa el modo de tu dispositivo y cambia solo cuando el sistema cambia.', tip: 'Ideal si tu teléfono pasa a oscuro al atardecer.' },
                 ],
             },
             {

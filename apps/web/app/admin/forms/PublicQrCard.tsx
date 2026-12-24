@@ -4,6 +4,7 @@ import { Download, QrCode } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 
 import { qrTargetUrl } from './embedCode';
 
@@ -24,7 +25,7 @@ export function PublicQrCard({ url, name, kind, highlight }: { url: string; name
     const box = useRef<HTMLElement>(null);
     // v0.1.397 — Abierto desde «El código QR»: se trae a la vista y se marca.
     useEffect(() => {
-        if (highlight) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        if (highlight) box.current?.scrollIntoView({ block: 'nearest', behavior: smoothScroll() });
     }, [highlight]);
     const [ready, setReady] = useState(false);
     const target = qrTargetUrl(url);

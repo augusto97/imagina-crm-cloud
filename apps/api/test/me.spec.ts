@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { memberships, tenants, users } from '../src/db/schema';
 import { withTenant } from '../src/db/tenant-tx';
 import { MeRepository } from '../src/me/me.repository';
@@ -172,6 +173,20 @@ describe('MeService (Postgres real, RLS)', () => {
 
         it('404 si el usuario no existe', async () => {
             await expect(me.getUser(tenantId, 999999)).rejects.toBeInstanceOf(NotFoundException);
+        });
+    });
+
+    describe('tema de la app', () => {
+        it('nace sin elegir y se guarda en la cuenta, no en la empresa ni en otra persona', async () => {
+            const bob = await makeUser('Bob');
+            const ana = await makeUser('Ana');
+            const themeOf = async (id: number): Promise<unknown> => (await pg.db.select({ theme: users.theme }).from(users).where(eq(users.id, id)))[0]?.theme;
+            expect(await themeOf(bob.id)).toBeNull();
+            expect(await me.updateTheme(bob.id, 'dark')).toBe('dark');
+            expect(await themeOf(bob.id)).toBe('dark');
+            expect(await themeOf(ana.id)).toBeNull();
+            await me.updateTheme(bob.id, 'system');
+            expect(await themeOf(bob.id)).toBe('system');
         });
     });
 

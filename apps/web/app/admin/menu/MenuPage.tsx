@@ -46,6 +46,7 @@ import { useIsSuperadmin } from '@/hooks/usePlatform';
 import { useSideNav, useSideNavContext } from '@/hooks/useSideNav';
 import { useWhatsNewFeed } from '@/hooks/useWhatsNew';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { useIsAgencyAdmin } from '@/admin/agency/useAgency';
@@ -80,11 +81,14 @@ export function MenuPage(): JSX.Element | null {
     const canManageDashboards = useCan(CAP.MANAGE_DASHBOARDS);
     const canViewDashboards = useCan(CAP.VIEW_DASHBOARDS);
     const canAccessAdmin = useCan(CAP.ACCESS_ADMIN);
-    const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS);
-    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
+    const agentsOff = useCompanyModuleOff('agents');
+    const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS) && !agentsOff;
+    const automationsOff = useCompanyModuleOff('automations');
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations') && !automationsOff;
     const isAgencyAdmin = useIsAgencyAdmin();
     const canManageAutomations = useCan(CAP.MANAGE_AUTOMATIONS);
-    const canSeeDashboards = (canManageDashboards || (canAccessAdmin && canViewDashboards)) && moduleEnabled('dashboards');
+    const dashboardsOff = useCompanyModuleOff('dashboards');
+    const canSeeDashboards = (canManageDashboards || (canAccessAdmin && canViewDashboards)) && moduleEnabled('dashboards') && !dashboardsOff;
     const incidents = useIncidents('open', isAdmin || canManageAutomations);
     const openIncidents = incidents.data?.open ?? 0;
 

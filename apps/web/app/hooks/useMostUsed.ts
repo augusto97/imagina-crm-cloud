@@ -6,6 +6,7 @@ import { useSession } from '@/cloud/session';
 import { useDashboards } from '@/hooks/useDashboards';
 import { useLists } from '@/hooks/useLists';
 import { api } from '@/lib/api';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { useIsGuest } from '@/lib/guest';
 import { clearMostUsedQueue, flushMostUsed, resetShown, setMostUsedFlushListener, stableShown } from '@/lib/mostUsed';
 
@@ -82,6 +83,7 @@ export function useMostUsedItems(): { enabled: boolean; items: MostUsedItem[]; r
     const tenantId = useSession((s) => s.activeTenantId);
     const state = useMostUsedState();
     const lists = useLists();
+    const dashboardsOff = useCompanyModuleOff('dashboards');
     const dashboards = useDashboards();
     const dashboardsReady = dashboards.data !== undefined || dashboards.fetchStatus === 'idle';
     const ready = state.data !== undefined && lists.data !== undefined && dashboardsReady;
@@ -98,7 +100,7 @@ export function useMostUsedItems(): { enabled: boolean; items: MostUsedItem[]; r
                 if (l) resolved.set(key, { key, kind: 'list', id: l.id, label: l.name, href: `/lists/${l.slug}/records`, icon: l.icon ?? null, color: l.color ?? null });
             } else {
                 const d = byDash.get(ref.id);
-                if (!d) continue;
+                if (!d || dashboardsOff) continue;
                 const s = (d.settings ?? {}) as Record<string, unknown>;
                 resolved.set(key, {
                     key,
@@ -115,7 +117,7 @@ export function useMostUsedItems(): { enabled: boolean; items: MostUsedItem[]; r
             const it = resolved.get(k);
             return it ? [it] : [];
         });
-    }, [ready, tenantId, state.data, lists.data, dashboards.data]);
+    }, [ready, tenantId, state.data, lists.data, dashboards.data, dashboardsOff]);
 
     return { enabled: state.data?.enabled !== false, items, ready };
 }

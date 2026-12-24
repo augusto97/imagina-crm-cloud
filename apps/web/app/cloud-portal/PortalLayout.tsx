@@ -4,7 +4,7 @@ import { jsonbKeyForField, type PortalBoot, type RecordLayoutV3 } from '@imagina
 
 import { LayoutContext, type LayoutCtx } from '@/admin/records/layout/LayoutContext';
 import { PortalButtonsContext, type PortalButtonsValue } from '@/admin/records/buttons/ButtonFieldControl';
-import { layoutRootProps, resolveTheme } from '@/admin/records/layout/layoutTheme';
+import { layoutRootProps, resolveTheme, useLayoutFonts } from '@/admin/records/layout/layoutTheme';
 import { LayoutBody } from '@/admin/records/layout/RecordLayoutView';
 import { portalApi } from '@/cloud-portal/portalClient';
 import { WidgetDataOverrideContext, widgetErrorOf, type WidgetDataOverride } from '@/hooks/useDashboards';
@@ -60,7 +60,8 @@ export function PortalLayout({ boot, layout }: { boot: PortalBoot; layout: Recor
     const editable = useMemo(() => new Set(boot.editable_field_ids ?? []), [boot.editable_field_ids]);
     const save = usePortalAutosave(record);
     const data = boot.layout_data?.data;
-    const theme = resolveTheme(layout.theme);
+    const theme = resolveTheme(layout.theme, boot.layout_style);
+    useLayoutFonts(boot.layout_style);
 
     const override = useMemo<WidgetDataOverride>(
         () => ({

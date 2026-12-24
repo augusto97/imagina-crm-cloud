@@ -17,6 +17,7 @@ import { useSession } from '@/cloud/session';
 import { useMobileNavContext } from '@/hooks/useMobileNav';
 import { api } from '@/lib/api';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { useIsGuest } from '@/lib/guest';
 import { CAP, useCan } from '@/lib/permissions';
 
@@ -82,7 +83,8 @@ export function useSideNav(): { nav: EffectiveSideNav; state: SideNavState; load
 export function useSideNavContext(opts: { lists?: boolean; dashboards?: boolean } = {}): SideNavContext {
     const base = useMobileNavContext(opts);
     const isAgencyAdmin = useIsAgencyAdmin();
-    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
+    const automationsOff = useCompanyModuleOff('automations');
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations') && !automationsOff;
     const available = useCallback(
         (section: SideNavSection): boolean => {
             if (section === 'agency') return isAgencyAdmin;
@@ -116,6 +118,8 @@ export function useSaveSideNav(level: SideNavLevel, onError?: () => void): (conf
             if (timer.current !== null) window.clearTimeout(timer.current);
             timer.current = window.setTimeout(() => {
                 timer.current = null;
+                // Se cambió de empresa en el medio: el pedido iría a la otra.
+                if (useSession.getState().activeTenantId !== tenantId) return;
                 const path = level === 'team' ? '/me/side-nav/team' : '/me/side-nav';
                 const value = pending.current;
                 void (value === null ? api.delete<SideNavState>(path) : api.put<SideNavState>(path, value))

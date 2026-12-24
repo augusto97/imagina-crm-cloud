@@ -22,6 +22,7 @@ import {
     sideNavConfigSchema,
     recordMostUsedVisitsSchema,
     updateEmailSignatureSchema,
+    updateThemeSchema,
     updateFavoritesSchema,
     updateGuideProgressSchema,
     updateMostUsedSchema,
@@ -40,6 +41,8 @@ import {
     type MostUsedState,
     type RecordMostUsedVisitsInput,
     type UpdateEmailSignatureInput,
+    type ThemeMode,
+    type UpdateThemeInput,
     type UpdateFavoritesInput,
     type UpdateGuideProgressInput,
     type UpdateMostUsedInput,
@@ -344,6 +347,14 @@ export class MeController {
     ): Promise<void> {
         assertAccountWideSession(req);
         await this.account.deleteAccount(req.authUserId!, input.password);
+    }
+
+    /** v0.1.529 — tema de la app. El operador que mira como esta persona no se lo cambia. */
+    @Put('theme')
+    @UseGuards(SessionGuard)
+    async updateTheme(@Req() req: FastifyRequest, @Body(new ZodValidationPipe(updateThemeSchema)) input: UpdateThemeInput): Promise<{ theme: ThemeMode }> {
+        if (req.impersonatedBy !== undefined) return { theme: input.theme };
+        return { theme: await this.me.updateTheme(req.authUserId!, input.theme) };
     }
 
     @Get('email-signature')

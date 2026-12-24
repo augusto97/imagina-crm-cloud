@@ -37,6 +37,7 @@ import {
 } from '@imagina-base/shared/src/schemas/form-logic';
 import { sendIdKeeper } from '@imagina-base/shared/src/schemas/send-id';
 import { attributionFromSearch, cleanAttribution, type AttributionData, type ImaginaConversionEvent, type PublicDirectTags } from '@imagina-base/shared/src/schemas/conversion-logic';
+import { smoothScroll } from '../lib/motion';
 
 type FieldItem = PublicFormFieldItem;
 type ImageItem = Extract<PublicFormItem, { type: 'image' }>;
@@ -2362,7 +2363,7 @@ function goToPage(idx: number, focus = true): void {
     if (focus) {
         const target = stepsLabel?.parentElement?.parentElement ?? root;
         try {
-            target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            target?.scrollIntoView({ behavior: smoothScroll(), block: 'start' });
         } catch {
             target?.scrollIntoView();
         }
@@ -2443,7 +2444,7 @@ function chatReveal(typing: boolean): void {
     const finish = (): void => {
         box?.classList.remove('ib-chat-typing');
         try {
-            window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+            window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smoothScroll() });
         } catch {
             window.scrollTo(0, document.documentElement.scrollHeight);
         }
@@ -3093,7 +3094,7 @@ function reportHeight(): void {
 function focusFirstError(): void {
     const first = root?.querySelector<HTMLElement>('.ib-item.ib-invalid');
     if (!first) return;
-    first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    first.scrollIntoView({ behavior: smoothScroll(), block: 'center' });
     first.querySelector<HTMLElement>('input,select,textarea,button')?.focus({ preventScroll: true });
 }
 

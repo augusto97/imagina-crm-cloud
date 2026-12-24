@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils';
  * El mismo botón de la barra superior. Los editores a pantalla completa
  * (correos, documentos, ficha y portal) tapan esa barra, así que cada uno lo
  * monta en su propia cabecera: si no, para ver el editor en el otro modo había
- * que salir, cambiarlo y volver a entrar. La preferencia es por navegador; el
- * tri-estado (con "Seguir al sistema") vive en Ajustes → Apariencia.
+ * que salir, cambiarlo y volver a entrar. Se guarda en la cuenta (v0.1.529);
+ * las tres opciones (con «Automático») viven en Ajustes → Apariencia.
  */
 export function ThemeToggle({ className, compact }: { className?: string; compact?: boolean }): JSX.Element {
     const theme = useTheme();

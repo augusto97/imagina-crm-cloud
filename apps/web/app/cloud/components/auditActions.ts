@@ -257,4 +257,5 @@ export const AUDIT_ACTIONS: Record<string, { text: string; danger?: boolean; out
     'gantt.baseline_delete': { text: 'borró la línea base de la vista', danger: true },
     'workspace.mobile_nav_change': { text: 'cambió la barra de abajo del celular de todo el equipo', noLabel: true },
     'workspace.side_nav_change': { text: 'cambió el menú lateral de la empresa', noLabel: true },
+    'workspace.modules_change': { text: 'cambió qué módulos usa la empresa', noLabel: true },
 };

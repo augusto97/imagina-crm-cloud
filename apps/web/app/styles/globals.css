@@ -560,13 +560,21 @@
      * visual de hover/focus). Cumple WCAG 2.3.3 (Animation from Interactions).
      */
     @media (prefers-reduced-motion: reduce) {
-        :where(#root, #imcrm-root) *,
-        :where(#root, #imcrm-root) *::before,
-        :where(#root, #imcrm-root) *::after {
+        /* v0.1.529 — También lo que vive fuera de la raíz: ventanas, menús, avisos. */
+        :where(body) *,
+        :where(body) *::before,
+        :where(body) *::after {
+            animation-delay: 0s !important;
             animation-duration: 0.01ms !important;
             animation-iteration-count: 1 !important;
+            transition-delay: 0s !important;
             transition-duration: 0.01ms !important;
             scroll-behavior: auto !important;
+        }
+        /* «Cargando» sí gira (lento): quieto parecería que la app se colgó. */
+        :where(body) .imcrm-animate-spin {
+            animation-duration: 1.8s !important;
+            animation-iteration-count: infinite !important;
         }
     }
 

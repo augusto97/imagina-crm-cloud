@@ -13,6 +13,7 @@ import { usePublicList } from '@/hooks/usePublicList';
 import { confirmUnsavedChanges } from '@/hooks/useUnsavedChangesGuard';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { CAP, useCan } from '@/lib/permissions';
 import { loadFailed } from '@/lib/queryState';
 
@@ -39,6 +40,7 @@ import { SettingsNav, type SettingsNavItem } from '../builder/BuilderShell';
 import { IconSquare } from './FolderBadge';
 import {
     groupedListSettingsSections,
+    listSectionModule,
     listSettingsSection,
     resolveListSettingsSection,
     type ListSettingsSectionId,
@@ -85,6 +87,7 @@ export function ListBuilderPage(): JSX.Element {
     const canManageLists = useCan(CAP.MANAGE_LISTS);
     // D2 — una lista que mantiene una tienda no tiene mesa de ayuda (sus registros los crea la tienda).
     const storeManaged = readMirrorListMarker(list.data?.settings) !== null;
+    const moduleOff = useCompanyModulesOff();
     const allowed = (id: string): boolean =>
         (id !== 'formularios' || canForms) &&
         (id !== 'documentos' || canDocs) &&
@@ -140,7 +143,12 @@ export function ListBuilderPage(): JSX.Element {
     }
 
     const data = list.data;
-    const groups = groupedListSettingsSections(allowed);
+    // v0.1.529 (ADR-S134) — lo que la empresa no usa no se ofrece; un enlace
+    // directo a esa sección la abre igual (y la muestra en el menú).
+    const groups = groupedListSettingsSections((id) => {
+        const mod = listSectionModule(id);
+        return allowed(id) && (id === active || mod === null || !moduleOff(mod));
+    });
     const base = `/lists/${data.slug}/edit`;
 
     const breadcrumb = (

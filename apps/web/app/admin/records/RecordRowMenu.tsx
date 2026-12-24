@@ -18,6 +18,7 @@ import {
     Trash2,
     Undo2,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 import { useConfirm } from '@/components/ui/confirm-dialog';
 import {
@@ -73,6 +74,31 @@ interface RecordRowMenuProps {
 /** El atajo a la derecha de un ítem del menú. */
 function Shortcut({ children }: { children: string }): JSX.Element {
     return <span className="imcrm-ml-auto imcrm-pl-6 imcrm-text-[11px] imcrm-tabular-nums imcrm-text-muted-foreground">{children}</span>;
+}
+
+/** Botón de la franja de arriba (cortar, copiar…): ícono con su nombre corto. */
+function Tool({
+    icon: Icon,
+    label,
+    title,
+    shortcut,
+    onSelect,
+    disabled,
+}: {
+    icon: LucideIcon;
+    label: string;
+    title?: string;
+    shortcut: string;
+    onSelect: () => void;
+    disabled?: boolean;
+}): JSX.Element {
+    const full = `${title ?? label} (${shortcut})`;
+    return (
+        <DropdownMenuItem onSelect={onSelect} disabled={disabled} title={full} aria-label={title ?? label} className="imcrm-flex-col imcrm-justify-center imcrm-gap-1 imcrm-px-1 imcrm-py-2">
+            <Icon className="imcrm-h-4 imcrm-w-4" aria-hidden />
+            <span className="imcrm-text-[11px] imcrm-leading-none imcrm-text-muted-foreground">{label}</span>
+        </DropdownMenuItem>
+    );
 }
 
 /**
@@ -230,6 +256,13 @@ export function RecordRowMenu({
                 {target.cell && cellActions && (
                     <>
                         <DropdownMenuLabel className="imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground">{cellActions.summary}</DropdownMenuLabel>
+                        {/* v0.1.529 — lo de siempre, arriba y de un vistazo; el resto del menú queda corto. */}
+                        <div className="imcrm-grid imcrm-grid-cols-4 imcrm-gap-0.5 imcrm-pb-0.5" data-testid="imcrm-row-menu-tools">
+                            <Tool icon={Scissors} label={__('Cortar')} shortcut={shortcutLabel('X')} onSelect={cellActions.cut} disabled={!cellActions.canEdit} />
+                            <Tool icon={Copy} label={__('Copiar')} shortcut={shortcutLabel('C')} onSelect={cellActions.copy} />
+                            <Tool icon={ClipboardPaste} label={__('Pegar')} shortcut={shortcutLabel('V')} onSelect={cellActions.paste} disabled={!cellActions.canEdit && !canCreate} />
+                            <Tool icon={Eraser} label={__('Borrar')} title={__('Borrar contenido')} shortcut={__('Supr')} onSelect={cellActions.clear} disabled={!cellActions.canEdit} />
+                        </div>
                         {cellActions.editable && (
                             <DropdownMenuItem onSelect={cellActions.edit}>
                                 <PencilLine className="imcrm-h-3.5 imcrm-w-3.5" />
@@ -237,26 +270,6 @@ export function RecordRowMenu({
                                 <Shortcut>Enter</Shortcut>
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuItem onSelect={cellActions.cut} disabled={!cellActions.canEdit}>
-                            <Scissors className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Cortar')}
-                            <Shortcut>{shortcutLabel('X')}</Shortcut>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={cellActions.copy}>
-                            <Copy className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Copiar')}
-                            <Shortcut>{shortcutLabel('C')}</Shortcut>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={cellActions.paste} disabled={!cellActions.canEdit && !canCreate}>
-                            <ClipboardPaste className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Pegar')}
-                            <Shortcut>{shortcutLabel('V')}</Shortcut>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={cellActions.clear} disabled={!cellActions.canEdit}>
-                            <Eraser className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Borrar contenido')}
-                            <Shortcut>{__('Supr')}</Shortcut>
-                        </DropdownMenuItem>
                         {cellActions.multiRow && (
                             <DropdownMenuItem onSelect={cellActions.fillDown} disabled={!cellActions.canEdit}>
                                 <ArrowDownToLine className="imcrm-h-3.5 imcrm-w-3.5" />
@@ -264,17 +277,20 @@ export function RecordRowMenu({
                                 <Shortcut>{shortcutLabel('D')}</Shortcut>
                             </DropdownMenuItem>
                         )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={cellActions.undo} disabled={!cellActions.canUndo}>
-                            <Undo2 className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Deshacer')}
-                            <Shortcut>{shortcutLabel('Z')}</Shortcut>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onSelect={cellActions.redo} disabled={!cellActions.canRedo}>
-                            <Redo2 className="imcrm-h-3.5 imcrm-w-3.5" />
-                            {__('Rehacer')}
-                            <Shortcut>{shortcutLabel('Y')}</Shortcut>
-                        </DropdownMenuItem>
+                        {cellActions.canUndo && (
+                            <DropdownMenuItem onSelect={cellActions.undo}>
+                                <Undo2 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                {__('Deshacer')}
+                                <Shortcut>{shortcutLabel('Z')}</Shortcut>
+                            </DropdownMenuItem>
+                        )}
+                        {cellActions.canRedo && (
+                            <DropdownMenuItem onSelect={cellActions.redo}>
+                                <Redo2 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                {__('Rehacer')}
+                                <Shortcut>{shortcutLabel('Y')}</Shortcut>
+                            </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel className="imcrm-text-xs imcrm-font-medium imcrm-text-muted-foreground">{__('Registro')}</DropdownMenuLabel>
                     </>

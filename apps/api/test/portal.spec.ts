@@ -980,16 +980,19 @@ describe('PortalService (Postgres + Redis reales)', () => {
             // Sin listas habilitadas: sus datos y nada de otras listas.
             const before = await portal.me(actor(uid));
             expect(before.layout_origin).toBe('auto');
+            expect(before.layout_style).toBe('clean');
             expect(layoutBlocks(before.layout!).some((b) => b.type === 'related' || b.type === 'chart')).toBe(false);
             expect(portalEditableFieldIdsOf(before)).toEqual([]);
 
             const cuotas = await listsService.get(tenantId, 'cuotas');
             const socios = await listsService.get(tenantId, 'socios');
             await listsService.update(tenantId, 'socios', {
-                settings: { ...socios.settings, portal: { enabled: true, related_lists: [cuotas.id] } },
+                settings: { ...socios.settings, portal: { enabled: true, related_lists: [cuotas.id] }, portal_layout_style: 'spotlight' },
             });
             const boot = await portal.me(actor(uid));
             expect(boot.layout_origin).toBe('auto');
+            // v0.1.529 — el estilo del portal es suyo, no el de la ficha del equipo.
+            expect(boot.layout_style).toBe('spotlight');
             const related = layoutBlocks(boot.layout!).find((b) => b.type === 'related')!;
             expect((related.config as { source: unknown }).source).toEqual({ kind: 'related', field_id: relId, direction: 'reverse' });
             const data = (boot.layout_data!.data as Record<string, { rows: Array<{ data: Record<string, unknown> }>; fields: Array<{ id: number }> }>)[related.id]!;

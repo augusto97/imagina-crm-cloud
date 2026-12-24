@@ -67,6 +67,10 @@ export const resetPasswordSchema = z.object({
 });
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 
+/** v0.1.529 — Tema de la app: claro, oscuro o el del dispositivo. */
+export const themeModeSchema = z.enum(['light', 'dark', 'system']);
+export type ThemeMode = z.infer<typeof themeModeSchema>;
+
 export const sessionUserSchema = z.object({
     id: idSchema,
     email: emailSchema,
@@ -80,6 +84,8 @@ export const sessionUserSchema = z.object({
     email_verified: z.boolean().default(true),
     /** v0.1.120 — el segundo factor (TOTP) está activo en esta cuenta. */
     two_factor_enabled: z.boolean().default(false),
+    /** v0.1.529 — el tema que eligió para todos sus dispositivos (`null` = no eligió). */
+    theme: themeModeSchema.nullable().optional(),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 
@@ -98,6 +104,8 @@ export const membershipSummarySchema = z.object({
      */
     access: tenantAccessSchema.optional(),
     disabled_modules: z.array(z.string()).optional(),
+    /** v0.1.529 (ADR-S134) — los módulos que la empresa eligió no ver (orden, no permiso). */
+    modules_off: z.array(z.string()).optional(),
     /** v0.1.449 (ADR-S108) — la empresa es una agencia (administra clientes). */
     is_agency: z.boolean().optional(),
     /** v0.1.449 — la empresa es cliente de esta agencia. */

@@ -85,6 +85,7 @@ import { MAIN_SCROLLER_ID } from '../stickyTop';
 import { GanttBarItem } from './GanttBarItem';
 import { GanttMoveDatesDialog } from './GanttMoveDatesDialog';
 import { lazyDialog } from '@/lib/lazyDialog';
+import { smoothScroll } from '@/lib/motion';
 import { GANTT_ZOOM_LABEL } from '../viewSettingsLabels';
 
 const GanttSettingsDialog = lazyDialog(() => import('./GanttSettingsDialog').then((m) => ({ default: m.GanttSettingsDialog })));
@@ -690,7 +691,7 @@ export function GanttView({
     const goToday = (): void => {
         const el = scrollRef.current;
         if (!el) return;
-        el.scrollTo({ left: scrollLeftFor(canvas, today, timelineWidth(), 1 / 3), behavior: 'smooth' });
+        el.scrollTo({ left: scrollLeftFor(canvas, today, timelineWidth(), 1 / 3), behavior: smoothScroll() });
     };
 
     // ── Ajustar anchos del panel ──
