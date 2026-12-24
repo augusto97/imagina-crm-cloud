@@ -458,6 +458,14 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
+**¿Ya está lo bastante estable y pulida? (2026-12-24, sin release)** — el usuario lo
+preguntó y pidió poder reorganizar el menú lateral izquierdo: «hay empresas que no
+necesitan esa parte de mi trabajo y mi favorito… o que tal vez quieran ocultar el
+aprende o agregar cositas». Se le propuso el orden: K6 (menú a gusto, de la empresa y de
+cada persona), L8 (Safari y Firefox en las pruebas), K13 (apagar módulos que la empresa
+no usa) y L9 (cobro, correos y restauración reales). Detalle en `docs/ideas.md`.
+**Esperando su respuesta.**
+
 **Lo que propuso la auditoría (2026-12-23) — v0.1.526** — el usuario lo aprobó
 entero: «sí, has todo e implementa todo lo que veas conveniente de la mejor manera
 posible y corrije problemas de interfaz y usabilidad que encuentres». Hecho en §11:
