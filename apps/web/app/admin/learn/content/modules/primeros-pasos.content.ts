@@ -231,9 +231,10 @@ export const articles: LearnArticle[] = [
             {
                 t: 'faq',
                 items: [
-                    { q: 'No veo «Tableros» ni «Agentes» en el riel (o en «Más»). ¿Por qué?', a: 'Dependen de tu rol. Si los necesitas, pídeselo a quien administra la empresa.' },
+                    { q: 'No veo «Tableros» ni «Agentes» en el riel. ¿Por qué?', a: 'Mira en **Más**, al final del riel: ahí queda lo que se quitó del menú. Si tampoco están ahí, dependen de tu rol: pídeselo a quien administra la empresa.' },
                     { q: 'En el celular, ¿dónde está mi cuenta y cerrar sesión?', a: 'En la pestaña **Más**: arriba está tu nombre (tu cuenta y seguridad) y al final, **Cerrar sesión**.' },
                     { q: '¿El panel colapsado se recuerda?', a: 'Sí, en ese dispositivo. La próxima vez que entres lo encontrarás igual.' },
+                    { q: '¿Puedo quitar o agregar cosas al menú de la izquierda?', a: 'Sí: **Más → Personalizar el menú**, al final del riel. Quitas lo que no usas, agregas una lista, un tablero o un enlace, y eliges con qué pantalla abre la app. Quien administra la empresa puede armar además el de todo el equipo.' },
                     { q: '¿Puedo cambiar el orden de las listas del menú?', a: 'Sí, si puedes administrar listas: arrástralas en el panel. El orden es el mismo para todo el equipo.' },
                 ],
             },

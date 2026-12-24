@@ -24,6 +24,9 @@
  * `--operator-email/--operator-password`, las pestañas de Plataforma.
  *
  * Cada corrida crea su PROPIA empresa (correo único): no toca datos de nadie.
+ *
+ * `--browser webkit|firefox` (v0.1.528): el mismo recorrido con el motor de
+ * Safari o el de Firefox. El CI lo corre en los tres.
  */
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -32,7 +35,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const req = createRequire(path.join(root, 'package.json'));
-const { chromium } = req('playwright-core');
+const playwright = req('playwright-core');
 
 const arg = (n, d) => {
     const i = process.argv.indexOf(`--${n}`);
@@ -43,6 +46,10 @@ const API = arg('api', BASE).replace(/\/$/, '');
 const OPERATOR_EMAIL = arg('operator-email', process.env.E2E_OPERATOR_EMAIL ?? '');
 const OPERATOR_PASSWORD = arg('operator-password', process.env.E2E_OPERATOR_PASSWORD ?? '');
 const SHOTS = arg('shots', '');
+const ENGINE = arg('browser', process.env.E2E_BROWSER || 'chromium');
+if (!['chromium', 'webkit', 'firefox'].includes(ENGINE)) throw new Error(`navegador desconocido: ${ENGINE}`);
+/** El teléfono: Firefox no emula uno, así que va con la ventana angosta. */
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, ...(ENGINE === 'firefox' ? {} : { isMobile: true }) };
 const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const EMAIL = `pantallas-${RUN}@ejemplo.test`;
 const PASSWORD = `Clave-de-prueba-${RUN}-1`;
@@ -208,13 +215,14 @@ async function login(page, email, password) {
 }
 
 const LIST_SECTIONS = ['campos', 'general', 'funciones', 'apariencia', 'permisos', 'compartir', 'formularios', 'agenda', 'tienda', 'correo', 'plantillas', 'aprobaciones', 'documentos', 'sla'];
-const SETTINGS_SECTIONS = ['plan', 'suscripcion', 'marca', 'formato', 'horario', 'miembros', 'equipos', 'roles', 'accesos', 'conectores', 'correo', 'almacenamiento', 'asistente', 'portal', 'widgets', 'privacidad', 'problemas', 'auditoria', 'papelera', 'seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia'];
+const SETTINGS_SECTIONS = ['plan', 'suscripcion', 'marca', 'formato', 'horario', 'miembros', 'equipos', 'roles', 'accesos', 'conectores', 'correo', 'almacenamiento', 'asistente', 'portal', 'widgets', 'privacidad', 'problemas', 'auditoria', 'papelera', 'seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia', 'menu'];
 const PLATFORM_TABS = ['tenants', 'users', 'plans', 'uso', 'cobros', 'audit', 'transfers', 'marca', 'novedades', 'ayuda', 'integraciones', 'ai', 'correo', 'dominios', 'updates', 'backups', 'diagnostico'];
 
-const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+const browser = await playwright[ENGINE].launch(ENGINE === 'chromium' && process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 let exitCode = 0;
 try {
     const data = await prepare();
+    console.log(`navegador: ${ENGINE} ${browser.version()}`);
     console.log(`empresa de prueba: ${data.lists.length} listas, ${data.dashboards.length} tableros`);
 
     // ── Escritorio ──
@@ -266,6 +274,19 @@ try {
         check('[escritorio] alta de un registro desde la tabla', after - before === 1, `antes ${before}, después ${after}`);
     }
 
+    // v0.1.528 — el menú de la empresa: agrega una lista, quita una sección y elige con qué abre la app.
+    {
+        const board = data.dashboards[0];
+        await data.api.call('PUT', '/me/side-nav/team', { order: [], added: [`list:${deep.id}`, `dashboard:${board}`], hidden: ['favorites'], links: [], labels: null, start: `dashboard:${board}` });
+        await page.goto('about:blank');
+        await page.goto(`${BASE}/`);
+        const opened = await page.waitForFunction((id) => location.hash === `#/dashboards/${id}`, board, { timeout: 15_000 }).then(() => true, () => false);
+        check('[escritorio] la app abre en la pantalla elegida', opened, page.url());
+        const rail = await page.locator('nav [data-rail-key]').evaluateAll((els) => els.map((e) => e.dataset.railKey));
+        check('[escritorio] el menú de la empresa', rail.includes(`list:${deep.id}`) && rail.includes(`dashboard:${board}`) && !rail.includes('favorites'), rail.join(','));
+        await data.api.call('DELETE', '/me/side-nav/team', {});
+    }
+
     // Regla de oro nº 7: ninguna clave de caché con el slug de una lista.
     const violations = await page.evaluate(() => (window.__imcrmQueryKeyAudit ? window.__imcrmQueryKeyAudit() : null));
     check('[escritorio] regla de oro nº 7: claves de caché sin slugs', Array.isArray(violations) && violations.length === 0, Array.isArray(violations) ? violations.slice(0, 12).join(' | ') : 'el auditor no está instalado');
@@ -273,7 +294,7 @@ try {
 
     // ── Formulario público: crea un registro ──
     if (data.form.path) {
-        const pub = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+        const pub = await browser.newContext(PHONE);
         const p = await pub.newPage();
         const st = watch(p, '[público]');
         const before = await data.api.total(data.form.listId);
@@ -308,7 +329,7 @@ try {
 
     // ── Celular (modo oscuro): sin errores y sin scroll lateral ──
     {
-        const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+        const mob = await browser.newContext({ ...PHONE, colorScheme: 'dark' });
         await mob.addInitScript(() => {
             try {
                 window.localStorage.setItem('imcrm:e2e', '1');

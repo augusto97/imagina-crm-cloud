@@ -193,7 +193,6 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
-| L8 · Recorrer las pantallas también con el motor de Safari y con Firefox en el CI | alto · S-M | Hoy `scripts/e2e/smoke.mjs` sólo usa Chromium; Safari (iPhone) es lo que más se ha quedado sin probar. |
 | L9 · Prueba con servicios reales: un cobro de Mercado Pago, los correos en Gmail y Outlook, restaurar una copia en un servidor limpio | alto · S | Necesita las cuentas del usuario. |
 | L10 · Estilos de la ficha también en el portal del cliente | medio · M | Hoy el portal es siempre Clásico (v0.1.517). |
 
@@ -209,7 +208,6 @@ que la app se vea y se sienta más pulida.
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
 | K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
-| **K6 · Menú lateral a tu gusto en el computador** (mostrar, ocultar, ordenar y agregar listas, tableros o enlaces) | alto · S-M | **Lo pidió el usuario el 2026-12-24**: hay empresas a las que no les sirve «Mi trabajo», «Favoritos» o «Aprende». Se propuso: menú de la empresa (lo arma el admin) y cada persona puede cambiar el suyo; Listas y Ajustes no se quitan; lo oculto se sigue alcanzando desde «Más» y Ctrl+K; con qué pantalla abre la app. Reusa la barra del celular (`mobile-nav.ts`, `memberships.settings` / `tenants.settings`), sin migración. |
 | K13 · Módulos que usa la empresa (apagar tienda, citas, agentes, firma… y que no aparezcan en el menú, los ajustes ni las sugerencias) | alto · M | Nueva (2026-12-24): la app creció mucho y cada empresa usa una parte. Se apoya en K6. |
 | K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |
 | K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |

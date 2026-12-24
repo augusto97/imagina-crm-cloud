@@ -458,13 +458,13 @@ es el resumen anterior, que se mantiene por compatibilidad:
 
 ## 10. Estado actual e hilos abiertos
 
-**¿Ya está lo bastante estable y pulida? (2026-12-24, sin release)** — el usuario lo
-preguntó y pidió poder reorganizar el menú lateral izquierdo: «hay empresas que no
-necesitan esa parte de mi trabajo y mi favorito… o que tal vez quieran ocultar el
-aprende o agregar cositas». Se le propuso el orden: K6 (menú a gusto, de la empresa y de
-cada persona), L8 (Safari y Firefox en las pruebas), K13 (apagar módulos que la empresa
-no usa) y L9 (cobro, correos y restauración reales). Detalle en `docs/ideas.md`.
-**Esperando su respuesta.**
+**¿Ya está lo bastante estable y pulida? (2026-12-24)** — el usuario lo preguntó y
+pidió poder reorganizar el menú lateral izquierdo: «hay empresas que no necesitan esa
+parte de mi trabajo y mi favorito… o que tal vez quieran ocultar el aprende o agregar
+cositas». Aprobó lo propuesto con «Si haz todo de la forma más conveniente que veas».
+Orden: **v0.1.528** menú a gusto + Safari y Firefox en el CI (§11) → **v0.1.529** K13
+(apagar módulos que la empresa no usa) y detalles visuales (K5, K7, K12, L10) → L9 (cobro,
+correos y restauración reales) necesita sus cuentas: se le dejan los pasos escritos.
 
 **Lo que propuso la auditoría (2026-12-23) — v0.1.526** — el usuario lo aprobó
 entero: «sí, has todo e implementa todo lo que veas conveniente de la mejor manera
@@ -1932,6 +1932,24 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-24 · v0.1.528 (menú lateral a gusto; Safari y Firefox en el CI)** — Pedido:
+  «quisiera que ese también fuera un poco más personalizable». ADR-S133, sin migración.
+  **Menú** (`shared/schemas/side-nav.ts`, `me/side-nav`, front `layout/sideNav.ts`,
+  `layout/RailItem.tsx`, `menu/SideNavEditor.tsx`): quitar, ordenar, agregar secciones,
+  listas, tableros y enlaces con ícono, íconos sin nombre y pantalla de inicio; nivel de la
+  empresa y de cada persona. «Más» al final del menú, clic derecho con deshacer, y los
+  accesos en «Más» del celular y en Ctrl+K (que además no encontraba Avisos, Agentes ni
+  Novedades). Un recorrido que señala algo quitado señala «Más».
+  **De paso**: al migrar una empresa, favoritos, barra del celular y «Más usadas»
+  quedaban con los ids de la empresa de origen (`remapNavSettings`).
+  **CI**: `smoke.mjs --browser webkit|firefox`; el job de pantallas corre en los tres.
+  **Peso**: la app llegó justo al tope (830 KB); «Personalizar vista» y «Columnas» se
+  bajan al abrirlas (824). Las vistas Kanban, Gantt, Calendario y Carga siguen juntas a
+  propósito: cargadas aparte se colgaban (nota en `RecordsPage.tsx`).
+  Pruebas: `side-nav.test.ts` (11), `side-nav.spec.ts`, `sideNav.test.ts` (8),
+  `tenant-transfer*.spec.ts`; en el navegador, escritorio, celular, oscuro y el recorrido
+  de bienvenida con cosas ocultas.
 
 - **2026-12-23 · v0.1.527 (la búsqueda mira los registros vinculados)** — Pedido: «haz
   que la búsqueda también mire los registros vinculados». Cambio menor, sin migración.

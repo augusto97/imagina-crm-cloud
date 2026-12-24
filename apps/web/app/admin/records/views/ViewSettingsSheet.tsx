@@ -49,6 +49,7 @@ import { useTrashedToast } from '@/hooks/useTrash';
 import { downloadTimeCsv } from '@/hooks/useTimeTracking';
 import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
+import { lazyDialog } from '@/lib/lazyDialog';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
 import { countConditions, isGroupableField, type FilterTree } from '@/types/record';
@@ -72,8 +73,9 @@ const FONT_SIZES: Array<{ id: RowFontSize; label: string }> = [
 import type { SavedViewEntity } from '@/types/view';
 
 import { FiltersPanel } from '../FiltersPanel';
-import { ColumnsConfigDialog } from './ColumnsConfigDialog';
 import { ColorRulesEditor } from './ColorRulesEditor';
+
+const ColumnsConfigDialog = lazyDialog(() => import('./ColumnsConfigDialog').then((m) => ({ default: m.ColumnsConfigDialog })));
 
 interface ViewSettingsSheetProps {
     open: boolean;

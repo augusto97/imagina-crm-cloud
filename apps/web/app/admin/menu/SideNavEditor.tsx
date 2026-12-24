@@ -293,7 +293,7 @@ export function SideNavEditor(): JSX.Element {
                             </Button>
                         )}
                         <p className="imcrm-text-[12px] imcrm-text-muted-foreground">
-                            {__('Se guarda solo. Lo que quites lo sigues encontrando en «Más», al final del menú, y con Ctrl+K.')}
+                            {__('Se guarda solo. Lo que quites lo sigues encontrando en «Más», al final del menú, y con Ctrl+K. En el celular, las listas, los tableros y los enlaces que agregues salen en «Más».')}
                         </p>
                     </div>
                 </div>
