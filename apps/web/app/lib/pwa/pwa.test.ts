@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chosenAppBarColor, resolveAppBarColor } from '@imagina-base/shared';
 
 import { describeDevice } from '@/lib/deviceLabel';
@@ -10,7 +10,8 @@ import { isSquarish } from '@/hooks/usePlatformBrand';
 import { canOfferInstall, INSTALL_OFFER_RETRY_MS, offerDue, readOfferMemory, rememberOffer } from './installOffer';
 import { boldSegments, installGuide } from './installGuide';
 import { deviceInfo, pushSupport } from './platform';
-import { base64UrlToBytes } from './push';
+import { base64UrlToBytes, currentSubscription } from './push';
+import * as serviceWorker from './serviceWorker';
 import { isOpenMessage, safeAppPath, takeTenantParam } from './serviceWorker';
 
 const IPHONE_17 = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
@@ -227,5 +228,27 @@ describe('v0.1.321 — pasos para instalar según el navegador', () => {
             { text: '.', bold: false },
         ]);
         expect(boldSegments('<b>x</b>')).toEqual([{ text: '<b>x</b>', bold: false }]);
+    });
+});
+
+describe('v0.1.528 — la suscripción sólo se pregunta con el permiso dado', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('sin permiso no toca el navegador (en WebKit congelaba la pestaña); con permiso devuelve la suscripción', async () => {
+        const sub = { endpoint: 'https://push.ejemplo.test/x' };
+        const getSubscription = vi.fn(async () => sub);
+        vi.spyOn(serviceWorker, 'readyRegistration').mockResolvedValue({ pushManager: { getSubscription } } as unknown as ServiceWorkerRegistration);
+        for (const permission of ['default', 'denied']) {
+            vi.stubGlobal('Notification', { permission });
+            expect(await currentSubscription()).toBeNull();
+        }
+        vi.stubGlobal('Notification', undefined);
+        expect(await currentSubscription()).toBeNull();
+        expect(getSubscription).not.toHaveBeenCalled();
+        vi.stubGlobal('Notification', { permission: 'granted' });
+        expect(await currentSubscription()).toBe(sub);
     });
 });

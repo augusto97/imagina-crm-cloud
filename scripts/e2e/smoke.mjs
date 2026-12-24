@@ -204,7 +204,6 @@ async function visit(state, hashRoute, name = hashRoute) {
     if ((await bounded(visitNow(state, hashRoute, name))) !== HUNG) return;
     check(`${state.label} ${name}`, false, `la pantalla dejó de responder (más de ${HANG_MS / 1000} s)`);
     await freshPage(state);
-    await probe(state);
 }
 
 async function visitNow(state, hashRoute, name) {
@@ -236,27 +235,6 @@ async function visitNow(state, hashRoute, name) {
             .join(' · '),
     );
     if (!ok && SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => undefined);
-}
-
-/** TEMPORAL — qué llamada del navegador no vuelve. */
-async function probe(state) {
-    await bounded(state.page.goto(`${BASE}/`), 15_000);
-    await state.page.waitForTimeout(2000);
-    const calls = {
-        permiso: () => Notification.permission,
-        consulta: () => navigator.permissions.query({ name: 'notifications' }).then((x) => x.state),
-        registro: () => navigator.serviceWorker.getRegistration().then((x) => (x ? x.scope : 'sin registro')),
-        suscripcion: () => navigator.serviceWorker.getRegistration().then((x) => (x ? x.pushManager.getSubscription().then((y) => String(y)) : 'sin registro')),
-    };
-    for (const [k, fn] of Object.entries(calls)) {
-        const out = await bounded(state.page.evaluate(fn).catch((e) => `error: ${e.message}`), 8_000);
-        console.log(`  sonda ${k}: ${out === HUNG ? 'NO CONTESTA' : out}`);
-        if (out === HUNG) {
-            await freshPage(state);
-            await bounded(state.page.goto(`${BASE}/`), 15_000);
-            await state.page.waitForTimeout(1500);
-        }
-    }
 }
 
 async function login(page, email, password) {
@@ -337,6 +315,8 @@ try {
         await page.goto(`${BASE}/`);
         const opened = await page.waitForFunction((id) => location.hash === `#/dashboards/${id}`, board, { timeout: 15_000 }).then(() => true, () => false);
         check('[escritorio] la app abre en la pantalla elegida', opened, page.url());
+        // Las listas del menú llegan después: mientras cargan hay un hueco en su lugar.
+        await page.waitForSelector(`nav [data-rail-key="list:${deep.id}"]`, { timeout: 10_000 }).catch(() => undefined);
         const rail = await page.locator('nav [data-rail-key]').evaluateAll((els) => els.map((e) => e.dataset.railKey));
         check('[escritorio] el menú de la empresa', rail.includes(`list:${deep.id}`) && rail.includes(`dashboard:${board}`) && !rail.includes('favorites'), rail.join(','));
         await data.api.call('DELETE', '/me/side-nav/team', {});

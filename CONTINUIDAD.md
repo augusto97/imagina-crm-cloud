@@ -1944,6 +1944,10 @@ aquí, en el apéndice de `docs/historial.md`.
   **De paso**: al migrar una empresa, favoritos, barra del celular y «Más usadas»
   quedaban con los ids de la empresa de origen (`remapNavSettings`).
   **CI**: `smoke.mjs --browser webkit|firefox`; el job de pantallas corre en los tres.
+  Lo que encontró WebKit: Ajustes → Avisos congelaba la pestaña (y cerrar sesión también
+  hacía esa consulta) al llamar a `pushManager.getSubscription()`; ahora sólo se pregunta
+  con el permiso concedido. Es el WebKit de las pruebas: falta verlo en un Safari real.
+  Una pantalla que no contesta se anota a los 40 s y el recorrido sigue en otra pestaña.
   **Peso**: la app llegó justo al tope (830 KB); «Personalizar vista» y «Columnas» se
   bajan al abrirlas (824). Las vistas Kanban, Gantt, Calendario y Carga siguen juntas a
   propósito: cargadas aparte se colgaban (nota en `RecordsPage.tsx`).
