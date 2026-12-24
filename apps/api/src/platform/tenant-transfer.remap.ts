@@ -1128,3 +1128,65 @@ export function remapTenantSettingsFiles(settings: Record<string, unknown>, maps
     if (Array.isArray(out.public_themes)) out.public_themes = remapJson(out.public_themes, maps);
     return out;
 }
+
+/** `'list:12'` / `'dashboard:3'` (y `'l:12'` / `'d:3'`, las de «Más usadas») con los ids nuevos; null si esa lista o ese tablero no viajó. Lo demás queda igual. */
+function remapNavKey(key: unknown, maps: IdMaps, dashboards: Map<number, number>): string | null {
+    if (typeof key !== 'string') return null;
+    const m = /^(list|dashboard|l|d):(\d+)$/.exec(key);
+    if (!m) return key;
+    const id = mapId(m[1]!.startsWith('l') ? maps.list : dashboards, m[2]);
+    return id === null ? null : `${m[1]}:${id}`;
+}
+
+/**
+ * v0.1.528 — Lo que la empresa (`tenants.settings`) y cada persona
+ * (`memberships.settings`) tienen a mano: favoritos, la barra del celular, el
+ * menú lateral, «Más usadas» y las sugerencias descartadas. Guardan listas,
+ * tableros y vistas por id, así que sin esto una empresa mudada abría OTRA
+ * lista (o ninguna) al tocar un favorito.
+ */
+export function remapNavSettings(settings: Record<string, unknown>, maps: IdMaps, dashboards: Map<number, number>): Record<string, unknown> {
+    const out = { ...settings };
+    const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+    const ids = (raw: unknown, map: Map<number, number>): number[] =>
+        Array.isArray(raw) ? raw.map((v) => mapId(map, v)).filter((v): v is number => v !== null) : [];
+    const keys = (raw: unknown): string[] =>
+        Array.isArray(raw) ? raw.map((k) => remapNavKey(k, maps, dashboards)).filter((k): k is string => k !== null) : [];
+
+    if (isObj(out.favorites)) {
+        const f = out.favorites;
+        out.favorites = { ...f, lists: ids(f.lists, maps.list), dashboards: ids(f.dashboards, dashboards), views: ids(f.views, maps.view) };
+    }
+    if (isObj(out.mobile_nav)) out.mobile_nav = { ...out.mobile_nav, items: keys(out.mobile_nav.items) };
+    if (isObj(out.side_nav)) {
+        const n = out.side_nav;
+        out.side_nav = {
+            ...n,
+            order: keys(n.order),
+            added: keys(n.added),
+            hidden: keys(n.hidden),
+            start: n.start === null || n.start === undefined ? null : remapNavKey(n.start, maps, dashboards),
+            links: Array.isArray(n.links)
+                ? n.links.map((l) => {
+                      if (!isObj(l) || typeof l.url !== 'string' || !l.url.startsWith('/')) return l;
+                      const url = l.url
+                          .replace(/^\/dashboards\/(\d+)/, (all, id: string) => (dashboards.has(Number(id)) ? `/dashboards/${dashboards.get(Number(id))}` : all))
+                          .replace(/([?&]view=)(\d+)/, (all, pre: string, id: string) => (maps.view.has(Number(id)) ? `${pre}${maps.view.get(Number(id))}` : all));
+                      return { ...l, url };
+                  })
+                : [],
+        };
+    }
+    if (isObj(out.most_used) && isObj(out.most_used.items)) {
+        const items: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(out.most_used.items)) {
+            const key = remapNavKey(k, maps, dashboards);
+            if (key !== null) items[key] = v;
+        }
+        out.most_used = { ...out.most_used, items };
+    }
+    if (isObj(out.layout_hints)) {
+        out.layout_hints = { ...out.layout_hints, dismissed_lists: ids(out.layout_hints.dismissed_lists, maps.list) };
+    }
+    return out;
+}

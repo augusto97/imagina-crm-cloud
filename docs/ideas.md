@@ -16,7 +16,8 @@
 >   `docs/estudio-funcionalidades-2026-10.md`, junto con el valor, el esfuerzo
 >   y quién la tiene en la competencia.
 >
-> Última revisión: 2026-12-15 (v0.1.501): se sumaron las ideas del análisis
+> Última revisión: 2026-12-24 (v0.1.527): menú a gusto (K6), módulos por empresa (K13) y el
+> área L. Antes, 2026-12-15 (v0.1.501): se sumaron las ideas del análisis
 > de ClickUp (A17-A20, B9-B11, C11-C14, D10, E8, F8, I11-I13 y el área K de
 > diseño y experiencia); el detalle está en `docs/analisis-clickup.md`.
 
@@ -183,9 +184,17 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 | I4 · Cobro por usuario y complementos (más IA, correos, almacenamiento) | medio · M | |
 | I5 · Cupones, pruebas gratis y referidos | medio · M | |
 | I6 · Copia automática de cada empresa a SU Drive o S3 | medio · S-M | Hoy existen el almacenamiento propio y la exportación de una empresa. |
-| I8 · Métricas de uso para el operador | medio · M | |
+| I8 · Métricas de uso para el operador | medio-alto · M | Sirve para decidir qué pulir y qué ocultar por defecto (2026-12-24). |
 | I9 · Página de estado pública (la franja de avisos ya existe desde v0.1.319) | bajo-medio · S | |
 | I12 · Datos de la lista: responsable, fechas, avance y descripción fijada arriba de la vista | medio · S-M | De ClickUp. El avance necesita A17. |
+
+### L. Estabilidad y calidad
+Área nueva (2026-12-24), de la pregunta «¿está lo suficientemente estable?».
+
+| Idea | Valor · esfuerzo | Nota |
+|---|---|---|
+| L9 · Prueba con servicios reales: un cobro de Mercado Pago, los correos en Gmail y Outlook, restaurar una copia en un servidor limpio | alto · S | Necesita las cuentas del usuario. |
+| L10 · Estilos de la ficha también en el portal del cliente | medio · M | Hoy el portal es siempre Clásico (v0.1.517). |
 
 ### J. Reportes
 Las cuatro salieron: comparar períodos y el pronóstico de ventas (J2, J3) en
@@ -199,7 +208,7 @@ que la app se vea y se sienta más pulida.
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
 | K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
-| K6 · Menú lateral a tu gusto en el computador (qué módulos se ven, íconos o con etiqueta) | medio · S-M | En el celular ya se arma la barra de abajo. |
+| K13 · Módulos que usa la empresa (apagar tienda, citas, agentes, firma… y que no aparezcan en el menú, los ajustes ni las sugerencias) | alto · M | Nueva (2026-12-24): la app creció mucho y cada empresa usa una parte. Se apoya en K6. |
 | K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |
 | K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |
 | K12 · Respetar «reducir movimiento» en toda la app | bajo · S | Hoy sólo algunas ilustraciones. |

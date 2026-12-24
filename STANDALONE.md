@@ -8964,7 +8964,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.187.0 (Trabajos en segundo plano, búsqueda por lo que se ve, revisión de accesos, presencia y tabla por ventanas — ADR-S128 a S132)
+**Versión del documento:** 1.188.0 (Menú lateral por empresa y por persona — ADR-S133)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -12062,3 +12062,20 @@ obligaba a redibujar todo.
   (agrupada); agrupada en 40 grupos, de 32.936 a 6.297.
 - Límites: con «Ajustar texto» se dibujan todas las columnas (el alto de la fila
   depende de todas) y Ctrl+F del navegador sólo encuentra lo dibujado.
+
+### ADR-S133 — El menú lateral guarda cambios, no una copia (v0.1.528)
+
+**Decisión.** El menú de la izquierda se arma en dos niveles sobre el de fábrica: el de
+la empresa (`tenants.settings.side_nav`, sólo quien administra) y el de cada persona
+(`memberships.settings.side_nav`). Cada nivel guarda sólo lo que CAMBIA del de arriba
+(`order`, `added`, `hidden`, `links`, `labels`, `start`; `packages/shared/src/schemas/side-nav.ts`).
+Con una copia del menú completo, quien sólo hubiera cambiado el orden dejaría de recibir
+las secciones nuevas de la app y lo que la empresa agregue o quite.
+- `Listas`, `Ajustes` y `Plataforma` no se quitan. Lo que se quita queda en «Más», en
+  Ctrl+K y en los recorridos: ocultar no es un permiso, y agregar una lista tampoco.
+- Un enlace es `http(s)` sin usuario ni clave, o una ruta de la app; se abre con
+  `noopener noreferrer`. Quién cambió el menú de la empresa queda en la auditoría.
+- La pantalla de inicio cae en Listas si la persona no puede ver la elegida.
+- Se guarda en caché en el dispositivo (por empresa y persona) para que el menú no salte
+  al abrir. Al migrar una empresa, los ids se traducen (`remapNavSettings`), también los
+  de la barra del celular, los favoritos y «Más usadas», que antes quedaban viejos.

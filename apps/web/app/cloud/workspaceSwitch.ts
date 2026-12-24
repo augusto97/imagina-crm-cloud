@@ -16,7 +16,8 @@ import { useSession } from '@/cloud/session';
  *  2. el boot del admin se re-hidrata con el ROL de la nueva empresa ANTES de
  *     que React vuelva a pintar (las capabilities no son reactivas);
  *  3. se tira el cache de datos (es de la empresa anterior) salvo la sesión;
- *  4. a `/lists`: la ruta actual (una lista, un tablero) no existe en la otra.
+ *  4. al inicio (la pantalla elegida para esa empresa, o Listas): la ruta
+ *     actual (una lista, un tablero) no existe en la otra.
  * `AdminCloudApp` además remonta el árbol de la app por tenant (key), así nada
  * queda con estado de la empresa anterior.
  */
@@ -29,7 +30,7 @@ export function switchWorkspace(tenantId: number, qc: QueryClient): boolean {
     if (useSession.getState().activeTenantId !== tenantId) return false; // dominio bloqueado
     hydrateAdminBoot(before.user, membership);
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
-    window.location.hash = '#/lists';
+    window.location.hash = '#/';
     return true;
 }
 

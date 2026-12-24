@@ -11,9 +11,11 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { __ } from '@/lib/i18n';
+import { lazyDialog } from '@/lib/lazyDialog';
 import type { FieldEntity } from '@/types/field';
 
-import { ColumnsConfigDialog } from './ColumnsConfigDialog';
+const ColumnsConfigDialog = lazyDialog(() => import('./ColumnsConfigDialog').then((m) => ({ default: m.ColumnsConfigDialog })));
+
 
 /**
  * Dropdown rápido para togglear visibilidad de columnas + entry point al

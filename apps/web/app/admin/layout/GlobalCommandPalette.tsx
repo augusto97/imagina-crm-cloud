@@ -2,14 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
+    Bell,
+    Bot,
     Clock,
     Copy,
     ExternalLink,
     FileText,
     Keyboard,
     Lightbulb,
+    Link2,
+    Megaphone,
     Monitor,
     Moon,
+    PanelLeft,
     Sun,
     UserPlus,
     LayoutDashboard,
@@ -26,7 +31,7 @@ import {
     Zap,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { GlobalSearchHit } from '@imagina-base/shared';
+import { isInternalSideNavUrl, type GlobalSearchHit } from '@imagina-base/shared';
 
 import { usePaletteHelpCommands } from '@/admin/help/usePaletteHelpCommands';
 import { useSession } from '@/cloud/session';
@@ -36,6 +41,7 @@ import { GLOBAL_SEARCH_LIMIT, useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { useListGroups } from '@/hooks/useListGroups';
 import { useLists } from '@/hooks/useLists';
 import { useIsSuperadmin } from '@/hooks/usePlatform';
+import { useSideNav } from '@/hooks/useSideNav';
 import { ApiError } from '@/lib/api';
 import { copyText } from '@/lib/copyText';
 import { dashboardColor, dashboardIcon } from '@/lib/dashboardIcon';
@@ -127,6 +133,8 @@ export function GlobalCommandPalette({
     const canSeeDashboards = canManageDashboards || canAccessAdmin;
     const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
     const canCreateRecords = useCan(CAP.CREATE_RECORDS);
+    const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS);
+    const { nav: sideNav } = useSideNav();
     const isAdmin = useSession((s) => s.memberships.find((m) => m.tenant_id === s.activeTenantId)?.role === 'admin');
     const theme = useTheme();
 
@@ -296,6 +304,26 @@ export function GlobalCommandPalette({
             ...(canAutomations
                 ? [{ id: 'nav-automations', label: __('Todas las automatizaciones'), icon: Zap, section: __('Ir a'), keywords: 'automatizaciones reglas fallas pausar empresa', href: '/automations' }]
                 : []),
+            // v0.1.528 — lo que se quitó del menú lateral se sigue abriendo desde aquí.
+            ...(moduleEnabled('mentions')
+                ? [{ id: 'nav-inbox', label: __('Avisos'), icon: Bell, section: __('Ir a'), keywords: 'avisos notificaciones menciones campana', href: '/avisos' }]
+                : []),
+            ...(canManageAgents
+                ? [{ id: 'nav-agents', label: __('Agentes de IA'), icon: Bot, section: __('Ir a'), keywords: 'agentes inteligencia artificial ia', href: '/agents' }]
+                : []),
+            { id: 'nav-whatsnew', label: __('Novedades'), icon: Megaphone, section: __('Ir a'), keywords: 'novedades nuevo version cambios', href: '/novedades' },
+            ...sideNav.links.map((l): GlobalCommand => {
+                const internal = isInternalSideNavUrl(l.url);
+                return {
+                    id: `nav-link-${l.id}`,
+                    label: l.label,
+                    description: internal ? undefined : l.url,
+                    icon: listIcon(l.icon) ?? Link2,
+                    section: __('Ir a'),
+                    keywords: 'enlace acceso',
+                    ...(internal ? { href: l.url } : { action: () => void window.open(l.url, '_blank', 'noopener,noreferrer') }),
+                };
+            }),
             { id: 'nav-settings', label: __('Ajustes'), icon: Settings, section: __('Ir a'), keywords: 'settings configuracion preferencias', href: '/settings' },
             { id: 'nav-account', label: __('Mi cuenta'), description: __('Contraseña, dispositivos y verificación en dos pasos'), icon: UserRound, section: __('Ir a'), keywords: 'perfil cuenta seguridad contrasena', href: '/settings?s=seguridad' },
             ...(isSuperadmin
@@ -316,6 +344,7 @@ export function GlobalCommandPalette({
             ...(theme.mode !== 'system'
                 ? [{ id: 'theme-system', label: __('Usar el tema del sistema'), icon: Monitor, section: __('Acciones'), keywords: 'tema automatico sistema apariencia', action: () => setThemeMode('system') }]
                 : []),
+            { id: 'side-nav', label: __('Personalizar el menú'), description: __('Qué va en el menú lateral y con qué abre la app'), icon: PanelLeft, section: __('Acciones'), keywords: 'menu lateral riel ocultar quitar agregar ordenar inicio personalizar', href: '/settings?s=menu' },
             ...(isAdmin
                 ? [{ id: 'invite', label: __('Invitar a alguien'), description: __('Suma a tu equipo y elige su rol'), icon: UserPlus, section: __('Acciones'), keywords: 'invitar miembro usuario equipo persona agregar', href: '/settings?s=miembros' }]
                 : []),
@@ -346,6 +375,8 @@ export function GlobalCommandPalette({
         dashboards.data,
         canSeeDashboards,
         canAutomations,
+        canManageAgents,
+        sideNav.links,
         canManageLists,
         isSuperadmin,
         onCreateList,

@@ -2138,6 +2138,26 @@ export const SYSTEM_GUIDES: readonly HelpGuide[] = /* @__PURE__ */ (() => [
         if_restricted: 'note',
     },
 
+    {
+        id: 'side-menu',
+        title: '¿Cómo cambio el menú de la izquierda?',
+        category: 'account',
+        minutes: 1,
+        body: [
+            '1. Al final del menú de la izquierda toca **Más → Personalizar el menú** (está también en **Ajustes → Cuenta → Menú lateral**).',
+            '2. En **En el menú, en orden** arrastra cada cosa, o usa las flechas. Con el ojo la quitas. **Listas** y **Ajustes** siempre están.',
+            '3. En **Agregar al menú** suma una sección (**Automatizaciones**, **Avisos**, **Ideas**…), una lista o un tablero puntual, o un **enlace** con su ícono: tu correo web, el banco, una carpeta compartida.',
+            '4. En **Pantalla de inicio** elige con qué abre la app: una sección, un tablero o una lista.',
+            '5. Si quieres más espacio, apaga **Mostrar los nombres** y quedan sólo los íconos.',
+            'Se guarda solo. Lo que quites no se pierde: sigue en **Más**, al final del menú, y con **Ctrl+K**.',
+            'Más rápido todavía: clic derecho sobre algo del menú para **Quitar del menú** o **Abrir la app aquí**.',
+        ].join('\n'),
+        tip: 'Si eres administrador, en **El de la empresa** armas el menú de partida de todo el equipo. Cada persona puede ajustar el suyo, y lo que agregues después también le llega.',
+        screens: ['settings:menu', 'settings:apariencia'],
+        keywords: 'menu lateral izquierda riel barra personalizar quitar ocultar agregar ordenar mover mi trabajo favoritos aprende tableros enlace link acceso directo pantalla de inicio abrir empezar iconos nombres',
+        related: ['mobile-tabbar'],
+    },
+
     // ── Celular y avisos ──────────────────────────────────────────────────
     {
         id: 'mobile-navigation',

@@ -26,16 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.500-pdf-como-tablero',
-        version: '0.1.500',
-        date: '2026-12-14',
-        kind: 'improvement',
-        title: 'El PDF de tu tablero, igual a como lo armaste',
-        summary: 'El PDF respeta las columnas, los anchos y los altos que le diste a cada gráfico en el tablero, en hoja horizontal, como lo ves en la pantalla.',
-        media: { illustration: 'tab-hero' },
-        action: { label: 'Ir a tableros', href: '/dashboards' },
-    },
-    {
         key: 'v0.1.501-ficha-sin-recarga',
         version: '0.1.501',
         date: '2026-12-14',
@@ -602,5 +592,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             '- Cada persona busca sólo por lo que puede ver.',
         ].join('\n'),
         action: { label: 'Ver mis listas', href: '/lists' },
+    },
+    {
+        key: 'v0.1.528-menu-lateral',
+        version: '0.1.528',
+        date: '2026-12-24',
+        kind: 'feature',
+        title: 'El menú de la izquierda, a tu gusto',
+        summary: 'Quita lo que no usas, agrega listas, tableros o enlaces, ordénalo y elige con qué pantalla abre la app.',
+        media: { illustration: 'pp-menu' },
+        body: [
+            '- **Más → Personalizar el menú**, al final del menú. También con clic derecho sobre cualquier ícono.',
+            '- **Agrega lo que más usas**: una lista, un tablero o un enlace con su ícono, como tu correo web o el banco.',
+            '- **Pantalla de inicio**: que la app abra en tu tablero, en Mi trabajo o en una lista.',
+            '- **Para todo el equipo**: quien administra arma el menú de la empresa y cada persona ajusta el suyo.',
+            '- Lo que quites sigue en **Más** y con Ctrl+K. En el celular, lo que agregues sale en **Más**.',
+        ].join('\n'),
+        action: { label: 'Personalizar el menú', href: '/settings?s=menu' },
     },
 ];

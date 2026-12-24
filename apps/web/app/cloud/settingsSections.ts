@@ -13,6 +13,7 @@ import {
     MessageCircle,
     History,
     Palette,
+    PanelLeft,
     ShieldCheck,
     DatabaseZap,
     Plug,
@@ -58,6 +59,7 @@ export type SettingsSectionId =
     | 'api'
     | 'firma'
     | 'apariencia'
+    | 'menu'
     | 'auditoria'
     | 'datos'
     | 'seguridad'
@@ -95,6 +97,7 @@ const ITEMS: Record<SettingsSectionId, SettingsSectionItem> = {
     firma: { id: 'firma', label: 'Firma de email', icon: PenLine, hint: 'La firma de tus correos' },
     datos: { id: 'datos', label: 'Tus datos', icon: DatabaseZap, hint: 'Descargar o borrar tu cuenta' },
     apariencia: { id: 'apariencia', label: 'Apariencia', icon: SunMoon, hint: 'Modo claro u oscuro, «Más usadas» y la barra de abajo del celular' },
+    menu: { id: 'menu', label: 'Menú lateral', icon: PanelLeft, hint: 'Qué va en el menú de la izquierda y con qué pantalla abre la app' },
 };
 
 /**
@@ -159,7 +162,7 @@ export function settingsSectionGroups({
             items: pick((isAdmin || canManageAutomations) && 'problemas', isAdmin && 'auditoria', 'papelera'),
         },
         // v0.1.350 — «Mi calendario»: el de cada persona para la agenda de citas.
-        { label: 'Cuenta', items: pick('seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia') },
+        { label: 'Cuenta', items: pick('seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia', 'menu') },
     ];
     // Un rol sin nada de un tema (agente/lector) no ve un grupo vacío.
     return groups.filter((g) => g.items.length > 0);

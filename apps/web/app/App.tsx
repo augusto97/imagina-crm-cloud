@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import { Loader2 } from 'lucide-react';
 
 import { AdminShell } from '@/admin/layout/AdminShell';
+import { StartRedirect } from '@/admin/layout/StartRedirect';
 // Records views se cargan eagerly — son la pantalla home del SPA
 // y casi cualquier flujo aterriza ahí. Lazy-load las pantallas
 // secundarias (dashboards, automations, builder, settings) para que
@@ -144,7 +145,8 @@ export function App(): JSX.Element {
     return (
         <Routes>
             <Route element={<AdminShell />}>
-                <Route index element={<Navigate to="/lists" replace />} />
+                {/* v0.1.528 — con qué abre la app lo elige la persona o la empresa. */}
+                <Route index element={<StartRedirect fallback={<RouteFallback />} />} />
                 <Route path="lists" element={<ListsIndexPage />} />
                 <Route path="lists/new/file" element={
                     <Suspense fallback={<RouteFallback />}><FileImportPage /></Suspense>

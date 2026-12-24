@@ -138,6 +138,7 @@ import {
     remapFormConfig,
     remapViewConfig,
     remapWidgetConfig,
+    remapNavSettings,
     remapTenantSettingsFiles,
     remapWhatsappConnectionConfig,
 } from './tenant-transfer.remap';
@@ -1938,6 +1939,27 @@ export class TenantTransferService {
             position: Number(r.position ?? 0),
             createdBy: mapId(maps.user, r.createdBy) ?? fallbackUser ?? 0,
         }));
+
+        // v0.1.528 — favoritos, menús y «Más usadas» guardan listas, tableros y
+        // vistas por id: con todo ya creado, se re-apuntan (empresa y personas).
+        {
+            const [cur] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+            await tx
+                .update(tenants)
+                .set({ settings: remapNavSettings((cur?.settings ?? {}) as Row, maps, dashboardMap) })
+                .where(eq(tenants.id, tenantId));
+            const people = await tx
+                .select({ userId: memberships.userId, settings: memberships.settings })
+                .from(memberships)
+                .where(eq(memberships.tenantId, tenantId));
+            for (const m of people) {
+                if (!m.settings || Object.keys(m.settings as Row).length === 0) continue;
+                await tx
+                    .update(memberships)
+                    .set({ settings: remapNavSettings(m.settings as Row, maps, dashboardMap) })
+                    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, m.userId)));
+            }
+        }
 
         // Los envíos programados llegan PAUSADOS: si no, el servidor de origen y
         // éste mandarían el mismo resumen mientras dura la mudanza. Cada uno

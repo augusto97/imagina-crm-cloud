@@ -24,6 +24,9 @@
  * `--operator-email/--operator-password`, las pestañas de Plataforma.
  *
  * Cada corrida crea su PROPIA empresa (correo único): no toca datos de nadie.
+ *
+ * `--browser webkit|firefox` (v0.1.528): el mismo recorrido con el motor de
+ * Safari o el de Firefox. El CI lo corre en los tres.
  */
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -32,7 +35,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
 const req = createRequire(path.join(root, 'package.json'));
-const { chromium } = req('playwright-core');
+const playwright = req('playwright-core');
 
 const arg = (n, d) => {
     const i = process.argv.indexOf(`--${n}`);
@@ -43,6 +46,10 @@ const API = arg('api', BASE).replace(/\/$/, '');
 const OPERATOR_EMAIL = arg('operator-email', process.env.E2E_OPERATOR_EMAIL ?? '');
 const OPERATOR_PASSWORD = arg('operator-password', process.env.E2E_OPERATOR_PASSWORD ?? '');
 const SHOTS = arg('shots', '');
+const ENGINE = arg('browser', process.env.E2E_BROWSER || 'chromium');
+if (!['chromium', 'webkit', 'firefox'].includes(ENGINE)) throw new Error(`navegador desconocido: ${ENGINE}`);
+/** El teléfono: Firefox no emula uno, así que va con la ventana angosta. */
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, ...(ENGINE === 'firefox' ? {} : { isMobile: true }) };
 const RUN = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
 const EMAIL = `pantallas-${RUN}@ejemplo.test`;
 const PASSWORD = `Clave-de-prueba-${RUN}-1`;
@@ -140,8 +147,33 @@ async function prepare() {
 
 // ── Recorrer ────────────────────────────────────────────────────────────────
 
-function watch(page, label) {
-    const state = { errors: [], http5xx: [], clientErrors: [] };
+/**
+ * Una pantalla con el hilo principal ocupado no contesta nunca: `evaluate` y
+ * `count` esperan sin límite y la prueba entera se quedaba 30 minutos sin decir
+ * dónde (v0.1.528). Con tope, se anota cuál fue y se sigue en otra pestaña.
+ */
+const HANG_MS = 40_000;
+const HUNG = Symbol('no contesta');
+function bounded(promise, ms = HANG_MS) {
+    let timer;
+    return Promise.race([promise, new Promise((resolve) => (timer = setTimeout(() => resolve(HUNG), ms)))]).finally(() => clearTimeout(timer));
+}
+
+/** Una pestaña vigilada: `state.page` es la vigente (cambia si una se congela). */
+async function openTab(ctx, label) {
+    const state = { label, ctx, page: null, errors: [], http5xx: [], clientErrors: [] };
+    await freshPage(state);
+    return state;
+}
+
+async function freshPage(state) {
+    if (state.page) await bounded(state.page.close(), 5_000).catch(() => undefined);
+    const page = await state.ctx.newPage();
+    state.page = page;
+    listen(page, state);
+}
+
+function listen(page, state) {
     page.on('pageerror', (e) => state.errors.push(e.message));
     // Una violación de CSP atrapada (p.ej. un `new Function` en un try) no
     // llega a la consola: sólo dispara `securitypolicyviolation`.
@@ -156,8 +188,6 @@ function watch(page, label) {
     page.on('request', (r) => {
         if (r.url().includes('/api/v1/client-errors')) state.clientErrors.push(r.postData() ?? '');
     });
-    state.label = label;
-    return state;
 }
 
 /** Las violaciones de CSP desde la última lectura (y las vacía). */
@@ -170,19 +200,28 @@ async function settle(page) {
     await page.waitForTimeout(250);
 }
 
-async function visit(page, state, hashRoute, name = hashRoute) {
+async function visit(state, hashRoute, name = hashRoute) {
+    if ((await bounded(visitNow(state, hashRoute, name))) !== HUNG) return;
+    check(`${state.label} ${name}`, false, `la pantalla dejó de responder (más de ${HANG_MS / 1000} s)`);
+    await freshPage(state);
+}
+
+async function visitNow(state, hashRoute, name) {
+    const page = state.page;
     const before = { e: state.errors.length, h: state.http5xx.length, c: state.clientErrors.length };
     try {
         await page.goto(`${BASE}/#${hashRoute}`, { waitUntil: 'domcontentloaded' });
         await settle(page);
     } catch (e) {
-        check(`${state.label} ${name}`, false, `no cargó: ${e.message}`);
+        if (state.page === page) check(`${state.label} ${name}`, false, `no cargó: ${e.message}`);
         return;
     }
     const crash = await page
         .getByText(/Algo salió mal|Algo falló al mostrar esta parte/)
         .count()
         .catch(() => 0);
+    // Se dio por congelada y ya se anotó: esta pestaña es la vieja.
+    if (state.page !== page) return;
     const errs = state.errors.slice(before.e);
     const http = state.http5xx.slice(before.h);
     const reported = state.clientErrors.slice(before.c);
@@ -208,13 +247,14 @@ async function login(page, email, password) {
 }
 
 const LIST_SECTIONS = ['campos', 'general', 'funciones', 'apariencia', 'permisos', 'compartir', 'formularios', 'agenda', 'tienda', 'correo', 'plantillas', 'aprobaciones', 'documentos', 'sla'];
-const SETTINGS_SECTIONS = ['plan', 'suscripcion', 'marca', 'formato', 'horario', 'miembros', 'equipos', 'roles', 'accesos', 'conectores', 'correo', 'almacenamiento', 'asistente', 'portal', 'widgets', 'privacidad', 'problemas', 'auditoria', 'papelera', 'seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia'];
+const SETTINGS_SECTIONS = ['plan', 'suscripcion', 'marca', 'formato', 'horario', 'miembros', 'equipos', 'roles', 'accesos', 'conectores', 'correo', 'almacenamiento', 'asistente', 'portal', 'widgets', 'privacidad', 'problemas', 'auditoria', 'papelera', 'seguridad', 'avisos', 'calendario', 'firma', 'datos', 'apariencia', 'menu'];
 const PLATFORM_TABS = ['tenants', 'users', 'plans', 'uso', 'cobros', 'audit', 'transfers', 'marca', 'novedades', 'ayuda', 'integraciones', 'ai', 'correo', 'dominios', 'updates', 'backups', 'diagnostico'];
 
-const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+const browser = await playwright[ENGINE].launch(ENGINE === 'chromium' && process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 let exitCode = 0;
 try {
     const data = await prepare();
+    console.log(`navegador: ${ENGINE} ${browser.version()}`);
     console.log(`empresa de prueba: ${data.lists.length} listas, ${data.dashboards.length} tableros`);
 
     // ── Escritorio ──
@@ -227,29 +267,29 @@ try {
             /* nada */
         }
     });
-    const page = await ctx.newPage();
-    const desk = watch(page, '[escritorio]');
-    await login(page, EMAIL, PASSWORD);
+    const desk = await openTab(ctx, '[escritorio]');
+    await login(desk.page, EMAIL, PASSWORD);
     check('[escritorio] entrar', true);
 
-    for (const r of ['/lists', '/my-work', '/favorites', '/dashboards', '/agents', '/aprende', '/ideas', '/novedades', '/avisos', '/jobs']) await visit(page, desk, r);
-    for (const id of data.dashboards) await visit(page, desk, `/dashboards/${id}`);
+    for (const r of ['/lists', '/my-work', '/favorites', '/dashboards', '/agents', '/aprende', '/ideas', '/novedades', '/avisos', '/jobs']) await visit(desk, r);
+    for (const id of data.dashboards) await visit(desk, `/dashboards/${id}`);
     for (const l of data.lists) {
-        await visit(page, desk, `/lists/${l.slug}/records`);
-        for (const v of l.views) await visit(page, desk, `/lists/${l.slug}/records?view=${v}`, `/lists/${l.slug} vista ${v}`);
+        await visit(desk, `/lists/${l.slug}/records`);
+        for (const v of l.views) await visit(desk, `/lists/${l.slug}/records?view=${v}`, `/lists/${l.slug} vista ${v}`);
         if (l.recordId) {
-            await visit(page, desk, `/lists/${l.slug}/records?record=${l.recordId}`, `/lists/${l.slug} ficha (ventana)`);
-            await visit(page, desk, `/lists/${l.slug}/records/${l.recordId}`, `/lists/${l.slug} ficha (página)`);
+            await visit(desk, `/lists/${l.slug}/records?record=${l.recordId}`, `/lists/${l.slug} ficha (ventana)`);
+            await visit(desk, `/lists/${l.slug}/records/${l.recordId}`, `/lists/${l.slug} ficha (página)`);
         }
-        await visit(page, desk, `/lists/${l.slug}/automations`);
+        await visit(desk, `/lists/${l.slug}/automations`);
     }
     // La configuración de la lista, sección por sección (en una sola lista: es la misma pantalla).
     const deep = data.lists[0];
-    for (const s of LIST_SECTIONS) await visit(page, desk, `/lists/${deep.slug}/edit?s=${s}`);
-    for (const s of SETTINGS_SECTIONS) await visit(page, desk, `/settings?s=${s}`);
+    for (const s of LIST_SECTIONS) await visit(desk, `/lists/${deep.slug}/edit?s=${s}`);
+    for (const s of SETTINGS_SECTIONS) await visit(desk, `/settings?s=${s}`);
 
     // Alta de un registro desde la tabla.
     {
+        const page = desk.page;
         const l = data.lists.find((x) => x.recordId) ?? deep;
         const before = await data.api.total(l.id);
         await page.goto(`${BASE}/#/lists/${l.slug}/records`);
@@ -266,16 +306,32 @@ try {
         check('[escritorio] alta de un registro desde la tabla', after - before === 1, `antes ${before}, después ${after}`);
     }
 
+    // v0.1.528 — el menú de la empresa: agrega una lista, quita una sección y elige con qué abre la app.
+    {
+        const page = desk.page;
+        const board = data.dashboards[0];
+        await data.api.call('PUT', '/me/side-nav/team', { order: [], added: [`list:${deep.id}`, `dashboard:${board}`], hidden: ['favorites'], links: [], labels: null, start: `dashboard:${board}` });
+        await page.goto('about:blank');
+        await page.goto(`${BASE}/`);
+        const opened = await page.waitForFunction((id) => location.hash === `#/dashboards/${id}`, board, { timeout: 15_000 }).then(() => true, () => false);
+        check('[escritorio] la app abre en la pantalla elegida', opened, page.url());
+        // Las listas del menú llegan después: mientras cargan hay un hueco en su lugar.
+        await page.waitForSelector(`nav [data-rail-key="list:${deep.id}"]`, { timeout: 10_000 }).catch(() => undefined);
+        const rail = await page.locator('nav [data-rail-key]').evaluateAll((els) => els.map((e) => e.dataset.railKey));
+        check('[escritorio] el menú de la empresa', rail.includes(`list:${deep.id}`) && rail.includes(`dashboard:${board}`) && !rail.includes('favorites'), rail.join(','));
+        await data.api.call('DELETE', '/me/side-nav/team', {});
+    }
+
     // Regla de oro nº 7: ninguna clave de caché con el slug de una lista.
-    const violations = await page.evaluate(() => (window.__imcrmQueryKeyAudit ? window.__imcrmQueryKeyAudit() : null));
+    const violations = await desk.page.evaluate(() => (window.__imcrmQueryKeyAudit ? window.__imcrmQueryKeyAudit() : null));
     check('[escritorio] regla de oro nº 7: claves de caché sin slugs', Array.isArray(violations) && violations.length === 0, Array.isArray(violations) ? violations.slice(0, 12).join(' | ') : 'el auditor no está instalado');
     await ctx.close();
 
     // ── Formulario público: crea un registro ──
     if (data.form.path) {
-        const pub = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-        const p = await pub.newPage();
-        const st = watch(p, '[público]');
+        const pub = await browser.newContext(PHONE);
+        const st = await openTab(pub, '[público]');
+        const p = st.page;
         const before = await data.api.total(data.form.listId);
         // Por el origen de la app (en desarrollo, vite le pasa /api al API).
         await p.goto(`${BASE}${data.form.path}`);
@@ -308,7 +364,7 @@ try {
 
     // ── Celular (modo oscuro): sin errores y sin scroll lateral ──
     {
-        const mob = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
+        const mob = await browser.newContext({ ...PHONE, colorScheme: 'dark' });
         await mob.addInitScript(() => {
             try {
                 window.localStorage.setItem('imcrm:e2e', '1');
@@ -317,13 +373,12 @@ try {
                 /* nada */
             }
         });
-        const m = await mob.newPage();
-        const st = watch(m, '[celular]');
-        await login(m, EMAIL, PASSWORD);
+        const st = await openTab(mob, '[celular]');
+        await login(st.page, EMAIL, PASSWORD);
         const l = data.lists[0];
         for (const r of ['/lists', `/lists/${l.slug}/records`, `/lists/${l.slug}/edit`, '/my-work', '/menu', '/settings', '/dashboards']) {
-            await visit(m, st, r);
-            const wide = await m.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+            await visit(st, r);
+            const wide = await st.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
             check(`[celular] ${r} sin scroll lateral`, !wide);
         }
         await mob.close();
@@ -332,16 +387,15 @@ try {
     // ── Plataforma (con el operador) ──
     if (OPERATOR_EMAIL && OPERATOR_PASSWORD) {
         const op = await browser.newContext({ viewport: { width: 1400, height: 950 } });
-        const o = await op.newPage();
-        const st = watch(o, '[plataforma]');
-        await login(o, OPERATOR_EMAIL, OPERATOR_PASSWORD);
-        for (const t of PLATFORM_TABS) await visit(o, st, `/platform?tab=${t}`);
+        const st = await openTab(op, '[plataforma]');
+        await login(st.page, OPERATOR_EMAIL, OPERATOR_PASSWORD);
+        for (const t of PLATFORM_TABS) await visit(st, `/platform?tab=${t}`);
         await op.close();
     }
 } catch (e) {
     check('la prueba terminó sin excepciones', false, e.stack ?? e.message);
 } finally {
-    await browser.close();
+    await bounded(browser.close(), 15_000).catch(() => undefined);
 }
 
 console.log(`\n${passed} bien · ${failures.length} mal`);

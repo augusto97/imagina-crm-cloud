@@ -156,6 +156,15 @@ describe('Migración de empresa (v0.1.197)', () => {
             .returning();
         clientesId = clientes!.id;
         facturasId = facturas!.id;
+        // v0.1.528 — favoritos y menú guardan listas por id: viajan re-apuntados.
+        await pg.db
+            .update(memberships)
+            .set({ settings: { favorites: { lists: [facturasId], dashboards: [], views: [] } } })
+            .where(and(eq(memberships.tenantId, tenantA), eq(memberships.userId, carlosId)));
+        await pg.db
+            .update(tenants)
+            .set({ settings: { side_nav: { order: [], added: [`list:${clientesId}`], hidden: ['learn'], links: [], labels: null, start: `list:${clientesId}` } } })
+            .where(eq(tenants.id, tenantA));
 
         const insertedFields = await pg.db
             .insert(fields)
@@ -1220,6 +1229,9 @@ describe('Migración de empresa (v0.1.197)', () => {
             .from(memberships)
             .where(and(eq(memberships.tenantId, tenantB), eq(memberships.userId, newCarlos)));
         expect(carlosMember!.customRoleId).toBe(newRoles[0]!.id);
+        expect((carlosMember!.settings as { favorites?: { lists: number[] } }).favorites?.lists).toEqual([newFacturas.id]);
+        const [movedTenant] = await pg.db.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantB));
+        expect((movedTenant!.settings as { side_nav?: unknown }).side_nav).toMatchObject({ added: [`list:${newClientes.id}`], hidden: ['learn'], start: `list:${newClientes.id}` });
         expect(Object.keys(permissions.permissions as object)).toEqual([`custom:${newRoles[0]!.id}`]);
         // C3 — el registro compartido apunta al registro, la lista y la persona nuevos.
         const newShares = await pg.db.select().from(recordShares).where(eq(recordShares.tenantId, tenantB));

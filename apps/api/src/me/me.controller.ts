@@ -19,6 +19,7 @@ import {
     deleteAccountSchema,
     dismissLayoutHintSchema,
     mobileNavConfigSchema,
+    sideNavConfigSchema,
     recordMostUsedVisitsSchema,
     updateEmailSignatureSchema,
     updateFavoritesSchema,
@@ -34,6 +35,8 @@ import {
     type MeUserSummary,
     type MobileNavConfig,
     type MobileNavState,
+    type SideNavConfig,
+    type SideNavState,
     type MostUsedState,
     type RecordMostUsedVisitsInput,
     type UpdateEmailSignatureInput,
@@ -221,6 +224,51 @@ export class MeController {
     async clearTeamMobileNav(@Req() req: FastifyRequest): Promise<MobileNavState> {
         assertAdmin(req);
         return this.me.setTeamMobileNav(tenantId(req), req.authUserId!, req.impersonatedBy ?? req.authUserId ?? null, null);
+    }
+
+    // ── v0.1.528 — el menú lateral del computador ────────────────────────
+
+    /** El menú de la persona y el de la empresa. */
+    @Get('side-nav')
+    @UseGuards(SessionGuard, TenantGuard)
+    getSideNav(@Req() req: FastifyRequest): Promise<SideNavState> {
+        return this.me.getSideNav(tenantId(req), req.authUserId!);
+    }
+
+    /** Como la barra del celular: vale en solo-lectura y no se escribe al ver la app como otra persona. */
+    @Put('side-nav')
+    @AllowReadOnly()
+    @UseGuards(SessionGuard, TenantGuard)
+    setSideNav(@Req() req: FastifyRequest, @Body(new ZodValidationPipe(sideNavConfigSchema)) config: SideNavConfig): Promise<SideNavState> {
+        if (req.impersonatedBy !== undefined) return this.me.getSideNav(tenantId(req), req.authUserId!);
+        return this.me.setSideNav(tenantId(req), req.authUserId!, config);
+    }
+
+    /** Vuelve al de la empresa (o al de siempre). */
+    @Delete('side-nav')
+    @AllowReadOnly()
+    @UseGuards(SessionGuard, TenantGuard)
+    resetSideNav(@Req() req: FastifyRequest): Promise<SideNavState> {
+        if (req.impersonatedBy !== undefined) return this.me.getSideNav(tenantId(req), req.authUserId!);
+        return this.me.setSideNav(tenantId(req), req.authUserId!, null);
+    }
+
+    /** El menú de la empresa: sólo el admin. */
+    @Put('side-nav/team')
+    @UseGuards(SessionGuard, TenantGuard)
+    async setTeamSideNav(
+        @Req() req: FastifyRequest,
+        @Body(new ZodValidationPipe(sideNavConfigSchema)) config: SideNavConfig,
+    ): Promise<SideNavState> {
+        assertAdmin(req);
+        return this.me.setTeamSideNav(tenantId(req), req.authUserId!, req.impersonatedBy ?? req.authUserId ?? null, config);
+    }
+
+    @Delete('side-nav/team')
+    @UseGuards(SessionGuard, TenantGuard)
+    async clearTeamSideNav(@Req() req: FastifyRequest): Promise<SideNavState> {
+        assertAdmin(req);
+        return this.me.setTeamSideNav(tenantId(req), req.authUserId!, req.impersonatedBy ?? req.authUserId ?? null, null);
     }
 
     // ── v0.1.385 — «Más usadas» del menú de Listas ───────────────────────

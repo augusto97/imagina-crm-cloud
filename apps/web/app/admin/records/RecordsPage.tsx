@@ -121,7 +121,6 @@ import { RecordsEmptyContext, type RecordsEmptyInfo } from './views/RecordsEmpty
 import { RecordsSearchBox } from './RecordsSearchBox';
 import { searchHintFor, searchMissHint } from './views/recordsEmptyReason';
 import { TableView } from './views/TableView';
-import { ViewSettingsSheet } from './views/ViewSettingsSheet';
 import { GridHistoryProvider } from './grid/history';
 import { newColorRuleId } from './grid/colorRules';
 import { operatorsForType } from './operators';
@@ -170,6 +169,7 @@ const MergeDialog = lazyWithReload(() => import('./duplicates/MergeDialog').then
 const ExportDialog = lazyDialog(() => import('./ExportButton').then((m) => ({ default: m.ExportButton })));
 const FieldCreateDialog = lazyDialog(() => import('./FieldCreateDialog').then((m) => ({ default: m.FieldCreateDialog })));
 const FieldsPanel = lazyDialog(() => import('./FieldsPanel').then((m) => ({ default: m.FieldsPanel })));
+const ViewSettingsSheet = lazyDialog(() => import('./views/ViewSettingsSheet').then((m) => ({ default: m.ViewSettingsSheet })));
 const SaveViewDialog = lazyDialog(() => import('./views/SaveViewDialog').then((m) => ({ default: m.SaveViewDialog })));
 const ListScanDialog = lazyWithReload(() => import('@/admin/scan/ListScanDialog'));
 

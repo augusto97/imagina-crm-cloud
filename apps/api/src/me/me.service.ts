@@ -8,7 +8,9 @@ import {
     mergeGuideProgress,
     mostUsedState,
     readMostUsed,
+    isEmptySideNav,
     readMobileNavConfig,
+    readSideNavConfig,
     parseGuideProgress,
     type FavoriteView,
     type Favorites,
@@ -16,6 +18,8 @@ import {
     type MeUserSummary,
     type MobileNavConfig,
     type MobileNavState,
+    type SideNavConfig,
+    type SideNavState,
     type MostUsedState,
     type MostUsedVisit,
     type UpdateFavoritesInput,
@@ -294,6 +298,69 @@ export class MeService {
                 .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId))),
         );
         return this.getMobileNav(tenantId, userId);
+    }
+
+    // ── v0.1.528 — el menú lateral del computador ───────────────────────
+
+    /** El menú de la persona y el de la empresa, en una sola lectura. */
+    async getSideNav(tenantId: number, userId: number): Promise<SideNavState> {
+        return this.tenantDb.withTenant(tenantId, async (tx) => {
+            const [m] = await tx
+                .select({ settings: memberships.settings })
+                .from(memberships)
+                .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId)))
+                .limit(1);
+            const [t] = await tx.select({ settings: tenants.settings }).from(tenants).where(eq(tenants.id, tenantId)).limit(1);
+            return {
+                own: readSideNavConfig((m?.settings as Record<string, unknown> | null)?.side_nav),
+                team: readSideNavConfig((t?.settings as Record<string, unknown> | null)?.side_nav),
+            };
+        });
+    }
+
+    /** Guarda el de la persona; null (o uno que no cambia nada) vuelve al de la empresa. */
+    async setSideNav(tenantId: number, userId: number, config: SideNavConfig | null): Promise<SideNavState> {
+        const value = config === null || isEmptySideNav(config) ? null : config;
+        await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .update(memberships)
+                .set({
+                    settings:
+                        value === null
+                            ? sql`coalesce(${memberships.settings}, '{}'::jsonb) - 'side_nav'`
+                            : sql`coalesce(${memberships.settings}, '{}'::jsonb) || jsonb_build_object('side_nav', ${JSON.stringify(value)}::jsonb)`,
+                    updatedAt: new Date(),
+                })
+                .where(and(eq(memberships.tenantId, tenantId), eq(memberships.userId, userId))),
+        );
+        return this.getSideNav(tenantId, userId);
+    }
+
+    /** El de la empresa (sólo el admin; lo chequea el controller). Queda en la bitácora. */
+    async setTeamSideNav(tenantId: number, userId: number, actorId: number | null, config: SideNavConfig | null): Promise<SideNavState> {
+        const value = config === null || isEmptySideNav(config) ? null : config;
+        await this.tenantDb.withTenant(tenantId, (tx) =>
+            tx
+                .update(tenants)
+                .set({
+                    settings:
+                        value === null
+                            ? sql`coalesce(${tenants.settings}, '{}'::jsonb) - 'side_nav'`
+                            : sql`coalesce(${tenants.settings}, '{}'::jsonb) || jsonb_build_object('side_nav', ${JSON.stringify(value)}::jsonb)`,
+                })
+                .where(eq(tenants.id, tenantId)),
+        );
+        await this.audit?.log({
+            tenantId,
+            userId: actorId,
+            action: 'workspace.side_nav_change',
+            targetType: 'workspace',
+            targetLabel: '',
+            meta: value
+                ? { added: value.added, hidden: value.hidden, links: value.links.map((l) => l.label), start: value.start }
+                : { cleared: true },
+        });
+        return this.getSideNav(tenantId, userId);
     }
 
     // ── v0.1.385 — «Más usadas» del menú de Listas ──────────────────────

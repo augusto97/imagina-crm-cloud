@@ -81,7 +81,14 @@ export async function endpointHash(endpoint: string): Promise<string> {
         .slice(0, 16);
 }
 
+/**
+ * La suscripción de ESTE navegador. Sin permiso concedido no puede haber una,
+ * así que ni se pregunta: en el WebKit de las pruebas `getSubscription()` deja
+ * la pestaña congelada (v0.1.528), y esto corre al abrir Ajustes → Avisos y al
+ * cerrar sesión, también de quien nunca activó las notificaciones.
+ */
 export async function currentSubscription(): Promise<PushSubscription | null> {
+    if (notificationPermission() !== 'granted') return null;
     const reg = await readyRegistration();
     if (!reg || !('pushManager' in reg)) return null;
     return reg.pushManager.getSubscription().catch(() => null);

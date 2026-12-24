@@ -11,6 +11,8 @@
 #
 #   bash scripts/e2e/ci.sh [carpeta-de-capturas]
 #
+# E2E_BROWSER=webkit|firefox (v0.1.528): el motor de Safari o el de Firefox.
+#
 # E2E_DATABASE_URL / E2E_REDIS_URL: usar una base y un Redis que ya existen
 # (para correrlo en una máquina de desarrollo sin pisar sus puertos).
 set -euo pipefail
@@ -67,7 +69,8 @@ node scripts/help-captures/prepare-operator.mjs --email "$E2E_OPERATOR_EMAIL" --
 
 # El navegador: el Chrome que ya traen las máquinas de GitHub (como las capturas
 # de la ayuda, v0.1.382); si no arranca, el de playwright-core.
-if [ -z "${PW_CHROMIUM:-}" ]; then
+ENGINE=${E2E_BROWSER:-chromium}
+if [ "$ENGINE" = chromium ] && [ -z "${PW_CHROMIUM:-}" ]; then
     for candidate in google-chrome-stable google-chrome chromium chromium-browser; do
         bin=$(command -v "$candidate" 2>/dev/null || true)
         [ -n "$bin" ] || continue
@@ -84,13 +87,13 @@ if [ -z "${PW_CHROMIUM:-}" ]; then
         fi
     done
 fi
-if [ -z "${PW_CHROMIUM:-}" ]; then
-    echo "navegador: el de playwright-core (se instala)"
-    pnpm exec playwright-core install --with-deps chromium > "$LOGS/playwright.log" 2>&1
+if [ "$ENGINE" != chromium ] || [ -z "${PW_CHROMIUM:-}" ]; then
+    echo "navegador: $ENGINE, el de playwright-core (se instala)"
+    pnpm exec playwright-core install --with-deps "$ENGINE" > "$LOGS/playwright.log" 2>&1 || { tail -40 "$LOGS/playwright.log"; exit 1; }
 fi
 
 status=0
-node scripts/e2e/smoke.mjs --base "http://localhost:$WEB_PORT" --api "http://localhost:$API_PORT" --shots "$SHOTS" || status=$?
+node scripts/e2e/smoke.mjs --browser "$ENGINE" --base "http://localhost:$WEB_PORT" --api "http://localhost:$API_PORT" --shots "$SHOTS" || status=$?
 if [ "$status" -ne 0 ]; then
     echo; echo "── últimas líneas del API ──"; tail -80 "$LOGS/api.log"
 fi
