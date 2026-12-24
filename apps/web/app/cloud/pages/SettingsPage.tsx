@@ -16,6 +16,7 @@ import { MostUsedCard } from '@/admin/settings/MostUsedCard';
 import { lazyWithReload } from '@/lib/lazyWithReload';
 
 // v0.1.347 — el editor de la barra del celular (chunk propio: sólo en Apariencia).
+const SideNavEditor = lazyWithReload(() => import('@/admin/menu/SideNavEditor').then((m) => ({ default: m.SideNavEditor })));
 const MobileNavEditor = lazyWithReload(() => import('@/admin/menu/MobileNavEditor').then((m) => ({ default: m.MobileNavEditor })));
 // v0.1.467 (E8) — el horario laboral (chunk propio: trae el editor de la semana).
 const AccessReviewPanel = lazyWithReload(() => import('@/admin/access-review/AccessReviewPanel').then((m) => ({ default: m.AccessReviewPanel })));
@@ -279,6 +280,12 @@ export function SettingsPage(): JSX.Element {
                 {active === 'firma' && <EmailSignatureCard />}
                 {/* Per-usuario: descarga/borrado de datos personales (GDPR). */}
                 {active === 'datos' && <PersonalDataCard />}
+                {/* v0.1.528 — el menú lateral: el de cada persona y el de la empresa. */}
+                {active === 'menu' && !isGuest && (
+                    <Suspense fallback={<Card className="imcrm-h-60 imcrm-animate-pulse" />}>
+                        <SideNavEditor />
+                    </Suspense>
+                )}
                 {/* Per-usuario y por dispositivo: tema claro/oscuro/sistema. */}
                 {active === 'apariencia' && (
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-8">

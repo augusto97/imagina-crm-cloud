@@ -32,8 +32,9 @@ import {
 import type { LucideIcon } from 'lucide-react';
 
 import { help, useHelpAvailability } from '@/admin/help/helpBus';
-import { resolveMobileTabs } from '@/admin/layout/mobileNav';
+import { resolveMobileTabs, type TabIconComponent } from '@/admin/layout/mobileNav';
 import { shellActions } from '@/admin/layout/shellActions';
+import { resolveSideNav, sideNavNeeds } from '@/admin/layout/sideNav';
 import { logoutAndReload } from '@/admin/layout/logout';
 import { initials } from '@/admin/layout/WorkspaceSwitcher';
 import { useSession } from '@/cloud/session';
@@ -42,6 +43,7 @@ import { InstallAppDialog } from '@/components/pwa/InstallAppDialog';
 import { needsEntities, useMobileNav, useMobileNavContext } from '@/hooks/useMobileNav';
 import { useIncidents, useNotifications } from '@/hooks/useNotifications';
 import { useIsSuperadmin } from '@/hooks/usePlatform';
+import { useSideNav, useSideNavContext } from '@/hooks/useSideNav';
 import { useWhatsNewFeed } from '@/hooks/useWhatsNew';
 import { moduleEnabled } from '@/lib/cloudFeatures';
 import { __, sprintf } from '@/lib/i18n';
@@ -92,6 +94,14 @@ export function MenuPage(): JSX.Element | null {
     const { config: navConfig } = useMobileNav();
     const navCtx = useMobileNavContext(needsEntities(navConfig));
     const onBar = useMemo(() => new Set(resolveMobileTabs(navConfig, navCtx).map((t) => t.key)), [navConfig, navCtx]);
+    // v0.1.528 — los accesos del menú lateral (listas, tableros y enlaces, de la
+    // empresa o propios) también sirven en el teléfono.
+    const { nav: sideNav } = useSideNav();
+    const sideCtx = useSideNavContext(sideNavNeeds(sideNav));
+    const shortcuts = useMemo(
+        () => resolveSideNav(sideNav, sideCtx).filter((e) => e.kind !== 'section' && !e.pending && !onBar.has(e.key)),
+        [sideNav, sideCtx, onBar],
+    );
     const inboxOn = moduleEnabled('mentions');
     const notifications = useNotifications(false);
     const unread = inboxOn ? notifications.data?.unread ?? 0 : 0;
@@ -159,6 +169,14 @@ export function MenuPage(): JSX.Element | null {
                             </li>
                         );
                     })}
+                </MenuGroup>
+            )}
+
+            {shortcuts.length > 0 && (
+                <MenuGroup label={__('Accesos')}>
+                    {shortcuts.map((e) => (
+                        <MenuLink key={e.key} to={e.to} href={e.href} icon={e.icon} label={e.name} hint={e.kind === 'link' ? e.hint : __(e.hint)} testId={`menu-shortcut-${e.key}`} />
+                    ))}
                 </MenuGroup>
             )}
 
@@ -299,7 +317,7 @@ function RowBody({
     tone,
     chevron = true,
 }: {
-    icon: LucideIcon;
+    icon: TabIconComponent;
     label: string;
     hint?: string;
     badge?: string | null;
@@ -336,12 +354,15 @@ const ROW_CLASS =
 
 function MenuLink({
     to,
+    href,
     testId,
     tour,
     ...body
 }: {
-    to: string;
-    icon: LucideIcon;
+    to?: string;
+    /** Una página de afuera: se abre en otra pestaña. */
+    href?: string;
+    icon: TabIconComponent;
     label: string;
     hint?: string;
     badge?: string | null;
@@ -352,9 +373,15 @@ function MenuLink({
 }): JSX.Element {
     return (
         <li>
-            <Link to={to} className={ROW_CLASS} data-testid={testId} data-tour={tour}>
-                <RowBody {...body} />
-            </Link>
+            {href ? (
+                <a href={href} target="_blank" rel="noopener noreferrer" className={ROW_CLASS} data-testid={testId}>
+                    <RowBody {...body} />
+                </a>
+            ) : (
+                <Link to={to ?? '/lists'} className={ROW_CLASS} data-testid={testId} data-tour={tour}>
+                    <RowBody {...body} />
+                </Link>
+            )}
         </li>
     );
 }

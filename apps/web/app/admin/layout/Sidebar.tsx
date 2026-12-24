@@ -1,21 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import {
-    BarChart3,
-    Bot,
-    Building2,
     ChevronsLeft,
     ChevronsRight,
     AlarmClock,
-    GraduationCap,
     LayoutGrid,
-    ListChecks,
-    List as ListIcon,
     Loader2,
-    Settings,
-    ShieldAlert,
-    Pin,
     PinOff,
     Zap,
 } from 'lucide-react';
@@ -36,7 +27,7 @@ import { useEventCallback } from '@/hooks/useEventCallback';
 import { getTenantTimeZone, browserTimeZone, formatDateStr, formatDateTimeStr } from '@/lib/tenantFormat';
 import { DUE_GROUPS, groupChecklistWork, groupWork } from '@/admin/mywork/myWorkGroups';
 import { useListGroups } from '@/hooks/useListGroups';
-import { useIsSuperadmin } from '@/hooks/usePlatform';
+import { useSideNav, useSideNavContext } from '@/hooks/useSideNav';
 import { moduleEnabled } from '@/lib/cloudFeatures';
 import {
     FAVORITES_GROUPING_KEY,
@@ -55,13 +46,14 @@ import { FolderSquare } from '@/admin/lists/FolderBadge';
 import { isPlatformTab, platformTabGroups } from '@/admin/platform/platformTabs';
 import { AgentsPanel } from '@/admin/agents/AgentsPanel';
 import { AgencyPanel } from '@/admin/agency/AgencyPanel';
-import { useIsAgencyAdmin } from '@/admin/agency/useAgency';
 
 import { DashboardPanelItem } from './DashboardPanelItem';
 import { DashboardsPanelList } from './DashboardsPanelList';
 import { ListPanelItem } from './ListPanelItem';
 import { ListsTree } from './ListsTree';
 import { MostUsedPanelSection } from './MostUsedSection';
+import { RailItem, RailItemMenu, RailMore, type RailMenuTarget } from './RailItem';
+import { MORE_KEY, activeRailKey, hiddenSideNav, railSectionFromPath, resolveSideNav, type RailSection } from './sideNav';
 import { PeekHoldContext } from './peekHold';
 import { WorkspaceSwitcherTitle } from './WorkspaceSwitcher';
 
@@ -76,25 +68,8 @@ function readCollapsedPref(): boolean {
     }
 }
 
-/** Sección del riel activa — derivada de la RUTA (no estado aparte). */
-type RailSection = 'home' | 'mywork' | 'favorites' | 'dashboards' | 'agents' | 'agency' | 'learn' | 'settings' | 'platform';
-
 // v0.1.322 — el índice del manual se baja sólo al abrir el centro de aprendizaje.
 const LearnPanelNav = lazy(() => import('@/admin/learn/LearnNav'));
-
-function railSectionFromPath(pathname: string): RailSection {
-    if (pathname.startsWith('/my-work')) return 'mywork';
-    if (pathname.startsWith('/favorites')) return 'favorites';
-    // v0.1.464 (J1) — los informes vivían dentro de Tableros; su enlace viejo
-    // (v0.1.492: retirados) redirige a su tablero.
-    if (pathname.startsWith('/dashboards') || pathname.startsWith('/reports')) return 'dashboards';
-    if (pathname.startsWith('/agents')) return 'agents';
-    if (pathname.startsWith('/agency')) return 'agency';
-    if (pathname.startsWith('/aprende') || pathname.startsWith('/ideas')) return 'learn';
-    if (pathname.startsWith('/settings')) return 'settings';
-    if (pathname.startsWith('/platform')) return 'platform';
-    return 'home';
-}
 
 /**
  * Sidebar doble estilo ClickUp:
@@ -151,6 +126,14 @@ export function Sidebar(): JSX.Element {
     const routeSection = railSectionFromPath(pathname);
 
     const section: RailSection = routeSection;
+    // v0.1.528 — el riel a gusto: lo de la empresa y lo de la persona. Las
+    // listas y los tableros ya los pide este mismo componente.
+    const { nav } = useSideNav();
+    const navCtx = useSideNavContext({ lists: true, dashboards: true });
+    const rail = useMemo(() => resolveSideNav(nav, navCtx), [nav, navCtx]);
+    const more = useMemo(() => hiddenSideNav(nav, navCtx), [nav, navCtx]);
+    const activeKey = activeRailKey(pathname, rail);
+    const [railMenu, setRailMenu] = useState<RailMenuTarget | null>(null);
     const [homeMounted, setHomeMounted] = useState(section === 'home');
     useEffect(() => {
         if (section === 'home') setHomeMounted(true);
@@ -219,23 +202,9 @@ export function Sidebar(): JSX.Element {
     const workspaceTitle = workspaceTitleFor(branding.data, workspaceName, identity.name);
 
     // Gating por capability (Fase 7 — 1.E). El backend ya filtra GET /lists
-    // a las visibles para el user, así que "Tus listas" se auto-recorta.
-    // Hooks siempre en el mismo orden (rules-of-hooks): resolvemos cada
-    // capability por separado y recién después combinamos.
-    const canManageDashboards = useCan(CAP.MANAGE_DASHBOARDS);
-    // E6 — «Agentes» sólo para quien los administra.
-    const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS);
-    const isAgencyAdmin = useIsAgencyAdmin();
-    const canAccessAdmin = useCan(CAP.ACCESS_ADMIN);
+    // a las visibles para el user, así que "Tus listas" se auto-recorta. Qué
+    // elementos del riel puede usar cada persona lo dice `useSideNavContext`.
     const canManageLists = useCan(CAP.MANAGE_LISTS);
-    // C2 — «Ver tableros» es una capacidad (rol propio); los roles base la tienen.
-    const canViewDashboards = useCan(CAP.VIEW_DASHBOARDS);
-    const canSeeDashboards = (canManageDashboards || (canAccessAdmin && canViewDashboards)) && moduleEnabled('dashboards');
-    // v0.1.286 — "Ajustes" se ve SIEMPRE: agentes y lectores también tienen su
-    // cuenta ahí (seguridad, avisos, firma, apariencia). Antes se ocultaba.
-    // Sección de operador (superadmin de plataforma): `is_superadmin` de
-    // `/auth/me` (no depende de la matriz de capabilities).
-    const isSuperadmin = useIsSuperadmin();
     // v0.1.521 — todas las automatizaciones de la empresa.
     const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
 
@@ -373,7 +342,10 @@ export function Sidebar(): JSX.Element {
                 // El riel FLOTA: esquinas redondeadas y un respiro de 6px
                 // contra los bordes de la ventana y contra el panel (v0.1.128,
                 // estilo ClickUp).
-                className="imcrm-scroll-on-dark imcrm-my-1.5 imcrm-ml-1.5 imcrm-mr-1.5 imcrm-flex imcrm-w-[68px] imcrm-shrink-0 imcrm-flex-col imcrm-gap-1 imcrm-overflow-y-auto imcrm-rounded-xl imcrm-bg-sidebar imcrm-px-2 imcrm-py-3 imcrm-text-sidebar-foreground"
+                className={cn(
+                    'imcrm-scroll-on-dark imcrm-my-1.5 imcrm-ml-1.5 imcrm-mr-1.5 imcrm-flex imcrm-shrink-0 imcrm-flex-col imcrm-gap-1 imcrm-overflow-y-auto imcrm-rounded-xl imcrm-bg-sidebar imcrm-py-3 imcrm-text-sidebar-foreground',
+                    nav.labels ? 'imcrm-w-[68px] imcrm-px-2' : 'imcrm-w-[52px] imcrm-px-1.5',
+                )}
             >
                 {/* Marca: sólo el cuadrado/logo (el nombre vive en el panel). */}
                 <div className="imcrm-mb-1 imcrm-flex imcrm-shrink-0 imcrm-justify-center">
@@ -406,103 +378,24 @@ export function Sidebar(): JSX.Element {
                     </>
                 )}
 
-                <RailItem
-                    to="/lists"
-                    tour="rail-lists"
-                    active={section === 'home'}
-                    icon={ListIcon}
-                    label={__('Listas')}
-                    onPeek={() => peek('home')}
-                    onUnpeek={unpeek}
-                />
-                <RailItem
-                    to="/my-work"
-                    tour="rail-mywork"
-                    active={section === 'mywork'}
-                    icon={ListChecks}
-                    label={__('Mi trabajo')}
-                    onPeek={() => peek('mywork')}
-                    onUnpeek={unpeek}
-                />
-                <RailItem
-                    to="/favorites"
-                    tour="rail-favorites"
-                    active={section === 'favorites'}
-                    icon={Pin}
-                    label={__('Favoritos')}
-                    onPeek={() => peek('favorites')}
-                    onUnpeek={unpeek}
-                />
-                {canSeeDashboards && (
+                {/* v0.1.528 — el menú lo arma cada empresa y cada persona. */}
+                {rail.map((e) => (
                     <RailItem
-                        to="/dashboards"
-                        tour="rail-dashboards"
-                        active={section === 'dashboards'}
-                        icon={BarChart3}
-                        // v0.1.286 — en el riel (68px) «Dashboards» no entra
-                        // ni en dos renglones: «Tableros», con el nombre
-                        // completo en el tooltip.
-                        label={__('Tableros')}
-                        hint={__('Tableros')}
-                        onPeek={() => peek('dashboards')}
-                        onUnpeek={unpeek}
+                        key={e.key}
+                        entry={e}
+                        active={e.key === activeKey}
+                        labels={nav.labels}
+                        onPeek={e.panel ? () => peek(e.panel!) : undefined}
+                        onUnpeek={e.panel ? unpeek : undefined}
+                        onMenu={(x, y) => {
+                            clearTimers();
+                            setHovered(null);
+                            setRailMenu({ entry: e, x, y });
+                        }}
                     />
-                )}
-                {/* v0.1.449 (ADR-S108) — la consola de la agencia. */}
-                {isAgencyAdmin && (
-                    <RailItem
-                        to="/agency"
-                        tour="rail-agency"
-                        active={section === 'agency'}
-                        icon={Building2}
-                        label={__('Agencia')}
-                        hint={__('Empresas cliente de tu agencia')}
-                        onPeek={() => peek('agency')}
-                        onUnpeek={unpeek}
-                    />
-                )}
-                {canManageAgents && (
-                    <RailItem
-                        to="/agents"
-                        tour="rail-agents"
-                        active={section === 'agents'}
-                        icon={Bot}
-                        label={__('Agentes')}
-                        hint={__('Agentes de IA')}
-                        onPeek={() => peek('agents')}
-                        onUnpeek={unpeek}
-                    />
-                )}
-                <RailItem
-                    to="/aprende"
-                    tour="rail-learn"
-                    active={section === 'learn'}
-                    icon={GraduationCap}
-                    label={__('Aprende')}
-                    hint={__('Centro de aprendizaje')}
-                    onPeek={() => peek('learn')}
-                    onUnpeek={unpeek}
-                />
-                <RailItem
-                    to="/settings"
-                    tour="rail-settings"
-                    active={section === 'settings'}
-                    icon={Settings}
-                    label={__('Ajustes')}
-                    onPeek={() => peek('settings')}
-                    onUnpeek={unpeek}
-                />
-                {isSuperadmin && (
-                    <RailItem
-                        to="/platform"
-                        tour="rail-platform"
-                        active={section === 'platform'}
-                        icon={ShieldAlert}
-                        label={__('Plataforma')}
-                        onPeek={() => peek('platform')}
-                        onUnpeek={unpeek}
-                    />
-                )}
+                ))}
+                <RailMore entries={more} active={activeKey === MORE_KEY} labels={nav.labels} onOpen={() => { clearTimers(); setHovered(null); }} />
+                <RailItemMenu target={railMenu} onClose={() => setRailMenu(null)} />
 
                 <div className="imcrm-flex-1" aria-hidden />
             </nav>
@@ -525,7 +418,10 @@ export function Sidebar(): JSX.Element {
                         clearTimers();
                         setHovered(null);
                     }}
-                    className="imcrm-fixed imcrm-bottom-1.5 imcrm-left-[80px] imcrm-top-1.5 imcrm-z-40 imcrm-hidden imcrm-w-[248px] imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-shadow-imcrm-xl lg:imcrm-flex"
+                    className={cn(
+                        'imcrm-fixed imcrm-bottom-1.5 imcrm-top-1.5 imcrm-z-40 imcrm-hidden imcrm-w-[248px] imcrm-flex-col imcrm-overflow-hidden imcrm-rounded-xl imcrm-border imcrm-border-border imcrm-bg-canvas imcrm-shadow-imcrm-xl lg:imcrm-flex',
+                        nav.labels ? 'imcrm-left-[80px]' : 'imcrm-left-[64px]',
+                    )}
                 >
                     <div className="imcrm-flex imcrm-h-10 imcrm-shrink-0 imcrm-items-center imcrm-border-b imcrm-border-border imcrm-px-4">
                         <span className="imcrm-truncate imcrm-text-[14px] imcrm-font-semibold imcrm-text-foreground">
@@ -674,62 +570,6 @@ function PlatformPanelNav({ requested }: { requested: string | null }): JSX.Elem
 }
 
 /* ── Primitivas del riel/panel ─────────────────────────────────────────── */
-
-/** Item del riel: icono 20px + etiqueta chica debajo. Activo por SECCIÓN
- *  derivada de la ruta (no NavLink.isActive: /lists/* también es "Inicio"). */
-function RailItem({
-    to,
-    icon: Icon,
-    label,
-    hint,
-    active,
-    onPeek,
-    onUnpeek,
-    tour,
-}: {
-    to: string;
-    icon: LucideIcon;
-    label: string;
-    /** Fase 7 — ancla de los recorridos (`data-tour`). */
-    tour?: string;
-    /** Tooltip / nombre accesible cuando la etiqueta del riel es abreviada. */
-    hint?: string;
-    active: boolean;
-    /** Hover: abre el panel flotante de esta sección (v0.1.145). */
-    onPeek?: () => void;
-    onUnpeek?: () => void;
-}): JSX.Element {
-    return (
-        <Link
-            to={to}
-            title={hint ?? label}
-            // El nombre incluye lo que se ve («Aprende»): quien usa la voz lo nombra así.
-            aria-label={hint && !hint.includes(label) ? `${label}: ${hint}` : hint}
-            data-tour={tour}
-            onMouseEnter={onPeek}
-            onMouseLeave={onUnpeek}
-            aria-current={active ? 'page' : undefined}
-            className={cn(
-                // Mobile: objetivo táctil más alto y etiqueta legible; lg:
-                // las medidas compactas del escritorio.
-                'imcrm-flex imcrm-flex-col imcrm-items-center imcrm-gap-1 imcrm-rounded-md imcrm-px-0.5 imcrm-py-3 imcrm-transition-colors imcrm-duration-100 lg:imcrm-px-0 lg:imcrm-py-2',
-                // v0.1.176 — velo y tinta salen de los tokens del riel (no de
-                // blanco fijo): un riel CLARO elegido en Marca lleva tinta
-                // oscura y velo oscuro; el default oscuro se ve igual que antes.
-                active
-                    ? 'imcrm-bg-sidebar-foreground/10 imcrm-text-sidebar-accent-foreground'
-                    : 'imcrm-text-sidebar-foreground/80 hover:imcrm-bg-sidebar-accent hover:imcrm-text-sidebar-accent-foreground',
-            )}
-        >
-            <Icon className="imcrm-h-5 imcrm-w-5 imcrm-shrink-0" />
-            {/* v0.1.286 — la etiqueta entra entera: hasta dos renglones
-                centrados (antes "Mi trab…", "Dashb…" truncadas). */}
-            <span className="imcrm-line-clamp-2 imcrm-max-w-full imcrm-text-center imcrm-text-[11px] imcrm-font-medium imcrm-leading-[1.15] lg:imcrm-text-[10px] lg:imcrm-tracking-[-0.01em]">
-                {label}
-            </span>
-        </Link>
-    );
-}
 
 /** Sección del panel claro (label small-caps + children). */
 function PanelSection({

@@ -10,6 +10,7 @@ import {
     remapIdConditions,
     remapJson,
     remapListSettings,
+    remapNavSettings,
     remapRecordData,
     remapRichDoc,
     remapViewConfig,
@@ -1034,5 +1035,47 @@ describe('condiciones cuyo valor es una persona o un equipo', () => {
         );
         expect(triggerConfig.field_filters).toEqual([{ field: 'responsable', op: 'eq', value: 30 }]);
         expect((actions as Array<{ config: { target_list: unknown } }>)[0]!.config.target_list).toBe('101');
+    });
+});
+
+/** v0.1.528 — favoritos, menús y «Más usadas» guardan listas, tableros y vistas por id. */
+describe('remapNavSettings', () => {
+    it('re-apunta lo que viajó, suelta lo que no y no toca lo demás', () => {
+        const entry = { s: 2, t: 1, d: 2, ld: '2026-12-01' };
+        const out = remapNavSettings(
+            {
+                favorites: { lists: [2, 1, 99], dashboards: [7, 8], views: [70, 71] },
+                mobile_nav: { items: ['lists', 'list:2', 'dashboard:7', 'list:99'], labels: true },
+                side_nav: {
+                    order: ['learn', 'list:1', 'link:ab12', 'dashboard:8'],
+                    added: ['list:1', 'link:ab12'],
+                    hidden: ['mywork'],
+                    links: [
+                        { id: 'ab12', label: 'Vista', url: '/lists/ventas/records?view=70', icon: null },
+                        { id: 'cd34', label: 'Tablero', url: '/dashboards/7', icon: null },
+                        { id: 'ef56', label: 'Afuera', url: 'https://ejemplo.test/dashboards/7?view=70', icon: null },
+                    ],
+                    labels: null,
+                    start: 'dashboard:7',
+                },
+                most_used: { enabled: true, items: { 'l:1': entry, 'd:7': entry, 'l:99': entry } },
+                layout_hints: { dismissed_lists: [1, 99] },
+                guides: { completed: ['welcome'] },
+            },
+            maps(),
+            new Map([[7, 107]]),
+        );
+        expect(out.favorites).toEqual({ lists: [102, 101], dashboards: [107], views: [170] });
+        expect(out.mobile_nav).toEqual({ items: ['lists', 'list:102', 'dashboard:107'], labels: true });
+        expect(out.side_nav).toMatchObject({ order: ['learn', 'list:101', 'link:ab12'], added: ['list:101', 'link:ab12'], hidden: ['mywork'], start: 'dashboard:107' });
+        expect((out.side_nav as { links: Array<{ url: string }> }).links.map((l) => l.url)).toEqual([
+            '/lists/ventas/records?view=170',
+            '/dashboards/107',
+            'https://ejemplo.test/dashboards/7?view=70',
+        ]);
+        expect(out.most_used).toEqual({ enabled: true, items: { 'l:101': entry, 'd:107': entry } });
+        expect(out.layout_hints).toEqual({ dismissed_lists: [101] });
+        expect(out.guides).toEqual({ completed: ['welcome'] });
+        expect(remapNavSettings({ tz: 'x' }, maps(), new Map())).toEqual({ tz: 'x' });
     });
 });

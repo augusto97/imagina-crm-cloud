@@ -17,6 +17,8 @@ interface IconCatalogPickerProps {
     onChange: (next: { icon: string | null; color: string | null }) => void;
     /** Alto máximo de la grilla (scrollea adentro). */
     gridMaxHeight?: number;
+    /** Sin la fila de colores (el ícono de un enlace del menú lateral va de un solo color). */
+    withColor?: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ interface IconCatalogPickerProps {
  * 324 glifos sólidos, como el selector de ClickUp. Lo montan el popover de
  * Ajustes (`ListIconPicker`) y el submenú "Color e ícono" del panel.
  */
-export function IconCatalogPicker({ icon, color, onChange, gridMaxHeight = 260 }: IconCatalogPickerProps): JSX.Element {
+export function IconCatalogPicker({ icon, color, onChange, gridMaxHeight = 260, withColor = true }: IconCatalogPickerProps): JSX.Element {
     const [query, setQuery] = useState('');
     const hex = listColor(color);
 
@@ -44,28 +46,30 @@ export function IconCatalogPicker({ icon, color, onChange, gridMaxHeight = 260 }
 
     return (
         <div className="imcrm-flex imcrm-flex-col imcrm-gap-3">
-            <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
-                <p className="imcrm-text-[11px] imcrm-font-medium imcrm-text-muted-foreground">{__('Color')}</p>
-                <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-1.5">
-                    {LIST_ICON_COLORS.map((c) => (
-                        <button
-                            key={c.hex}
-                            type="button"
-                            title={c.label}
-                            aria-label={c.label}
-                            aria-pressed={hex === c.hex}
-                            onClick={() => onChange({ icon: icon ?? 'list', color: c.hex })}
-                            className={cn(
-                                'imcrm-flex imcrm-h-6 imcrm-w-6 imcrm-items-center imcrm-justify-center imcrm-rounded-full imcrm-ring-1 imcrm-ring-border',
-                                hex === c.hex && 'imcrm-ring-2 imcrm-ring-primary',
-                            )}
-                            style={{ backgroundColor: c.hex }}
-                        >
-                            {hex === c.hex && <Check className="imcrm-h-3 imcrm-w-3 imcrm-text-white" aria-hidden />}
-                        </button>
-                    ))}
+            {withColor && (
+                <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
+                    <p className="imcrm-text-[11px] imcrm-font-medium imcrm-text-muted-foreground">{__('Color')}</p>
+                    <div className="imcrm-flex imcrm-flex-wrap imcrm-gap-1.5">
+                        {LIST_ICON_COLORS.map((c) => (
+                            <button
+                                key={c.hex}
+                                type="button"
+                                title={c.label}
+                                aria-label={c.label}
+                                aria-pressed={hex === c.hex}
+                                onClick={() => onChange({ icon: icon ?? 'list', color: c.hex })}
+                                className={cn(
+                                    'imcrm-flex imcrm-h-6 imcrm-w-6 imcrm-items-center imcrm-justify-center imcrm-rounded-full imcrm-ring-1 imcrm-ring-border',
+                                    hex === c.hex && 'imcrm-ring-2 imcrm-ring-primary',
+                                )}
+                                style={{ backgroundColor: c.hex }}
+                            >
+                                {hex === c.hex && <Check className="imcrm-h-3 imcrm-w-3 imcrm-text-white" aria-hidden />}
+                            </button>
+                        ))}
+                    </div>
                 </div>
-            </div>
+            )}
 
             <div className="imcrm-flex imcrm-flex-col imcrm-gap-1.5">
                 <div className="imcrm-flex imcrm-items-center imcrm-justify-between">

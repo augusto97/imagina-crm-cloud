@@ -52,6 +52,14 @@ export function findTourTarget(name: string): HTMLElement | null {
     return null;
 }
 
+/**
+ * v0.1.528 — el menú lateral se arma a gusto: un elemento que se quitó está
+ * en «Más», así que el recorrido señala «Más» en vez de saltarse el paso.
+ */
+function hiddenRailTarget(name: string): HTMLElement | null {
+    return name.startsWith('rail-') ? findTourTarget('rail-more') : null;
+}
+
 function toBox(r: DOMRect): Box {
     return { top: r.top, left: r.left, width: r.width, height: r.height };
 }
@@ -201,7 +209,7 @@ export function TourLayer({
         let scrolled = false;
         const tick = (): void => {
             if (cancelled) return;
-            const found = findTourTarget(name);
+            const found = findTourTarget(name) ?? hiddenRailTarget(name);
             if (found) {
                 const now = Date.now();
                 if (settleUntil === 0) settleUntil = now + SETTLE_MAX_MS;
@@ -291,7 +299,7 @@ export function TourLayer({
                 return;
             }
             // Re-render que reemplazó el nodo: buscarlo de nuevo.
-            const again = findTourTarget(name);
+            const again = findTourTarget(name) ?? hiddenRailTarget(name);
             if (again) {
                 ro?.unobserve(current);
                 current = again;
