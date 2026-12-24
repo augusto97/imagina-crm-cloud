@@ -10,6 +10,7 @@ import { fieldsKeys } from '@/hooks/useFields';
 import { invalidateForList } from '@/hooks/useRecords';
 import { viewsKeys } from '@/hooks/useSavedViews';
 import { api } from '@/lib/api';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
@@ -29,8 +30,9 @@ interface Props {
  */
 export function FileImportDone({ result, kind }: Props): JSX.Element {
     const qc = useQueryClient();
-    const canDash = useCan(CAP.MANAGE_DASHBOARDS);
-    const canAuto = useCan(CAP.MANAGE_AUTOMATIONS);
+    const moduleOff = useCompanyModulesOff();
+    const canDash = useCan(CAP.MANAGE_DASHBOARDS) && !moduleOff('dashboards');
+    const canAuto = useCan(CAP.MANAGE_AUTOMATIONS) && !moduleOff('automations');
     const canInvite = useCan('workspace_admin');
     const templates = useDashboardTemplates(canDash);
     const fieldQueries = useQueries({
@@ -43,9 +45,9 @@ export function FileImportDone({ result, kind }: Props): JSX.Element {
     const recs = useMemo<Recommendation[]>(() => {
         if (loading) return [];
         const lists: RecList[] = result.lists.map((l, i) => ({ id: l.id, slug: l.slug, name: l.name, fields: fieldQueries[i]?.data ?? [] }));
-        return buildRecommendations({ lists, kind, templates: templates.data ?? [], canManageDashboards: canDash, canManageAutomations: canAuto, canInvite });
+        return buildRecommendations({ lists, kind, templates: templates.data ?? [], canManageDashboards: canDash, canManageAutomations: canAuto, canInvite, forms: !moduleOff('forms') });
         // eslint-disable-next-line react-hooks/exhaustive-deps -- los resultados de las queries cambian de identidad en cada render
-    }, [loading, result.lists, kind, templates.data, canDash, canAuto, canInvite, ...fieldQueries.map((q) => q.dataUpdatedAt)]);
+    }, [loading, result.lists, kind, templates.data, canDash, canAuto, canInvite, moduleOff, ...fieldQueries.map((q) => q.dataUpdatedAt)]);
 
     const [done, setDone] = useState<Record<string, { href: string } | 'busy' | { error: string }>>({});
     const applyDash = useApplyDashboardTemplate();

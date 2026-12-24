@@ -9,6 +9,7 @@ import { rememberTabCount } from '@/lib/bootSplash';
 import { moduleEnabled } from '@/lib/cloudFeatures';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 
 import { MORE_TAB, activeMobileTab, isTabRoot, resolveMobileTabs, type MobileTab, type TabIconComponent } from './mobileNav';
 
@@ -66,7 +67,7 @@ export function MobileTabBar({ onSearch, onScan }: { onSearch: () => void; onSca
     const onTabClick = (e: React.MouseEvent, tab: Pick<MobileTab, 'key' | 'to'>): void => {
         if (active === tab.key && isTabRoot(pathname, tab)) {
             e.preventDefault();
-            document.getElementById('imcrm-main')?.scrollTo({ top: 0, behavior: 'smooth' });
+            document.getElementById('imcrm-main')?.scrollTo({ top: 0, behavior: smoothScroll() });
         }
     };
 

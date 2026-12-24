@@ -15,6 +15,7 @@ import { useBrandingData, workspaceTitleFor } from '@/hooks/useBranding';
 import { useAppIdentity } from '@/hooks/useAppIdentity';
 import { BrandMark } from '@/components/BrandMark';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __ } from '@/lib/i18n';
 import { PALETTE_SHORTCUT_LABEL } from '@/lib/shortcuts';
 import { CAP, useCan } from '@/lib/permissions';
@@ -58,7 +59,9 @@ export function Topbar({
     const hasTabBar = onMenuClick === undefined;
     const assistantOpen = useAssistantPanelOpen();
     // v0.1.338 (ADR-S87) — sin «Inteligencia artificial» en el plan, no hay asistente.
-    const aiOff = usePlanModuleOff('ai');
+    const aiPlanOff = usePlanModuleOff('ai');
+    const aiHidden = useCompanyModuleOff('ai');
+    const aiOff = aiPlanOff || aiHidden;
     const branding = useBrandingData();
     const activeTenantId = useSession((s) => s.activeTenantId);
     const memberships = useSession((s) => s.memberships);

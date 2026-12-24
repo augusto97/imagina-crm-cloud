@@ -51,6 +51,8 @@ import { parseMultiBucket } from '@/lib/multiBucket';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { usefulSuggestions } from './suggestions/suggestionsModel';
+import { useCompanyModuleOff, useCompanyModulesOff } from '@/lib/companyModules';
 import { useProvidePageCommands, type PageCommand } from '@/lib/pageCommands';
 import { usePlanModuleOff } from '@/components/PlanModuleNotice';
 import { useListAgents } from '@/hooks/useRecordAi';
@@ -485,7 +487,8 @@ function RecordsPageBody(): JSX.Element {
     // — por ahora dejamos esos paths abiertos y confiamos en el 403
     // del backend si un viewer intenta editar.
     const canManageList = useCan(CAP.MANAGE_LISTS);
-    const canManageAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
+    const automationsOff = useCompanyModuleOff('automations');
+    const canManageAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations') && !automationsOff;
     // C3 — un invitado sólo crea en una lista compartida entera en «Puede
     // editar»; no comparte, no personaliza ni agrega columnas.
     const guest = useGuestAccess(list.data?.id);
@@ -520,7 +523,8 @@ function RecordsPageBody(): JSX.Element {
     const canUseAi = useCan(CAP.USE_AI_ASSISTANT);
     const aiPlanOff = usePlanModuleOff('ai');
     const batchAgents = useListAgents(list.data?.id ?? 0, canUseAi && canBulkEdit && !aiPlanOff && !guest.isGuest);
-    const canAgentBatch = canUseAi && canBulkEdit && !aiPlanOff && !guest.isGuest && (batchAgents.data?.length ?? 0) > 0;
+    const agentsOff = useCompanyModuleOff('agents');
+    const canAgentBatch = canUseAi && canBulkEdit && !aiPlanOff && !agentsOff && !guest.isGuest && (batchAgents.data?.length ?? 0) > 0;
     const canEditAny = useCan(CAP.EDIT_RECORDS);
     const canEditOwn = useCan(CAP.EDIT_OWN_RECORDS);
     const canSeeBulkHistory = canEditAny || canEditOwn;
@@ -543,7 +547,10 @@ function RecordsPageBody(): JSX.Element {
     const mayManageStructure = useCanAny(CAP.MANAGE_VIEWS, CAP.MANAGE_DASHBOARDS, CAP.MANAGE_FIELDS, CAP.MANAGE_AUTOMATIONS);
     const suggestions = useListSuggestionsSummary(list.data?.id, mayManageStructure && !guest.isGuest);
     const suggestionsAvailable = suggestions.data?.enabled === true;
-    const suggestionsNew = suggestionsAvailable && !suggestions.data!.hidden_for_me ? suggestions.data!.new_count : 0;
+    // v0.1.529 (ADR-S134) — sin contar lo que propone algo que la empresa no usa.
+    const moduleOff = useCompanyModulesOff();
+    const suggestionsNew =
+        suggestionsAvailable && !suggestions.data!.hidden_for_me ? usefulSuggestions(suggestions.data!.suggestions, moduleOff).filter((s) => s.status === 'new').length : 0;
     // Mover y duplicar no aplican a las listas de la tienda o del sitio: eso se
     // hace en WooCommerce (o en WordPress). Borrar sí, desde v0.1.336, pero sólo
     // lo que la fuente ya borró (el servidor separa lo que sigue vivo allá).

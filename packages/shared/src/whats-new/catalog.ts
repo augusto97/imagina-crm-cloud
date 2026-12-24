@@ -26,16 +26,6 @@ import type { WhatsNewCatalogEntry } from '../schemas/whats-new';
  */
 export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
     {
-        key: 'v0.1.501-ficha-sin-recarga',
-        version: '0.1.501',
-        date: '2026-12-14',
-        kind: 'improvement',
-        title: 'La ficha de tus registros abre más rápido',
-        summary: 'La ficha diseñada abre sin esperar y la página ya no se recarga sola la primera vez que abres un registro después de una actualización.',
-        media: { illustration: 'ficha-descripcion' },
-        action: { label: 'Ir a mis listas', href: '/lists' },
-    },
-    {
         key: 'v0.1.502-estados-con-grupo',
         version: '0.1.502',
         date: '2026-12-15',
@@ -609,5 +599,22 @@ export const WHATS_NEW_CATALOG: readonly WhatsNewCatalogEntry[] = [
             '- Lo que quites sigue en **Más** y con Ctrl+K. En el celular, lo que agregues sale en **Más**.',
         ].join('\n'),
         action: { label: 'Personalizar el menú', href: '/settings?s=menu' },
+    },
+    {
+        key: 'v0.1.529-modulos',
+        version: '0.1.529',
+        date: '2026-12-24',
+        kind: 'feature',
+        title: 'Deja a la vista sólo lo que tu empresa usa',
+        summary: 'Quien administra apaga la tienda, las citas, los agentes o la firma, y dejan de verse para todo el equipo.',
+        media: { illustration: 'empresa-modulos' },
+        body: [
+            '- **Ajustes → Empresa → Módulos**: apaga uno por uno o toca **Dejar sólo lo que usamos**.',
+            '- **No se borra ni se detiene nada**: un formulario publicado sigue recibiendo respuestas. Al volver a encenderlo, todo está como estaba.',
+            '- **Tu modo claro u oscuro va contigo**: se guarda en tu cuenta y vale en todos tus dispositivos. Está en **Ajustes → Apariencia**, con el nuevo **Automático**.',
+            '- **El portal de tus clientes, con más estilo**: elige Limpia, Ejecutiva o Destacada en el editor del portal. Los portales que ya tenías siguen igual.',
+            '- **Menús más cortos**: al hacer clic derecho en una celda, cortar, copiar, pegar y borrar están arriba, en botones.',
+        ].join('\n'),
+        action: { label: 'Ver Ajustes', href: '/settings' },
     },
 ];

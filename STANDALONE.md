@@ -8964,7 +8964,7 @@ la versión anterior falla la de cada bug):
 
 ---
 
-**Versión del documento:** 1.188.0 (Menú lateral por empresa y por persona — ADR-S133)
+**Versión del documento:** 1.189.0 (Módulos que usa la empresa — ADR-S134)
 
 **Addendum v0.1.433 — lo programado no se pierde en un reinicio o una
 caída.** Revisado a pedido del usuario («mientras esté caída, ¿qué pasa con
@@ -11769,8 +11769,11 @@ gustan todas, déjalas como estilos que cada lista elige».
    se pliega nada.
 6. **Fuente**: Destacada usa Poppins en títulos (auto-alojada: la CSP no
    permite fuentes externas), inyectada una vez con `useLayoutFonts`.
-7. **El portal del cliente sigue en Clásico** (`resolveTheme` toma `classic`
-   por defecto): sus estilos son otra fase.
+7. **El portal del cliente seguía en Clásico**. Desde v0.1.529 tiene su propio
+   estilo (`settings.portal_layout_style`, lector `readPortalStyle`), aparte del
+   de la ficha del equipo: la migración 0156 dejó en `classic` los portales que
+   ya existían y los nuevos nacen en Limpia. Al cliente no se le muestra el
+   nombre interno de la lista.
 8. **Asistente/MCP**: `propose_configure_record_layout` acepta `style`; sólo
    cambiar el estilo no es destructivo. El diseño a medida acepta
    `header.figure_field`. `get_list_schema` informa el estilo.
@@ -12079,3 +12082,24 @@ las secciones nuevas de la app y lo que la empresa agregue o quite.
 - Se guarda en caché en el dispositivo (por empresa y persona) para que el menú no salte
   al abrir. Al migrar una empresa, los ids se traducen (`remapNavSettings`), también los
   de la barra del celular, los favoritos y «Más usadas», que antes quedaban viejos.
+
+### ADR-S134 — Los módulos que la empresa usa: orden, no permiso ni plan (v0.1.529)
+
+**Decisión.** Un administrador apaga en Ajustes → Módulos lo que su empresa no usa
+(`tenants.settings.modules_off`; `packages/shared/src/schemas/company-modules.ts`, API
+`company-modules/`) y deja de verse para todo el equipo: menú, configuración de las
+listas, Ajustes, Ctrl+K, ideas, sugerencias, primeros pasos y Aprende.
+- Se guarda lo APAGADO: un módulo nuevo nace a la vista y quien nunca entró no guarda nada.
+- Ningún endpoint rechaza por esto, no se borra nada y lo publicado sigue funcionando; un
+  enlace directo abre. Para limitar están los roles, y los módulos del plan
+  (`PLAN_MODULES`), que sí responden 403. Mezclarlos habría hecho que ordenar el menú
+  cortara una automatización o un formulario en uso.
+- Lo que ya existe en un registro (una aprobación, un documento) se sigue viendo; se
+  oculta la entrada para crear más. La pantalla dice qué hay en uso y qué sigue corriendo.
+- Los agentes dependen del asistente: apagar `ai` apaga `agents`.
+- Viaja en la membresía de `/auth/me`: el menú se dibuja bien desde el primer cuadro.
+
+**Tema en la cuenta** (misma versión). `users.theme` (migración 0155; `null` = nunca lo
+eligió y cada dispositivo conserva el suyo). Cada cambio se guarda y los demás dispositivos
+lo toman al abrir; «Sólo en este dispositivo» lo aparta. Quien entra como otra persona
+(operador) ni adopta ni guarda su tema.

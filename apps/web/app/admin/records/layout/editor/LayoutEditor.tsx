@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { ArrowLeft, Check, LayoutTemplate, Loader2, Monitor, Redo2, RotateCcw, Smartphone, Undo2 } from 'lucide-react';
-import { readRecordStyle, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
+import { readPortalStyle, readRecordStyle, type RecordLayoutV3, type RecordStyle } from '@imagina-base/shared';
 
 import { RecordSelector } from '@/admin/lists/template-editor/RecordSelector';
 import { HowItWorksLink } from '@/admin/help/HowItWorksLink';
@@ -64,7 +64,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
     const { layout, commit, undo, redo } = history;
     const [saved, setSaved] = useState<RecordLayoutV3>(initial);
     // v0.1.517 (ADR-S122) — el estilo es de la lista: se guarda junto al diseño.
-    const initialStyle: RecordStyle = portal ? 'classic' : readRecordStyle(list.settings as Record<string, unknown> | undefined);
+    const initialStyle: RecordStyle = (portal ? readPortalStyle : readRecordStyle)(list.settings as Record<string, unknown> | undefined);
     const [recordStyle, setRecordStyle] = useState<RecordStyle>(initialStyle);
     const [savedStyle, setSavedStyle] = useState<RecordStyle>(initialStyle);
     useLayoutFonts(recordStyle);
@@ -131,7 +131,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
         // tanto no se pisa con la copia vieja de esta.
         const settings: Record<string, unknown> = portal
             ? // La plantilla anterior ya quedó convertida en este diseño.
-              { portal_layout_v3: layout, portal_template: null }
+              { portal_layout_v3: layout, portal_template: null, portal_layout_style: recordStyle }
             : { record_layout: 'crm', record_layout_v3: layout, record_layout_style: recordStyle };
         update.mutate(
             { settings },
@@ -306,7 +306,7 @@ export function LayoutEditor({ list, fields, initial, origin, initialRecord, tar
                                     'imcrm-min-w-0 imcrm-flex-1 imcrm-overflow-auto imcrm-rounded-xl imcrm-p-4 sm:imcrm-p-6',
                                     // «Limpia» va sobre el blanco de la página, como la ficha: en gris no se
                                     // veían las etapas que faltan ni el arco del medidor.
-                                    !portal && recordStyle === 'clean' && device === 'desktop' ? 'imcrm-border imcrm-border-border imcrm-bg-background' : 'imcrm-bg-canvas',
+                                    recordStyle === 'clean' && device === 'desktop' ? 'imcrm-border imcrm-border-border imcrm-bg-background' : 'imcrm-bg-canvas',
                                 )}
                                 onClick={(e) => {
                                     if (e.target === e.currentTarget) setSelection({ kind: 'page' });

@@ -28,6 +28,7 @@ import { CloudApiError } from '@/lib/cloud/client';
 import { effortLabel } from '@/lib/aiModels';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 
 import { AI_CONVERSATIONS_KEY, AssistantHistory } from './AssistantHistory';
 import { AssistantMessage, type UiMessage } from './AssistantMessage';
@@ -187,7 +188,7 @@ export function AssistantPanel(): JSX.Element | null {
         if (!el) return;
         stickRef.current = true;
         setAtBottom(true);
-        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        el.scrollTo({ top: el.scrollHeight, behavior: smoothScroll() });
     };
 
     // El cuadro de texto crece con lo que se escribe (hasta un tope). Al

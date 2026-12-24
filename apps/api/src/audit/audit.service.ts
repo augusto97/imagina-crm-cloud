@@ -110,6 +110,8 @@ export type AuditAction =
     | 'workspace.business_hours_change'
     | 'workspace.mobile_nav_change'
     | 'workspace.side_nav_change'
+    // v0.1.529 (ADR-S134) — qué módulos usa la empresa.
+    | 'workspace.modules_change'
     | 'workspace.mail_account_change'
     | 'workspace.storage_change'
     | 'workspace.storage_move'

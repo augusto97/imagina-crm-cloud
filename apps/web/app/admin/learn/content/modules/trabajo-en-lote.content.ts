@@ -146,10 +146,10 @@ export const articles: LearnArticle[] = [
                 title: 'Clic derecho sobre una celda o un rango',
                 rows: [
                     { name: 'Editar celda', what: 'Abre el editor de la celda.' },
-                    { name: 'Cortar · Copiar · Pegar', what: 'Lo mismo que Ctrl + X, C y V. La selección sigue marcada mientras el menú está abierto.' },
-                    { name: 'Borrar contenido', what: 'Vacía las celdas elegidas (también con Supr).' },
+                    { name: 'Cortar · Copiar · Pegar', what: 'Los botones de arriba del menú: lo mismo que Ctrl + X, C y V. La selección sigue marcada mientras el menú está abierto.' },
+                    { name: 'Borrar', what: 'También arriba: vacía las celdas elegidas (o con Supr). El registro sigue ahí.' },
                     { name: 'Rellenar hacia abajo', what: 'Copia o continúa la serie (Ctrl + D).' },
-                    { name: 'Deshacer · Rehacer', what: 'El último cambio de la tabla.' },
+                    { name: 'Deshacer · Rehacer', what: 'El último cambio de la tabla. Salen sólo cuando hay algo que deshacer o rehacer.' },
                     { name: 'Abrir registro · Copiar enlace · Copiar ID', what: 'Del registro de esa fila.' },
                     { name: 'Crear subtarea · Duplicar', what: 'Una subtarea debajo de ese registro, o una copia al instante (con o sin sus subtareas, si tiene).' },
                     { name: 'Agregar una columna · Eliminar', what: 'Un campo nuevo, o mandar el registro a la papelera.' },

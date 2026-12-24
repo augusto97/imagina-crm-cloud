@@ -25,6 +25,7 @@ import {
     type UpdateFavoritesInput,
     type UpdateMostUsedInput,
     type UpdateGuideProgressInput,
+    type ThemeMode,
 } from '@imagina-base/shared';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/client';
@@ -98,6 +99,12 @@ export class MeService {
 
     getEmailSignature(userId: number): Promise<string> {
         return this.repo.getSignature(this.db, userId);
+    }
+
+    /** v0.1.529 — el tema de la app, el mismo en todos sus dispositivos. */
+    async updateTheme(userId: number, theme: ThemeMode): Promise<ThemeMode> {
+        await this.repo.setTheme(this.db, userId, theme);
+        return theme;
     }
 
     async updateEmailSignature(userId: number, signature: string): Promise<string> {

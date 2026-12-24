@@ -31,6 +31,7 @@ import type { CommentEntity } from '@/types/comment';
 import { parseUtcDate } from '@/lib/utcDate';
 
 import { formatDateTime } from '@/lib/tenantFormat';
+import { smoothScroll } from '@/lib/motion';
 /**
  * Hilo de comentarios para un registro específico.
  *
@@ -93,7 +94,7 @@ export function CommentsPanel({
         const el = scrollRef.current;
         if (!el || el.scrollHeight <= el.clientHeight) return;
         if (prev === null) el.scrollTop = el.scrollHeight;
-        else if (count > prev) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+        else if (count > prev) el.scrollTo({ top: el.scrollHeight, behavior: smoothScroll() });
     }, [comments.data?.length]);
 
     const handleSubmit = async (e?: React.FormEvent): Promise<void> => {

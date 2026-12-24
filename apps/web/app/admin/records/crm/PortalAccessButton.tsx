@@ -10,6 +10,7 @@ import { useFields } from '@/hooks/useFields';
 import { useToast } from '@/components/ui/toast';
 import { api, ApiError } from '@/lib/api';
 import { copyText } from '@/lib/copyText';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __ } from '@/lib/i18n';
 import { CAP, useCan } from '@/lib/permissions';
 import { formatDateTimeStr } from '@/lib/tenantFormat';
@@ -360,5 +361,6 @@ function readPortalEnabled(settings: Record<string, unknown>): boolean {
 /** v0.1.338 (ADR-S87) — sin el módulo en el plan, el botón no aparece. */
 export function PortalAccessButton(props: Props): JSX.Element | null {
     const off = usePlanModuleOff('portal');
-    return off ? null : <PortalAccessButtonInner {...props} />;
+    const hidden = useCompanyModuleOff('portal');
+    return off || hidden ? null : <PortalAccessButtonInner {...props} />;
 }

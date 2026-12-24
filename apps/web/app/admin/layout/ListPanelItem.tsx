@@ -32,6 +32,7 @@ import { useListGroups, useMoveListToGroup } from '@/hooks/useListGroups';
 import { useDeleteList, useUpdateList } from '@/hooks/useLists';
 import { useTrashedToast } from '@/hooks/useTrash';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { copyText } from '@/lib/copyText';
 import { DEFAULT_LIST_ICON, listColor, listIcon } from '@/lib/listIcons';
 import { __, sprintf } from '@/lib/i18n';
@@ -90,7 +91,8 @@ export const ListPanelItem = memo(function ListPanelItem({
     const groups = useListGroups();
 
     const canManage = useCan(CAP.MANAGE_LISTS);
-    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
+    const automationsOff = useCompanyModuleOff('automations');
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations') && !automationsOff;
     // v0.1.213 — una lista de tienda no admite altas ni importaciones: sus
     // registros nacen en WooCommerce.
     const storeManaged = readMirrorListMarker(list.settings) !== null;

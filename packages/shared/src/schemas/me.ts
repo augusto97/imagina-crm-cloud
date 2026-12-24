@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { themeModeSchema } from './auth';
 import { idSchema } from './common';
 
 /**
@@ -22,6 +23,10 @@ export const updateEmailSignatureSchema = z.object({
     signature: z.string().max(20_000),
 });
 export type UpdateEmailSignatureInput = z.infer<typeof updateEmailSignatureSchema>;
+
+/** v0.1.529 — El tema de la app, guardado en la cuenta (vale en todos sus dispositivos). */
+export const updateThemeSchema = z.object({ theme: themeModeSchema }).strict();
+export type UpdateThemeInput = z.infer<typeof updateThemeSchema>;
 
 /**
  * v0.1.107 — Favoritos del usuario EN el workspace activo (listas y
@@ -68,6 +73,7 @@ export const accountExportSchema = z.object({
         email_verified: z.boolean(),
         two_factor_enabled: z.boolean(),
         email_signature: z.string().nullable(),
+        theme: themeModeSchema.nullable().optional(),
     }),
     workspaces: z.array(
         z.object({

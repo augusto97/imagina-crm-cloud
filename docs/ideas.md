@@ -16,8 +16,8 @@
 >   `docs/estudio-funcionalidades-2026-10.md`, junto con el valor, el esfuerzo
 >   y quién la tiene en la competencia.
 >
-> Última revisión: 2026-12-24 (v0.1.527): menú a gusto (K6), módulos por empresa (K13) y el
-> área L. Antes, 2026-12-15 (v0.1.501): se sumaron las ideas del análisis
+> Última revisión: 2026-12-24 (v0.1.529): salieron el menú a gusto, los módulos por
+> empresa, el tema en la cuenta, los menús ordenados y los estilos del portal. Antes, 2026-12-15 (v0.1.501): se sumaron las ideas del análisis
 > de ClickUp (A17-A20, B9-B11, C11-C14, D10, E8, F8, I11-I13 y el área K de
 > diseño y experiencia); el detalle está en `docs/analisis-clickup.md`.
 
@@ -193,8 +193,8 @@ Valor y esfuerzo según el estudio (S < M < L < XL).
 
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
-| L9 · Prueba con servicios reales: un cobro de Mercado Pago, los correos en Gmail y Outlook, restaurar una copia en un servidor limpio | alto · S | Necesita las cuentas del usuario. |
-| L10 · Estilos de la ficha también en el portal del cliente | medio · M | Hoy el portal es siempre Clásico (v0.1.517). |
+| L9 · Prueba con servicios reales: un cobro de Mercado Pago, los correos en Gmail y Outlook, un iPhone | alto · S | Necesita las cuentas del usuario: los pasos están en `docs/pruebas-reales.md`. |
+| L11 · Modo ensayo al recuperar un servidor: restaura la copia sin mandar correos, cobrar ni correr automatizaciones | alto · M | Hoy, una copia real restaurada con el original vivo repetiría los envíos. |
 
 ### J. Reportes
 Las cuatro salieron: comparar períodos y el pronóstico de ventas (J2, J3) en
@@ -207,11 +207,7 @@ que la app se vea y se sienta más pulida.
 
 | Idea | Valor · esfuerzo | Nota |
 |---|---|---|
-| K5 · Tema Claro / Oscuro / Automático con miniaturas, guardado en la cuenta | bajo-medio · S | Hoy un interruptor que se guarda por dispositivo. |
-| K13 · Módulos que usa la empresa (apagar tienda, citas, agentes, firma… y que no aparezcan en el menú, los ajustes ni las sugerencias) | alto · M | Nueva (2026-12-24): la app creció mucho y cada empresa usa una parte. Se apoya en K6. |
-| K7 · Menús contextuales ordenados (botones arriba, grupos, lo destructivo al final) | bajo-medio · S | |
 | K10 · Gantt: flecha hacia la barra fuera de la vista, número de semana y fines de semana rayados | bajo-medio · S | |
-| K12 · Respetar «reducir movimiento» en toda la app | bajo · S | Hoy sólo algunas ilustraciones. |
 
 ---
 

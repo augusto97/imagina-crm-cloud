@@ -7,6 +7,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/toast';
 import { useRecordApprovals, useRequestApproval } from '@/hooks/useApprovals';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
@@ -44,6 +45,8 @@ export function RecordApprovals({ listId, recordId, readOnly = false, hideHeadin
     const [flowId, setFlowId] = useState<number | null>(null);
     const [note, setNote] = useState('');
     const [showHistory, setShowHistory] = useState(false);
+    // v0.1.529 (ADR-S134) — sin el módulo no se piden nuevas; las que hay se responden y se ven.
+    const approvalsOff = useCompanyModuleOff('approvals');
 
     const data = query.data;
     const requests = useMemo(() => sortRequests(data?.requests ?? []), [data?.requests]);
@@ -58,6 +61,7 @@ export function RecordApprovals({ listId, recordId, readOnly = false, hideHeadin
         );
     }
     if (!data) return null;
+    if (approvalsOff && requests.length === 0) return null;
     // Una lista sin flujos ni solicitudes: la sección no aparece.
     if (flows.length === 0 && requests.length === 0) {
         if (!readOnly) return null;
@@ -75,7 +79,7 @@ export function RecordApprovals({ listId, recordId, readOnly = false, hideHeadin
     const visibleHistory = showHistory ? shown : shown.slice(0, 1);
     const selectedFlow = flowId ?? requestable[0]?.id ?? null;
     // Sin un flujo que se pueda pedir ahora (p. ej. ya hay una pendiente), no se ofrece.
-    const canAsk = !readOnly && data.can_request && requestable.length > 0;
+    const canAsk = !readOnly && !approvalsOff && data.can_request && requestable.length > 0;
 
     const submit = (): void => {
         if (selectedFlow === null) return;

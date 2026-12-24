@@ -33,6 +33,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { useCreateField, useDeleteField, useReorderFields } from '@/hooks/useFields';
 import { useTrashedToast } from '@/hooks/useTrash';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { FieldEntity } from '@/types/field';
@@ -119,6 +120,7 @@ export function FieldHeaderMenu({
     const confirm = useConfirm();
     const toast = useToast();
     const trashed = useTrashedToast();
+    const automationsOff = useCompanyModuleOff('automations');
     const navigate = useNavigate();
     // v0.1.213 — una columna que viene de la tienda sólo cambia de nombre:
     // no se borra (la próxima sincronización la necesita) ni se automatiza si
@@ -334,7 +336,7 @@ export function FieldHeaderMenu({
                         {__('Calcular')}
                     </DropdownMenuItem>
                 )}
-                {onEdit && listSlug !== undefined && storeKind !== 'store_locked' && !managedLock && (
+                {onEdit && listSlug !== undefined && storeKind !== 'store_locked' && !managedLock && !automationsOff && (
                     <DropdownMenuItem
                         onSelect={() =>
                             // Con el campo en la URL, el editor abre con la

@@ -22,6 +22,7 @@ import { ApiError } from '@/lib/api';
 import { cleanFieldConfig } from '@/lib/fieldOptions';
 import { DERIVED_FIELD_TYPES, FIELD_TYPE_OPTIONS, POPULAR_FIELD_TYPES, SYSTEM_FIELD_TYPES, fieldKindOf, fieldTypeOptionOf, searchFieldTypes } from '@/lib/fieldTypeCatalog';
 import { fieldIconOf, fieldTypeIcon } from '@/lib/fieldTypeIcons';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { newFieldConfig } from '@/lib/newFieldConfig';
 import { cn } from '@/lib/utils';
@@ -89,7 +90,9 @@ export function FieldsPanel({ listId, listSlug, open, onOpenChange }: FieldsPane
     }, [open]);
 
     // v0.1.338 (ADR-S87) — sin «Inteligencia artificial» en el plan, no se ofrece el campo con IA.
-    const aiOff = usePlanModuleOff('ai');
+    const aiPlanOff = usePlanModuleOff('ai');
+    const aiHidden = useCompanyModuleOff('ai');
+    const aiOff = aiPlanOff || aiHidden;
     const filtered = useMemo(() => {
         const base = aiOff ? FIELD_TYPE_OPTIONS.filter((o) => o.type !== 'ai') : FIELD_TYPE_OPTIONS;
         return searchFieldTypes(base, search);

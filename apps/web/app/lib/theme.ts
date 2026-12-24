@@ -1,3 +1,4 @@
+import type { ThemeMode } from '@imagina-base/shared';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -16,13 +17,20 @@ import { useSyncExternalStore } from 'react';
  * El primer pintado lo hace el script inline de `cloud/index.html` (evita el
  * flash blanco antes de que monte React); este módulo re-aplica al hidratar y
  * ante cada cambio.
+ *
+ * v0.1.529 — La elección se guarda en la CUENTA y vale en todos sus
+ * dispositivos; este navegador conserva una copia para pintar sin esperar al
+ * servidor. Quien quiera otra cosa en un equipo (oscuro en el portátil, claro
+ * en la oficina) marca «Sólo en este dispositivo».
  */
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type { ThemeMode };
 export type ResolvedTheme = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'imcrm:theme';
 export const THEME_ATTR = 'data-imcrm-theme';
+/** Con '1', este dispositivo tiene su propio tema y no sigue al de la cuenta. */
+export const THEME_DEVICE_KEY = 'imcrm:theme-device';
 
 /** Valor guardado → modo válido (cualquier basura cae en `system`). */
 export function parseThemeMode(raw: string | null | undefined): ThemeMode {
@@ -49,15 +57,31 @@ function readStoredMode(): ThemeMode {
     }
 }
 
+function readDeviceOnly(): boolean {
+    if (typeof window === 'undefined') return false;
+    try {
+        return window.localStorage.getItem(THEME_DEVICE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
 export interface ThemeState {
     mode: ThemeMode;
     resolved: ResolvedTheme;
+    /** Este dispositivo no sigue al tema de la cuenta. */
+    deviceOnly: boolean;
 }
 
 let state: ThemeState = (() => {
     const mode = readStoredMode();
-    return { mode, resolved: resolveTheme(mode, systemPrefersDark()) };
+    return { mode, resolved: resolveTheme(mode, systemPrefersDark()), deviceOnly: readDeviceOnly() };
 })();
+
+/** Guarda en la cuenta lo elegido (lo pone la app con la sesión abierta). */
+let saveToAccount: ((mode: ThemeMode) => void) | null = null;
+/** De quién se tomó ya el tema: se adopta una vez por carga, no en cada consulta. */
+let adoptedFor: number | null = null;
 
 const listeners = new Set<() => void>();
 
@@ -70,7 +94,7 @@ function paint(resolved: ResolvedTheme): void {
 }
 
 function commit(next: ThemeState): void {
-    if (next.mode === state.mode && next.resolved === state.resolved) return;
+    if (next.mode === state.mode && next.resolved === state.resolved && next.deviceOnly === state.deviceOnly) return;
     state = next;
     paint(state.resolved);
     for (const fn of listeners) fn();
@@ -80,8 +104,8 @@ export function getThemeState(): ThemeState {
     return state;
 }
 
-/** Cambia el modo: persiste la elección y re-pinta al instante. */
-export function setThemeMode(mode: ThemeMode): void {
+/** Lo deja en este navegador y re-pinta (sin tocar la cuenta). */
+function applyMode(mode: ThemeMode): void {
     if (typeof window !== 'undefined') {
         try {
             // `system` es el default: se BORRA la clave en vez de guardarla,
@@ -92,7 +116,40 @@ export function setThemeMode(mode: ThemeMode): void {
             // modo incógnito / storage bloqueado: el cambio vale para la sesión
         }
     }
-    commit({ mode, resolved: resolveTheme(mode, systemPrefersDark()) });
+    commit({ ...state, mode, resolved: resolveTheme(mode, systemPrefersDark()) });
+}
+
+/** Cambia el modo: re-pinta al instante y lo guarda en la cuenta. */
+export function setThemeMode(mode: ThemeMode): void {
+    applyMode(mode);
+    if (!state.deviceOnly) saveToAccount?.(mode);
+}
+
+/** Con quién guardar (`null` al cerrar la sesión o mirando como otra persona). */
+export function bindThemeAccount(save: ((mode: ThemeMode) => void) | null): void {
+    saveToAccount = save;
+}
+
+/**
+ * Al abrir la sesión: este dispositivo toma el tema de la cuenta. Sin tema en
+ * la cuenta (nunca eligió) o con «Sólo en este dispositivo», sigue con el suyo.
+ */
+export function adoptAccountTheme(userId: number, theme: ThemeMode | null | undefined): void {
+    if (adoptedFor === userId) return;
+    adoptedFor = userId;
+    if (theme && !state.deviceOnly) applyMode(theme);
+}
+
+/** «Sólo en este dispositivo». Al quitarlo, lo que se ve pasa a ser el tema de la cuenta. */
+export function setThemeDeviceOnly(only: boolean): void {
+    try {
+        if (only) window.localStorage.setItem(THEME_DEVICE_KEY, '1');
+        else window.localStorage.removeItem(THEME_DEVICE_KEY);
+    } catch {
+        // storage bloqueado: vale para la sesión
+    }
+    commit({ ...state, deviceOnly: only });
+    if (!only) saveToAccount?.(state.mode);
 }
 
 /** Atajo del botón del topbar: claro ⇄ oscuro (desde `system`, invierte lo visible). */
@@ -115,13 +172,19 @@ export function initTheme(): void {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = (): void => {
         if (state.mode !== 'system') return;
-        commit({ mode: state.mode, resolved: resolveTheme('system', mq.matches) });
+        commit({ ...state, resolved: resolveTheme('system', mq.matches) });
     };
     if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onChange);
+    // Otra pestaña lo cambió: ésta la sigue.
+    window.addEventListener('storage', (e) => {
+        if (e.key !== THEME_STORAGE_KEY && e.key !== THEME_DEVICE_KEY) return;
+        const mode = readStoredMode();
+        commit({ mode, resolved: resolveTheme(mode, systemPrefersDark()), deviceOnly: readDeviceOnly() });
+    });
 }
 
 /** Estado del tema para los componentes (topbar, panel de Apariencia). */
-export function useTheme(): ThemeState & { setMode: (m: ThemeMode) => void; toggle: () => void } {
+export function useTheme(): ThemeState & { setMode: (m: ThemeMode) => void; toggle: () => void; setDeviceOnly: (v: boolean) => void } {
     const snapshot = useSyncExternalStore(subscribe, getThemeState, getThemeState);
-    return { ...snapshot, setMode: setThemeMode, toggle: toggleTheme };
+    return { ...snapshot, setMode: setThemeMode, toggle: toggleTheme, setDeviceOnly: setThemeDeviceOnly };
 }

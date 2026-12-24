@@ -328,6 +328,10 @@ import {
     type CompanyHolidaysResponse,
     type CompanyHoursResponse,
     type UpdateCompanyHoursInput,
+    companyModulesSchema,
+    type CompanyModulesResponse,
+    type ThemeMode,
+    type UpdateCompanyModulesInput,
     type CommentDto,
     type CreateAutomationInput,
     type CreateCommentInput,
@@ -845,6 +849,16 @@ export class CloudClient {
     }
     updateBusinessHours(input: UpdateCompanyHoursInput): Promise<CompanyHoursResponse> {
         return this.request('PUT', '/workspaces/current/business-hours', { body: input, schema: z.custom<CompanyHoursResponse>() });
+    }
+    // --- módulos que usa la empresa (v0.1.529, ADR-S134) ---
+    getCompanyModules(): Promise<CompanyModulesResponse> {
+        return this.request('GET', '/workspaces/current/modules', { schema: companyModulesSchema });
+    }
+    updateTheme(theme: ThemeMode): Promise<unknown> {
+        return this.request('PUT', '/me/theme', { body: { theme } });
+    }
+    updateCompanyModules(input: UpdateCompanyModulesInput): Promise<CompanyModulesResponse> {
+        return this.request('PUT', '/workspaces/current/modules', { body: input, schema: companyModulesSchema });
     }
     getBusinessHolidays(query: { country?: string | null; year?: number; regional?: boolean } = {}): Promise<CompanyHolidaysResponse> {
         return this.request('GET', '/workspaces/current/business-hours/holidays', {

@@ -18,6 +18,7 @@ import {
 import { useToast } from '@/components/ui/toast';
 import { invalidateForList, recordsKeys } from '@/hooks/useRecords';
 import { copyText } from '@/lib/copyText';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __ } from '@/lib/i18n';
 import { CAP, useCanAny } from '@/lib/permissions';
 import type { FieldEntity } from '@/types/field';
@@ -64,6 +65,7 @@ function GeneratePdfButtonInner({
     const [viewing, setViewing] = useState<{ id: number; name: string } | null>(null);
     const [issuedOpen, setIssuedOpen] = useState(false);
     const [signing, setSigning] = useState<number | null>(null);
+    const signaturesOff = useCompanyModuleOff('signatures');
     const issued = useIssuedDocuments(listId, recordId);
     const { mode, closeMenu } = useRecordActionMode();
 
@@ -179,7 +181,7 @@ function GeneratePdfButtonInner({
                                         <span className="imcrm-text-[11px] imcrm-text-muted-foreground">{__('Sin guardar archivo: se arma al abrirlo')}</span>
                                     </span>
                                 </DropdownMenuItem>
-                                {canEdit && (
+                                {canEdit && !signaturesOff && (
                                     <DropdownMenuItem disabled={busy !== null} onSelect={() => setSigning(t.id)} data-doc-sign>
                                         <FileSignature className="imcrm-h-4 imcrm-w-4" />
                                         <span className="imcrm-flex imcrm-flex-col">
@@ -253,5 +255,6 @@ function GeneratePdfButtonInner({
 /** v0.1.338 (ADR-S87) — sin el módulo en el plan, el botón no aparece. */
 export function GeneratePdfButton(props: Parameters<typeof GeneratePdfButtonInner>[0]): JSX.Element | null {
     const off = usePlanModuleOff('documents');
-    return off ? null : <GeneratePdfButtonInner {...props} />;
+    const hidden = useCompanyModuleOff('documents');
+    return off || hidden ? null : <GeneratePdfButtonInner {...props} />;
 }

@@ -203,7 +203,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 `lib/cloud/client.ts`), shapes y lógica pura compartida en
 `packages/shared/src/` (`schemas/`, `field-types/`, `templates/`, `help/`,
 `whats-new/`…). Migraciones: `apps/api/src/db/migrations/NNNN_*.sql` +
-`meta/_journal.json` (última: **0154**).
+`meta/_journal.json` (última: **0156**).
 
 | Área | Módulos API | Front | ADR |
 |---|---|---|---|
@@ -220,7 +220,7 @@ tests en `apps/api/test/*.spec.ts`), front en `apps/web/app/admin/<área>/`
 | Correo, avisos, mensajes | `mail` `notifications` `helpdesk` `sms` `whatsapp` | `admin/helpdesk` `admin/mywork` | S11 S18 S29 S34 S40 S69 S70 S82 |
 | Integraciones y sincronización | `connectors` `sync` (WooCommerce) `site-sync` (WordPress) `sql-sync` `sheet-sync` `airtable-import` `file-import` `import` `export` `background-jobs` `event-webhooks` `public-api` | `cloud/` (Ajustes → Integraciones) `admin/airtable-import` `admin/file-import` `admin/jobs` | S22 S24 S27 S83 S84 S85 S88 S105 S111 S112 S128 |
 | Cobros | `collections` `subscriptions` `payments` `billing` | `cloud/` (Ajustes, Cobros) | S12 S30 S31 S96 |
-| Empresa, personas, accesos | `auth` `authz` `tenancy` `members` `roles` `teams` `guests` `workspaces` `me` `domains` `brand` `data-consent` `agency` `access-review` | `admin/settings` `admin/guests` `admin/agency` `admin/access-review` | S04 S15 S17 S54 S65 S66 S80 S108 S130 S133 |
+| Empresa, personas, accesos | `auth` `authz` `tenancy` `members` `roles` `teams` `guests` `workspaces` `me` `domains` `brand` `data-consent` `agency` `access-review` `company-modules` | `admin/settings` `admin/guests` `admin/agency` `admin/access-review` | S04 S15 S17 S54 S65 S66 S80 S108 S130 S133 S134 |
 | Plataforma y operación | `platform` `update` `recovery` `health` `observability` `incidents` `retention` `audit` `network` `help` `whats-new` `legal` `pwa` + `deploy/guardian/` | `admin/platform` `admin/help` `admin/learn` `admin/whats-new` | S13 S20 S23 S43 S44 S73-S78 S86 S87 S104 |
 | Archivos, tiempo real y presencia | `files` `realtime` | `admin/presence` | S06 S16 S36 S131 |
 
@@ -278,6 +278,7 @@ futuro, se agrega aquí en UNA línea.
 - Fechas: nunca `+ 'Z'` a ciegas → `parseUtcDate`; fecha y hora viaja como instante UTC; «hoy» siempre en la zona de la empresa (v0.1.210, 252, 263).
 - Números: se leen con el formato de la empresa (`parseLooseAmount` y el lector de la empresa): «1.500.000» es un millón y medio (v0.1.205, 451).
 - Zod 4 en el navegador: `z.config({ jitless: true })` es el PRIMER import de cada entrada (la CSP prohíbe `new Function`) (v0.1.465).
+- Al navegador no se le pide la suscripción push sin permiso concedido: en WebKit `getSubscription()` congelaba la pestaña (v0.1.528).
 - Bundle con presupuesto (`check-bundle-size.mjs`); diálogos pesados con `lazyDialog` (v0.1.405, 470).
 - Las reglas propias de la vista previa de formularios (`.ib-pv-*`) no pueden pisar el estilo del elemento: con `:where()` (v0.1.496).
 - En la tabla un click ELIGE y el segundo edita: en un E2E se usa el teclado (v0.1.294).

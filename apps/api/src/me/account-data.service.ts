@@ -184,6 +184,7 @@ export class AccountDataService {
                 email_verified: user.emailVerifiedAt !== null,
                 two_factor_enabled: user.totpEnabledAt !== null,
                 email_signature: user.emailSignature,
+                theme: user.theme,
             },
             workspaces,
         };

@@ -20,6 +20,7 @@ const SideNavEditor = lazyWithReload(() => import('@/admin/menu/SideNavEditor').
 const MobileNavEditor = lazyWithReload(() => import('@/admin/menu/MobileNavEditor').then((m) => ({ default: m.MobileNavEditor })));
 // v0.1.467 (E8) — el horario laboral (chunk propio: trae el editor de la semana).
 const AccessReviewPanel = lazyWithReload(() => import('@/admin/access-review/AccessReviewPanel').then((m) => ({ default: m.AccessReviewPanel })));
+const CompanyModulesPanel = lazyWithReload(() => import('@/cloud/components/CompanyModulesPanel').then((m) => ({ default: m.CompanyModulesPanel })));
 const CompanyHoursPanel = lazyWithReload(() => import('@/cloud/components/CompanyHoursPanel').then((m) => ({ default: m.CompanyHoursPanel })));
 import { NotificationPrefsCard } from '@/admin/settings/NotificationPrefsCard';
 import { AuditLogPanel } from '@/cloud/components/AuditLogPanel';
@@ -56,6 +57,7 @@ import { PlanModuleGate } from '@/components/PlanModuleNotice';
 import { ApiTokensCard } from '@/admin/settings/ApiTokensCard';
 import { N8nCard } from '@/admin/settings/N8nCard';
 import { WebhooksCard } from '@/admin/settings/WebhooksCard';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __ } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 const STATUS_LABEL: Record<BillingSummary['status'], string> = {
@@ -99,7 +101,8 @@ export function SettingsPage(): JSX.Element {
     const canManageForms = useCan(CAP.MANAGE_FORMS);
     const canUseApi = useCan(CAP.USE_API);
     const isGuest = useIsGuest();
-    const groups = settingsSectionGroups({ isAdmin, canManageAutomations, canManageTeams, canManageForms, canUseApi, isGuest });
+    const moduleOff = useCompanyModulesOff();
+    const groups = settingsSectionGroups({ isAdmin, canManageAutomations, canManageTeams, canManageForms, canUseApi, isGuest, moduleOff, keep: params.get('s') });
     const visible = groups.flatMap((g) => g.items);
     // Fallback a "plan" (admin) o "seguridad" si el param no existe o apunta a
     // una sección que este rol no ve.
@@ -213,6 +216,13 @@ export function SettingsPage(): JSX.Element {
                 {active === 'horario' && (
                     <Suspense fallback={<Card className="imcrm-h-40 imcrm-animate-pulse" />}>
                         <CompanyHoursPanel canEdit={isAdmin} />
+                    </Suspense>
+                )}
+
+                {/* v0.1.529 (ADR-S134) — qué módulos usa la empresa. */}
+                {active === 'modulos' && isAdmin && (
+                    <Suspense fallback={<Card className="imcrm-h-60 imcrm-animate-pulse" />}>
+                        <CompanyModulesPanel />
                     </Suspense>
                 )}
 

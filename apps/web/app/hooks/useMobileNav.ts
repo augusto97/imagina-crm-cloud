@@ -18,6 +18,7 @@ import { useLists } from '@/hooks/useLists';
 import { useIsSuperadmin } from '@/hooks/usePlatform';
 import { api } from '@/lib/api';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { dashboardIcon } from '@/lib/dashboardIcon';
 import { useIsGuest } from '@/lib/guest';
 import { DEFAULT_LIST_ICON, listIcon } from '@/lib/listIcons';
@@ -158,10 +159,14 @@ export function useMobileNavContext(opts: { lists?: boolean; dashboards?: boolea
     const canViewRecords = useCan(CAP.VIEW_RECORDS);
     const canViewOwnRecords = useCan(CAP.VIEW_OWN_RECORDS);
     const canUseAssistant = useCan(CAP.USE_AI_ASSISTANT);
-    const aiOff = usePlanModuleOff('ai');
+    const aiPlanOff = usePlanModuleOff('ai');
+    // v0.1.529 (ADR-S134) — lo que la empresa no usa tampoco va en el menú.
+    const moduleOff = useCompanyModulesOff();
+    const aiOff = aiPlanOff || moduleOff('ai');
+    const agentsOff = moduleOff('agents');
     const isSuperadmin = useIsSuperadmin();
     const inboxOn = moduleEnabled('mentions');
-    const dashboardsOn = (canManageDashboards || (canAccessAdmin && canViewDashboards)) && moduleEnabled('dashboards');
+    const dashboardsOn = (canManageDashboards || (canAccessAdmin && canViewDashboards)) && moduleEnabled('dashboards') && !moduleOff('dashboards');
 
     const wantLists = opts.lists ?? false;
     const wantDashboards = (opts.dashboards ?? false) && dashboardsOn;
@@ -194,7 +199,7 @@ export function useMobileNavContext(opts: { lists?: boolean; dashboards?: boolea
                 case 'dashboards':
                     return dashboardsOn;
                 case 'agents':
-                    return canManageAgents;
+                    return canManageAgents && !agentsOff;
                 case 'platform':
                     return isSuperadmin;
                 case 'scan':
@@ -205,7 +210,7 @@ export function useMobileNavContext(opts: { lists?: boolean; dashboards?: boolea
                     return true;
             }
         },
-        [inboxOn, dashboardsOn, canManageAgents, isSuperadmin, canViewRecords, canViewOwnRecords, canUseAssistant, aiOff],
+        [inboxOn, dashboardsOn, canManageAgents, agentsOff, isSuperadmin, canViewRecords, canViewOwnRecords, canUseAssistant, aiOff],
     );
 
     return useMemo(() => ({ available, lists: listMap, dashboards: dashboardMap }), [available, listMap, dashboardMap]);

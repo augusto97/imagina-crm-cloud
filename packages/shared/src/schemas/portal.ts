@@ -10,6 +10,7 @@ import { recordLayoutV3Schema } from './record-layout';
 import { portalSignatureSchema } from './signatures';
 import { SUBSCRIPTION_CHARGE_STATUSES, SUBSCRIPTION_FREQUENCY_TYPES, subscriptionStatusSchema } from './subscriptions';
 import { publicBrandingSchema, tenantFormatSchema } from './tenant';
+import { recordStyleSchema } from './record-style';
 
 /**
  * Portal del cliente (CONTRACT.md §9): un usuario rol `client` vinculado a UN
@@ -119,6 +120,8 @@ export const portalBootSchema = z.object({
      */
     layout: recordLayoutV3Schema.nullable().default(null),
     layout_origin: z.enum(['saved', 'legacy', 'auto']).default('auto'),
+    /** v0.1.529 — con qué estilo se dibuja (Limpia, Ejecutiva, Destacada o Clásico). */
+    layout_style: recordStyleSchema.default('classic'),
     /** Datos de los gráficos y tablas del diseño, ya acotados al cliente. */
     layout_data: portalLayoutDataSchema.nullable().default(null),
     /** Campos que el cliente puede editar (los de bloques marcados editables). */

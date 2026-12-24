@@ -30,6 +30,7 @@ import { __ } from '@/lib/i18n';
 import { loadFailed } from '@/lib/queryState';
 import { formatDateTimeStr, formatNumber } from '@/lib/tenantFormat';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 
 /**
  * La tienda sincronizada (v0.1.206, ADR-S24): se activa la sincronización,
@@ -104,7 +105,7 @@ export function StoreSyncPage(): JSX.Element {
     const configured = data?.configured === true;
     useEffect(() => {
         if (jumpTo !== 'editar' || !configured) return;
-        const t = window.setTimeout(() => document.getElementById('editar')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+        const t = window.setTimeout(() => document.getElementById('editar')?.scrollIntoView({ block: 'center', behavior: smoothScroll() }), 50);
         return () => window.clearTimeout(t);
     }, [jumpTo, configured]);
     useEffect(() => {

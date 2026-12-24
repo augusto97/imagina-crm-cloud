@@ -99,6 +99,7 @@ import {
     type RecordLayoutV3,
     recordLayoutSchema,
     recordStyleSchema,
+    readPortalStyle,
     readRecordStyle,
     type RecordStyle,
     timeBucketSchema,
@@ -780,7 +781,7 @@ type Payload =
     // v0.1.195 — configuración de la lista: se mezcla en `settings` AL
     // APLICAR (se relee la lista), así una propuesta vieja no pisa lo
     // que otra persona cambió entre proponer y aplicar.
-    | { kind: 'configure_portal'; listId: number; listSlug: string; portal: Record<string, unknown> | null; v3: RecordLayoutV3 | null }
+    | { kind: 'configure_portal'; listId: number; listSlug: string; portal: Record<string, unknown> | null; v3: RecordLayoutV3 | null; style?: RecordStyle }
     | {
           kind: 'configure_record_layout';
           listId: number;
@@ -868,7 +869,7 @@ const CAPABILITY_BY_KIND: Record<StructureKind, Capability> = {
 const RECORD_STYLE_NAMES: Record<RecordStyle, string> = { clean: 'Limpia', executive: 'Ejecutiva', spotlight: 'Destacada', classic: 'Clásico' };
 
 /** Claves de `settings` que cada propuesta de configuración PISA; el resto se conserva. */
-const PORTAL_SETTING_KEYS = ['portal', 'portal_template', 'portal_layout_v3'] as const;
+const PORTAL_SETTING_KEYS = ['portal', 'portal_template', 'portal_layout_v3', 'portal_layout_style'] as const;
 const LAYOUT_SETTING_KEYS = ['record_layout', 'crm_template_id', 'crm_template_custom', 'record_layout_v3', 'record_layout_style'] as const;
 
 /**
@@ -1086,6 +1087,11 @@ export class StructureTools implements AiProposalApplier {
                 related_lists: z.array(z.string().max(63)).max(20).optional().describe('Slugs de listas VINCULADAS que el cliente ve además de su ficha (reemplaza la selección actual). Vacío = ninguna.'),
                 design: recordDesignSpec.optional().describe('Diseño completo del portal (reemplaza el actual). Prefiere esto sobre `blocks`.'),
                 blocks: z.array(portalBlockSpec).max(40).optional().describe('Plantilla en el vocabulario anterior, de arriba hacia abajo (se convierte al diseño nuevo). No combinar con `design`.'),
+                style: recordStyleSchema
+                    .optional()
+                    .describe(
+                        'El ESTILO del portal (cómo se ve, no qué muestra; aparte del de la ficha del equipo): clean = «Limpia», executive = «Ejecutiva», spotlight = «Destacada» (portada oscura con la cifra clave), classic = «Clásico». Mándalo solo para cambiar el estilo sin tocar el diseño.',
+                    ),
             }),
             run: (ctx, input) => this.proposeConfigurePortal(ctx, input as ConfigurePortalSpec),
         });
@@ -1469,6 +1475,7 @@ export class StructureTools implements AiProposalApplier {
                 })),
                 portal: {
                     enabled: portal.enabled,
+                    style: readPortalStyle(settings),
                     related_lists: portal.related_lists.map((id) => listById.get(id)?.slug ?? id),
                     linkable_lists: related.map((r) => ({ slug: r.slug, name: r.name, via: r.via })),
                     // v0.1.233 — el diseño v3 manda; si no hay, la plantilla anterior.
@@ -2883,11 +2890,15 @@ export class StructureTools implements AiProposalApplier {
             const names = (ids: number[]): string => ids.map((id) => relatedById.get(id)?.name ?? `#${id}`).join(', ') || '(ninguna)';
             changes.push({ label: 'Listas que ve el cliente', from: names(current.portal.related_lists), to: names(nextRelated) });
         }
-        if (!portal && !v3) throw new AiToolError('No hay ningún cambio respecto al portal actual (mismo estado, mismas listas y sin diseño nuevo).');
+        const currentStyle = readPortalStyle(settings);
+        const style = input.style !== undefined && input.style !== currentStyle ? input.style : undefined;
+        if (style) changes.push({ label: 'Estilo del portal', from: RECORD_STYLE_NAMES[currentStyle], to: RECORD_STYLE_NAMES[style] });
+        if (!portal && !v3 && !style) throw new AiToolError('No hay ningún cambio respecto al portal actual (mismo estado, mismas listas, mismo estilo y sin diseño nuevo).');
 
         const summaryBits: string[] = [];
         if (nextEnabled !== current.portal.enabled) summaryBits.push(`el portal queda ${onOff(nextEnabled)}`);
         if (v3) summaryBits.push(`diseño nuevo de ${v3.pages.length} pestaña${v3.pages.length === 1 ? '' : 's'}`);
+        if (style) summaryBits.push(`se ve con el estilo «${RECORD_STYLE_NAMES[style]}»`);
         if (nextRelated !== undefined) summaryBits.push(`el cliente ve ${nextRelated.length ? nextRelated.map((id) => `«${relatedById.get(id)?.name ?? id}»`).join(', ') : 'sólo su ficha'}`);
         return this.saveProposal(ctx, {
             kind: 'configure_portal',
@@ -2897,7 +2908,7 @@ export class StructureTools implements AiProposalApplier {
             destructive: v3 !== null && hadDesign,
             listSlug: list.slug,
             preview: { changes, blocks: blocksPreview, ...(warnings.length ? { warnings } : {}) },
-            payload: { kind: 'configure_portal', listId: list.id, listSlug: list.slug, portal, v3 },
+            payload: { kind: 'configure_portal', listId: list.id, listSlug: list.slug, portal, v3, ...(style ? { style } : {}) },
         });
     }
 
@@ -3628,6 +3639,7 @@ export class StructureTools implements AiProposalApplier {
             case 'configure_portal': {
                 const values: Record<string, unknown> = {};
                 if (payload.portal) values.portal = payload.portal;
+                if (payload.style) values.portal_layout_style = payload.style;
                 // El diseño v3 manda; la plantilla anterior se retira (ya está convertida).
                 if (payload.v3) {
                     values.portal_layout_v3 = payload.v3;
@@ -5405,6 +5417,7 @@ interface ConfigurePortalSpec {
     related_lists?: string[];
     design?: RecordDesignSpec;
     blocks?: PortalBlockSpec[];
+    style?: RecordStyle;
 }
 
 interface ConfigureLayoutSpec {

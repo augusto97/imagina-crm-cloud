@@ -27,6 +27,7 @@ import {
     type TotpSetup,
     type VerifyTwoFactorInput,
     readDisabledModules,
+    readModulesOff,
     DEFAULT_PLATFORM_APP_NAME,
 } from '@imagina-base/shared';
 import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
@@ -1935,6 +1936,8 @@ export class AuthService implements OnModuleInit {
                     agencyPausedAt: tenants.agencyPausedAt,
                     agency: agencyAccessSql,
                     disabledModules: plans.disabledModules,
+                    // v0.1.529 (ADR-S134) — los módulos que la empresa no usa.
+                    modulesOff: sql<unknown>`${tenants.settings} -> 'modules_off'`,
                     // v0.1.449 (ADR-S108) — modo agencia.
                     isAgency: tenants.isAgency,
                     agencyId: tenants.agencyId,
@@ -1983,6 +1986,7 @@ export class AuthService implements OnModuleInit {
                     capabilities: effectiveCapabilities(r.role, custom),
                     access: accessOf(r),
                     disabled_modules: disabled,
+                    modules_off: readModulesOff(r.modulesOff),
                     is_agency: r.isAgency,
                     agency: r.agencyId !== null && r.agencyName !== null ? { id: r.agencyId, name: r.agencyName } : null,
                     via_agency: r.viaAgency,
@@ -1999,6 +2003,7 @@ export class AuthService implements OnModuleInit {
             locale: user.locale,
             email_verified: user.emailVerifiedAt !== null,
             two_factor_enabled: user.totpEnabledAt !== null,
+            theme: user.theme,
         };
     }
 

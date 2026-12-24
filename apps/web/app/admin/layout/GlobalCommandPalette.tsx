@@ -50,6 +50,7 @@ import { DEFAULT_DASHBOARD_ICON, DEFAULT_LIST_ICON, listColor, listIcon, type Li
 import { usePageCommands } from '@/lib/pageCommands';
 import { paletteMatches, paletteRank } from '@/lib/paletteSearch';
 import { moduleEnabled } from '@/lib/cloudFeatures';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { CAP, useCan } from '@/lib/permissions';
 import { pushRecent, useRecents, type RecentItem } from '@/lib/recents';
 import { quotedList } from '@/lib/searchExamples';
@@ -130,10 +131,13 @@ export function GlobalCommandPalette({
     const canAccessAdmin = useCan(CAP.ACCESS_ADMIN);
     const canViewRecords = useCan(CAP.VIEW_RECORDS);
     const canViewOwnRecords = useCan(CAP.VIEW_OWN_RECORDS);
-    const canSeeDashboards = canManageDashboards || canAccessAdmin;
-    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations');
+    const dashboardsOff = useCompanyModuleOff('dashboards');
+    const canSeeDashboards = (canManageDashboards || canAccessAdmin) && !dashboardsOff;
+    const automationsOff = useCompanyModuleOff('automations');
+    const canAutomations = useCan(CAP.MANAGE_AUTOMATIONS) && moduleEnabled('automations') && !automationsOff;
     const canCreateRecords = useCan(CAP.CREATE_RECORDS);
-    const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS);
+    const agentsOff = useCompanyModuleOff('agents');
+    const canManageAgents = useCan(CAP.MANAGE_AI_AGENTS) && !agentsOff;
     const { nav: sideNav } = useSideNav();
     const isAdmin = useSession((s) => s.memberships.find((m) => m.tenant_id === s.activeTenantId)?.role === 'admin');
     const theme = useTheme();
@@ -348,7 +352,7 @@ export function GlobalCommandPalette({
             ...(isAdmin
                 ? [{ id: 'invite', label: __('Invitar a alguien'), description: __('Suma a tu equipo y elige su rol'), icon: UserPlus, section: __('Acciones'), keywords: 'invitar miembro usuario equipo persona agregar', href: '/settings?s=miembros' }]
                 : []),
-            ...(canManageDashboards
+            ...(canManageDashboards && !dashboardsOff
                 ? [{ id: 'new-dashboard', label: __('Crear tablero nuevo'), icon: LayoutDashboard, section: __('Acciones'), keywords: 'nuevo tablero dashboard graficos crear', href: '/dashboards?new=1' }]
                 : []),
             ...(onScan && (canViewRecords || canViewOwnRecords)
@@ -387,6 +391,7 @@ export function GlobalCommandPalette({
         canCreateRecords,
         isAdmin,
         canManageDashboards,
+        dashboardsOff,
         theme.resolved,
         theme.mode,
         helpCommands,

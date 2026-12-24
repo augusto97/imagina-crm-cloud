@@ -200,6 +200,7 @@ export * from './schemas/shop-fulfillment';
 export * from './schemas/business-hours';
 export * from './schemas/company-hours';
 export * from './schemas/company-hours-input';
+export * from './schemas/company-modules';
 export * from './xlsx';
 export * from './zip-files';
 export * from './schemas/team';

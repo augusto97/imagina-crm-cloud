@@ -4,12 +4,14 @@ import { ChevronRight, Lightbulb } from 'lucide-react';
 
 import { fieldFitsRole } from '@/admin/templates/roleMapping';
 import { ToneSquare } from '@/admin/learn/LearnIcon';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __ } from '@/lib/i18n';
 import type { FieldEntity } from '@/types/field';
 import type { ListSummary } from '@/types/list';
 
 import { fold } from './activate';
 import { IDEAS } from './catalog';
+import { visibleIdeas } from './modules';
 import type { IdeaDef } from './types';
 
 /**
@@ -32,7 +34,8 @@ export function ideasThatFit(list: Pick<ListSummary, 'name' | 'slug'>, fields: r
 }
 
 export function IdeasForList({ list, fields, max = 3 }: { list: ListSummary; fields: FieldEntity[]; max?: number }): JSX.Element | null {
-    const ideas = useMemo(() => ideasThatFit(list, fields).slice(0, max), [list, fields, max]);
+    const moduleOff = useCompanyModulesOff();
+    const ideas = useMemo(() => visibleIdeas(ideasThatFit(list, fields), moduleOff).slice(0, max), [list, fields, max, moduleOff]);
     if (ideas.length === 0) return null;
     return (
         <section className="imcrm-flex imcrm-flex-col imcrm-gap-3" data-testid="ideas-for-list" data-tour="automations-ideas">

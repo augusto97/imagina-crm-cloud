@@ -78,6 +78,8 @@ export function buildRecommendations(input: {
     canManageDashboards: boolean;
     canManageAutomations: boolean;
     canInvite: boolean;
+    /** v0.1.529 — ¿la empresa usa los formularios? (sin decirlo, sí). */
+    forms?: boolean;
 }): Recommendation[] {
     const out: Recommendation[] = [];
     const ideasCatalog = input.ideas ?? IDEAS;
@@ -144,7 +146,7 @@ export function buildRecommendations(input: {
         }
     }
 
-    if (FORM_KINDS.has(input.kind) && input.lists[0]) out.push({ kind: 'form', id: `form:${input.lists[0].id}`, list: input.lists[0] });
+    if (input.forms !== false && FORM_KINDS.has(input.kind) && input.lists[0]) out.push({ kind: 'form', id: `form:${input.lists[0].id}`, list: input.lists[0] });
     if (input.canInvite) out.push({ kind: 'invite', id: 'invite' });
     return out;
 }

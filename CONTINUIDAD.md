@@ -462,9 +462,10 @@ es el resumen anterior, que se mantiene por compatibilidad:
 pidió poder reorganizar el menú lateral izquierdo: «hay empresas que no necesitan esa
 parte de mi trabajo y mi favorito… o que tal vez quieran ocultar el aprende o agregar
 cositas». Aprobó lo propuesto con «Si haz todo de la forma más conveniente que veas».
-Orden: **v0.1.528** menú a gusto + Safari y Firefox en el CI (§11) → **v0.1.529** K13
-(apagar módulos que la empresa no usa) y detalles visuales (K5, K7, K12, L10) → L9 (cobro,
-correos y restauración reales) necesita sus cuentas: se le dejan los pasos escritos.
+Hecho en §11: **v0.1.528** (menú a gusto; Safari y Firefox en el CI) y **v0.1.529**
+(módulos, tema en la cuenta, estilos del portal, menús). Falta L9 (cobro, correos y
+restauración reales): necesita sus cuentas, los pasos están en `docs/pruebas-reales.md`. Sin probar: un
+Safari y un iPhone reales.
 
 **Lo que propuso la auditoría (2026-12-23) — v0.1.526** — el usuario lo aprobó
 entero: «sí, has todo e implementa todo lo que veas conveniente de la mejor manera
@@ -1932,6 +1933,26 @@ aquí, en el apéndice de `docs/historial.md`.
 > `docs/historial.md`); desde v0.1.476 esta bitácora es el único registro, así
 > que una función nueva lleva aquí su detalle (qué, por qué, cómo, pruebas) y un
 > cambio menor 5-10 líneas.
+
+- **2026-12-24 · v0.1.529 (módulos que usa la empresa y detalles visuales)** — Pedido: «haz
+  todo de la forma más conveniente que veas» (K13, K5, K7, K12 y L10 del banco). ADR-S134;
+  migraciones 0155 (`users.theme`) y 0156 (portales que ya existían → Clásico).
+  **Módulos** (`shared/schemas/company-modules.ts`, API `company-modules/`, front
+  `lib/companyModules.ts`, `cloud/components/CompanyModulesPanel.tsx`): se apaga lo que no
+  se usa y deja de verse en menú, ajustes, listas, ideas, sugerencias, Ctrl+K y Aprende. Es
+  orden: ningún endpoint rechaza y lo publicado sigue. Muestra qué hay en uso de cada uno.
+  **Tema**: Claro, Oscuro o Automático con miniaturas, en la cuenta (`PUT /me/theme`,
+  `hooks/useThemeAccount.ts`); «Sólo en este dispositivo» lo aparta.
+  **Portal**: `settings.portal_layout_style` con los cuatro estilos de la ficha (también en
+  `propose_configure_portal`); al cliente ya no le sale el nombre interno de la lista.
+  **Menús**: en la fila, cortar/copiar/pegar/borrar en botones arriba y deshacer sólo si se
+  puede. **Reducir movimiento**: `lib/motion.ts` y la regla global (también los portales).
+  **De paso**: guardar el menú lateral y cambiar de empresa en el medio segundo siguiente
+  mandaba el cambio a la otra empresa (`useSaveSideNav`).
+  Peso de la app 828 de 830 KB: lo próximo que entre al arranque tiene que ir a pedido.
+  Pruebas: `company-modules.test.ts`, `company-modules.spec.ts`, `companyModules.test.ts`,
+  `theme.spec.ts`, `me.spec.ts`, `portal.spec.ts`, `ai-list-config.spec.ts`; navegador en
+  escritorio, celular, oscuro y con una persona sin permisos.
 
 - **2026-12-24 · v0.1.528 (menú lateral a gusto; Safari y Firefox en el CI)** — Pedido:
   «quisiera que ese también fuera un poco más personalizable». ADR-S133, sin migración.

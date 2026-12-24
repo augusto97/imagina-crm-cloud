@@ -104,7 +104,7 @@ export const articles: LearnArticle[] = [
                 t: 'callout',
                 tone: 'tip',
                 title: 'Cada persona elige su modo claro u oscuro',
-                md: 'La marca es de la empresa, pero el modo claro u oscuro es de cada persona y de cada dispositivo. Tu color se adapta solo a los dos modos: no hace falta elegir dos colores.',
+                md: 'La marca es de la empresa, pero el modo claro u oscuro lo elige cada persona en su cuenta. Tu color se adapta solo a los dos modos: no hace falta elegir dos colores.',
             },
             {
                 t: 'faq',

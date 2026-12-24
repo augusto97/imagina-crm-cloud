@@ -6,10 +6,13 @@ import { Illustration } from '@/admin/learn/illustrations/registry';
 import { moduleById } from '@/admin/learn/content/registry';
 import { LearnIcon, ToneSquare, toneColor } from '@/admin/learn/LearnIcon';
 import { IntegrationLogo } from '@/cloud/components/IntegrationLogo';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 
 import { IDEA_CATEGORIES, IDEAS, categoryMeta, ideaById, searchIdeas } from './catalog';
+import { visibleIdeas } from './modules';
 import { IdeaActivatePanel, appName } from './IdeaActivatePanel';
 import { IdeaFlow } from './IdeaFlow';
 import type { IdeaCategory, IdeaDef } from './types';
@@ -51,8 +54,11 @@ function Gallery(): JSX.Element {
     useEffect(() => {
         document.title = __('Ideas para tu negocio');
     }, []);
-    const found = useMemo(() => searchIdeas(query).filter((i) => cat === null || i.category === cat), [query, cat]);
-    const featured = IDEAS.filter((i) => i.featured);
+    // v0.1.529 (ADR-S134) — sólo lo que la empresa usa (Ajustes → Módulos).
+    const moduleOff = useCompanyModulesOff();
+    const all = useMemo(() => visibleIdeas(IDEAS, moduleOff), [moduleOff]);
+    const found = useMemo(() => searchIdeas(query, all).filter((i) => cat === null || i.category === cat), [query, cat, all]);
+    const featured = all.filter((i) => i.featured);
     const searching = query.trim().length > 1 || cat !== null;
     const setCat = (c: IdeaCategory | null): void => {
         const next = new URLSearchParams(params);
@@ -71,7 +77,7 @@ function Gallery(): JSX.Element {
                     <div className="imcrm-flex imcrm-flex-col imcrm-gap-4">
                         <span className="imcrm-inline-flex imcrm-w-fit imcrm-items-center imcrm-gap-1.5 imcrm-rounded-full imcrm-bg-amber-500/10 imcrm-px-2.5 imcrm-py-1 imcrm-text-xs imcrm-font-semibold imcrm-text-amber-700 dark:imcrm-text-amber-300">
                             <Lightbulb className="imcrm-h-3.5 imcrm-w-3.5" aria-hidden />
-                            {sprintf(__('%d ideas'), IDEAS.length)}
+                            {sprintf(__('%d ideas'), all.length)}
                         </span>
                         <h1 className="imcrm-text-3xl imcrm-font-bold imcrm-tracking-tight sm:imcrm-text-4xl">{__('Ideas para tu negocio')}</h1>
                         <p className="imcrm-max-w-xl imcrm-text-base imcrm-leading-7 imcrm-text-muted-foreground">
@@ -101,9 +107,9 @@ function Gallery(): JSX.Element {
             </section>
 
             <nav className="imcrm-flex imcrm-gap-2 imcrm-overflow-x-auto imcrm-overflow-y-hidden imcrm-pb-1" aria-label={__('Categorías')}>
-                <CatChip active={cat === null} onClick={() => setCat(null)} label={__('Todas')} count={IDEAS.length} />
+                <CatChip active={cat === null} onClick={() => setCat(null)} label={__('Todas')} count={all.length} />
                 {IDEA_CATEGORIES.map((c) => (
-                    <CatChip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)} label={__(c.label)} icon={c.icon} tone={c.tone} count={IDEAS.filter((i) => i.category === c.id).length} />
+                    <CatChip key={c.id} active={cat === c.id} onClick={() => setCat(c.id)} label={__(c.label)} icon={c.icon} tone={c.tone} count={all.filter((i) => i.category === c.id).length} />
                 ))}
             </nav>
 
@@ -134,7 +140,7 @@ function Gallery(): JSX.Element {
                         </div>
                     </section>
                     {IDEA_CATEGORIES.map((c) => {
-                        const list = IDEAS.filter((i) => i.category === c.id && !i.featured);
+                        const list = all.filter((i) => i.category === c.id && !i.featured);
                         if (list.length === 0) return null;
                         return (
                             <section key={c.id} className="imcrm-flex imcrm-flex-col imcrm-gap-4" aria-labelledby={`ideas-c-${c.id}`}>
@@ -231,7 +237,10 @@ function IdeaDetail({ idea }: { idea: IdeaDef }): JSX.Element {
         const art = mod?.articles.find((x) => x.id === a);
         return mod && art ? { mod, art } : null;
     }, [idea.learn]);
-    const related = IDEAS.filter((i) => i.category === idea.category && i.id !== idea.id).slice(0, 3);
+    const moduleOff = useCompanyModulesOff();
+    const related = visibleIdeas(IDEAS, moduleOff)
+        .filter((i) => i.category === idea.category && i.id !== idea.id)
+        .slice(0, 3);
     // En el celular el panel queda al final: un botón fijo lleva a él mientras no se ve.
     const panelRef = useRef<HTMLElement | null>(null);
     const [panelVisible, setPanelVisible] = useState(true);
@@ -348,7 +357,7 @@ function IdeaDetail({ idea }: { idea: IdeaDef }): JSX.Element {
             {!panelVisible && (
                 <button
                     type="button"
-                    onClick={() => panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    onClick={() => panelRef.current?.scrollIntoView({ behavior: smoothScroll(), block: 'start' })}
                     className="imcrm-above-tabbar imcrm-fixed imcrm-bottom-4 imcrm-left-1/2 imcrm-z-30 imcrm-inline-flex imcrm--translate-x-1/2 imcrm-items-center imcrm-gap-2 imcrm-rounded-full imcrm-bg-primary imcrm-px-5 imcrm-py-3 imcrm-text-sm imcrm-font-semibold imcrm-text-primary-foreground imcrm-shadow-imcrm-lg lg:imcrm-hidden"
                     data-testid="idea-jump-activate"
                 >

@@ -357,7 +357,7 @@ function HeaderInspector(): JSX.Element {
                 <Row label={__('Etapas')} hint={__('Un campo de selección como pasos clickeables bajo la cabecera.')}>
                     <FieldSelect fields={ctx.fields} value={h.stages_field_id ?? undefined} onChange={(id) => set({ stages_field_id: id ?? null }, 'stages')} allow={(f) => f.type === 'select'} emptyLabel={__('Sin etapas')} />
                 </Row>
-                {ctx.mode !== 'portal' && ed.recordStyle === 'spotlight' && (
+                {ed.recordStyle === 'spotlight' && (
                     <Row label={__('Cifra destacada')} hint={__('En el estilo «Destacada», la cifra que va en grande en la portada.')}>
                         <Select
                             value={h.figure_field_id === null ? 'none' : String(h.figure_field_id ?? '')}
@@ -442,9 +442,8 @@ const PRESET_LABEL: Record<string, string> = {
 function ThemeInspector(): JSX.Element {
     const ed = useEditor();
     const theme = ed.layout.theme ?? { preset: 'default' as const };
-    const portal = ed.catalog.target === 'portal';
     // v0.1.517 — las variantes y los ajustes finos son del estilo «Clásico».
-    const classic = portal || ed.recordStyle === 'classic';
+    const classic = ed.recordStyle === 'classic';
     const set = (patch: Partial<LayoutTheme>, key: string): void => {
         const next = { ...theme, ...patch } as Record<string, unknown>;
         for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
@@ -458,15 +457,13 @@ function ThemeInspector(): JSX.Element {
                     ? __('Elige un bloque, una sección o la cabecera en el portal para ajustarlos. Aquí se define el aspecto general.')
                     : __('Elige un bloque, una sección o la cabecera en la ficha para ajustarlos. Aquí se define el aspecto general.')}
             </p>
-            {!portal && (
-                <Group title={__('Estilo')}>
-                    <div data-tour="record-style-picker">
-                        <RecordStylePicker compact value={ed.recordStyle} onChange={ed.setRecordStyle} />
-                    </div>
-                </Group>
-            )}
+            <Group title={__('Estilo')}>
+                <div data-tour="record-style-picker">
+                    <RecordStylePicker compact value={ed.recordStyle} onChange={ed.setRecordStyle} />
+                </div>
+            </Group>
             {classic && (
-            <Group title={portal ? __('Estilo') : __('Variante')}>
+            <Group title={__('Variante')}>
                 <div className="imcrm-grid imcrm-grid-cols-2 imcrm-gap-1.5">
                     {LAYOUT_THEME_PRESETS.map((p) => {
                         const r = resolveTheme({ preset: p });

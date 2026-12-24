@@ -51,6 +51,7 @@ import { copyText } from '@/lib/copyText';
 import { __, sprintf } from '@/lib/i18n';
 import { lazyDialog } from '@/lib/lazyDialog';
 import { cn } from '@/lib/utils';
+import { smoothScroll } from '@/lib/motion';
 import type { FieldEntity } from '@/types/field';
 import { countConditions, isGroupableField, type FilterTree } from '@/types/record';
 
@@ -245,7 +246,7 @@ export function ViewSettingsSheet({
     useEffect(() => {
         if (!focusSection) return;
         setColorsOpen(true);
-        const t = window.setTimeout(() => colorsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 150);
+        const t = window.setTimeout(() => colorsRef.current?.scrollIntoView({ block: 'start', behavior: smoothScroll() }), 150);
         return () => window.clearTimeout(t);
     }, [focusSection]);
 

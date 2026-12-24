@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { BookOpen, CircleHelp, Compass, GraduationCap, Lightbulb, type LucideIcon } from 'lucide-react';
 
+import { visibleIdeas } from '@/admin/ideas/modules';
+import { useCompanyModulesOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 
 import { searchGuides } from './guideAccess';
@@ -59,6 +61,7 @@ export function usePaletteHelpCommands(
     }, [open, learn]);
 
     // v0.1.323 — las ideas también aparecen al buscar («cobrar», «whatsapp»…).
+    const moduleOff = useCompanyModulesOff();
     const [ideas, setIdeas] = useState<IdeasCatalog | null>(null);
     useEffect(() => {
         if (!open || ideas) return;
@@ -72,7 +75,7 @@ export function usePaletteHelpCommands(
     const ideaCommands = useMemo<PaletteHelpCommand[]>(() => {
         if (!ideas || q.length < 3) return [];
         return ideas
-            .searchIdeas(q)
+            .searchIdeas(q, visibleIdeas(ideas.IDEAS, moduleOff))
             .slice(0, MAX_IDEAS)
             .map((i) => ({
                 id: `idea-${i.id}`,
@@ -82,7 +85,7 @@ export function usePaletteHelpCommands(
                 section: __('Ayuda'),
                 action: afterClose(() => navigate(`/ideas/${i.id}`)),
             }));
-    }, [ideas, q, navigate]);
+    }, [ideas, q, navigate, moduleOff]);
 
     const learnCommands = useMemo<PaletteHelpCommand[]>(() => {
         if (!learn || q.length < 2) return [];

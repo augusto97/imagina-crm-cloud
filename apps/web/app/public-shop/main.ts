@@ -93,6 +93,7 @@ import type { PublicDirectTags } from '@imagina-base/shared/src/schemas/conversi
 import { sendIdKeeper } from '@imagina-base/shared/src/schemas/send-id';
 import { isDemoFrame } from '../public-form/demoGate';
 import { TRAP_ATTRS, randomSendId, trapValue } from '../public-form/sending';
+import { smoothScroll } from '../lib/motion';
 
 interface Boot {
     token: string;
@@ -3618,7 +3619,7 @@ function showServerAlert(text: string): void {
     alertEl.textContent = text;
     alertEl.dataset.kind = 'server';
     alertEl.hidden = false;
-    alertEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    alertEl.scrollIntoView({ block: 'nearest', behavior: smoothScroll() });
 }
 
 /** Revisa lo escrito. `only` (v0.1.425, «Por pasos»): sólo esos campos (sin términos ni anti-robots). */
@@ -3657,7 +3658,7 @@ function validate(only?: ReadonlySet<string>): boolean {
         // v0.1.425 — Si lo que falta está en otro paso, se vuelve a ese paso.
         cxReveal(firstBad);
         (firstBad as HTMLElement).focus?.();
-        (firstBad as HTMLElement).scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        (firstBad as HTMLElement).scrollIntoView?.({ block: 'center', behavior: smoothScroll() });
         return false;
     }
     if (only) return true;

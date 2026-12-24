@@ -143,7 +143,7 @@ describe('Ajustes por tema', () => {
 
     it('el horario laboral va en Empresa, después del formato regional', () => {
         const groups = settingsSectionGroups({ isAdmin: true });
-        expect(groups[0]?.items.map((i) => i.id)).toEqual(['plan', 'suscripcion', 'marca', 'formato', 'horario']);
+        expect(groups[0]?.items.map((i) => i.id)).toEqual(['plan', 'suscripcion', 'marca', 'formato', 'horario', 'modulos']);
     });
 
     it('un invitado sólo ve su cuenta', () => {

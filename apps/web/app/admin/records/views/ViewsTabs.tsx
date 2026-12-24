@@ -438,26 +438,26 @@ export function ViewsTabs({
                                             {__('Duplicar vista')}
                                         </DropdownMenuItem>
                                     )}
-                                    {writable && (
-                                        <DropdownMenuItem danger onSelect={() => void handleDelete(view)}>
-                                            <Trash2 className="imcrm-h-3.5 imcrm-w-3.5" />
-                                            {__('Eliminar vista')}
+                                    {onShare && (
+                                        <DropdownMenuItem
+                                            data-testid="view-share-item"
+                                            onSelect={() => {
+                                                close();
+                                                onShare();
+                                            }}
+                                        >
+                                            <Share2 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                            {__('Uso compartido y permisos')}
                                         </DropdownMenuItem>
                                     )}
-                                    {onShare && (
-                                        <div className="imcrm-p-1 imcrm-pt-1.5">
-                                            <DropdownMenuItem
-                                                data-testid="view-share-item"
-                                                onSelect={() => {
-                                                    close();
-                                                    onShare();
-                                                }}
-                                                className="imcrm-flex imcrm-w-full imcrm-items-center imcrm-justify-center imcrm-gap-2 imcrm-rounded-md imcrm-bg-primary imcrm-px-3 imcrm-py-1.5 imcrm-text-[13px] imcrm-font-medium imcrm-text-primary-foreground hover:imcrm-bg-primary/90 focus:imcrm-bg-primary/90 focus:imcrm-text-primary-foreground"
-                                            >
-                                                <Share2 className="imcrm-h-3.5 imcrm-w-3.5" />
-                                                {__('Uso compartido y permisos')}
+                                    {writable && (
+                                        <>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuItem danger onSelect={() => void handleDelete(view)}>
+                                                <Trash2 className="imcrm-h-3.5 imcrm-w-3.5" />
+                                                {__('Eliminar vista')}
                                             </DropdownMenuItem>
-                                        </div>
+                                        </>
                                     )}
                                 </>
                             );

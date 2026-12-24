@@ -168,7 +168,7 @@ describe('Asistente/MCP: portal, ficha y brechas de la auditoría (v0.1.195)', (
 
     it('get_list_schema expone portal, layout, publicación y listas vinculables', async () => {
         const schema = json(await call('get_list_schema', { list: 'clientes' }));
-        expect(schema.portal).toEqual({ enabled: false, related_lists: [], linkable_lists: [{ slug: 'facturas', name: 'Facturas', via: 'relation' }, { slug: 'tickets', name: 'Tickets', via: 'user' }], template_blocks: [] });
+        expect(schema.portal).toEqual({ enabled: false, related_lists: [], linkable_lists: [{ slug: 'facturas', name: 'Facturas', via: 'relation' }, { slug: 'tickets', name: 'Tickets', via: 'user' }], style: 'clean', template_blocks: [] });
         expect(schema.record_layout).toEqual({ layout: 'classic', template: null, custom_blocks: [] });
         expect(schema.public_sharing).toEqual({ enabled: false, expires_at: null, visible_fields: [] });
         expect((schema.list as { folder: unknown }).folder).toBeNull();
@@ -235,6 +235,13 @@ describe('Asistente/MCP: portal, ficha y brechas de la auditoría (v0.1.195)', (
         const s2 = (await lists.get(tenantId, 'clientes')).settings as typeof s;
         expect(s2.portal.enabled).toBe(false);
         expect(s2.portal_layout_v3.pages).toHaveLength(1);
+        // v0.1.529 — sólo el estilo: ni el diseño ni la activación se tocan.
+        const styled = json(await call('propose_configure_portal', { list: 'clientes', style: 'executive' }));
+        await apply(styled.proposal_id);
+        const s3 = (await lists.get(tenantId, 'clientes')).settings as typeof s & { portal_layout_style?: string };
+        expect(s3.portal_layout_style).toBe('executive');
+        expect(s3.portal.enabled).toBe(false);
+        expect(s3.portal_layout_v3.pages).toHaveLength(1);
         // Sin cambios → error corregible.
         const noop = await call('propose_configure_portal', { list: 'clientes', enabled: false });
         expect(isError(noop)).toBe(true);

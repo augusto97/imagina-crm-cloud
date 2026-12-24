@@ -20,6 +20,8 @@ export const users = pgTable(
         invitedAt: timestamp('invited_at', { withTimezone: true }),
         // Firma de email del usuario (/me/email-signature): NULL = sin firma.
         emailSignature: text('email_signature'),
+        /** v0.1.529 — tema de la app en todos sus dispositivos; NULL = no eligió. */
+        theme: varchar('theme', { length: 8 }).$type<'light' | 'dark' | 'system'>(),
         /** v0.1.120 — 2FA TOTP. El secreto va cifrado (secret-box). */
         totpSecret: text('totp_secret'),
         /** NULL = el segundo factor no está activo para esta cuenta. */

@@ -1,4 +1,4 @@
-import type { ListSuggestion, ListSuggestionCategory, ListSuggestionsResponse } from '@imagina-base/shared';
+import type { CompanyModule, ListSuggestion, ListSuggestionCategory, ListSuggestionsResponse } from '@imagina-base/shared';
 
 import type { IdeaDef } from '@/admin/ideas/types';
 
@@ -33,6 +33,20 @@ export function ideaSuggestions(ideas: readonly IdeaDef[], listSlug: string, mar
             applied: null,
         };
     });
+}
+
+const CATEGORY_MODULE: Partial<Record<ListSuggestionCategory, CompanyModule>> = { automation: 'automations', dashboard: 'dashboards' };
+
+/** v0.1.529 (ADR-S134) — no se sugiere armar algo de un módulo que la empresa no usa. Lo ya aplicado se conserva. */
+export function usefulSuggestions(suggestions: readonly ListSuggestion[], moduleOff: (m: CompanyModule) => boolean): ListSuggestion[] {
+    return suggestions.filter((s) => {
+        const mod = s.category === 'share' ? shareModule(s) : CATEGORY_MODULE[s.category];
+        return s.status === 'applied' || mod === undefined || !moduleOff(mod);
+    });
+}
+
+function shareModule(s: ListSuggestion): CompanyModule | undefined {
+    return s.action.type === 'link' && s.action.href.includes('s=formularios') ? 'forms' : undefined;
 }
 
 export interface SuggestionsSplit {

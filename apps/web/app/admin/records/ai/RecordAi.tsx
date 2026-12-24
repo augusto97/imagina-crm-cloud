@@ -8,6 +8,7 @@ import { usePlanModuleOff } from '@/components/PlanModuleNotice';
 import { Button } from '@/components/ui/button';
 import { aiErrorText, useAiStatus, useRecordAgentRun, useRecordAgents, useRecordAiSummary } from '@/hooks/useRecordAi';
 import { useIsGuest } from '@/lib/guest';
+import { useCompanyModuleOff } from '@/lib/companyModules';
 import { __, sprintf } from '@/lib/i18n';
 import { lazyWithReload } from '@/lib/lazyWithReload';
 import { CAP, useCan } from '@/lib/permissions';
@@ -26,7 +27,9 @@ export function useRecordAiGate(): { show: boolean; ready: boolean; available: b
     const isGuest = useIsGuest();
     const canUse = useCan(CAP.USE_AI_ASSISTANT);
     const planOff = usePlanModuleOff('ai');
-    const show = !isGuest && canUse;
+    // v0.1.529 (ADR-S134) — la empresa no usa la IA: no se ofrece en ningún lado.
+    const hidden = useCompanyModuleOff('ai');
+    const show = !isGuest && canUse && !hidden;
     const status = useAiStatus(show && !planOff);
     if (!show) return { show: false, ready: true, available: false, reason: null, canConfigure: false };
     if (planOff) return { show: true, ready: true, available: false, reason: __('Tu plan no incluye la inteligencia artificial.'), canConfigure: false };
@@ -242,7 +245,8 @@ export function RecordAskAgentButton({ listId, recordId, compact = false }: { li
     const planOff = usePlanModuleOff('ai');
     const state = useRecordAgents(listId, recordId, gate.show && !planOff);
     const [open, setOpen] = useState(false);
-    if (!gate.show || planOff || !state.data || !state.data.can_ask || state.data.agents.length === 0) return null;
+    const agentsOff = useCompanyModuleOff('agents');
+    if (!gate.show || planOff || agentsOff || !state.data || !state.data.can_ask || state.data.agents.length === 0) return null;
     const label = __('Pedir al agente');
     return (
         <>

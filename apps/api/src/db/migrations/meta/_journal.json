@@ -1086,6 +1086,20 @@
       "when": 1784486620000,
       "tag": "0154_membership_last_seen",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1784486630000,
+      "tag": "0155_user_theme",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1784486640000,
+      "tag": "0156_portal_layout_style",
+      "breakpoints": true
     }
   ]
 }
