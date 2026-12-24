@@ -147,8 +147,33 @@ async function prepare() {
 
 // ── Recorrer ────────────────────────────────────────────────────────────────
 
-function watch(page, label) {
-    const state = { errors: [], http5xx: [], clientErrors: [] };
+/**
+ * Una pantalla con el hilo principal ocupado no contesta nunca: `evaluate` y
+ * `count` esperan sin límite y la prueba entera se quedaba 30 minutos sin decir
+ * dónde (v0.1.528). Con tope, se anota cuál fue y se sigue en otra pestaña.
+ */
+const HANG_MS = 40_000;
+const HUNG = Symbol('no contesta');
+function bounded(promise, ms = HANG_MS) {
+    let timer;
+    return Promise.race([promise, new Promise((resolve) => (timer = setTimeout(() => resolve(HUNG), ms)))]).finally(() => clearTimeout(timer));
+}
+
+/** Una pestaña vigilada: `state.page` es la vigente (cambia si una se congela). */
+async function openTab(ctx, label) {
+    const state = { label, ctx, page: null, errors: [], http5xx: [], clientErrors: [] };
+    await freshPage(state);
+    return state;
+}
+
+async function freshPage(state) {
+    if (state.page) await bounded(state.page.close(), 5_000).catch(() => undefined);
+    const page = await state.ctx.newPage();
+    state.page = page;
+    listen(page, state);
+}
+
+function listen(page, state) {
     page.on('pageerror', (e) => state.errors.push(e.message));
     // Una violación de CSP atrapada (p.ej. un `new Function` en un try) no
     // llega a la consola: sólo dispara `securitypolicyviolation`.
@@ -163,8 +188,6 @@ function watch(page, label) {
     page.on('request', (r) => {
         if (r.url().includes('/api/v1/client-errors')) state.clientErrors.push(r.postData() ?? '');
     });
-    state.label = label;
-    return state;
 }
 
 /** Las violaciones de CSP desde la última lectura (y las vacía). */
@@ -177,19 +200,29 @@ async function settle(page) {
     await page.waitForTimeout(250);
 }
 
-async function visit(page, state, hashRoute, name = hashRoute) {
+async function visit(state, hashRoute, name = hashRoute) {
+    if ((await bounded(visitNow(state, hashRoute, name))) !== HUNG) return;
+    check(`${state.label} ${name}`, false, `la pantalla dejó de responder (más de ${HANG_MS / 1000} s)`);
+    await freshPage(state);
+    await probe(state);
+}
+
+async function visitNow(state, hashRoute, name) {
+    const page = state.page;
     const before = { e: state.errors.length, h: state.http5xx.length, c: state.clientErrors.length };
     try {
         await page.goto(`${BASE}/#${hashRoute}`, { waitUntil: 'domcontentloaded' });
         await settle(page);
     } catch (e) {
-        check(`${state.label} ${name}`, false, `no cargó: ${e.message}`);
+        if (state.page === page) check(`${state.label} ${name}`, false, `no cargó: ${e.message}`);
         return;
     }
     const crash = await page
         .getByText(/Algo salió mal|Algo falló al mostrar esta parte/)
         .count()
         .catch(() => 0);
+    // Se dio por congelada y ya se anotó: esta pestaña es la vieja.
+    if (state.page !== page) return;
     const errs = state.errors.slice(before.e);
     const http = state.http5xx.slice(before.h);
     const reported = state.clientErrors.slice(before.c);
@@ -203,6 +236,27 @@ async function visit(page, state, hashRoute, name = hashRoute) {
             .join(' · '),
     );
     if (!ok && SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name.replace(/[^a-z0-9]+/gi, '-')}.png`) }).catch(() => undefined);
+}
+
+/** TEMPORAL — qué llamada del navegador no vuelve. */
+async function probe(state) {
+    await bounded(state.page.goto(`${BASE}/`), 15_000);
+    await state.page.waitForTimeout(2000);
+    const calls = {
+        permiso: () => Notification.permission,
+        consulta: () => navigator.permissions.query({ name: 'notifications' }).then((x) => x.state),
+        registro: () => navigator.serviceWorker.getRegistration().then((x) => (x ? x.scope : 'sin registro')),
+        suscripcion: () => navigator.serviceWorker.getRegistration().then((x) => (x ? x.pushManager.getSubscription().then((y) => String(y)) : 'sin registro')),
+    };
+    for (const [k, fn] of Object.entries(calls)) {
+        const out = await bounded(state.page.evaluate(fn).catch((e) => `error: ${e.message}`), 8_000);
+        console.log(`  sonda ${k}: ${out === HUNG ? 'NO CONTESTA' : out}`);
+        if (out === HUNG) {
+            await freshPage(state);
+            await bounded(state.page.goto(`${BASE}/`), 15_000);
+            await state.page.waitForTimeout(1500);
+        }
+    }
 }
 
 async function login(page, email, password) {
@@ -235,29 +289,29 @@ try {
             /* nada */
         }
     });
-    const page = await ctx.newPage();
-    const desk = watch(page, '[escritorio]');
-    await login(page, EMAIL, PASSWORD);
+    const desk = await openTab(ctx, '[escritorio]');
+    await login(desk.page, EMAIL, PASSWORD);
     check('[escritorio] entrar', true);
 
-    for (const r of ['/lists', '/my-work', '/favorites', '/dashboards', '/agents', '/aprende', '/ideas', '/novedades', '/avisos', '/jobs']) await visit(page, desk, r);
-    for (const id of data.dashboards) await visit(page, desk, `/dashboards/${id}`);
+    for (const r of ['/lists', '/my-work', '/favorites', '/dashboards', '/agents', '/aprende', '/ideas', '/novedades', '/avisos', '/jobs']) await visit(desk, r);
+    for (const id of data.dashboards) await visit(desk, `/dashboards/${id}`);
     for (const l of data.lists) {
-        await visit(page, desk, `/lists/${l.slug}/records`);
-        for (const v of l.views) await visit(page, desk, `/lists/${l.slug}/records?view=${v}`, `/lists/${l.slug} vista ${v}`);
+        await visit(desk, `/lists/${l.slug}/records`);
+        for (const v of l.views) await visit(desk, `/lists/${l.slug}/records?view=${v}`, `/lists/${l.slug} vista ${v}`);
         if (l.recordId) {
-            await visit(page, desk, `/lists/${l.slug}/records?record=${l.recordId}`, `/lists/${l.slug} ficha (ventana)`);
-            await visit(page, desk, `/lists/${l.slug}/records/${l.recordId}`, `/lists/${l.slug} ficha (página)`);
+            await visit(desk, `/lists/${l.slug}/records?record=${l.recordId}`, `/lists/${l.slug} ficha (ventana)`);
+            await visit(desk, `/lists/${l.slug}/records/${l.recordId}`, `/lists/${l.slug} ficha (página)`);
         }
-        await visit(page, desk, `/lists/${l.slug}/automations`);
+        await visit(desk, `/lists/${l.slug}/automations`);
     }
     // La configuración de la lista, sección por sección (en una sola lista: es la misma pantalla).
     const deep = data.lists[0];
-    for (const s of LIST_SECTIONS) await visit(page, desk, `/lists/${deep.slug}/edit?s=${s}`);
-    for (const s of SETTINGS_SECTIONS) await visit(page, desk, `/settings?s=${s}`);
+    for (const s of LIST_SECTIONS) await visit(desk, `/lists/${deep.slug}/edit?s=${s}`);
+    for (const s of SETTINGS_SECTIONS) await visit(desk, `/settings?s=${s}`);
 
     // Alta de un registro desde la tabla.
     {
+        const page = desk.page;
         const l = data.lists.find((x) => x.recordId) ?? deep;
         const before = await data.api.total(l.id);
         await page.goto(`${BASE}/#/lists/${l.slug}/records`);
@@ -276,6 +330,7 @@ try {
 
     // v0.1.528 — el menú de la empresa: agrega una lista, quita una sección y elige con qué abre la app.
     {
+        const page = desk.page;
         const board = data.dashboards[0];
         await data.api.call('PUT', '/me/side-nav/team', { order: [], added: [`list:${deep.id}`, `dashboard:${board}`], hidden: ['favorites'], links: [], labels: null, start: `dashboard:${board}` });
         await page.goto('about:blank');
@@ -288,15 +343,15 @@ try {
     }
 
     // Regla de oro nº 7: ninguna clave de caché con el slug de una lista.
-    const violations = await page.evaluate(() => (window.__imcrmQueryKeyAudit ? window.__imcrmQueryKeyAudit() : null));
+    const violations = await desk.page.evaluate(() => (window.__imcrmQueryKeyAudit ? window.__imcrmQueryKeyAudit() : null));
     check('[escritorio] regla de oro nº 7: claves de caché sin slugs', Array.isArray(violations) && violations.length === 0, Array.isArray(violations) ? violations.slice(0, 12).join(' | ') : 'el auditor no está instalado');
     await ctx.close();
 
     // ── Formulario público: crea un registro ──
     if (data.form.path) {
         const pub = await browser.newContext(PHONE);
-        const p = await pub.newPage();
-        const st = watch(p, '[público]');
+        const st = await openTab(pub, '[público]');
+        const p = st.page;
         const before = await data.api.total(data.form.listId);
         // Por el origen de la app (en desarrollo, vite le pasa /api al API).
         await p.goto(`${BASE}${data.form.path}`);
@@ -338,13 +393,12 @@ try {
                 /* nada */
             }
         });
-        const m = await mob.newPage();
-        const st = watch(m, '[celular]');
-        await login(m, EMAIL, PASSWORD);
+        const st = await openTab(mob, '[celular]');
+        await login(st.page, EMAIL, PASSWORD);
         const l = data.lists[0];
         for (const r of ['/lists', `/lists/${l.slug}/records`, `/lists/${l.slug}/edit`, '/my-work', '/menu', '/settings', '/dashboards']) {
-            await visit(m, st, r);
-            const wide = await m.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+            await visit(st, r);
+            const wide = await st.page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
             check(`[celular] ${r} sin scroll lateral`, !wide);
         }
         await mob.close();
@@ -353,16 +407,15 @@ try {
     // ── Plataforma (con el operador) ──
     if (OPERATOR_EMAIL && OPERATOR_PASSWORD) {
         const op = await browser.newContext({ viewport: { width: 1400, height: 950 } });
-        const o = await op.newPage();
-        const st = watch(o, '[plataforma]');
-        await login(o, OPERATOR_EMAIL, OPERATOR_PASSWORD);
-        for (const t of PLATFORM_TABS) await visit(o, st, `/platform?tab=${t}`);
+        const st = await openTab(op, '[plataforma]');
+        await login(st.page, OPERATOR_EMAIL, OPERATOR_PASSWORD);
+        for (const t of PLATFORM_TABS) await visit(st, `/platform?tab=${t}`);
         await op.close();
     }
 } catch (e) {
     check('la prueba terminó sin excepciones', false, e.stack ?? e.message);
 } finally {
-    await browser.close();
+    await bounded(browser.close(), 15_000).catch(() => undefined);
 }
 
 console.log(`\n${passed} bien · ${failures.length} mal`);

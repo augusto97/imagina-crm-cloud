@@ -22,7 +22,7 @@ describe('cambio de empresa (v0.1.286)', () => {
         window.location.hash = '#/lists/clientes/records';
     });
 
-    it('cambia el tenant, re-hidrata el rol, tira el cache (salvo la sesión) y va a /lists', () => {
+    it('cambia el tenant, re-hidrata el rol, tira el cache (salvo la sesión) y va al inicio', () => {
         const qc = new QueryClient();
         qc.setQueryData(['me'], session);
         qc.setQueryData(['lists', 'list'], [{ id: 1 }]);
@@ -37,7 +37,9 @@ describe('cambio de empresa (v0.1.286)', () => {
         expect(qc.getQueryData(['me'])).toBe(session);
         expect(qc.getQueryData(['lists', 'list'])).toBeUndefined();
         expect(qc.getQueryData(['records', '1', 'list', {}])).toBeUndefined();
-        expect(window.location.hash).toBe('#/lists');
+        // v0.1.528 — a la raíz: `StartRedirect` abre la pantalla que eligió la persona
+        // o esa empresa (Listas si no eligieron ninguna).
+        expect(window.location.hash).toBe('#/');
     });
 
     it('la empresa actual o una ajena no hacen nada', () => {
